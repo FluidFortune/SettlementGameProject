@@ -69,6 +69,10 @@ rain barrel; construction by the household with real timber; skills; life histor
 6. ~~Shared water~~ — **done** 29 Nov: waste and the creek (privy, animals, downstream only, dilution by flow), drinking
    water quality, the flux, fetching upstream, a dug well, a flooded privy, the creek leaving your land.
 7. **Neighbours arrive (0.0.3)** — a settler family arrives, chooses a site, builds; exchange between households.
+   Settlers stake claims along the creek; the Hales set aside public ways to the creek between claims, so families on
+   higher ground can reach the water (owner's design, 29 Nov). Whether the Hales do it as community-builders or to hold
+   the reins before there's any government stays open and should emerge in play. Cabins for sale or rent (the Hales'
+   first enterprise) come after the first neighbours have settled.
 Fire can come either side of neighbours. Livestock was pulled forward and built 28 Nov (the owner noticed there was no meat, and
 cited Pink Floyd's "Another Brick in the Wall, Part 2" as the science).
 

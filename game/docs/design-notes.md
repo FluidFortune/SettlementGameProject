@@ -177,6 +177,33 @@ impact. At the same time the level of impact should be somewhat random."
   With woodsheds and gardens they come through. Free will says a family can skip the woodshed — but the household's own
   planning should see the winter coming (stockpile, or warn). To decide with the owner.
 
+## The Hales and the first neighbours: public ways to the creek (owner, 29 Nov)
+
+- **The first enterprise isn't yet.** The owner's first idea for an economic enterprise was the Hales building more log
+  cabins (to sell or rent). Not yet: the first neighbours should arrive first and stake their own claims along the creek.
+- **Public ways to the creek** (the owner called it eminent domain; strictly that's a government taking private land
+  for public use, so here: public ways, rights-of-way to the water, or common landings). As neighbours stake claims along
+  the creek, the Hales set aside strips *between* the claims as public access to the water, so families who settle on
+  higher ground, away from the creek, can still reach it. In effect the Hales are setting rules for how claims are made,
+  before there is any government.
+- **Why the Hales do it is deliberately unknown.** Two possible reasons, both possible outcomes:
+  1. to create a communal feel that makes a co-op possible;
+  2. to establish political dominance before there is a formal political structure, by being the ones who set the rules
+     about claims.
+  What isn't decided — and won't be obvious until later — is whether the Hales are founding a community or are economic
+  opportunists. Or a little of both. The game shouldn't decide this up front; it should emerge from what the family (and
+  the player) does, and show up in how neighbours see them.
+- **Design implications for the neighbours step (0.0.3):**
+  - Claims along the creek, with public ways between them: strips running from the creek back to the high ground that no
+    claim may cover; water spots on them; paths (and later roads) will wear in along them.
+  - The Hales as rule-setters: the spacing and width of the ways, and whether any rules apply to their *own* claim (it
+    straddles the creek with about 120 yd of bank: do they leave a way through it?) are signals of which kind of family
+    they are. That's a choice for the player.
+  - A neighbour's view of the Hales (generous / fair / grasping) as the first piece of reputation, built from actions:
+    access left open or fenced, rules applied to themselves or only to others, later prices for cabins and goods.
+  - This feeds the open question already in these notes: whether the farmland is a co-op or a landowner's.
+  - Cabins for sale or rent come after neighbours have settled: the first economic enterprise.
+
 ## Considering (not built yet — shape later steps around these)
 
 **A design document is coming from the owner and Peter (ChatGPT, "O.G. Pete").** It goes deeper into game concepts.
