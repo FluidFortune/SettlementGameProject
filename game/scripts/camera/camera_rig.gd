@@ -19,6 +19,8 @@ extends Node3D
 ## When set, the camera glides after this node (a person). Moving the camera
 ## yourself stops following.
 var follow_target: Node3D = null
+## Build mode borrows the thumb wheel to rotate what you're placing.
+var thumb_wheel_rotates := true
 var _camera: Camera3D
 var _orbiting := false
 var _panning := false
@@ -44,10 +46,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				if mb.pressed:
 					_zoom(pow(1.1, f))
 			MOUSE_BUTTON_WHEEL_LEFT:
-				if mb.pressed:
+				if mb.pressed and thumb_wheel_rotates:
 					yaw_deg += 4.0 * f
 			MOUSE_BUTTON_WHEEL_RIGHT:
-				if mb.pressed:
+				if mb.pressed and thumb_wheel_rotates:
 					yaw_deg -= 4.0 * f
 			MOUSE_BUTTON_RIGHT:
 				_orbiting = mb.pressed

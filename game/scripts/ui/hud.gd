@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Reads everything from the simulation; holds no game state of its own.
 
 signal follow_requested(person_id: String)
+signal build_requested(structure_type: String)
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -32,8 +33,15 @@ var _log_label: Label
 var _new_button: Button
 var _new_armed := false
 
+var _construction_box: VBoxContainer
+var _construction_rows := {}  # building id -> {"label", "bar", "button", "armed"}
+var _placing_label: Label
+
 var _card: PanelContainer
 var _card_id := ""
+var _card_kind := "person"  # or "building"
+var _card_follow: Button
+var _card_skills_heading: Label
 var _card_name: Label
 var _card_info: Label
 var _card_bars := {}
@@ -44,6 +52,7 @@ var _card_history: Label
 
 func _ready() -> void:
 	_build_hint()
+	_build_placing_label()
 	_build_panel()
 	_build_card()
 	sim.changed.connect(_refresh)
@@ -54,11 +63,44 @@ func _ready() -> void:
 
 func show_person(person_id: String) -> void:
 	_card_id = person_id
+	_card_kind = "person"
 	_card.visible = true
 	_refresh()
 
 
+func show_building(building_id: String) -> void:
+	_card_id = building_id
+	_card_kind = "building"
+	_card.visible = true
+	_refresh()
+
+
+## Build mode hint across the top of the screen. Empty label hides it.
+func set_placing(label: String, problem: String) -> void:
+	if _placing_label == null:
+		return
+	_placing_label.visible = label != ""
+	var text := "Placing: %s   ·   left-click to place   ·   thumb wheel or Z / X to rotate   ·   right-click or Esc to cancel" % label
+	if problem != "":
+		text += "\n%s" % problem
+	_placing_label.text = text
+	_placing_label.add_theme_color_override("font_color", Color(1, 0.6, 0.55) if problem != "" else Color(0.75, 1, 0.75))
+
+
 # --- Layout ----------------------------------------------------------------
+
+func _build_placing_label() -> void:
+	_placing_label = Label.new()
+	_placing_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_placing_label.position = Vector2(-430, 80)
+	_placing_label.custom_minimum_size = Vector2(860, 0)
+	_placing_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_placing_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_placing_label.add_theme_constant_override("outline_size", 6)
+	_placing_label.add_theme_font_size_override("font_size", 16)
+	_placing_label.visible = false
+	add_child(_placing_label)
+
 
 func _build_hint() -> void:
 	var hint := Label.new()
@@ -162,6 +204,8 @@ func _build_panel() -> void:
 	_labor_label = Label.new()
 	box.add_child(_labor_label)
 	for id in sim.actions().keys():
+		if sim.actions()[id].get("manual", true) == false:
+			continue
 		var b := _button("")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(func(): sim.perform(id))
@@ -170,6 +214,24 @@ func _build_panel() -> void:
 	_queue_label = Label.new()
 	_queue_label.add_theme_font_size_override("font_size", 12)
 	box.add_child(_queue_label)
+
+	# Build
+	box.add_child(_heading("Build"))
+	for type_id in sim.structure_types:
+		var t: Dictionary = sim.structure_types[type_id]
+		var b := _button("")
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var cost := "%s h work" % Simulation.fmt(float(t.get("labor_hours", 0)))
+		var logs := float(t.get("timber_logs", 0))
+		if logs > 0.0:
+			var trees := ceili(logs / maxf(sim.expected_amount("fell_timber"), 1.0))
+			cost += " + %s logs (%d trees)" % [Simulation.fmt(logs), trees]
+		b.text = "%s   %s" % [t["label"], cost]
+		b.tooltip_text = "%s\nClick, then choose where it goes." % t.get("description", "")
+		b.pressed.connect(func(): build_requested.emit(type_id))
+		box.add_child(b)
+	_construction_box = VBoxContainer.new()
+	box.add_child(_construction_box)
 
 	# Journal
 	box.add_child(_heading("Journal"))
@@ -221,6 +283,7 @@ func _build_card() -> void:
 	follow.tooltip_text = "Camera follows this person (move the camera to stop)"
 	follow.pressed.connect(func(): follow_requested.emit(_card_id))
 	top.add_child(follow)
+	_card_follow = follow
 	var close := _button("✕")
 	close.pressed.connect(func():
 		_card.visible = false
@@ -241,7 +304,8 @@ func _build_card() -> void:
 		box.add_child(bar)
 		_card_bars[key] = bar
 
-	box.add_child(_heading("Skills"))
+	_card_skills_heading = _heading("Skills")
+	box.add_child(_card_skills_heading)
 	_card_skills = Label.new()
 	box.add_child(_card_skills)
 	box.add_child(_heading("Life"))
@@ -370,6 +434,7 @@ func _refresh() -> void:
 		b.disabled = reason != ""
 		b.tooltip_text = reason if reason != "" else "Ask for an extra trip: %s" % str(action["label"]).to_lower()
 	_queue_label.text = _queue_text()
+	_refresh_construction()
 
 	for r in Simulation.RESOURCES:
 		var p: Dictionary = sim.priorities.get(r, {})
@@ -414,8 +479,55 @@ func c_hour() -> int:
 	return sim.clock.hour
 
 
+func _refresh_construction() -> void:
+	var sites := sim.buildings.filter(func(b): return str(b.get("status", "complete")) != "complete")
+	var ids := sites.map(func(b): return str(b["id"]))
+	for id in _construction_rows.keys():
+		if not ids.has(id):
+			for k in ["label", "bar", "button"]:
+				_construction_rows[id][k].queue_free()
+			_construction_rows.erase(id)
+	for b in sites:
+		var id := str(b["id"])
+		if not _construction_rows.has(id):
+			var l := Label.new()
+			l.add_theme_font_size_override("font_size", 12)
+			var bar := _bar()
+			var btn := _button("Abandon")
+			btn.tooltip_text = "Stop building this (click twice)"
+			var row := {"label": l, "bar": bar, "button": btn, "armed": false}
+			btn.pressed.connect(func():
+				if not row["armed"]:
+					row["armed"] = true
+					btn.text = "Sure?"
+					get_tree().create_timer(3.0).timeout.connect(func():
+						if is_instance_valid(btn):
+							row["armed"] = false
+							btn.text = "Abandon")
+					return
+				sim.cancel_structure(id))
+			_construction_box.add_child(l)
+			_construction_box.add_child(bar)
+			_construction_box.add_child(btn)
+			_construction_rows[id] = row
+		var c: Dictionary = b.get("construction", {})
+		var detail := ""
+		if sim.construction_phase(b) == "gathering timber":
+			detail = "gathering timber, %s of %s logs" % [Simulation.fmt(float(c["timber_delivered"])), Simulation.fmt(float(c["timber_needed"]))]
+		else:
+			detail = "building, %s of %s h" % [Simulation.fmt(float(c["labor_done"])), Simulation.fmt(float(c["labor_needed"]))]
+		_construction_rows[id]["label"].text = "%s: %s" % [b["name"], detail]
+		_construction_rows[id]["bar"].value = 100.0 * sim.construction_progress(b)
+
+
 func _refresh_card() -> void:
 	if not _card.visible or _card_id == "":
+		return
+	_card_follow.visible = _card_kind == "person"
+	_card_skills_heading.visible = _card_kind == "person"
+	_card_skills.visible = _card_kind == "person"
+	if _card_kind == "building":
+		_refresh_building_card()
 		return
 	var m := sim.household.find(_card_id)
 	if m.is_empty():
@@ -460,5 +572,45 @@ func _refresh_card() -> void:
 	var hist: Array[String] = []
 	for e in m.get("history", []):
 		hist.append("%s — %s" % [e.get("date", ""), e.get("event", "")])
+	hist.reverse()
+	_card_history.text = "\n".join(PackedStringArray(hist))
+
+
+func _refresh_building_card() -> void:
+	var b := sim.find_building(_card_id)
+	if b.is_empty():
+		_card.visible = false
+		return
+	var t: Dictionary = sim.structure_types.get(str(b.get("type", "")), {})
+	var fp: Dictionary = b.get("footprint", {})
+	var complete := str(b.get("status", "complete")) == "complete"
+	_card_name.text = str(b.get("name", "Building"))
+	var lines: Array[String] = []
+	lines.append("%s · %s × %s m" % [str(b.get("type", "")).capitalize(), Simulation.fmt(float(fp.get("width", 0))), Simulation.fmt(float(fp.get("depth", 0)))])
+	if complete:
+		if b.has("construction_year"):
+			lines.append("Built %s" % str(b.get("completed", int(b["construction_year"]))))
+		if b.has("condition"):
+			lines.append("Condition %d / 100" % roundi(float(b["condition"])))
+		if b.has("occupancy_capacity"):
+			lines.append("Home of the %s household (room for %d)" % [sim.household.family_name, int(b["occupancy_capacity"])])
+	else:
+		lines.append("Under construction: %s (%d%%)" % [sim.construction_phase(b), roundi(100.0 * sim.construction_progress(b))])
+	if t.has("description"):
+		lines.append(str(t["description"]))
+	var builders: Array = b.get("construction", {}).get("builders", [])
+	if not builders.is_empty():
+		lines.append("Builders: %s" % ", ".join(PackedStringArray(builders)))
+	_card_info.text = "\n".join(PackedStringArray(lines))
+	for key in _card_bars:
+		_card_bar_labels[key].visible = false
+		_card_bars[key].visible = false
+	_card_skills.text = ""
+	var hist: Array[String] = []
+	for e in b.get("history", []):
+		var when := str(e.get("date", e.get("year", "")))
+		if when.ends_with(".0"):
+			when = when.trim_suffix(".0")
+		hist.append("%s — %s" % [when, str(e.get("event", "")).capitalize() if str(e.get("event", "")) == "constructed" else e.get("event", "")])
 	hist.reverse()
 	_card_history.text = "\n".join(PackedStringArray(hist))

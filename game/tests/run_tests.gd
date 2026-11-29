@@ -21,6 +21,7 @@ func _initialize() -> void:
 	test_death()
 	test_migration()
 	test_priorities()
+	test_construction()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -274,6 +275,71 @@ func test_priorities() -> void:
 	check(not b.priorities["water"]["enabled"] and float(b.priorities["food"]["days"]) == 5.0, "priorities saved and loaded")
 	sim.free()
 	b.free()
+
+
+## A ring of fake trees around the homestead for felling tests.
+func give_trees(sim: Simulation) -> void:
+	sim.trees = []
+	for i in 20:
+		var a := TAU * i / 20.0
+		sim.trees.append({"i": i, "x": 125.0 + cos(a) * (20.0 + i), "z": 87.0 + sin(a) * (20.0 + i)})
+
+
+func test_construction() -> void:
+	print("construction")
+	var sim := make_sim(true)
+	give_trees(sim)
+	check(is_equal_approx(sim.capacity("firewood"), 400.0), "without a shed, the woodpile holds 400 kg")
+	var shed := sim.place_structure("woodshed", 132.0, 92.0, 15.0)
+	check(shed == "building_000002", "woodshed gets the next building id")
+	var b := sim.find_building(shed)
+	check(b["status"] == "under_construction" and b["history"][0]["event"] == "Staked out", "staked out, under construction")
+	check(sim.tasks.any(func(t): return t["action"] == "fell_timber"), "felling planned straight away")
+	var abel := sim.household.find("person_000001")
+	var thomas := sim.household.find("person_000003")
+	check(sim.task_of(thomas).get("action", "") != "fell_timber", "Thomas (8) is too young to fell trees")
+	var hours := 0
+	while b["status"] != "complete" and hours < 24 * 30:
+		sim.step_hour()
+		hours += 1
+	check(b["status"] == "complete", "woodshed finished (took %d days)" % ceili(hours / 24.0))
+	check(hours < 24 * 10, "within 10 days")
+	check(sim.felled_trees.size() == 2, "two trees felled for 12 logs (%d)" % sim.felled_trees.size())
+	check(is_equal_approx(sim.capacity("firewood"), 2000.0), "with the shed, firewood storage is 2,000 kg")
+	check(str(b["history"].back()["event"]).begins_with("Built by"), "record says who built it: %s" % b["history"].back()["event"])
+	check(int(b["construction_year"]) == 1824, "construction year recorded")
+	var helped := false
+	for e in abel["history"]:
+		if "woodshed" in str(e["event"]):
+			helped = true
+	check(helped, "Abel's life history mentions the woodshed")
+	var everyone_ok := true
+	for m in sim.household.members:
+		if not Household.is_alive(m) or float(m["health"]) < 90.0:
+			everyone_ok = false
+	check(everyone_ok and not sim.shortages.get("water", false), "survival work kept going while building")
+
+	var garden := sim.place_structure("garden_plot", 118.0, 100.0, 0.0)
+	var g := sim.find_building(garden)
+	hours = 0
+	while g["status"] != "complete" and hours < 24 * 30:
+		sim.step_hour()
+		hours += 1
+	check(g["status"] == "complete" and sim.felled_trees.size() == 2, "garden needs no timber, finished in %d days" % ceili(hours / 24.0))
+
+	var third := sim.place_structure("woodshed", 140.0, 70.0, 0.0)
+	sim.step_hour()
+	check(sim.cancel_structure(third), "an unfinished structure can be abandoned")
+	check(sim.find_building(third).is_empty() and not sim.tasks.any(func(t): return str(t.get("building", "")) == third), "abandoned: record and its work removed")
+	check(not sim.cancel_structure(shed), "a finished building can't be abandoned")
+
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var c := Simulation.new()
+	c.from_dict(d)
+	check(c.felled_trees == sim.felled_trees and c.buildings.size() == 3, "felled trees and buildings saved and loaded")
+	check(is_equal_approx(c.capacity("firewood"), 2000.0), "shed still counts after loading")
+	sim.free()
+	c.free()
 
 
 func strip_time(d: Dictionary) -> Dictionary:

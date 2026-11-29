@@ -8,8 +8,9 @@ and grows (or doesn't) from there: homestead, settlement, village, town, region.
 - `website/` — the design journal (static site: vision, systems, architecture, roadmap).
 
 ## Status
-0.0.1: valley, creek, trees, rocks, the original homestead, the Hale household simulated as individuals
-(needs, health, work, skills, life histories), household priorities, day/night, save/load. Remaining: placement.
+0.0.1 checklist complete: valley, creek, trees, rocks, the original homestead, the Hale household simulated as
+individuals (needs, health, work, skills, life histories), household priorities, day/night, save/load, and
+placement/construction (garden plot, woodshed; timber from real trees). Next: 0.0.2 — the garden and the farming year.
 
 ## Run
 Open `game/project.godot` in Godot 4.7 and press ⌘B / F5.

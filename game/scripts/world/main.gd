@@ -9,6 +9,7 @@ const Hud = preload("res://scripts/ui/hud.gd")
 const PersonView = preload("res://scripts/world/person_view.gd")
 const CameraRig = preload("res://scripts/camera/camera_rig.gd")
 const Household = preload("res://scripts/simulation/household.gd")
+const BuildingView = preload("res://scripts/world/building_view.gd")
 
 const WORLD_SIZE := 256.0
 const WORLD_SEED := 1824
@@ -31,6 +32,17 @@ var _buildings_root: Node3D
 var _people_root: Node3D
 var _views := {}  # person id -> PersonView
 var _tree_positions: Array[Vector3] = []
+var _tree_nodes: Array[Node3D] = []
+var _rock_spots: Array = []  # [{"pos": Vector3, "r": float}]
+var _building_views := {}  # building id -> BuildingView
+
+# Build mode
+var _placing_type := ""
+var _ghost: MeshInstance3D
+var _ghost_rot := 0.0
+var _ghost_reason := ""
+var _ghost_mat_ok: StandardMaterial3D
+var _ghost_mat_bad: StandardMaterial3D
 var _hud: Hud
 var _rig: CameraRig
 
@@ -51,9 +63,13 @@ func _ready() -> void:
 	sim = Simulation.new()
 	sim.name = "Simulation"
 	add_child(sim)
-	sim.world_loaded.connect(_rebuild_buildings)
+	sim.world_loaded.connect(_sync_buildings)
 	sim.world_loaded.connect(_rebuild_people)
+	sim.world_loaded.connect(_apply_felled)
+	sim.world_changed.connect(_sync_buildings)
+	sim.changed.connect(_sync_buildings)
 	sim.changed.connect(_sync_people)
+	sim.tree_felled.connect(func(i: int): _set_stump(i, true))
 	sim.day_started.connect(func(): sim.save_game(true))  # autosave each dawn
 	if not sim.load_game():
 		sim.new_world()
@@ -61,12 +77,18 @@ func _ready() -> void:
 
 	_scatter_trees(TREE_COUNT)
 	_scatter_rocks(ROCK_COUNT)
+	_apply_felled()
 	sim.sites = _work_sites()
+	var tree_list: Array = []
+	for i in _tree_positions.size():
+		tree_list.append({"i": i, "x": _tree_positions[i].x, "z": _tree_positions[i].z})
+	sim.trees = tree_list
 
 	_hud = Hud.new()
 	_hud.sim = sim
 	add_child(_hud)
 	_hud.follow_requested.connect(_follow)
+	_hud.build_requested.connect(_start_placing)
 
 	_rig = get_node_or_null("CameraRig") as CameraRig
 	if _rig:
@@ -79,6 +101,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_update_daylight()
+	_update_ghost()
 	# Walking pace scales with game speed so trips keep up with the clock.
 	var walk := 0.0
 	if sim.speed > 0:
@@ -88,10 +111,19 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _placing_type != "" and _placement_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var id := _person_at((event as InputEventMouseButton).position)
+		var pos := (event as InputEventMouseButton).position
+		var id := _pick(pos, PersonView.PICK_LAYER, "person_id")
 		if id != "":
 			_hud.show_person(id)
+			get_viewport().set_input_as_handled()
+			return
+		var bid := _pick(pos, BuildingView.PICK_LAYER, "building_id")
+		if bid != "":
+			_hud.show_building(bid)
 			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -113,12 +145,210 @@ func _notification(what: int) -> void:
 		sim.save_game(true)
 
 
-func _rebuild_buildings() -> void:
-	for child in _buildings_root.get_children():
-		_buildings_root.remove_child(child)
-		child.queue_free()
+## Creates, updates and removes building views to match the records.
+func _sync_buildings() -> void:
+	if sim.clock == null:
+		return
+	var ids := {}
+	var fill := float(sim.stock.get("firewood", 0.0)) / maxf(sim.capacity("firewood"), 1.0)
 	for record in sim.buildings:
-		_build_house(record)
+		var id := str(record.get("id", ""))
+		ids[id] = true
+		var v: BuildingView = _building_views.get(id)
+		if v == null:
+			v = BuildingView.new()
+			_buildings_root.add_child(v)
+			_building_views[id] = v
+		v.refresh(record, fill)
+		if id == sim.household.home:
+			homestead_position = v.position
+	for id in _building_views.keys():
+		if not ids.has(id):
+			var gone: BuildingView = _building_views[id]
+			_building_views.erase(id)
+			gone.queue_free()
+
+
+# --- Trees -------------------------------------------------------------------
+
+func _apply_felled() -> void:
+	for i in _tree_nodes.size():
+		_set_stump(i, sim.felled_trees.has(i))
+
+
+## A felled tree leaves a stump.
+func _set_stump(i: int, stump: bool) -> void:
+	if i < 0 or i >= _tree_nodes.size():
+		return
+	var tree := _tree_nodes[i]
+	var trunk := tree.get_child(0) as Node3D
+	var crown := tree.get_child(1) as Node3D
+	crown.visible = not stump
+	trunk.scale = Vector3(1.15, 0.13, 1.15) if stump else Vector3.ONE
+	trunk.position.y = 0.2 if stump else 1.5
+
+
+func _tree_standing(i: int) -> bool:
+	return not sim.felled_trees.has(i)
+
+
+# --- Build mode --------------------------------------------------------------
+
+func _start_placing(type_id: String) -> void:
+	_cancel_placing()
+	var t: Dictionary = sim.structure_types.get(type_id, {})
+	if t.is_empty():
+		return
+	_placing_type = type_id
+	var fp: Dictionary = t.get("footprint", {})
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(float(fp.get("width", 4)), 1.0, float(fp.get("depth", 4)))
+	_ghost = MeshInstance3D.new()
+	_ghost.mesh = mesh
+	_ghost.visible = false
+	add_child(_ghost)
+	if _ghost_mat_ok == null:
+		_ghost_mat_ok = _ghost_material(Color(0.3, 0.95, 0.4, 0.4))
+		_ghost_mat_bad = _ghost_material(Color(0.95, 0.25, 0.2, 0.4))
+	if _rig:
+		_rig.thumb_wheel_rotates = false
+	_hud.set_placing(str(t["label"]), "")
+
+
+func _cancel_placing() -> void:
+	if _ghost:
+		_ghost.queue_free()
+		_ghost = null
+	_placing_type = ""
+	if _rig:
+		_rig.thumb_wheel_rotates = true
+	if _hud:
+		_hud.set_placing("", "")
+
+
+func _ghost_material(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+
+## Returns true if the event was used by build mode.
+func _placement_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		match mb.button_index:
+			MOUSE_BUTTON_LEFT:
+				if _ghost and _ghost.visible and _ghost_reason == "":
+					var type_id := _placing_type
+					var p := _ghost.position
+					_cancel_placing()
+					sim.place_structure(type_id, p.x, p.z, _ghost_rot)
+				return true
+			MOUSE_BUTTON_RIGHT:
+				_cancel_placing()
+				return true
+			MOUSE_BUTTON_WHEEL_LEFT:
+				_ghost_rot = fposmod(_ghost_rot + 15.0, 360.0)
+				return true
+			MOUSE_BUTTON_WHEEL_RIGHT:
+				_ghost_rot = fposmod(_ghost_rot - 15.0, 360.0)
+				return true
+	if event is InputEventKey and event.pressed and not event.echo:
+		match (event as InputEventKey).physical_keycode:
+			KEY_ESCAPE:
+				_cancel_placing()
+				return true
+			KEY_Z:
+				_ghost_rot = fposmod(_ghost_rot + 15.0, 360.0)
+				return true
+			KEY_X:
+				_ghost_rot = fposmod(_ghost_rot - 15.0, 360.0)
+				return true
+	return false
+
+
+func _update_ghost() -> void:
+	if _ghost == null:
+		return
+	var hit = _mouse_ground(get_viewport().get_mouse_position())
+	if hit == null:
+		_ghost.visible = false
+		return
+	var p: Vector3 = hit
+	p = Vector3(snappedf(p.x, 0.5), 0.5, snappedf(p.z, 0.5))
+	_ghost.visible = true
+	_ghost.position = p
+	_ghost.rotation_degrees = Vector3(0.0, _ghost_rot, 0.0)
+	var t: Dictionary = sim.structure_types.get(_placing_type, {})
+	var fp: Dictionary = t.get("footprint", {})
+	_ghost_reason = placement_problem(Vector3(p.x, 0.0, p.z), float(fp.get("width", 4)), float(fp.get("depth", 4)), _ghost_rot)
+	_ghost.material_override = _ghost_mat_ok if _ghost_reason == "" else _ghost_mat_bad
+	_hud.set_placing(str(t.get("label", "")), _ghost_reason)
+
+
+## Where the mouse ray meets the ground (y = 0), or null.
+func _mouse_ground(screen_pos: Vector2) -> Variant:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return null
+	var origin := cam.project_ray_origin(screen_pos)
+	var dir := cam.project_ray_normal(screen_pos)
+	if dir.y >= -0.001:
+		return null
+	var hit := origin + dir * (-origin.y / dir.y)
+	if hit.x < 0.0 or hit.z < 0.0 or hit.x > WORLD_SIZE or hit.z > WORLD_SIZE:
+		return null
+	return hit
+
+
+static func _rect_points(center: Vector3, w: float, d: float, rot_deg: float) -> Array[Vector3]:
+	var basis := Basis(Vector3.UP, deg_to_rad(rot_deg))
+	var pts: Array[Vector3] = []
+	var nx := maxi(ceili(w), 1)
+	var nz := maxi(ceili(d), 1)
+	for ix in nx + 1:
+		for iz in nz + 1:
+			var local := Vector3(-w / 2.0 + w * ix / nx, 0.0, -d / 2.0 + d * iz / nz)
+			pts.append(center + basis * local)
+	return pts
+
+
+static func _in_rect(p: Vector3, center: Vector3, w: float, d: float, rot_deg: float, margin: float) -> bool:
+	var local := Basis(Vector3.UP, deg_to_rad(rot_deg)).inverse() * (Vector3(p.x, 0.0, p.z) - Vector3(center.x, 0.0, center.z))
+	return absf(local.x) <= w / 2.0 + margin and absf(local.z) <= d / 2.0 + margin
+
+
+## Empty if a structure fits here, otherwise what's in the way.
+func placement_problem(center: Vector3, w: float, d: float, rot_deg: float) -> String:
+	if Vector2(center.x - homestead_position.x, center.z - homestead_position.z).length() > 70.0:
+		return "Too far from the house (keep within 70 m)"
+	var pts := _rect_points(center, w, d, rot_deg)
+	for p in pts:
+		if p.x < 3.0 or p.z < 3.0 or p.x > WORLD_SIZE - 3.0 or p.z > WORLD_SIZE - 3.0:
+			return "Too close to the edge of the valley"
+		if absf(p.x - creek_x(p.z)) < CREEK_WIDTH / 2.0 + 1.5:
+			return "Too close to the creek"
+	for i in _tree_positions.size():
+		if _tree_standing(i) and _in_rect(_tree_positions[i], center, w, d, rot_deg, 1.0):
+			return "A tree is in the way"
+	for rock in _rock_spots:
+		if _in_rect(rock["pos"], center, w, d, rot_deg, float(rock["r"]) * 0.8):
+			return "A rock is in the way"
+	for b in sim.buildings:
+		var fp: Dictionary = b.get("footprint", {})
+		var bc := WorldData.vec3(b.get("position", {}))
+		var bw := float(fp.get("width", 6))
+		var bd := float(fp.get("depth", 5))
+		var br := float(b.get("rotation_y_degrees", 0))
+		for p in pts:
+			if _in_rect(p, bc, bw, bd, br, 1.5):
+				return "Too close to the %s" % str(b.get("name", "building")).to_lower()
+		for p in _rect_points(bc, bw, bd, br):
+			if _in_rect(p, center, w, d, rot_deg, 1.5):
+				return "Too close to the %s" % str(b.get("name", "building")).to_lower()
+	return ""
 
 
 # --- People ------------------------------------------------------------------
@@ -149,9 +379,7 @@ func _body_size(m: Dictionary) -> float:
 func _sync_people() -> void:
 	if sim.clock == null:
 		return
-	var house: Node3D = null
-	if _buildings_root.get_child_count() > 0:
-		house = _buildings_root.get_child(0) as Node3D
+	var house: Node3D = _building_views.get(sim.household.home)
 	var i := 0
 	var graves := 0
 	for m in sim.household.members:
@@ -236,20 +464,25 @@ func _work_sites() -> Dictionary:
 	return {"water": water, "food": food, "firewood": wood}
 
 
-func _person_at(screen_pos: Vector2) -> String:
+## What's under the mouse on a pick layer (people or buildings), by its id.
+func _pick(screen_pos: Vector2, layer: int, meta: String) -> String:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return ""
 	var from := cam.project_ray_origin(screen_pos)
 	var to := from + cam.project_ray_normal(screen_pos) * 600.0
-	var query := PhysicsRayQueryParameters3D.create(from, to, 1 << (PersonView.PICK_LAYER - 1))
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1 << (layer - 1))
 	query.collide_with_areas = true
 	query.collide_with_bodies = false
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return ""
 	var collider: Object = hit["collider"]
-	return str(collider.get_meta("person_id", "")) if collider.has_meta("person_id") else ""
+	return str(collider.get_meta(meta, "")) if collider.has_meta(meta) else ""
+
+
+func _person_at(screen_pos: Vector2) -> String:
+	return _pick(screen_pos, PersonView.PICK_LAYER, "person_id")
 
 
 func _follow(person_id: String) -> void:
@@ -342,53 +575,6 @@ func _build_creek() -> void:
 		z += step
 
 
-func _build_house(record: Dictionary) -> void:
-	var fp: Dictionary = record.get("footprint", {})
-	var width := float(fp.get("width", 6))
-	var depth := float(fp.get("depth", 5))
-	var wall_h := float(fp.get("wall_height", 3))
-	homestead_position = WorldData.vec3(record.get("position", {}))
-
-	var house := Node3D.new()
-	house.name = str(record.get("id", "building"))
-	house.position = homestead_position
-	house.rotation_degrees.y = float(record.get("rotation_y_degrees", 0))
-	house.set_meta("record", record)
-	_buildings_root.add_child(house)
-
-	var walls_mesh := BoxMesh.new()
-	walls_mesh.size = Vector3(width, wall_h, depth)
-	var walls := MeshInstance3D.new()
-	walls.mesh = walls_mesh
-	walls.material_override = _material(Color(0.55, 0.38, 0.22))
-	walls.position.y = wall_h / 2.0
-	house.add_child(walls)
-
-	var roof_mesh := PrismMesh.new()
-	roof_mesh.size = Vector3(width + 0.8, 2.2, depth + 0.6)
-	var roof := MeshInstance3D.new()
-	roof.mesh = roof_mesh
-	roof.material_override = _material(Color(0.3, 0.22, 0.16))
-	roof.position.y = wall_h + 1.1
-	house.add_child(roof)
-
-	var door_mesh := BoxMesh.new()
-	door_mesh.size = Vector3(1.0, 2.0, 0.1)
-	var door := MeshInstance3D.new()
-	door.mesh = door_mesh
-	door.material_override = _material(Color(0.2, 0.13, 0.08))
-	door.position = Vector3(0.0, 1.0, depth / 2.0 + 0.05)
-	house.add_child(door)
-
-	var chimney_mesh := BoxMesh.new()
-	chimney_mesh.size = Vector3(0.8, 3.0, 0.8)
-	var chimney := MeshInstance3D.new()
-	chimney.mesh = chimney_mesh
-	chimney.material_override = _material(Color(0.5, 0.5, 0.48))
-	chimney.position = Vector3(width / 2.0 - 0.8, wall_h + 1.2, 0.0)
-	house.add_child(chimney)
-
-
 func _is_clear(pos: Vector3, creek_margin: float, house_margin: float) -> bool:
 	if absf(pos.x - creek_x(pos.z)) < CREEK_WIDTH / 2.0 + creek_margin:
 		return false
@@ -424,6 +610,7 @@ func _scatter_trees(count: int) -> void:
 		var tree := Node3D.new()
 		tree.position = pos
 		_tree_positions.append(pos)
+		_tree_nodes.append(tree)
 		tree.rotation.y = rng.randf_range(0.0, TAU)
 		var s := rng.randf_range(0.7, 1.35)
 		tree.scale = Vector3(s, s * rng.randf_range(0.9, 1.2), s)
@@ -466,4 +653,5 @@ func _scatter_rocks(count: int) -> void:
 		rock.rotation.y = rng.randf_range(0.0, TAU)
 		rock.scale = Vector3(rng.randf_range(0.4, 1.6), rng.randf_range(0.3, 0.8), rng.randf_range(0.4, 1.6))
 		rocks.add_child(rock)
+		_rock_spots.append({"pos": rock.position, "r": maxf(rock.scale.x, rock.scale.z)})
 		placed += 1

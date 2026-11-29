@@ -30,7 +30,8 @@
   "priority_day_steps": [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90],
   "max_routine_tasks": 4,
 
-  "storage_capacity": {"water": 200, "food": 300, "firewood": 2000},
+  "storage_capacity": {"water": 200, "food": 300, "firewood": 400},
+  "max_construction_tasks": 3,
   "max_queued_tasks": 8,
 
   "actions": {
@@ -41,6 +42,14 @@
     "chop_firewood": {
       "label": "Chop firewood", "doing": "Chopping firewood",
       "hours": 3, "min_age": 14, "resource": "firewood", "amount": 45, "skill_affects": true
+    },
+    "fell_timber": {
+      "label": "Fell a tree", "doing": "Felling a tree for timber", "kind": "fell", "manual": false,
+      "hours": 6, "min_age": 16, "resource": "timber", "amount": 6
+    },
+    "build": {
+      "label": "Construction", "doing": "Building", "kind": "build", "manual": false,
+      "hours": 3, "min_age": 14, "resource": "construction", "amount": 0
     },
     "forage": {
       "label": "Forage & fish", "doing": "Foraging and fishing",

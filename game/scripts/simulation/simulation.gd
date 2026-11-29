@@ -18,6 +18,9 @@ signal logged(text: String)
 signal world_loaded
 signal day_started
 signal person_died(person_id: String)
+signal tree_felled(tree_index: int)
+## Buildings were added, removed or progressed (the world redraws them).
+signal world_changed
 
 const Clock = preload("res://scripts/simulation/clock.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -25,6 +28,7 @@ const WorldData = preload("res://scripts/persistence/world_data.gd")
 
 const FORMAT_VERSION := 2
 const RULES_PATH := "res://data/rules/survival.json"
+const STRUCTURES_PATH := "res://data/rules/structures.json"
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const SAVE_FILE := "settlement_save.json"
@@ -52,6 +56,13 @@ var buildings: Array = []
 var tasks: Array = []
 ## Standing orders: resource -> {"enabled": bool, "days": float}.
 var priorities: Dictionary = {}
+## Structure types the household can build (data/rules/structures.json).
+var structure_types: Dictionary = {}
+## Indices of trees cut down (saved: the land remembers).
+var felled_trees: Array = []
+## Standing trees the world offers for timber: Array of {"i", "x", "z"}.
+## Set by the world; not saved.
+var trees: Array = []
 var log_lines: Array = []
 var shortages: Dictionary = {}
 var speed := DEFAULT_SPEED
@@ -73,6 +84,8 @@ var _silence_logged := false
 func _ensure_rules() -> void:
 	if rules.is_empty():
 		rules = WorldData.load_json(RULES_PATH)
+	if structure_types.is_empty():
+		structure_types = WorldData.load_json(STRUCTURES_PATH)
 
 
 func new_world() -> void:
@@ -90,6 +103,7 @@ func new_world() -> void:
 	for p in BUILDING_PATHS:
 		buildings.append(WorldData.load_json(p))
 	tasks = []
+	felled_trees = []
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
@@ -209,9 +223,17 @@ func days_of_supply(resource: String) -> float:
 	return float(stock[resource]) / use
 
 
+## Base storage plus whatever finished buildings add (a woodshed, say).
 func capacity(resource: String) -> float:
 	var caps: Dictionary = rules.get("storage_capacity", {})
-	return float(caps.get(resource, 0))
+	var total := float(caps.get(resource, 0))
+	for b in buildings:
+		if str(b.get("status", "complete")) != "complete":
+			continue
+		var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
+		var extra: Dictionary = t.get("effects", {}).get("storage_capacity", {})
+		total += float(extra.get(resource, 0))
+	return total
 
 
 func _consume_hour() -> void:
@@ -410,9 +432,9 @@ func perform(action_id: String) -> bool:
 	return true
 
 
-func _queue(action_id: String, routine: bool) -> void:
+func _queue(action_id: String, routine: bool, extra := {}) -> void:
 	var action: Dictionary = actions()[action_id]
-	tasks.append({
+	var task := {
 		"id": _next_task_id,
 		"action": action_id,
 		"person": "",
@@ -420,7 +442,9 @@ func _queue(action_id: String, routine: bool) -> void:
 		"hours": float(action["hours"]),
 		"site": _pick_site(str(action["resource"])),
 		"routine": routine,
-	})
+	}
+	task.merge(extra, true)
+	tasks.append(task)
 	_next_task_id += 1
 
 
@@ -495,6 +519,7 @@ func _plan_work() -> void:
 			_queue(action_id, true)
 			deficit -= per_trip
 			free -= 1
+	_plan_construction()
 
 
 func _free_people_for(action_id: String) -> int:
@@ -557,6 +582,13 @@ func _work_hour() -> void:
 
 func _complete(task: Dictionary, m: Dictionary) -> void:
 	var action: Dictionary = actions()[task["action"]]
+	match str(action.get("kind", "gather")):
+		"fell":
+			_complete_felling(task, m)
+			return
+		"build":
+			_complete_building_work(task, m)
+			return
 	var r: String = action["resource"]
 	var amount := expected_amount(task["action"])
 	var variation := float(action.get("variation", 0.0))
@@ -592,6 +624,233 @@ func _assign_tasks() -> void:
 			best["task"] = int(task["id"])
 
 
+# --- Construction ------------------------------------------------------------
+
+func find_building(building_id: String) -> Dictionary:
+	for b in buildings:
+		if str(b.get("id", "")) == building_id:
+			return b
+	return {}
+
+
+func _next_building_id() -> String:
+	var n := 0
+	for b in buildings:
+		n = maxi(n, str(b.get("id", "building_0")).get_slice("_", 1).to_int())
+	return "building_%06d" % (n + 1)
+
+
+## Stakes out a new structure. The household builds it over the coming days.
+func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -> String:
+	var t: Dictionary = structure_types.get(type_id, {})
+	if t.is_empty():
+		return ""
+	var id := _next_building_id()
+	var record := {
+		"id": id,
+		"name": str(t["label"]),
+		"type": type_id,
+		"status": "under_construction",
+		"position": {"x": snappedf(x, 0.1), "y": 0.0, "z": snappedf(z, 0.1)},
+		"rotation_y_degrees": snappedf(rotation_deg, 0.1),
+		"footprint": (t.get("footprint", {}) as Dictionary).duplicate(),
+		"construction": {
+			"labor_needed": float(t.get("labor_hours", 0)),
+			"labor_done": 0.0,
+			"timber_needed": float(t.get("timber_logs", 0)),
+			"timber_delivered": 0.0,
+			"builders": [],
+			"started": clock.date_text(),
+		},
+		"history": [{"date": clock.date_text(), "event": "Staked out"}],
+	}
+	buildings.append(record)
+	log_event("%s staked out. Work begins when hands are free." % t["label"])
+	_plan_work()
+	_assign_tasks()
+	_update_activities()
+	world_changed.emit()
+	changed.emit()
+	return id
+
+
+## Abandons a structure that isn't finished yet.
+func cancel_structure(building_id: String) -> bool:
+	var b := find_building(building_id)
+	if b.is_empty() or str(b.get("status", "")) == "complete":
+		return false
+	for t in tasks.duplicate():
+		if str(t.get("building", "")) == building_id:
+			_drop_task(t)
+	buildings.erase(b)
+	log_event("Work on the %s is abandoned." % str(b["name"]).to_lower())
+	_update_activities()
+	world_changed.emit()
+	changed.emit()
+	return true
+
+
+func _drop_task(t: Dictionary) -> void:
+	if str(t["person"]) != "":
+		var m := household.find(str(t["person"]))
+		if not m.is_empty():
+			m["task"] = 0
+	tasks.erase(t)
+
+
+## 0..1. Gathering timber counts for the first part, building for the rest.
+func construction_progress(b: Dictionary) -> float:
+	if str(b.get("status", "complete")) == "complete":
+		return 1.0
+	var c: Dictionary = b.get("construction", {})
+	var labor_needed := maxf(float(c.get("labor_needed", 1)), 1.0)
+	var timber_needed := float(c.get("timber_needed", 0))
+	var build_part := float(c.get("labor_done", 0)) / labor_needed
+	if timber_needed <= 0.0:
+		return clampf(build_part, 0.0, 1.0)
+	var timber_part := float(c.get("timber_delivered", 0)) / timber_needed
+	return clampf(0.3 * timber_part + 0.7 * build_part, 0.0, 1.0)
+
+
+func construction_phase(b: Dictionary) -> String:
+	var c: Dictionary = b.get("construction", {})
+	if float(c.get("timber_delivered", 0)) < float(c.get("timber_needed", 0)):
+		return "gathering timber"
+	return "building"
+
+
+func _tasks_for(building_id: String, action_id: String) -> Array:
+	return tasks.filter(func(t): return str(t.get("building", "")) == building_id and t["action"] == action_id)
+
+
+func _construction_count() -> int:
+	return tasks.filter(func(t): return str(t.get("building", "")) != "").size()
+
+
+## Queues timber felling and building work for unfinished structures,
+## after survival work has had first call on the household's hands.
+func _plan_construction() -> void:
+	var max_c := int(rules.get("max_construction_tasks", 3))
+	for b in buildings:
+		if str(b.get("status", "complete")) != "under_construction":
+			continue
+		var c: Dictionary = b["construction"]
+		var bid := str(b["id"])
+		var action_id := "build"
+		var short := 0.0
+		var per := 0.0
+		var logs_per_tree := expected_amount("fell_timber")
+		var timber_short := float(c["timber_needed"]) - float(c["timber_delivered"]) \
+			- _tasks_for(bid, "fell_timber").size() * logs_per_tree
+		if float(c["timber_delivered"]) < float(c["timber_needed"]):
+			action_id = "fell_timber"
+			short = timber_short
+			per = logs_per_tree
+		else:
+			short = float(c["labor_needed"]) - float(c["labor_done"]) \
+				- _tasks_for(bid, "build").size() * float(actions()["build"]["hours"])
+			per = float(actions()["build"]["hours"])
+		if per <= 0.0:
+			continue
+		var free := _free_people_for(action_id) - _waiting_count()
+		while short > 0.0 and free > 0 and _construction_count() < max_c:
+			var extra := {"building": bid}
+			var pos := WorldData.vec3(b.get("position", {}))
+			if action_id == "fell_timber":
+				var tree := _nearest_free_tree(pos)
+				if tree.is_empty():
+					break
+				extra["tree"] = int(tree["i"])
+				extra["site"] = {"x": float(tree["x"]), "z": float(tree["z"])}
+			else:
+				extra["site"] = {"x": pos.x, "z": pos.z}
+			_queue(action_id, true, extra)
+			short -= per
+			free -= 1
+
+
+func _nearest_free_tree(near: Vector3) -> Dictionary:
+	var reserved := {}
+	for t in tasks:
+		if t.has("tree"):
+			reserved[int(t["tree"])] = true
+	var best := {}
+	var best_d := INF
+	for tr in trees:
+		var i := int(tr["i"])
+		if felled_trees.has(i) or reserved.has(i):
+			continue
+		var d := Vector2(float(tr["x"]) - near.x, float(tr["z"]) - near.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = tr
+	return best
+
+
+func _complete_felling(task: Dictionary, m: Dictionary) -> void:
+	var b := find_building(str(task.get("building", "")))
+	var i := int(task.get("tree", -1))
+	tasks.erase(task)
+	m["task"] = 0
+	if i >= 0 and not felled_trees.has(i):
+		felled_trees.append(i)
+		tree_felled.emit(i)
+	if b.is_empty():
+		return
+	var c: Dictionary = b["construction"]
+	var logs := expected_amount("fell_timber")
+	c["timber_delivered"] = minf(float(c["timber_delivered"]) + logs, float(c["timber_needed"]))
+	_add_builder(c, m)
+	log_event("%s felled a tree: %s logs for the %s (%s of %s)." % [Household.first_name(m), fmt(logs),
+		str(b["name"]).to_lower(), fmt(float(c["timber_delivered"])), fmt(float(c["timber_needed"]))])
+	if float(c["timber_delivered"]) >= float(c["timber_needed"]):
+		b["history"].append({"date": clock.date_text(), "event": "Timber gathered"})
+	world_changed.emit()
+
+
+func _complete_building_work(task: Dictionary, m: Dictionary) -> void:
+	var b := find_building(str(task.get("building", "")))
+	tasks.erase(task)
+	m["task"] = 0
+	if b.is_empty():
+		return
+	var c: Dictionary = b["construction"]
+	c["labor_done"] = float(c["labor_done"]) + float(task["hours"])
+	_add_builder(c, m)
+	if float(c["labor_done"]) >= float(c["labor_needed"]):
+		_finish_structure(b)
+	world_changed.emit()
+
+
+func _add_builder(c: Dictionary, m: Dictionary) -> void:
+	var builders: Array = c.get("builders", [])
+	var name := Household.first_name(m)
+	if not builders.has(name):
+		builders.append(name)
+	c["builders"] = builders
+
+
+func _finish_structure(b: Dictionary) -> void:
+	var c: Dictionary = b["construction"]
+	b["status"] = "complete"
+	b["construction_year"] = clock.year
+	b["completed"] = clock.date_text()
+	var names: Array = c.get("builders", [])
+	var by := ""
+	if names.size() == 1:
+		by = " by %s" % names[0]
+	elif names.size() > 1:
+		by = " by %s and %s" % [", ".join(PackedStringArray(names.slice(0, -1))), names[-1]]
+	b["history"].append({"date": clock.date_text(), "event": "Built%s" % by})
+	for m in household.living():
+		if names.has(Household.first_name(m)):
+			Household.add_history(m, clock.date_text(), "Helped build the %s" % str(b["name"]).to_lower())
+	if names.is_empty():
+		log_event("The %s is finished." % str(b["name"]).to_lower())
+	else:
+		log_event("%s finished the %s." % [by.trim_prefix(" by "), str(b["name"]).to_lower()])
+
+
 # --- Activities ------------------------------------------------------------
 
 func _update_activities() -> void:
@@ -606,6 +865,10 @@ func _update_activities() -> void:
 			place = "grave"
 		elif not task.is_empty() and is_work_hour(clock.hour):
 			activity = str(actions()[task["action"]].get("doing", "Working"))
+			if task["action"] == "build":
+				var b := find_building(str(task.get("building", "")))
+				var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
+				activity = str(t.get("doing", "Building"))
 			place = "site"
 		elif is_sleep_hour(clock.hour):
 			activity = "Asleep"
@@ -675,6 +938,7 @@ func to_dict() -> Dictionary:
 		"buildings": buildings.duplicate(true),
 		"tasks": tasks.duplicate(true),
 		"priorities": priorities.duplicate(true),
+		"felled_trees": felled_trees.duplicate(),
 		"next_task_id": _next_task_id,
 		# Stored as strings: JSON numbers can't hold 64-bit integers exactly.
 		"rng": {"seed": str(rng.seed), "state": str(rng.state)},
@@ -703,6 +967,7 @@ func from_dict(d: Dictionary) -> bool:
 		t["id"] = int(t["id"])
 	_next_task_id = int(d.get("next_task_id", 1))
 	priorities = (d.get("priorities", rules.get("priorities_default", {})) as Dictionary).duplicate(true)
+	felled_trees = (d.get("felled_trees", []) as Array).map(func(v): return int(v))
 	var saved_rng: Dictionary = d.get("rng", {})
 	rng.seed = str(saved_rng.get("seed", "1824")).to_int()
 	rng.state = str(saved_rng.get("state", "0")).to_int()

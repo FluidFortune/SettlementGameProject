@@ -1,0 +1,194 @@
+extends Node3D
+## How one building record appears in the world, including construction in
+## progress: stakes and string, a pile of delivered logs, a frame going up.
+## Rebuilt whenever the record changes in a way that shows.
+
+const PICK_LAYER := 3
+
+var building_id := ""
+var _key := ""
+var _materials := {}
+
+
+## Redraws if anything visible changed. firewood_fraction fills the woodshed.
+func refresh(record: Dictionary, firewood_fraction: float) -> void:
+	var c: Dictionary = record.get("construction", {})
+	var key := "%s|%s|%s|%s|%d" % [record.get("status", "complete"), c.get("labor_done", 0),
+		c.get("timber_delivered", 0), record.get("rotation_y_degrees", 0), roundi(firewood_fraction * 20.0)]
+	if key == _key:
+		return
+	_key = key
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+	building_id = str(record.get("id", ""))
+	name = building_id
+	position = _vec3(record.get("position", {}))
+	rotation_degrees = Vector3(0.0, float(record.get("rotation_y_degrees", 0)), 0.0)
+	var fp: Dictionary = record.get("footprint", {})
+	var w := float(fp.get("width", 6))
+	var d := float(fp.get("depth", 5))
+	var complete := str(record.get("status", "complete")) == "complete"
+	var labor_needed := maxf(float(c.get("labor_needed", 1)), 1.0)
+	var built := 1.0 if complete else clampf(float(c.get("labor_done", 0)) / labor_needed, 0.0, 1.0)
+
+	match str(record.get("type", "residential")):
+		"woodshed":
+			_woodshed(w, d, built, firewood_fraction if complete else 0.0)
+		"garden_plot":
+			_garden(w, d, built, complete)
+		_:
+			_house(record, w, d)
+	if not complete:
+		_stakes(w, d)
+		_log_pile(w, d, float(c.get("timber_delivered", 0)) - (float(c.get("timber_needed", 0)) * built))
+	_pick_area(w, d)
+
+
+# --- Pieces ------------------------------------------------------------------
+
+func _mat(key: String, color: Color) -> StandardMaterial3D:
+	if not _materials.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.roughness = 1.0
+		_materials[key] = m
+	return _materials[key]
+
+
+func _box(size: Vector3, pos: Vector3, mat: StandardMaterial3D, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot
+	add_child(mi)
+	return mi
+
+
+func _house(record: Dictionary, w: float, d: float) -> void:
+	var fp: Dictionary = record.get("footprint", {})
+	var wall_h := float(fp.get("wall_height", 3))
+	_box(Vector3(w, wall_h, d), Vector3(0, wall_h / 2.0, 0), _mat("logwall", Color(0.55, 0.38, 0.22)))
+	var roof_mesh := PrismMesh.new()
+	roof_mesh.size = Vector3(w + 0.8, 2.2, d + 0.6)
+	var roof := MeshInstance3D.new()
+	roof.mesh = roof_mesh
+	roof.material_override = _mat("roof", Color(0.3, 0.22, 0.16))
+	roof.position.y = wall_h + 1.1
+	add_child(roof)
+	_box(Vector3(1.0, 2.0, 0.1), Vector3(0, 1.0, d / 2.0 + 0.05), _mat("door", Color(0.2, 0.13, 0.08)))
+	_box(Vector3(0.8, 3.0, 0.8), Vector3(w / 2.0 - 0.8, wall_h + 1.2, 0), _mat("stone", Color(0.5, 0.5, 0.48)))
+
+
+func _woodshed(w: float, d: float, built: float, wood_fill: float) -> void:
+	var timber := _mat("timber", Color(0.5, 0.36, 0.22))
+	var front_h := 2.4
+	var back_h := 1.9
+	if built > 0.05:
+		# Posts rise first.
+		var post_scale := clampf(built / 0.3, 0.0, 1.0)
+		for corner in [Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+			var h := (front_h if corner.y > 0 else back_h) * post_scale
+			_box(Vector3(0.18, h, 0.18), Vector3(corner.x * (w / 2.0 - 0.1), h / 2.0, corner.y * (d / 2.0 - 0.1)), timber)
+	if built > 0.3:
+		# Then the back and side walls, plank by plank.
+		var wall := clampf((built - 0.3) / 0.5, 0.0, 1.0)
+		var plank := _mat("plank", Color(0.58, 0.42, 0.27))
+		_box(Vector3(w, back_h * wall, 0.08), Vector3(0, back_h * wall / 2.0, -d / 2.0 + 0.05), plank)
+		for side in [-1.0, 1.0]:
+			_box(Vector3(0.08, back_h * wall, d), Vector3(side * (w / 2.0 - 0.05), back_h * wall / 2.0, 0), plank)
+	if built >= 0.85:
+		# Finally the roof, sloping to the back.
+		var slope := rad_to_deg(atan2(front_h - back_h, d))
+		_box(Vector3(w + 0.5, 0.1, d + 0.6), Vector3(0, (front_h + back_h) / 2.0 + 0.08, 0),
+			_mat("shingle", Color(0.33, 0.25, 0.18)), Vector3(slope, 0, 0))
+	if wood_fill > 0.0:
+		# Stacked firewood: fills the shed as the woodpile grows.
+		var h := 1.7 * clampf(wood_fill, 0.03, 1.0)
+		_box(Vector3(w - 0.5, h, d - 0.9), Vector3(0, h / 2.0, -0.25), _mat("firewood", Color(0.45, 0.3, 0.18)))
+
+
+func _garden(w: float, d: float, built: float, complete: bool) -> void:
+	var soil := _mat("soil", Color(0.33, 0.24, 0.16))
+	if built > 0.0:
+		# The dug area grows row by row.
+		var dug := d * built
+		_box(Vector3(w, 0.06, dug), Vector3(0, 0.03, -d / 2.0 + dug / 2.0), soil)
+		var rows := int(floor(dug / 1.0))
+		for r in rows:
+			_box(Vector3(w - 0.6, 0.12, 0.35), Vector3(0, 0.08, -d / 2.0 + 0.5 + r * 1.0), _mat("ridge", Color(0.28, 0.2, 0.13)))
+	if complete:
+		# A simple post-and-rail fence keeps the animals out.
+		var wood := _mat("fence", Color(0.48, 0.36, 0.24))
+		var x := -w / 2.0 - 0.3
+		while x <= w / 2.0 + 0.31:
+			for z in [-d / 2.0 - 0.3, d / 2.0 + 0.3]:
+				_box(Vector3(0.12, 1.1, 0.12), Vector3(x, 0.55, z), wood)
+			x += 2.0
+		var z2 := -d / 2.0 - 0.3
+		while z2 <= d / 2.0 + 0.31:
+			for x2 in [-w / 2.0 - 0.3, w / 2.0 + 0.3]:
+				_box(Vector3(0.12, 1.1, 0.12), Vector3(x2, 0.55, z2), wood)
+			z2 += 2.0
+		for rail_y in [0.5, 0.95]:
+			_box(Vector3(w + 0.6, 0.07, 0.07), Vector3(0, rail_y, -d / 2.0 - 0.3), wood)
+			_box(Vector3(w + 0.6, 0.07, 0.07), Vector3(0, rail_y, d / 2.0 + 0.3), wood)
+			_box(Vector3(0.07, 0.07, d + 0.6), Vector3(-w / 2.0 - 0.3, rail_y, 0), wood)
+			# Leave a gap on the right side for a gate.
+			_box(Vector3(0.07, 0.07, d / 2.0), Vector3(w / 2.0 + 0.3, rail_y, -d / 4.0 - 0.15), wood)
+
+
+## Corner stakes and string mark out a site.
+func _stakes(w: float, d: float) -> void:
+	var stake := _mat("stake", Color(0.85, 0.8, 0.65))
+	var string := _mat("string", Color(0.95, 0.95, 0.9))
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_box(Vector3(0.08, 0.7, 0.08), Vector3(corner.x * w / 2.0, 0.35, corner.y * d / 2.0), stake)
+	_box(Vector3(w, 0.02, 0.02), Vector3(0, 0.55, -d / 2.0), string)
+	_box(Vector3(w, 0.02, 0.02), Vector3(0, 0.55, d / 2.0), string)
+	_box(Vector3(0.02, 0.02, d), Vector3(-w / 2.0, 0.55, 0), string)
+	_box(Vector3(0.02, 0.02, d), Vector3(w / 2.0, 0.55, 0), string)
+
+
+## Logs waiting to be used, stacked beside the site.
+func _log_pile(w: float, d: float, logs: float) -> void:
+	var n := clampi(roundi(logs), 0, 24)
+	if n <= 0:
+		return
+	var bark := _mat("log", Color(0.4, 0.29, 0.18))
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.16
+	mesh.bottom_radius = 0.16
+	mesh.height = 3.0
+	for i in n:
+		var row := int(i / 4.0)
+		var col := i % 4
+		var lg := MeshInstance3D.new()
+		lg.mesh = mesh
+		lg.material_override = bark
+		lg.rotation_degrees = Vector3(0, 0, 90)
+		lg.position = Vector3(0, 0.16 + row * 0.3, d / 2.0 + 1.2 + col * 0.34 + (row % 2) * 0.17)
+		add_child(lg)
+
+
+func _pick_area(w: float, d: float) -> void:
+	var area := Area3D.new()
+	area.collision_layer = 1 << (PICK_LAYER - 1)
+	area.collision_mask = 0
+	area.monitoring = false
+	area.set_meta("building_id", building_id)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(w, 3.0, d)
+	shape.shape = box
+	shape.position.y = 1.5
+	area.add_child(shape)
+	add_child(area)
+
+
+static func _vec3(d: Dictionary) -> Vector3:
+	return Vector3(float(d.get("x", 0)), float(d.get("y", 0)), float(d.get("z", 0)))

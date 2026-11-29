@@ -1,6 +1,6 @@
 # Settlement (the new game)
 
-Godot 4.7 project. Target: version 0.0.1 — one house, one household, one creek, persistent.
+Godot 4.7 project. Version 0.0.1 — one house, one household, one creek, persistent — checklist complete.
 
 ## Open it
 Godot Project Manager → Import → choose this folder's `project.godot` → Import & Edit. Press F5 (or ▶) to run.
@@ -28,6 +28,14 @@ how much to keep on hand, or untick a resource to handle it yourself. With the d
 Thomas usually fetches water, Abel chops wood, Martha forages. Work takes real game time and the goods arrive when
 they come back. At night, jobs wait for morning. Each person has daily work hours by age; skills improve with practice.
 
+**Building.** Pick a structure under Build, then choose where it goes: a see-through preview follows the mouse, green
+where it fits and red (with the reason) where it doesn't — in the creek, on a tree or rock, against another building, or more
+than 70 m from the house. Thumb wheel or Z / X rotates it, left-click places it, right-click or Esc cancels. The family then
+builds it alongside their routine work: adults fell trees for timber (the trees become stumps, for good), then build.
+- Garden plot (8 × 6 m): 40 h of work. Dug and fenced; planting comes with farming in 0.0.2.
+- Woodshed (4 × 3 m): 12 logs (2 trees) + 60 h of work. Raises firewood storage from 400 to 2,000 kg; the stack inside shows how full it is.
+Under Build you can follow progress or abandon an unfinished site. Click any building to see its record and history.
+
 Speeds (game day takes): 1 slow = 2 minutes · 2 normal = 24 seconds · 3 fast = 6 seconds · 4 fastest = about 1 second. Starts on normal.
 
 ## Saving
@@ -39,17 +47,17 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (72 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (91 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, save/load).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
-- `scripts/world/` — world construction, and how people appear (person_view.gd)
+- `scripts/world/` — world construction, build mode, and how people (person_view.gd) and buildings (building_view.gd) appear
 - `scripts/camera/` — camera rig
 - `scripts/persistence/` — loading/saving world records
 - `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load)
 - `scripts/ui/` — on-screen panel
 - `data/world/` — world records (JSON): the homestead and the Hale household
-- `data/rules/` — simulation rules and numbers
+- `data/rules/` — simulation rules and numbers (`survival.json`) and buildable structures (`structures.json`)
 - `assets/`, `saves/`, `tests/`, `tools/`, `docs/`
 
 ## Principle
@@ -62,7 +70,7 @@ World state lives in data records, not in scenes. Godot presents the records.
 - [x] Trees and rocks
 - [x] House (from data record)
 - [x] Camera
-- [ ] Placement
+- [x] Placement
 - [x] Resources
 - [x] Household
 - [x] Clock
