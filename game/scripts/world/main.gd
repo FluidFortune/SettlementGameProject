@@ -29,6 +29,10 @@ const PERSON_COLORS := [Color(0.25, 0.35, 0.6), Color(0.6, 0.25, 0.25), Color(0.
 
 var rng := RandomNumberGenerator.new()
 var homestead_position := Vector3(WORLD_SIZE / 2.0, 0.0, WORLD_SIZE / 2.0)
+## The active zone's corner in region coordinates, and its size. Everything
+## in the world is placed in region coordinates; the zone is a window on them.
+var origin := Vector3.ZERO
+var zone_size := WORLD_SIZE
 var sim: Simulation
 
 var _sun: DirectionalLight3D
@@ -63,6 +67,12 @@ var _rig: CameraRig
 
 func _ready() -> void:
 	rng.seed = WORLD_SEED
+	var region: Dictionary = WorldData.load_json("res://data/world/region.json")
+	var zones: Array = region.get("zones", [])
+	if not zones.is_empty():
+		var o: Dictionary = zones[0].get("origin", {})
+		origin = Vector3(float(o.get("x", 0)), 0.0, float(o.get("z", 0)))
+		zone_size = float(zones[0].get("size_m", WORLD_SIZE))
 	_build_environment()
 	_build_terrain()
 	_build_creek()
@@ -113,6 +123,8 @@ func _ready() -> void:
 	_rig = get_node_or_null("CameraRig") as CameraRig
 	if _rig:
 		_rig.position = homestead_position
+		_rig.world_min = Vector2(origin.x, origin.z)
+		_rig.world_max = Vector2(origin.x + zone_size, origin.z + zone_size)
 	_weather_view = WeatherView.new()
 	_weather_view.name = "Weather"
 	_weather_view.follow = _rig
@@ -345,7 +357,7 @@ func _mouse_ground(screen_pos: Vector2) -> Variant:
 	if dir.y >= -0.001:
 		return null
 	var hit := origin + dir * (-origin.y / dir.y)
-	if hit.x < 0.0 or hit.z < 0.0 or hit.x > WORLD_SIZE or hit.z > WORLD_SIZE:
+	if not _in_zone(hit, 0.0):
 		return null
 	return hit
 
@@ -373,7 +385,7 @@ func placement_problem(center: Vector3, w: float, d: float, rot_deg: float) -> S
 		return "Too far from the house (keep within %s)" % Units.q("m", 70.0)
 	var pts := _rect_points(center, w, d, rot_deg)
 	for p in pts:
-		if p.x < 3.0 or p.z < 3.0 or p.x > WORLD_SIZE - 3.0 or p.z > WORLD_SIZE - 3.0:
+		if not _in_zone(p, 3.0):
 			return "Too close to the edge of the valley"
 		if absf(p.x - creek_x(p.z)) < CREEK_WIDTH / 2.0 + 1.5:
 			return "Too close to the creek"
@@ -579,7 +591,13 @@ func _update_daylight() -> void:
 
 ## X position of the creek's centre line at a given z.
 func creek_x(z: float) -> float:
-	return CREEK_BASE_X + CREEK_AMPLITUDE * sin(z / CREEK_WAVELENGTH)
+	return origin.x + CREEK_BASE_X + CREEK_AMPLITUDE * sin((z - origin.z) / CREEK_WAVELENGTH)
+
+
+## Inside the active zone, at least margin metres from its edge.
+func _in_zone(p: Vector3, margin: float) -> bool:
+	return p.x >= origin.x + margin and p.z >= origin.z + margin \
+		and p.x <= origin.x + zone_size - margin and p.z <= origin.z + zone_size - margin
 
 
 func _material(color: Color, roughness := 1.0) -> StandardMaterial3D:
@@ -617,13 +635,13 @@ func _build_environment() -> void:
 
 func _build_terrain() -> void:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(WORLD_SIZE, WORLD_SIZE)
+	plane.size = Vector2(zone_size, zone_size)
 	var ground := MeshInstance3D.new()
 	ground.name = "Terrain"
 	ground.mesh = plane
 	_ground_mat = _material(GRASS)
 	ground.material_override = _ground_mat
-	ground.position = Vector3(WORLD_SIZE / 2.0, 0.0, WORLD_SIZE / 2.0)
+	ground.position = origin + Vector3(zone_size / 2.0, 0.0, zone_size / 2.0)
 	add_child(ground)
 
 
@@ -634,8 +652,8 @@ func _build_creek() -> void:
 	var water := _material(Color(0.22, 0.45, 0.65), 0.15)
 	var bank := _material(Color(0.45, 0.4, 0.3))
 	var step := 4.0
-	var z := 0.0
-	while z < WORLD_SIZE:
+	var z := origin.z
+	while z < origin.z + zone_size:
 		var a := Vector3(creek_x(z), 0.0, z)
 		var b := Vector3(creek_x(z + step), 0.0, z + step)
 		var dir := b - a
@@ -660,7 +678,7 @@ func _is_clear(pos: Vector3, creek_margin: float, house_margin: float) -> bool:
 
 
 func _random_ground_point() -> Vector3:
-	return Vector3(rng.randf_range(2.0, WORLD_SIZE - 2.0), 0.0, rng.randf_range(2.0, WORLD_SIZE - 2.0))
+	return origin + Vector3(rng.randf_range(2.0, zone_size - 2.0), 0.0, rng.randf_range(2.0, zone_size - 2.0))
 
 
 func _scatter_trees(count: int) -> void:

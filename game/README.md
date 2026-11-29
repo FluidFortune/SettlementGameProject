@@ -83,7 +83,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (153 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (160 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, save/load).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
@@ -92,12 +92,17 @@ The family lives in `data/world/household_000001.json`. Change them and re-run �
 - `scripts/persistence/` — loading/saving world records
 - `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load)
 - `scripts/ui/` — on-screen panel, and display units (units.gd)
-- `data/world/` — world records (JSON): the homestead and the Hale household
+- `data/world/` — world records (JSON): the region and its zones (`region.json`), the homestead and the Hale household
 - `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`), climate and weather (`weather.json`)
 - `assets/`, `saves/`, `tests/`, `tools/`, `docs/`
 
 ## Principle
 World state lives in data records, not in scenes. Godot presents the records.
+Positions are metres in the region's frame; every record says which zone it's in (one zone so far, at the region's origin).
+
+## Plans
+- `docs/roadmap.md` — the original roadmap with status, plus gaps found when checking it. Check before each build.
+- `docs/design-notes.md` — decisions so far, and a "Considering" section for things that should shape later builds.
 
 ## 0.0.1 checklist
 - [x] Godot project

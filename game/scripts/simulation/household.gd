@@ -6,6 +6,8 @@ extends RefCounted
 const Clock = preload("res://scripts/simulation/clock.gd")
 
 var id := ""
+## The zone the household lives in (see data/world/region.json).
+var zone := ""
 var family_name := ""
 var home := ""
 var members: Array = []
@@ -127,6 +129,7 @@ func consumption_weight(clock: Clock, rules: Dictionary) -> float:
 func to_dict() -> Dictionary:
 	return {
 		"id": id,
+		"zone": zone,
 		"family_name": family_name,
 		"home": home,
 		"members": members.duplicate(true),
@@ -136,6 +139,7 @@ func to_dict() -> Dictionary:
 
 func from_dict(d: Dictionary) -> void:
 	id = str(d.get("id", ""))
+	zone = str(d.get("zone", ""))
 	family_name = str(d.get("family_name", ""))
 	home = str(d.get("home", ""))
 	members = (d.get("members", []) as Array).duplicate(true)

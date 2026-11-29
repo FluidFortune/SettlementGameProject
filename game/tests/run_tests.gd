@@ -28,6 +28,7 @@ func _initialize() -> void:
 	test_paths()
 	test_weather()
 	test_units()
+	test_region()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -634,6 +635,35 @@ func test_units() -> void:
 	check(Units.render("A cold snap: [[C:-10.4]].") == "A cold snap: -10°C.", "negative temperatures")
 	check(Units.render("old line, no tokens") == "old line, no tokens", "older journal lines unchanged")
 	Units.system = "us"
+
+
+func test_region() -> void:
+	print("region and zones")
+	var sim := make_sim(true)
+	give_trees(sim)
+	check(sim.active_zone == "zone_0_0" and sim.zone_size() == 256.0, "first zone: zone_0_0, 256 m")
+	check(sim.zone_origin() == Vector3.ZERO, "the first zone sits at the region's origin")
+	check(sim.buildings[0]["zone"] == "zone_0_0" and sim.household.zone == "zone_0_0", "homestead and household carry their zone")
+	var shed := sim.place_structure("woodshed", 132.0, 92.0, 0.0)
+	check(sim.find_building(shed)["zone"] == "zone_0_0", "new structures are stamped with the zone")
+	while sim.find_building(shed)["status"] != "complete":
+		sim.step_hour()
+	var d := sim.to_dict()
+	check(d["felled_trees"] is Dictionary and (d["felled_trees"]["zone_0_0"] as Array).size() == 2, "felled trees saved by zone")
+	check(d["region"] == "region_0001" and d["active_zone"] == "zone_0_0", "save records region and active zone")
+	# An older save (felled trees as a plain list, no zone fields) upgrades.
+	d = JSON.parse_string(JSON.stringify(d))
+	d["felled_trees"] = [3, 7]
+	d.erase("active_zone")
+	for b in d["buildings"]:
+		b.erase("zone")
+	d["household"].erase("zone")
+	var b := Simulation.new()
+	b.from_dict(d)
+	check(b.felled_trees == [3, 7] and b.buildings.all(func(x): return x["zone"] == "zone_0_0") and b.household.zone == "zone_0_0",
+		"older save: everything placed in the first zone")
+	sim.free()
+	b.free()
 
 
 func strip_time(d: Dictionary) -> Dictionary:

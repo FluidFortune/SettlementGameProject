@@ -35,6 +35,7 @@ const CROPS_PATH := "res://data/rules/crops.json"
 const WEATHER_PATH := "res://data/rules/weather.json"
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
+const REGION_PATH := "res://data/world/region.json"
 const SAVE_FILE := "settlement_save.json"
 const RESOURCES := ["water", "food", "firewood"]
 ## Unit of each store (metric). Text the simulation writes carries quantities
@@ -62,6 +63,13 @@ var buildings: Array = []
 var tasks: Array = []
 ## Standing orders: resource -> {"enabled": bool, "days": float}.
 var priorities: Dictionary = {}
+## The region (data/world/region.json): its zones, each with an origin and
+## size. All positions in records are region coordinates (metres); each
+## record says which zone it's in. Only the active zone is simulated in full.
+var region: Dictionary = {}
+var active_zone := "zone_0_0"
+## Felled trees in zones other than the active one (zone id -> indices).
+var felled_elsewhere: Dictionary = {}
 ## Structure types the household can build (data/rules/structures.json).
 var structure_types: Dictionary = {}
 ## Crops, frost dates, garden settings and food kinds (data/rules/crops.json).
@@ -121,6 +129,11 @@ func _ensure_rules() -> void:
 		crops_data = WorldData.load_json(CROPS_PATH)
 	if weather_rules.is_empty():
 		weather_rules = WorldData.load_json(WEATHER_PATH)
+	if region.is_empty():
+		region = WorldData.load_json(REGION_PATH)
+		var zones: Array = region.get("zones", [])
+		if not zones.is_empty():
+			active_zone = str(zones[0]["id"])
 
 
 func new_world() -> void:
@@ -767,6 +780,7 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 	var id := _next_building_id()
 	var record := {
 		"id": id,
+		"zone": active_zone,
 		"name": str(t["label"]),
 		"type": type_id,
 		"status": "under_construction",
@@ -970,6 +984,31 @@ func _finish_structure(b: Dictionary) -> void:
 		log_event("The %s is finished." % str(b["name"]).to_lower())
 	else:
 		log_event("%s finished the %s." % [by.trim_prefix(" by "), str(b["name"]).to_lower()])
+
+
+# --- Region ---------------------------------------------------------------------
+
+func zone() -> Dictionary:
+	for z in region.get("zones", []):
+		if str(z["id"]) == active_zone:
+			return z
+	return {}
+
+
+## The active zone's corner, in region coordinates.
+func zone_origin() -> Vector3:
+	var o: Dictionary = zone().get("origin", {})
+	return Vector3(float(o.get("x", 0)), 0.0, float(o.get("z", 0)))
+
+
+func zone_size() -> float:
+	return float(zone().get("size_m", 256))
+
+
+func _felled_by_zone() -> Dictionary:
+	var out := felled_elsewhere.duplicate(true)
+	out[active_zone] = felled_trees.duplicate()
+	return out
 
 
 # --- Weather -------------------------------------------------------------------
@@ -1615,7 +1654,9 @@ func to_dict() -> Dictionary:
 		"buildings": buildings.duplicate(true),
 		"tasks": tasks.duplicate(true),
 		"priorities": priorities.duplicate(true),
-		"felled_trees": felled_trees.duplicate(),
+		"region": str(region.get("id", "")),
+		"active_zone": active_zone,
+		"felled_trees": _felled_by_zone(),
 		"food_lots": food_lots.duplicate(),
 		"path_wear": path_wear.duplicate(),
 		"named_routes": named_routes.duplicate(),
@@ -1651,7 +1692,23 @@ func from_dict(d: Dictionary) -> bool:
 		t["id"] = int(t["id"])
 	_next_task_id = int(d.get("next_task_id", 1))
 	priorities = (d.get("priorities", rules.get("priorities_default", {})) as Dictionary).duplicate(true)
-	felled_trees = (d.get("felled_trees", []) as Array).map(func(v): return int(v))
+	active_zone = str(d.get("active_zone", active_zone))
+	felled_elsewhere = {}
+	var felled = d.get("felled_trees", [])
+	if felled is Array:
+		# Saves from before zones: the trees were all in the first zone.
+		felled_trees = (felled as Array).map(func(v): return int(v))
+	else:
+		for z in felled:
+			var list: Array = (felled[z] as Array).map(func(v): return int(v))
+			if str(z) == active_zone:
+				felled_trees = list
+			else:
+				felled_elsewhere[str(z)] = list
+	household.zone = str(d.get("household", {}).get("zone", active_zone))
+	for b in buildings:
+		if not b.has("zone"):
+			b["zone"] = active_zone
 	food_lots = (d.get("food_lots", {"forage": float(stock["food"])}) as Dictionary).duplicate()
 	path_wear = (d.get("path_wear", {}) as Dictionary).duplicate()
 	named_routes = (d.get("named_routes", {}) as Dictionary).duplicate()

@@ -45,4 +45,34 @@ Running log of design decisions for Settlement ("the new game"). Newest at the b
 - Weather outside the region matters as the settlement grows. LA in 1824 lived on local water and local flooding; by 2000 it depended on water from elsewhere in California and on snowpack as far away as the Rocky Mountains, shared with other cities (Las Vegas, Phoenix) under water agreements made a century earlier.
 - Implications for the design: model watersheds (where water comes from, not just where it falls), regional and long-range weather, water rights and agreements between settlements, flood risk by terrain, and drought. These belong with the regional layer (0.6.0+), but the water data model should be built so that a settlement's water can later come from outside it.
 
+**Expanding the map: zones on a region, with fixes for SimCity 4's weak spots (2026-11-28).**
+- One huge continuous map means everything loaded and simulated in full detail all the time: memory and CPU grow without
+  limit, save files balloon, and past a few km Godot's 32-bit coordinates jitter (needs origin shifting or a double-precision
+  build). Memory matters: the owner's baseline machine is a MacBook Air.
+- So: a region made of zones (a few km each). The zone you're in runs in full detail; other settled zones run on summary
+  models; regional systems (rivers and watersheds, roads, trade, migration, weather) sit above the zones so nothing stops at
+  a zone edge. Inside a zone, the playable area grows (today's 256 m valley is a sample of a zone).
+- Memory budget principles: only the active zone holds full detail (people, plants, path cells, meshes); other zones are a
+  few numbers each; draw repeated things as instances (trees, paths, crops); stream or chunk terrain; keep save files lean
+  (summaries for distant zones, history kept but compact). Set and check a memory target for the MacBook Air once terrain
+  and zones exist.
+
+**Decisions taken (owner, 2026-11-28):**
+- **Regional coordinates — yes, done.** Positions in records are metres in the region's frame; every record carries its zone
+  id. The first zone sits at the region's origin, so today's numbers didn't change.
+- **One shared clock — yes for now, revisit.** Keeps history consistent (a neighbour can't be in 1950 while you're in 2010).
+  Owner's concern: a shared clock means settlements you aren't watching carry on without you, which could feel like neglect.
+  Idea to explore: a "time machine" — versioned save snapshots you can go back to (not just a versioned file format).
+- **Water as a regional network — yes, and early,** well before anyone builds aqueducts. The player needs to *see* strain
+  coming to make decisions about moving water between places, flood control and irrigation: creek flow through the year,
+  how much is drawn and by whom, quality, how close to the limit. Signs of strain should appear while the settlement is
+  still small, so the big decisions later are informed ones.
+- **Every system summarizes itself — yes.** Households, food, labour, water, buildings: each can report totals, which is
+  what distant zones run on and what strain indicators are built from.
+
+**Water comes sooner than the roadmap says.** The Hales' house is ~11 m from a creek, and it rains and snows. The creek won't stay the same, and floods won't wait until 1905. Next steps, in order: real terrain with elevation (the valley is flat); a
+living creek (rises with rain and spring snowmelt, low in dry summers, floods its banks, freezes); flood risk by ground height
+(the house, garden, cellar); then irrigation ditches and rudimentary flood control (banks, raised ground, drainage) as more
+settlers arrive. The roadmap check is in `docs/roadmap.md`.
+
 **Smaller follow-ups:** frost dates driven by the actual weather (first night below freezing) instead of the calendar; drought (dry spells hurting crops unless watered); snow on roofs; the creek freezing over in hard winters.

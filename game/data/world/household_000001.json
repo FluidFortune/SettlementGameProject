@@ -1,28 +1,69 @@
 {
   "id": "household_000001",
+  "zone": "zone_0_0",
   "family_name": "Hale",
   "home": "building_000001",
   "members": [
     {
-      "id": "person_000001", "name": "Abel Hale", "sex": "male",
-      "born": {"year": 1795, "month": 3, "day": 14},
-      "skills": {"fetch_water": 0.4, "chop_firewood": 0.6, "forage": 0.4}
+      "id": "person_000001",
+      "name": "Abel Hale",
+      "sex": "male",
+      "born": {
+        "year": 1795,
+        "month": 3,
+        "day": 14
+      },
+      "skills": {
+        "fetch_water": 0.4,
+        "chop_firewood": 0.6,
+        "forage": 0.4
+      }
     },
     {
-      "id": "person_000002", "name": "Martha Hale", "sex": "female",
-      "born": {"year": 1798, "month": 9, "day": 2},
-      "skills": {"fetch_water": 0.5, "chop_firewood": 0.3, "forage": 0.6}
+      "id": "person_000002",
+      "name": "Martha Hale",
+      "sex": "female",
+      "born": {
+        "year": 1798,
+        "month": 9,
+        "day": 2
+      },
+      "skills": {
+        "fetch_water": 0.5,
+        "chop_firewood": 0.3,
+        "forage": 0.6
+      }
     },
     {
-      "id": "person_000003", "name": "Thomas Hale", "sex": "male",
-      "born": {"year": 1815, "month": 6, "day": 21},
-      "skills": {"fetch_water": 0.6, "chop_firewood": 0.1, "forage": 0.3}
+      "id": "person_000003",
+      "name": "Thomas Hale",
+      "sex": "male",
+      "born": {
+        "year": 1815,
+        "month": 6,
+        "day": 21
+      },
+      "skills": {
+        "fetch_water": 0.6,
+        "chop_firewood": 0.1,
+        "forage": 0.3
+      }
     },
     {
-      "id": "person_000004", "name": "Ruth Hale", "sex": "female",
-      "born": {"year": 1818, "month": 4, "day": 10},
+      "id": "person_000004",
+      "name": "Ruth Hale",
+      "sex": "female",
+      "born": {
+        "year": 1818,
+        "month": 4,
+        "day": 10
+      },
       "skills": {}
     }
   ],
-  "stockpile": {"water": 60, "food": 40, "firewood": 150}
+  "stockpile": {
+    "water": 60,
+    "food": 40,
+    "firewood": 150
+  }
 }

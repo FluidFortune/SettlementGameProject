@@ -1,0 +1,16 @@
+{
+  "id": "region_0001",
+  "name": "The valley",
+  "climate": "res://data/rules/weather.json",
+  "coordinates": "Metres in the region's frame: x east, z south, y up. Every world record stores region coordinates plus the id of the zone it's in.",
+  "zones": [
+    {
+      "id": "zone_0_0",
+      "name": "Hale's Creek",
+      "grid": [0, 0],
+      "origin": {"x": 0, "z": 0},
+      "size_m": 256,
+      "note": "The first zone. Its playable area is a 256 m sample for now; zones are meant to be a few km across once real terrain arrives."
+    }
+  ]
+}

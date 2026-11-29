@@ -15,6 +15,10 @@
   `game/data/rules/survival.json`; tune there before changing code.
 - The simulation core (`game/scripts/simulation/`) knows nothing about meshes or UI.
 - Tests: `godot --headless --path game -s res://tests/run_tests.gd` — run before every commit; all must pass.
+- Before each build, check `game/docs/roadmap.md` (the original roadmap with status and known gaps) and the
+  "Considering" section of `game/docs/design-notes.md`, so nothing important is missed; update both after.
+  The owner thinks about design ahead of the roadmap — double-check and add, don't follow it blindly.
 - Record design decisions in `game/docs/design-notes.md`; keep `game/README.md` current.
+- Positions in records are region coordinates (metres); every record carries its zone id.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).
 - The owner plays on a MacBook Air (lid closed) with a Logitech MX Master 3S — no trackpad.
