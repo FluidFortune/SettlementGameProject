@@ -10,6 +10,7 @@ const PersonView = preload("res://scripts/world/person_view.gd")
 const CameraRig = preload("res://scripts/camera/camera_rig.gd")
 const Household = preload("res://scripts/simulation/household.gd")
 const BuildingView = preload("res://scripts/world/building_view.gd")
+const PathView = preload("res://scripts/world/path_view.gd")
 
 const WORLD_SIZE := 256.0
 const WORLD_SEED := 1824
@@ -35,6 +36,7 @@ var _tree_positions: Array[Vector3] = []
 var _tree_nodes: Array[Node3D] = []
 var _rock_spots: Array = []  # [{"pos": Vector3, "r": float}]
 var _building_views := {}  # building id -> BuildingView
+var _paths: PathView
 
 # Build mode
 var _placing_type := ""
@@ -53,6 +55,9 @@ func _ready() -> void:
 	_build_terrain()
 	_build_creek()
 
+	_paths = PathView.new()
+	_paths.name = "Paths"
+	add_child(_paths)
 	_buildings_root = Node3D.new()
 	_buildings_root.name = "Buildings"
 	add_child(_buildings_root)
@@ -70,6 +75,8 @@ func _ready() -> void:
 	sim.changed.connect(_sync_buildings)
 	sim.changed.connect(_sync_people)
 	sim.tree_felled.connect(func(i: int): _set_stump(i, true))
+	sim.paths_changed.connect(_redraw_paths)
+	sim.world_loaded.connect(_redraw_paths)
 	sim.day_started.connect(func(): sim.save_game(true))  # autosave each dawn
 	if not sim.load_game():
 		sim.new_world()
@@ -78,6 +85,7 @@ func _ready() -> void:
 	_scatter_trees(TREE_COUNT)
 	_scatter_rocks(ROCK_COUNT)
 	_apply_felled()
+	_redraw_paths()
 	sim.sites = _work_sites()
 	var tree_list: Array = []
 	for i in _tree_positions.size():
@@ -168,11 +176,18 @@ func _sync_buildings() -> void:
 		v.refresh(record, fill, extra)
 		if id == sim.household.home:
 			homestead_position = v.position
+			var door := v.to_global(Vector3(0.0, 0.0, 3.2)) if v.is_inside_tree() else v.position
+			sim.home_door = {"x": door.x, "z": door.z}
 	for id in _building_views.keys():
 		if not ids.has(id):
 			var gone: BuildingView = _building_views[id]
 			_building_views.erase(id)
 			gone.queue_free()
+
+
+func _redraw_paths() -> void:
+	if _paths and _paths.multimesh:
+		_paths.redraw(sim.visible_path_cells())
 
 
 # --- Trees -------------------------------------------------------------------

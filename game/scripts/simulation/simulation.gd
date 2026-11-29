@@ -21,6 +21,8 @@ signal person_died(person_id: String)
 signal tree_felled(tree_index: int)
 ## Buildings were added, removed or progressed (the world redraws them).
 signal world_changed
+## Footpaths changed (worn in, or grown over a little): the world redraws them.
+signal paths_changed
 
 const Clock = preload("res://scripts/simulation/clock.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -61,6 +63,17 @@ var priorities: Dictionary = {}
 var structure_types: Dictionary = {}
 ## Crops, frost dates, garden settings and food kinds (data/rules/crops.json).
 var crops_data: Dictionary = {}
+## Footpath wear by ground cell ("i,j" -> wear). Saved: the land remembers.
+var path_wear: Dictionary = {}
+## Routes that have become real paths, by name ("the creek" -> date).
+var named_routes: Dictionary = {}
+## The spot each kind of work usually happens at (resource -> site). Saved.
+var habit_sites: Dictionary = {}
+## Where people leave the house (set by the world; not saved).
+var home_door: Dictionary = {}
+## Walking today, and what it would have taken over open ground (hours).
+var walked_today := 0.0
+var walk_saved_today := 0.0
 ## Food on hand by kind (kg). stock["food"] is always their total.
 ## Each kind spoils at its own rate; the household eats what spoils fastest first.
 var food_lots: Dictionary = {}
@@ -113,6 +126,11 @@ func new_world() -> void:
 		buildings.append(WorldData.load_json(p))
 	tasks = []
 	felled_trees = []
+	path_wear = {}
+	named_routes = {}
+	habit_sites = {}
+	walked_today = 0.0
+	walk_saved_today = 0.0
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
@@ -180,6 +198,8 @@ func step_hour() -> void:
 	if is_dawn:
 		for m in household.members:
 			m["labor_used_today"] = 0.0
+		walked_today = 0.0
+		walk_saved_today = 0.0
 	_consume_hour()
 	_update_health()
 	_work_hour()
@@ -190,6 +210,7 @@ func step_hour() -> void:
 	if crossed["day"]:
 		_check_birthdays()
 		_garden_day()
+		_paths_day()
 	if crossed["season"]:
 		log_event("%s has begun." % clock.season().capitalize())
 	changed.emit()
@@ -566,11 +587,29 @@ func _routine_count() -> int:
 	return tasks.filter(func(t): return t.get("routine", false)).size()
 
 
+## Mostly the usual spot for this kind of work (that's how paths form),
+## sometimes somewhere new. The first usual spot is the nearest one.
 func _pick_site(resource: String) -> Dictionary:
 	var list: Array = sites.get(resource, [])
 	if list.is_empty():
 		return {}
-	return (list[rng.randi_range(0, list.size() - 1)] as Dictionary).duplicate()
+	var habit_chance := float(path_rules().get("habit_chance", 0.85))
+	if not (path_rules().get("habitual", []) as Array).has(resource):
+		return (list[rng.randi_range(0, list.size() - 1)] as Dictionary).duplicate()
+	if habit_sites.has(resource) and rng.randf() < habit_chance:
+		return (habit_sites[resource] as Dictionary).duplicate()
+	var pick: Dictionary
+	if not habit_sites.has(resource) and not home_door.is_empty():
+		var best_d := INF
+		for site in list:
+			var d := Vector2(float(site["x"]) - float(home_door["x"]), float(site["z"]) - float(home_door["z"])).length()
+			if d < best_d:
+				best_d = d
+				pick = site
+		habit_sites[resource] = pick.duplicate()
+	else:
+		pick = list[rng.randi_range(0, list.size() - 1)]
+	return pick.duplicate()
 
 
 func task_of(m: Dictionary) -> Dictionary:
@@ -608,6 +647,7 @@ func _work_hour() -> void:
 
 func _complete(task: Dictionary, m: Dictionary) -> void:
 	var action: Dictionary = actions()[task["action"]]
+	_walk(m, task, action)
 	match str(action.get("kind", "gather")):
 		"fell":
 			_complete_felling(task, m)
@@ -884,6 +924,126 @@ func _finish_structure(b: Dictionary) -> void:
 		log_event("The %s is finished." % str(b["name"]).to_lower())
 	else:
 		log_event("%s finished the %s." % [by.trim_prefix(" by "), str(b["name"]).to_lower()])
+
+
+# --- Footpaths -----------------------------------------------------------------
+
+func path_rules() -> Dictionary:
+	return rules.get("paths", {})
+
+
+func _cell_key(x: float, z: float) -> String:
+	var size := float(path_rules().get("cell_size_m", 1.0))
+	return "%d,%d" % [floori(x / size), floori(z / size)]
+
+
+func path_level(wear: float) -> Dictionary:
+	var levels: Array = path_rules().get("levels", [])
+	var level: Dictionary = levels[0] if not levels.is_empty() else {"name": "grass", "speed_kmh": 3.0}
+	for l in levels:
+		if wear >= float(l["min_wear"]):
+			level = l
+	return level
+
+
+func path_level_index(wear: float) -> int:
+	var levels: Array = path_rules().get("levels", [])
+	var idx := 0
+	for i in levels.size():
+		if wear >= float(levels[i]["min_wear"]):
+			idx = i
+	return idx
+
+
+## The ground cells a straight walk from a to b crosses, with the metres in each.
+func _route_cells(a: Vector2, b: Vector2) -> Array:
+	var size := float(path_rules().get("cell_size_m", 1.0))
+	var dist := a.distance_to(b)
+	var steps := maxi(ceili(dist / (size * 0.5)), 1)
+	var step_len := dist / steps
+	var out: Array = []
+	for i in steps:
+		var p := a.lerp(b, (i + 0.5) / steps)
+		out.append([_cell_key(p.x, p.y), step_len])
+	return out
+
+
+## Walking to the work and back: wears the ground and takes time from the
+## worker's day (less on a good path).
+func _walk(m: Dictionary, task: Dictionary, action: Dictionary) -> void:
+	var site: Dictionary = task.get("site", {})
+	if site.is_empty() or home_door.is_empty():
+		return
+	var a := Vector2(float(home_door["x"]), float(home_door["z"]))
+	var b := Vector2(float(site["x"]), float(site["z"]))
+	var passes := 2 * int(action.get("trips", 1))
+	var grass_speed := float(path_level(0.0).get("speed_kmh", 3.0)) * 1000.0
+	var hours := 0.0
+	var grass_hours := 0.0
+	var wear_per := float(path_rules().get("wear_per_pass", 1.0)) * passes
+	var seen := {}
+	for c in _route_cells(a, b):
+		var key: String = c[0]
+		var metres: float = c[1]
+		var speed := float(path_level(float(path_wear.get(key, 0.0))).get("speed_kmh", 3.0)) * 1000.0
+		hours += metres * passes / speed
+		grass_hours += metres * passes / grass_speed
+		if not seen.has(key):
+			seen[key] = true
+			path_wear[key] = float(path_wear.get(key, 0.0)) + wear_per
+	m["labor_used_today"] = float(m["labor_used_today"]) + hours
+	walked_today += hours
+	walk_saved_today += grass_hours - hours
+	var route := str(action.get("route", ""))
+	if route != "" and not named_routes.has(route):
+		_maybe_name_route(route, a, b)
+
+
+## When most of a route has become footpath, it gets a name and a record.
+func _maybe_name_route(route: String, a: Vector2, b: Vector2) -> void:
+	var cells := _route_cells(a, b)
+	if cells.size() < 4:
+		return
+	var needed := 2  # footpath level
+	var ok := 0
+	for c in cells:
+		if path_level_index(float(path_wear.get(c[0], 0.0))) >= needed:
+			ok += 1
+	if float(ok) / cells.size() < float(path_rules().get("named_when_share_at_level", 0.8)):
+		return
+	named_routes[route] = clock.date_text()
+	log_event("A path is worn to %s." % route)
+	var home := find_building(household.home)
+	if not home.is_empty():
+		var h: Array = home.get("history", [])
+		h.append({"date": clock.date_text(), "event": "A path is worn to %s" % route})
+		home["history"] = h
+	paths_changed.emit()
+
+
+## Grass creeps back over paths that aren't walked.
+func _paths_day() -> void:
+	var decay := float(path_rules().get("decay_per_day", 0.02))
+	for key in path_wear.keys():
+		var w := float(path_wear[key]) * (1.0 - decay)
+		if w < 0.5:
+			path_wear.erase(key)
+		else:
+			path_wear[key] = w
+	paths_changed.emit()
+
+
+## Cells worn at least to a trail: Array of [x, z, level index].
+func visible_path_cells() -> Array:
+	var size := float(path_rules().get("cell_size_m", 1.0))
+	var out: Array = []
+	for key in path_wear:
+		var idx := path_level_index(float(path_wear[key]))
+		if idx <= 0:
+			continue
+		var parts := str(key).split(",")
+		out.append([(float(parts[0]) + 0.5) * size, (float(parts[1]) + 0.5) * size, idx])
+	return out
 
 
 # --- Food stores and spoilage -----------------------------------------------------
@@ -1307,6 +1467,9 @@ func to_dict() -> Dictionary:
 		"priorities": priorities.duplicate(true),
 		"felled_trees": felled_trees.duplicate(),
 		"food_lots": food_lots.duplicate(),
+		"path_wear": path_wear.duplicate(),
+		"named_routes": named_routes.duplicate(),
+		"habit_sites": habit_sites.duplicate(true),
 		"next_task_id": _next_task_id,
 		# Stored as strings: JSON numbers can't hold 64-bit integers exactly.
 		"rng": {"seed": str(rng.seed), "state": str(rng.state)},
@@ -1337,6 +1500,9 @@ func from_dict(d: Dictionary) -> bool:
 	priorities = (d.get("priorities", rules.get("priorities_default", {})) as Dictionary).duplicate(true)
 	felled_trees = (d.get("felled_trees", []) as Array).map(func(v): return int(v))
 	food_lots = (d.get("food_lots", {"forage": float(stock["food"])}) as Dictionary).duplicate()
+	path_wear = (d.get("path_wear", {}) as Dictionary).duplicate()
+	named_routes = (d.get("named_routes", {}) as Dictionary).duplicate()
+	habit_sites = (d.get("habit_sites", {}) as Dictionary).duplicate(true)
 	var defaults: Dictionary = rules.get("priorities_default", {})
 	for k in defaults:
 		if not priorities.has(k):

@@ -24,6 +24,7 @@ func _initialize() -> void:
 	test_construction()
 	test_garden()
 	test_cellar()
+	test_paths()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -474,6 +475,55 @@ func test_cellar() -> void:
 	var b := Simulation.new()
 	b.from_dict(d)
 	check(is_equal_approx(b.capacity("food"), 900.0), "cellar still counts after loading")
+	sim.free()
+	b.free()
+
+
+func test_paths() -> void:
+	print("footpaths")
+	var sim := make_sim(true)
+	sim.home_door = {"x": 125.0, "z": 90.0}
+	var water: Array = []
+	for z in range(60, 120, 5):
+		water.append({"x": 112.0, "z": float(z)})
+	sim.sites = {"water": water, "food": [{"x": 150.0, "z": 120.0}, {"x": 100.0, "z": 50.0}], "firewood": [{"x": 140.0, "z": 70.0}]}
+	sim.perform("fetch_water")
+	check(sim.habit_sites.has("water") and float(sim.habit_sites["water"]["z"]) == 90.0, "the usual water spot is the nearest one")
+	var first_walk_hours := -1.0
+	var named_on := ""
+	for day in 60:
+		for h in 24:
+			sim.step_hour()
+			if sim.clock.hour == 5 and first_walk_hours < 0.0 and sim.walked_today > 0.0:
+				first_walk_hours = sim.walked_today
+		if named_on == "" and sim.named_routes.has("the creek"):
+			named_on = str(sim.named_routes["the creek"])
+	check(named_on != "", "a path is worn to the creek (on %s)" % named_on)
+	check(sim.log_lines.any(func(l): return "A path is worn to the creek" in l), "journal records it")
+	var home := sim.find_building("building_000001")
+	check(home["history"].any(func(e): return "path is worn to the creek" in str(e["event"])), "the homestead's history records it")
+	var mid := sim._cell_key(118.0, 90.0)
+	check(sim.path_level_index(float(sim.path_wear.get(mid, 0.0))) >= 2, "halfway to the creek the ground is footpath or better")
+	check(sim.visible_path_cells().size() > 10, "path cells to draw (%d)" % sim.visible_path_cells().size())
+	check(sim.walk_saved_today >= 0.0, "paths save walking time")
+	var cells := sim._route_cells(Vector2(125, 90), Vector2(112, 90))
+	var hours_now := 0.0
+	var hours_grass := 0.0
+	for c in cells:
+		hours_now += float(c[1]) * 6.0 / (float(sim.path_level(float(sim.path_wear.get(c[0], 0.0)))["speed_kmh"]) * 1000.0)
+		hours_grass += float(c[1]) * 6.0 / 3000.0
+	check(hours_now < hours_grass * 0.8, "a water trip's walking is ≥20%% quicker on the path (%.1f vs %.1f min)" % [hours_now * 60.0, hours_grass * 60.0])
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var b := Simulation.new()
+	b.from_dict(d)
+	check(b.path_wear.size() == sim.path_wear.size() and b.named_routes.has("the creek"), "paths saved and loaded")
+	# Stop using it: the grass comes back.
+	sim.set_priority("water", false, 2)
+	sim.home_door = {}
+	for i in 24 * 120:
+		sim.step_hour()
+		sim.stock["water"] = 200.0
+	check(sim.path_level_index(float(sim.path_wear.get(mid, 0.0))) == 0, "after four months unused, it has grown over")
 	sim.free()
 	b.free()
 

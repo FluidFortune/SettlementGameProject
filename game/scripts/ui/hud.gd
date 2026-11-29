@@ -444,6 +444,10 @@ func _refresh() -> void:
 
 	_labor_label.text = "Work hours left today  %s / %s h" % [
 		Simulation.fmt(hh.labor_left(c, sim.rules)), Simulation.fmt(hh.labor_capacity(c, sim.rules))]
+	if sim.walked_today > 0.0:
+		_labor_label.text += "\nWalking today  %d min" % roundi(sim.walked_today * 60.0)
+		if sim.walk_saved_today >= 0.5 / 60.0:
+			_labor_label.text += "  (paths saved %d min)" % roundi(sim.walk_saved_today * 60.0)
 	for id in _action_buttons:
 		var action: Dictionary = sim.actions()[id]
 		var r: String = action["resource"]

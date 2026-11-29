@@ -39,41 +39,56 @@
   "actions": {
     "fetch_water": {
       "label": "Fetch water", "doing": "Fetching water at the creek",
-      "hours": 1, "min_age": 8, "resource": "water", "amount": 60
+      "hours": 1, "min_age": 8, "resource": "water", "amount": 60, "trips": 3, "route": "the creek"
     },
     "chop_firewood": {
       "label": "Chop firewood", "doing": "Chopping firewood",
-      "hours": 3, "min_age": 14, "resource": "firewood", "amount": 45, "skill_affects": true
+      "hours": 3, "min_age": 14, "resource": "firewood", "amount": 45, "skill_affects": true, "trips": 3, "route": "the woodlot"
     },
     "fell_timber": {
       "label": "Fell a tree", "doing": "Felling a tree for timber", "kind": "fell", "manual": false,
-      "hours": 6, "min_age": 16, "resource": "timber", "amount": 6
+      "hours": 6, "min_age": 16, "resource": "timber", "amount": 6, "trips": 1
     },
     "build": {
       "label": "Construction", "doing": "Building", "kind": "build", "manual": false,
-      "hours": 3, "min_age": 14, "resource": "construction", "amount": 0
+      "hours": 3, "min_age": 14, "resource": "construction", "amount": 0, "trips": 1
     },
     "plant_bed": {
       "label": "Plant a bed", "doing": "Planting the garden", "kind": "garden", "manual": false,
-      "hours": 3, "min_age": 8, "resource": "garden", "amount": 0
+      "hours": 3, "min_age": 8, "resource": "garden", "amount": 0, "trips": 1, "route": "the garden"
     },
     "tend_bed": {
       "label": "Tend a bed", "doing": "Weeding and watering the garden", "kind": "garden", "manual": false,
-      "hours": 1, "min_age": 8, "resource": "garden", "amount": 0
+      "hours": 1, "min_age": 8, "resource": "garden", "amount": 0, "trips": 1, "route": "the garden"
     },
     "harvest_bed": {
       "label": "Harvest a bed", "doing": "Harvesting the garden", "kind": "garden", "manual": false,
-      "hours": 4, "min_age": 8, "resource": "garden", "amount": 0
+      "hours": 4, "min_age": 8, "resource": "garden", "amount": 0, "trips": 1, "route": "the garden"
     },
     "forage": {
       "label": "Forage & fish", "doing": "Foraging and fishing",
       "hours": 4, "min_age": 8, "resource": "food",
       "amount_by_season": {"winter": 1.5, "spring": 6, "summer": 10, "autumn": 12},
-      "variation": 0.3, "skill_affects": true
+      "variation": 0.3, "skill_affects": true, "trips": 1
     }
   },
 
   "skill_gain_per_hour": 0.005,
+
+  "paths": {
+    "cell_size_m": 1.0,
+    "wear_per_pass": 1.0,
+    "decay_per_day": 0.02,
+    "levels": [
+      {"name": "grass", "min_wear": 0, "speed_kmh": 3.0},
+      {"name": "trail", "min_wear": 20, "speed_kmh": 3.5},
+      {"name": "footpath", "min_wear": 60, "speed_kmh": 4.0},
+      {"name": "worn path", "min_wear": 150, "speed_kmh": 4.5}
+    ],
+    "named_when_share_at_level": 0.8,
+    "habit_chance": 0.85,
+    "habitual": ["water", "firewood"]
+  },
 
   "needs": {
     "hydration_drain_per_hour": 2.0,

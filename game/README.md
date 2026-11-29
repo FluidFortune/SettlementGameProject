@@ -52,6 +52,12 @@ The family eats whatever spoils fastest first, and outside winter it keeps itsel
 for winter. Winter foraging is poor, so stores matter: with the same routine, winter takes about 10 h of work a day with no
 garden, 7 h with one, 5 h with two.
 
+**Footpaths.** Every trip wears the ground between the door and the work: grass becomes a trail, then a footpath, then a
+worn path, and grows back if it stops being used. Water and firewood come from the family's usual spots, so those routes
+wear in first; foraging roams. When most of a route is footpath it's named in the journal and the homestead's history
+("A path is worn to the creek"). Walking time comes out of each person's working day and is quicker on paths — at
+homestead distances that's minutes (about 2 min a day, paths save ~20 s), but the mechanism is what longer routes will use.
+
 Speeds (game day takes): 1 slow = 2 minutes · 2 normal = 24 seconds · 3 fast = 6 seconds · 4 fastest = about 1 second. Starts on normal.
 
 ## Saving
@@ -63,11 +69,11 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (118 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (128 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, save/load).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
-- `scripts/world/` — world construction, build mode, and how people (person_view.gd) and buildings (building_view.gd) appear
+- `scripts/world/` — world construction, build mode, and how people (person_view.gd), buildings (building_view.gd) and footpaths (path_view.gd) appear
 - `scripts/camera/` — camera rig
 - `scripts/persistence/` — loading/saving world records
 - `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load)
