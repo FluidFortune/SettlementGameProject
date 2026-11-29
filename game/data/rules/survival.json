@@ -93,6 +93,10 @@
       "label": "Mark the bounds", "doing": "Walking the bounds, blazing trees and setting corner stones", "kind": "survey", "manual": false,
       "hours": 8, "min_age": 14, "resource": "land", "amount": 0, "trips": 1
     },
+    "help_neighbor": {
+      "label": "Help the neighbors", "doing": "Helping the neighbors", "kind": "help", "manual": false,
+      "hours": 4, "min_age": 14, "resource": "neighbor_help", "amount": 0, "trips": 1
+    },
     "hunt": {
       "label": "Hunt", "doing": "Hunting in the woods", "kind": "hunt",
       "hours": 6, "min_age": 14, "resource": "game", "amount": 25, "trips": 1

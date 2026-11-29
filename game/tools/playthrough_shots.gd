@@ -54,6 +54,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("neighbors"):
 		await _run_neighbors()
 		return
+	if OS.get_cmdline_user_args().has("exchange"):
+		await _run_exchange()
+		return
 	var home: Vector3 = main.homestead_position
 
 	# The player's only actions: a barn and a chicken coop in the first spring.
@@ -492,4 +495,138 @@ func _run_neighbors() -> void:
 	var f := FileAccess.open(out_dir + "/journal_neighbors.txt", FileAccess.WRITE)
 	f.store_string("\n".join(PackedStringArray(journal)))
 	f.close()
+	quit()
+
+
+# --- Exchange between households (0.0.3) ---------------------------------------
+## The same start as the neighbours run; the player's choices are answering the
+## Pratts' requests and proposing one deal. Whatever the game does with them is shown.
+func _pending_request(kind: String) -> Dictionary:
+	for r in sim.requests:
+		if str(r["kind"]) == kind and str(r["status"]) == "pending":
+			return r
+	return {}
+
+
+func _run_exchange() -> void:
+	var home: Vector3 = main.homestead_position
+	main._hud.fold_section("Animals", true)
+	main._hud.fold_section("Water", true)
+	_advance_to(4, 3, 9)
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	var guard := 0
+	while sim.neighbors.is_empty() and guard < 24 * 400:
+		sim.step_hour()
+		guard += 1
+	main._hud._close_announce()
+	var n: Dictionary = sim.neighbors[0]
+	var nid := str(n["id"])
+	var camp := Vector3(float(n["camp"]["x"]), 0, float(n["camp"]["z"]))
+	while sim.agreements.is_empty() and guard < 24 * 500:
+		sim.step_hour()
+		guard += 1
+	main._hud._close_announce()
+	# The raising: they ask for a hand.
+	while _pending_request("raising_help").is_empty() and guard < 24 * 600:
+		sim.step_hour()
+		guard += 1
+	var rr := _pending_request("raising_help")
+	print("raising request ", sim.clock.date_text(), " ", rr.get("title", "none"))
+	main._hud.fold_section("Land", true)
+	await _settle()
+	var cab: Dictionary = sim.Settlers.cabin(n)
+	var cp := Vector3(float(cab["position"]["x"]), 0, float(cab["position"]["z"]))
+	_look(cp, 40.0, -30.0, 160.0)
+	await _frames(4)
+	await _shot("46_a_raising_request")
+	main._hud._answer_request(str(rr["id"]), "trade")
+	sim.set_speed(0)
+	# A Hale at the Pratts' raising.
+	var shot_help := false
+	for i in 24 * 6:
+		sim.step_hour()
+		if shot_help or sim.clock.hour != 10:
+			continue
+		for m in sim.household.living():
+			var t: Dictionary = sim.task_of(m)
+			if not t.is_empty() and str(t["action"]) == "help_neighbor":
+				shot_help = true
+				await _settle()
+				main._hud.show_person(str(m["id"]))
+				var v: Node3D = main._views.get(str(m["id"]))
+				_look(v.position if v else cp, 18.0, -22.0, 150.0)
+				await _shot("47_helping_at_the_raising")
+				main._hud._card.visible = false
+				print("helping: ", m["name"], " ", sim.clock.date_text())
+				break
+	# Summer: short of food, Ezra asks.
+	while _pending_request("food_short").is_empty() and guard < 24 * 800:
+		sim.step_hour()
+		guard += 1
+	var fr := _pending_request("food_short")
+	print("food request ", sim.clock.date_text(), " ", fr.get("text", "none"))
+	await _settle()
+	_look(home + Vector3(0, 0, 8), 34.0, -26.0, 200.0)
+	await _frames(4)
+	await _shot("48_ezra_asks_for_food")
+	var ids: Array = (fr.get("options", []) as Array).map(func(o): return str(o["id"]))
+	var choice := "lend" if ids.has("lend") else "decline"
+	main._hud._answer_request(str(fr["id"]), choice)
+	print("answered ", choice)
+	sim.set_speed(0)
+	# A deal: a little firewood for some hours of their work at haying time.
+	for i in 24 * 2:
+		sim.step_hour()
+	main._hud._open_deal(nid)
+	main._hud._deal_step("give", "firewood", 1.0)
+	main._hud._deal_step("give", "firewood", 1.0)
+	main._hud._deal_step("give", "food", 1.0)
+	main._hud._deal_step("get", "hours", 1.0)
+	main._hud._deal_step("get", "hours", 1.0)
+	await _frames(6)
+	await _shot("49_a_deal_with_the_pratts")
+	main._hud._deal_propose()
+	await _frames(4)
+	print("deal: ", main._hud._deal_result.text)
+	main._hud._deal_close()
+	sim.set_speed(0)
+	# They come and work for the Hales.
+	var shot_work := false
+	for i in 24 * 14:
+		sim.step_hour()
+		if shot_work or sim.clock.hour != 10:
+			continue
+		for j in n["plan"]:
+			if str(j["kind"]) == "help_hales" and int(j["start"]) <= 10 and int(j["start"]) + ceili(float(j["hours"])) > 10:
+				shot_work = true
+				await _settle()
+				main._hud.show_person(str(j["person"]))
+				var pv: Node3D = main._views.get(str(j["person"]))
+				_look(pv.position if pv else home, 20.0, -24.0, 200.0)
+				await _shot("50_working_for_the_hales")
+				main._hud._card.visible = false
+				print("working: ", j["person"], " ", sim.clock.date_text())
+				break
+	# The panel: what's owed and what they think of the Hales, on a clear morning.
+	for i in 24 * 10:
+		sim.step_hour()
+		if sim.clock.hour == 10 and not sim.weather_text().to_lower().contains("rain") and not sim.weather_text().to_lower().contains("fog"):
+			break
+	main._hud.fold_section("Household", true)
+	await _settle()
+	_look((camp + home) / 2.0, 120.0, -40.0, 210.0)
+	await _shot("51_owed_and_regard")
+	main._hud.fold_section("Household", false)
+	# After the harvest: the loan comes back.
+	_advance_to(10, 20, 10)
+	print("debts: ", sim.debts.map(func(d): return [d["good"], d["amount"], d["status"], d.get("paid_on", "")]))
+	print("regard: ", sim.Exchange.regard(n), " ", sim.Exchange.regard_label(sim, n))
+	var f := FileAccess.open(out_dir + "/journal_exchange.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
+	var lf := FileAccess.open(out_dir + "/ledger_exchange.txt", FileAccess.WRITE)
+	for e in sim.ledger:
+		lf.store_line("%s  %s -> %s  %s  %s" % [e["date"], e["from"], e["to"], str(e["goods"]), e["why"]])
+	lf.close()
 	quit()

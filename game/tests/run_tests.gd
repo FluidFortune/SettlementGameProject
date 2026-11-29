@@ -38,6 +38,7 @@ func _initialize() -> void:
 	test_land()
 	test_water()
 	test_neighbors()
+	test_exchange()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -1426,6 +1427,156 @@ func test_neighbors() -> void:
 	sim.free()
 	sim3.free()
 
+
+
+## Exchange between households: transfers conserve goods, deals are judged by
+## the neighbour's needs, requests, debts, work both ways, regard, and claims.
+func test_exchange() -> void:
+	print("exchange between households")
+	var sim := make_sim(true, true)
+	_world_trees(sim)
+	sim.clock.from_dict({"year": 1825, "month": 4, "day": 25, "hour": 6, "total_hours": 9000})
+	for i in 24 * 2:
+		sim.step_hour()
+	var n: Dictionary = sim.neighbors[0]
+	var nid := str(n["id"])
+	var X = sim.Exchange
+	# A larder after a good first harvest.
+	sim.add_food("potatoes", 160.0)
+	sim.add_food("salt_pork", 40.0)
+	# Conservation.
+	var before := float(sim.stock["food"]) + float(n["stock"]["food"])
+	var moved: float = X.transfer(sim, "hales", nid, "food", 50.0, "test")
+	var after := float(sim.stock["food"]) + float(n["stock"]["food"])
+	check(is_equal_approx(moved, 50.0) and absf(before - after) < 0.01, "a transfer moves food without making or losing any (%.2f kg before, %.2f after)" % [before, after])
+	var e: Dictionary = sim.ledger[sim.ledger.size() - 1]
+	check(str(e["from"]) == "hales" and str(e["to"]) == nid and is_equal_approx(float(e["goods"]["food"]), 50.0) and not (e.get("kinds", {}) as Dictionary).is_empty(), "and goes in the ledger, kind by kind (%s)" % str(e.get("kinds", {})))
+	var cap_was := float(n["capacity"]["food"])
+	n["capacity"]["food"] = float(n["stock"]["food"]) + 12.0
+	before = float(sim.stock["food"]) + float(n["stock"]["food"])
+	moved = X.transfer(sim, "hales", nid, "food", 100.0, "test")
+	after = float(sim.stock["food"]) + float(n["stock"]["food"])
+	check(is_equal_approx(moved, 12.0) and absf(before - after) < 0.01, "only what they have room for moves (%.1f of 100 kg)" % moved)
+	n["capacity"]["food"] = cap_was
+	var fw: float = float(n["stock"]["firewood"])
+	moved = X.transfer(sim, nid, "hales", "firewood", fw + 500.0, "test")
+	check(moved <= fw + 0.01 and float(n["stock"]["firewood"]) >= -0.001, "never more than the giver has; no store goes below zero")
+	X.transfer(sim, "hales", nid, "firewood", moved, "test")
+	# Deals, judged by their needs.
+	var unfair: Dictionary = X.judge(sim, nid, {"firewood": 10.0}, {"food": 80.0})
+	check(not bool(unfair["ok"]), "they turn down a poor bargain (%s)" % str(unfair["reason"]))
+	sim.add_food("potatoes", 100.0)
+	n["stock"]["food"] = 200.0
+	var fair: Dictionary = X.propose(sim, nid, {"food": 60.0}, {"hours": 20.0})
+	check(bool(fair["ok"]) and is_equal_approx(X.hours_owed(sim, nid, "hales"), 20.0), "and accept a fair one: food now, 20 hours of their work owed (%s)" % str(fair["reason"]))
+	var hay0 := float(sim.stock.get("hay", 0.0))
+	var wood0 := float(sim.stock["firewood"])
+	var led0: int = sim.ledger.size()
+	for i in 24 * 8:
+		sim.step_hour()
+	var cab0: Dictionary = sim.Settlers.cabin(n)
+	var busy := not cab0.is_empty() and str(cab0["status"]) != "complete"
+	check(not busy or is_equal_approx(X.hours_owed(sim, nid, "hales"), 20.0), "while their own cabin is going up, they put it first")
+	for i in 24 * 16:
+		sim.step_hour()
+	var worked := sim.ledger.slice(led0).filter(func(x): return str(x["from"]) == nid and (x["goods"] as Dictionary).has("hours"))
+	var hrs := 0.0
+	for x in worked:
+		hrs += float(x["goods"]["hours"])
+	check(is_equal_approx(hrs, 20.0) and X.hours_owed(sim, nid, "hales") <= 0.01, "and work it off before it falls due (%d hours, debt due %s)" % [roundi(hrs), str(sim.debts[0]["due"]) if not sim.debts.is_empty() else "?"])
+	check(X.record_of(sim, nid)["paid"] == 1, "and the debt is marked paid")
+	check(float(sim.stock.get("hay", 0.0)) > hay0 or float(sim.stock["firewood"]) > wood0 or worked.any(func(x): return str(x["why"]).contains("on ")), "their work lands where the Hales need it (%s)" % (str(worked[0]["why"]) if not worked.is_empty() else "none"))
+	# A request: short of food.
+	var reg0: float = X.regard(n)
+	sim.add_food("potatoes", 150.0)
+	n["stock"]["food"] = 30.0
+	sim.clock.from_dict({"year": 1825, "month": 7, "day": 1, "hour": 4, "total_hours": sim.clock.total_hours})
+	var asked: Array = []
+	sim.request_made.connect(func(r): asked.append(r))
+	for i in 3:
+		sim.step_hour()
+	check(asked.size() == 1 and str(asked[0]["kind"]) == "food_short", "short of food in July, Ezra comes to ask (%s)" % (str(asked[0]["title"]) if not asked.is_empty() else "no request"))
+	if asked.is_empty():
+		return
+	var req: Dictionary = asked[0]
+	var ids: Array = (req["options"] as Array).map(func(o): return str(o["id"]))
+	check(ids == ["lend", "work", "give", "decline"], "with four choices: lend, trade for work, give, decline")
+	# Declining, on a copy.
+	var simb := Simulation.new()
+	simb.from_dict(sim.to_dict())
+	simb.Exchange.answer(simb, str(req["id"]), "decline")
+	check(simb.Exchange.regard(simb.neighbors[0]) < reg0, "declining when they're short lowers what they think of the Hales (%+.0f)" % (simb.Exchange.regard(simb.neighbors[0]) - reg0))
+	var hf := float(sim.stock["food"])
+	var pf := float(n["stock"]["food"])
+	X.answer(sim, str(req["id"]), "lend")
+	var lent := hf - float(sim.stock["food"])
+	check(lent > 9.0 and absf((pf + lent) - float(n["stock"]["food"])) < 0.01, "lending: %.0f kg moves to the Pratts, no more, no less" % lent)
+	var debt: Dictionary = sim.debts[sim.debts.size() - 1]
+	check(str(debt["debtor"]) == nid and str(debt["good"]) == "food" and str(debt["due"]).contains("October"), "a debt of food, due after their harvest (%s)" % str(debt["due"]))
+	check(X.regard(n) > reg0, "lending raises what they think of the Hales (%s)" % X.regard_label(sim, n))
+	check(not X.answer(sim, str(req["id"]), "give"), "a request can't be answered twice")
+	var asked_n := asked.size()
+	for i in 24:
+		sim.step_hour()
+	check(asked.size() == asked_n, "and they don't ask again the next day")
+	# Repayment when due.
+	n["stock"]["food"] = 600.0
+	sim._take_food(60.0)
+	debt["due_no"] = X.today(sim)
+	var hf2 := float(sim.stock["food"])
+	X._debts_day(sim)
+	check(str(debt["status"]) == "paid" and float(sim.stock["food"]) > hf2, "when it falls due and they have it to spare, they repay (%.0f kg back)" % (float(sim.stock["food"]) - hf2))
+	# Default, and forgiving.
+	var d2: Dictionary = X.add_debt(sim, nid, "hales", "food", 40.0, 0, "test")
+	n["stock"]["food"] = 5.0
+	d2["due_no"] = X.today(sim) - 31
+	X._debts_day(sim)
+	check(str(d2["status"]) == "defaulted" and int(X.record_of(sim, nid)["defaulted"]) == 1, "if they can't pay a month past due, it's a default, and it's remembered (%s, %s)" % [str(d2["status"]), str(X.record_of(sim, nid))])
+	var reg1: float = X.regard(n)
+	check(X.forgive(sim, str(d2["id"])) and X.regard(n) > reg1, "the Hales can forgive it, and they remember that too")
+	# The Hales' work for them: a cabin raising.
+	var cab: Dictionary = sim.Settlers.cabin(n)
+	if not cab.is_empty() and str(cab["status"]) != "complete":
+		var c: Dictionary = cab["construction"]
+		c["timber_delivered"] = c["timber_needed"]
+		c["stone_delivered"] = c["stone_needed"]
+		var p := 0.0
+		while int(sim.build_phase(cab).get("needs_crew", 1)) <= 1 and p < 1.0:
+			p += 0.02
+			c["labor_done"] = float(c["labor_needed"]) * p
+		n["asked_raising"] = false
+		asked.clear()
+		sim.clock.from_dict({"year": 1825, "month": 7, "day": 2, "hour": 4, "total_hours": sim.clock.total_hours})
+		for i in 3:
+			sim.step_hour()
+		var rr := asked.filter(func(r): return str(r["kind"]) == "raising_help")
+		check(rr.size() == 1, "at the raising, they ask for a hand")
+		if not rr.is_empty():
+			var lab0 := float(c["labor_done"])
+			X.answer(sim, str(rr[0]["id"]), "trade")
+			check(sim.tasks.filter(func(t): return str(t["action"]) == "help_neighbor").size() == 4, "the Hales send help: four spells of four hours")
+			for i in 24 * 4:
+				sim.step_hour()
+			var hales_hours := 0.0
+			for x in sim.ledger:
+				if str(x["from"]) == "hales" and (x["goods"] as Dictionary).has("hours"):
+					hales_hours += float(x["goods"]["hours"])
+			check(is_equal_approx(hales_hours, 16.0) and (float(c["labor_done"]) >= lab0 + 16.0 or str(cab["status"]) == "complete"), "16 hours of the Hales' work go into the Pratts' cabin")
+	# Saved and loaded.
+	var sim2 := Simulation.new()
+	sim2.from_dict(sim.to_dict())
+	check(sim2.ledger.size() == sim.ledger.size() and sim2.debts.size() == sim.debts.size() and sim2.requests.size() == sim.requests.size() and is_equal_approx(sim2.Exchange.regard(sim2.neighbors[0]), X.regard(n)), "the ledger, debts, requests and regard are saved")
+	# Claims: the Hales stay off the Pratts' land.
+	var pc: Dictionary = sim.Settlers.claim_of(sim, n)
+	var on_theirs := 0
+	for i in 60:
+		var st: Dictionary = sim._pick_site("firewood")
+		if not st.is_empty() and Simulation.in_claim(pc, float(st["x"]), float(st["z"])):
+			on_theirs += 1
+	var tr: Dictionary = sim._nearest_free_tree(Vector3(float(pc["x"]), 0, float(pc["z"])))
+	var rk: Dictionary = sim._nearest_rock_with_stone()
+	check(on_theirs == 0 and not tr.is_empty() and not Simulation.in_claim(pc, float(tr["x"]), float(tr["z"])), "the Hales gather firewood and fell timber only off the Pratts' claim, even standing on it")
+	check(rk.is_empty() or not Simulation.in_claim(pc, float(rk["x"]), float(rk["z"])), "and quarry stone off it too")
 
 func test_save_roundtrip() -> void:
 	print("save round-trip")

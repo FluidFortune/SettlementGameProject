@@ -4,8 +4,9 @@ The design site (`website/`, section 06) has the original roadmap. This file tra
 what we've added, and gaps found when checking it. Check here before each build; update after. Milestones are flexible —
 "add mechanics when the community needs them" — so the point is to not miss things, not to follow the list blindly.
 
-Current version: **0.0.2** (0.0.1 and 0.0.2 done; 0.0.3 when neighbours arrive). Bump `config/version` in project.godot
-when a milestone is reached.
+Current version: **0.0.3** — the 0.0.3 milestone (second household and exchange) is complete as of 29 Nov: the Pratts
+arrived (step 18) and the households trade goods and work (step 19). Next: 0.0.4 (paths, movement, land ownership).
+Bump `config/version` in project.godot when a milestone is reached.
 
 ## Original milestones and status (as of 2026-11-29)
 
@@ -13,7 +14,7 @@ when a milestone is reached.
 |---|---|---|
 | 0.0.1 | Terrain, creek, first house, persistent world | **Done** — real terrain and a living creek added 28 Nov; checklist 13/13 |
 | 0.0.2 | Survival and resource management | **Done**: individual needs, health, death; priorities; spoilage; storage |
-| 0.0.3 | Second household and exchange | Second household **done** (the Pratts); exchange next |
+| 0.0.3 | Second household and exchange | **Done** 29 Nov: the Pratts (step 18); exchange of goods and work, ledger, debts, requests, regard (step 19) |
 | 0.0.4 | Paths, movement, land ownership | Paths and informal land claims **done** early; deeds and registration later |
 | 0.0.5 | Agriculture and occupations | Garden **done** early (crops, seasons, frost); livestock **done** early (cow, pigs, chickens, hay, butchering, hunting); fields, occupations not started |
 | 0.1.0 | Functioning settlement | — |
@@ -80,7 +81,14 @@ rain barrel; construction by the household with real timber; skills; life histor
 - **Order suggested by the design handoff (29 Nov, guidance):** exchange with careful bookkeeping → ownership records
   and labour accounting → a reusable decision engine → the farmland question (when its conditions hold). See the site's
   Design docs and design-notes.md.
-- **Exchange between households** — the rest of 0.0.3. The Pratts come out of their first winter with ~50 kg of food.
+- ~~**Exchange between households**~~ — **done** 29 Nov (step 19): food, firewood and work move between real stores
+  (nothing made or lost); a ledger; debts that fall due, run late or default; the Pratts' requests (food when short,
+  help at their raising) with the player's choice; deals the player proposes, judged by the neighbour's needs; what the
+  Pratts think of the Hales, from what the Hales do. The Hales stay off other families' claims for timber, stone and
+  firewood.
+- **0.0.4 next (paths, movement, land ownership):** the third family under the first agreement (one side of the creek,
+  a public way to the water); claims as property records (lease, sell); the Hales' first cabin as the first lease; a
+  ford or footbridge and a track down the valley road; founding households recorded.
 - **Meat salting and preserving** (owner: "something we were going to add after adding neighbors"). What exists now is
   only the basics: salt pork from a 25 kg sack that runs out by design, and fresh meat that keeps while it freezes. Still
   to come: salt as the first traded good (the Pratts or a trader bring it), a smokehouse (smoked hams and bacon), brine and

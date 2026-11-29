@@ -27,6 +27,8 @@ signal world_changed
 signal paths_changed
 ## Something the player should see now (a family arriving, a first agreement).
 signal announced(title: String, text: String)
+## A neighbour asks the Hales for something (see exchange.gd); the panel shows the choices.
+signal request_made(request: Dictionary)
 
 const Clock = preload("res://scripts/simulation/clock.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -42,6 +44,7 @@ const ANIMALS_PATH := "res://data/rules/animals.json"
 const LAND_PATH := "res://data/rules/land.json"
 const WATER_PATH := "res://data/rules/water.json"
 const Settlers = preload("res://scripts/simulation/settlers.gd")
+const Exchange = preload("res://scripts/simulation/exchange.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -111,6 +114,12 @@ var agreements: Array = []
 var announcements: Array = []
 var settler_data: Dictionary = {}
 var settler_pending: Dictionary = {}
+## Exchange between households (exchange.gd): its rules, every transfer
+## (ledger), what's owed (debts), and neighbours' requests.
+var exchange_rules: Dictionary = {}
+var ledger: Array = []
+var debts: Array = []
+var requests: Array = []
 ## Livestock rules (data/rules/animals.json).
 var animal_rules: Dictionary = {}
 ## The day the animals were last tended ("" if not yet).
@@ -234,6 +243,9 @@ func new_world() -> void:
 	agreements = []
 	announcements = []
 	settler_pending = {}
+	ledger = []
+	debts = []
+	requests = []
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
@@ -317,6 +329,7 @@ func step_hour() -> void:
 	_garden_hour()
 	if is_dawn:
 		Settlers.day_start(self)
+		Exchange.day_start(self)
 	Settlers.hour(self)
 	if crossed["day"]:
 		Settlers.day_end(self)
@@ -739,6 +752,21 @@ func _routine_count() -> int:
 
 ## Mostly the usual spot for this kind of work (that's how paths form),
 ## sometimes somewhere new. The first usual spot is the nearest one.
+## The 12 standing trees nearest home that aren't on another family's land.
+func _firewood_trees_off_others_land() -> Array:
+	var home := WorldData.vec3(find_building(household.home).get("position", {})) if household else Vector3.ZERO
+	var cands: Array = []
+	for tr in trees:
+		if felled_trees.has(int(tr["i"])) or on_others_land(float(tr["x"]), float(tr["z"])):
+			continue
+		cands.append(tr)
+	cands.sort_custom(func(a, b): return Vector2(float(a["x"]) - home.x, float(a["z"]) - home.z).length_squared() < Vector2(float(b["x"]) - home.x, float(b["z"]) - home.z).length_squared())
+	var out: Array = []
+	for tr in cands.slice(0, 12):
+		out.append({"x": float(tr["x"]) + 1.3, "z": float(tr["z"])})
+	return out
+
+
 func _pick_site(resource: String) -> Dictionary:
 	if resource == "water":
 		var w := water_source(true)
@@ -748,6 +776,12 @@ func _pick_site(resource: String) -> Dictionary:
 		var rock := _nearest_rock_with_stone()
 		return {} if rock.is_empty() else {"x": float(rock["x"]), "z": float(rock["z"]), "rock": int(rock["i"])}
 	var list: Array = sites.get(resource, [])
+	if resource == "firewood":
+		list = list.filter(func(st): return not on_others_land(float(st["x"]), float(st["z"])))
+		if habit_sites.has("firewood") and on_others_land(float(habit_sites["firewood"]["x"]), float(habit_sites["firewood"]["z"])):
+			habit_sites.erase("firewood")
+		if list.is_empty():
+			list = _firewood_trees_off_others_land()
 	if list.is_empty():
 		return {}
 	var habit_chance := float(path_rules().get("habit_chance", 0.85))
@@ -835,6 +869,11 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 			return
 		"hunt":
 			_complete_hunt(task, m)
+			return
+		"help":
+			tasks.erase(task)
+			m["task"] = 0
+			Exchange.hales_help_done(self, task, m)
 			return
 	var r: String = action["resource"]
 	var amount := expected_amount(task["action"])
@@ -1216,6 +1255,17 @@ func _plan_construction() -> void:
 			free -= 1
 
 
+## True if (x, z) is inside another household's claim: the Hales don't cut
+## timber, quarry stone or gather firewood there.
+func on_others_land(x: float, z: float) -> bool:
+	for c in claims:
+		if household and str(c.get("holder", "")) == household.id:
+			continue
+		if in_claim(c, x, z):
+			return true
+	return false
+
+
 func _nearest_free_tree(near: Vector3) -> Dictionary:
 	var reserved := {}
 	for t in tasks:
@@ -1225,7 +1275,7 @@ func _nearest_free_tree(near: Vector3) -> Dictionary:
 	var best_d := INF
 	for tr in trees:
 		var i := int(tr["i"])
-		if felled_trees.has(i) or reserved.has(i):
+		if felled_trees.has(i) or reserved.has(i) or on_others_land(float(tr["x"]), float(tr["z"])):
 			continue
 		var d := Vector2(float(tr["x"]) - near.x, float(tr["z"]) - near.z).length_squared()
 		if d < best_d:
@@ -2167,7 +2217,7 @@ func _nearest_rock_with_stone() -> Dictionary:
 	var best := {}
 	var best_d := INF
 	for r in rocks:
-		if rock_stone_left(int(r["i"])) < 1.0:
+		if rock_stone_left(int(r["i"])) < 1.0 or on_others_land(float(r["x"]), float(r["z"])):
 			continue
 		var d := Vector2(float(r["x"]) - home.x, float(r["z"]) - home.z).length_squared()
 		if d < best_d:
@@ -3415,6 +3465,9 @@ func to_dict() -> Dictionary:
 		"agreements": agreements.duplicate(true),
 		"announcements": announcements.duplicate(true),
 		"settler_pending": settler_pending.duplicate(),
+		"ledger": ledger.duplicate(true),
+		"debts": debts.duplicate(true),
+		"requests": requests.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
 		"butchered_on": butchered_on,
 		"next_task_id": _next_task_id,
@@ -3500,6 +3553,13 @@ func from_dict(d: Dictionary) -> bool:
 	neighbors = (d.get("neighbors", []) as Array).duplicate(true)
 	agreements = (d.get("agreements", []) as Array).duplicate(true)
 	announcements = (d.get("announcements", []) as Array).duplicate(true)
+	ledger = (d.get("ledger", []) as Array).duplicate(true)
+	debts = (d.get("debts", []) as Array).duplicate(true)
+	for dt in debts:
+		dt["due_no"] = int(dt.get("due_no", 0))
+	requests = (d.get("requests", []) as Array).duplicate(true)
+	for rq in requests:
+		rq["day"] = int(rq.get("day", 0))
 	settler_pending = {}
 	for k in (d.get("settler_pending", {}) as Dictionary):
 		settler_pending[k] = int(d["settler_pending"][k])

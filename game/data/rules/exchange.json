@@ -1,0 +1,68 @@
+{
+  "notes": "Exchange between households (0.0.3). Goods and work move between real stores: nothing is created or lost in a transfer, and every transfer goes in the ledger. Values are in 'food-kg': what a household would give up for it. A day's firewood (45 kg in 3 hours) and an hour of work are both worth about 2 kg of food. A household values what it is short of more. What a neighbour thinks of the Hales (regard, -100..100) comes only from what the Hales do.",
+  "values": {
+    "food": 1.0,
+    "firewood": 0.13,
+    "hours": 2.0
+  },
+  "food_kind_values": {
+    "forage": 0.7,
+    "potatoes": 0.8,
+    "turnips": 0.6,
+    "beans": 1.5,
+    "corn": 1.2,
+    "milk": 0.6,
+    "eggs": 2.0,
+    "cheese": 3.0,
+    "fresh_meat": 2.0,
+    "salt_pork": 3.0,
+    "provisions": 1.2
+  },
+  "give_food_order": ["potatoes", "turnips", "corn", "beans", "forage", "provisions", "eggs", "cheese", "fresh_meat", "salt_pork"],
+  "short_multiplier": 1.6,
+  "short_days": {"food": 14, "firewood": 5},
+  "reserve_days": {"food": 14, "firewood": 4},
+  "hales_reserve_days": {"food": 21, "firewood": 5},
+  "accept_margin": 0.95,
+  "regard_margin_per_point": 0.0025,
+  "max_hours_owed": 48,
+  "hours_due_days": 21,
+  "help_task_hours": 4,
+  "requests": {
+    "food_short": {
+      "when_food_days_below": 18,
+      "ask_days": 30,
+      "max_kg": 200,
+      "min_spare_kg": 10,
+      "cooldown_days": 30,
+      "repay_after_harvest_days": 14,
+      "no_ask_within_days_of_harvest": 7
+    },
+    "raising_help": {
+      "hours": 16,
+      "return_hours": 16
+    }
+  },
+  "regard": {
+    "gift_per_10_value": 1.5,
+    "gift_max": 12,
+    "loan": 5,
+    "trade": 2,
+    "help_given": 4,
+    "help_paid": 2,
+    "declined_when_short": -6,
+    "declined_help": -3,
+    "refused_unfair": -1,
+    "forgave": 6,
+    "hales_default": -10,
+    "hales_paid": 2
+  },
+  "regard_labels": [
+    [40, "warm toward the Hales"],
+    [15, "friendly"],
+    [-15, "neutral"],
+    [-40, "wary"],
+    [-1000, "resentful"]
+  ],
+  "debt_grace_days": 30
+}

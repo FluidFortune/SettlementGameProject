@@ -159,7 +159,20 @@ valley's first rule (another pop-up): every claim along the creek from now on mu
 Their two claims stay as they are. Pop-ups pause the game until you click Continue. The Pratts are listed under
 Neighbors in the panel; click any of them to see their card. They're simulated more simply than the Hales (a daily plan
 of work, food, water and health) but they're real in the world: real trees and rocks, real paths, and being downstream,
-they drink what comes past the Hales. Their arrival and plans are in `data/world/settlers.json`.
+they drink what comes past the Hales. Their arrival and plans are in `data/world/settlers.json`. A newcomer's first
+claim is a home lot of about 6 acres, never larger than the Hales', and holds no more across the creek than the Hales
+do; the first agreement also keeps later claims to one side of the creek.
+
+**Trading with the neighbors (0.0.3).** Food, firewood and work move between the households' real stores, and nothing is
+made or lost on the way. The Pratts come to you when they need something: food when they're running short (lend it,
+trade it for their work, give it, or decline), or a hand at their cabin raising (send help in return for theirs, as good
+neighbors, or decline). Each request pauses the game. You can also propose a deal yourself: **Make a deal with the
+Pratts…** under Neighbors. Set what the Hales give and get (food, firewood, hours of work) and the dialog says whether
+they'd accept. They judge it by their own needs: they value what they're short of, keep a reserve, and give a little
+more to people they think well of. Goods move at once; work becomes hours owed, done over the next weeks. Debts fall due,
+run late, or default; you can forgive what they owe you. Under Neighbors you'll see what they think of the Hales (from
+what the Hales have done), what's owed each way, and the latest trades. The Hales cut timber, quarry stone and gather
+firewood only off other families' land. Rules and values are in `data/rules/exchange.json`.
 
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
@@ -182,7 +195,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (332 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (368 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.

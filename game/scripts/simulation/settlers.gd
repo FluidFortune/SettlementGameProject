@@ -358,6 +358,8 @@ static func _plan_day(sim, n: Dictionary) -> void:
 		for i in 2:
 			if not add.call("forage", 4.0, 8, n["forage_spot"], "Foraging and fishing"):
 				break
+	# Work they owe the Hales (exchange.gd), before their own building.
+	sim.Exchange.plan_neighbor_help(sim, n, add)
 	# The garden: dug in spring, tended through the summer, lifted in autumn.
 	var g: Dictionary = n["garden"]
 	var month: int = sim.clock.month
@@ -566,6 +568,8 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 					sim.settle_record(rec)
 					n["buildings"].append(rec)
 					sim.log_event("The %s have dug and planted a garden." % plural(n))
+		"help_hales":
+			sim.Exchange.neighbor_help_done(sim, n, j, m)
 		"mark":
 			var claim := claim_of(sim, n)
 			if not claim.is_empty():

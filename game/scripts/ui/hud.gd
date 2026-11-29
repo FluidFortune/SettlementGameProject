@@ -61,11 +61,26 @@ var _neighbors_box: VBoxContainer
 var _neighbors_key := ""
 var _neighbor_buttons := {}
 var _neighbor_lines := {}
+var _neighbor_trade := {}
+var _request: PanelContainer
+var _request_title: Label
+var _request_text: Label
+var _request_options: VBoxContainer
+var _request_queue: Array = []
+var _request_current := ""
+var _deal: PanelContainer
+var _deal_for := ""
+var _deal_info: Label
+var _deal_values := {}
+var _deal_judgement: Label
+var _deal_result: Label
+var _deal_amounts := {"give": {"food": 0.0, "firewood": 0.0, "hours": 0.0}, "get": {"food": 0.0, "firewood": 0.0, "hours": 0.0}}
+const DEAL_STEPS := {"food": 10.0, "firewood": 25.0, "hours": 4.0}
+var _modal_speed := -1
 var _announce: PanelContainer
 var _announce_title: Label
 var _announce_text: Label
 var _announce_queue: Array = []
-var _speed_before_announce := 2
 var _water_label: Label
 var _mark_button: Button
 var _redraw_button: Button
@@ -93,6 +108,10 @@ func _ready() -> void:
 	sim.changed.connect(_refresh)
 	sim.announced.connect(_on_announced)
 	_build_announce()
+	_build_request()
+	_build_deal()
+	sim.request_made.connect(_on_request)
+	sim.world_loaded.connect(_show_pending_requests)
 	sim.world_loaded.connect(_rebuild_people_list)
 	_rebuild_people_list()
 	_refresh()
@@ -117,6 +136,248 @@ func show_building(building_id: String) -> void:
 	_card_kind = "building"
 	_card.visible = true
 	_refresh()
+
+
+# --- Modals: pause the game while open, put it back after --------------------------
+
+func _pause_for_modal() -> void:
+	if _modal_speed < 0:
+		_modal_speed = sim.speed
+	sim.set_speed(0)
+
+
+func _resume_after_modal() -> void:
+	if _announce.visible or _request.visible or _deal.visible:
+		return
+	if _modal_speed >= 0:
+		sim.set_speed(_modal_speed)
+	_modal_speed = -1
+
+
+func _place_modal(c: Control) -> void:
+	c.reset_size()
+	c.move_to_front()
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var x: float = (view.x - 340.0 - c.size.x) / 2.0
+	if x < 12.0:
+		x = (view.x - c.size.x) / 2.0
+	c.position = Vector2(maxf(x, 0.0), maxf((view.y - c.size.y) / 2.0, 0.0))
+
+
+# --- Requests from neighbours: the player's choice ---------------------------------
+
+func _build_request() -> void:
+	_request = PanelContainer.new()
+	_request.theme = _panel_theme()
+	_request.visible = false
+	add_child(_request)
+	var box := _margin_box(_request)
+	box.add_theme_constant_override("separation", 8)
+	_request_title = Label.new()
+	_request_title.add_theme_font_size_override("font_size", 22)
+	_request_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_request_title.custom_minimum_size = Vector2(500, 0)
+	box.add_child(_request_title)
+	_request_text = Label.new()
+	_request_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_request_text.custom_minimum_size = Vector2(500, 0)
+	_request_text.add_theme_font_size_override("font_size", 16)
+	box.add_child(_request_text)
+	_request_options = VBoxContainer.new()
+	_request_options.add_theme_constant_override("separation", 6)
+	box.add_child(_request_options)
+
+
+func _on_request(req: Dictionary) -> void:
+	_request_queue.append(str(req["id"]))
+	_pause_for_modal()
+	if not _request.visible and not _announce.visible:
+		_show_next_request()
+
+
+func _show_pending_requests() -> void:
+	for r in sim.requests:
+		if str(r["status"]) == "pending" and not _request_queue.has(str(r["id"])) and str(r["id"]) != _request_current:
+			_on_request(r)
+
+
+func _show_next_request() -> void:
+	var req: Dictionary = {}
+	while req.is_empty() and not _request_queue.is_empty():
+		var id: String = _request_queue.pop_front()
+		for r in sim.requests:
+			if str(r["id"]) == id and str(r["status"]) == "pending":
+				req = r
+	if req.is_empty():
+		_request.visible = false
+		_request_current = ""
+		_resume_after_modal()
+		return
+	_request_current = str(req["id"])
+	_request_title.text = "%s  ·  %s" % [str(req["title"]), str(req["date"])]
+	_request_text.text = Units.render(str(req["text"]))
+	for child in _request_options.get_children():
+		_request_options.remove_child(child)
+		child.queue_free()
+	for o in req["options"]:
+		var b := _button(Units.render(str(o["label"])))
+		b.custom_minimum_size = Vector2(500, 34)
+		b.pressed.connect(_answer_request.bind(str(req["id"]), str(o["id"])))
+		_request_options.add_child(b)
+		var d := Label.new()
+		d.text = Units.render(str(o.get("detail", "")))
+		d.add_theme_font_size_override("font_size", 13)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(500, 0)
+		_request_options.add_child(d)
+	_request.visible = true
+	_place_modal(_request)
+
+
+func _answer_request(request_id: String, option_id: String) -> void:
+	sim.Exchange.answer(sim, request_id, option_id)
+	_request.visible = false
+	_request_current = ""
+	if not _request_queue.is_empty():
+		_show_next_request()
+		_request.visible = true
+		return
+	_resume_after_modal()
+	_refresh()
+
+
+# --- A deal the player proposes ------------------------------------------------------
+
+func _build_deal() -> void:
+	_deal = PanelContainer.new()
+	_deal.theme = _panel_theme()
+	_deal.visible = false
+	add_child(_deal)
+	var box := _margin_box(_deal)
+	box.add_theme_constant_override("separation", 8)
+	var title := Label.new()
+	title.set_meta("deal_title", true)
+	title.add_theme_font_size_override("font_size", 22)
+	box.add_child(title)
+	_deal_info = Label.new()
+	_deal_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_deal_info.custom_minimum_size = Vector2(520, 0)
+	_deal_info.add_theme_font_size_override("font_size", 14)
+	box.add_child(_deal_info)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	box.add_child(grid)
+	for side in ["give", "get"]:
+		var col := VBoxContainer.new()
+		var head := Label.new()
+		head.text = "The Hales give" if side == "give" else "The Hales get"
+		head.add_theme_font_size_override("font_size", 15)
+		col.add_child(head)
+		for good in ["food", "firewood", "hours"]:
+			var row := HBoxContainer.new()
+			var name_l := Label.new()
+			name_l.text = {"food": "Food", "firewood": "Firewood", "hours": "Work (hours)"}[good]
+			name_l.custom_minimum_size = Vector2(110, 0)
+			row.add_child(name_l)
+			var minus := _button("−")
+			minus.custom_minimum_size = Vector2(30, 28)
+			minus.pressed.connect(_deal_step.bind(side, good, -1.0))
+			row.add_child(minus)
+			var v := Label.new()
+			v.custom_minimum_size = Vector2(80, 0)
+			v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			row.add_child(v)
+			_deal_values[side + ":" + good] = v
+			var plus := _button("+")
+			plus.custom_minimum_size = Vector2(30, 28)
+			plus.pressed.connect(_deal_step.bind(side, good, 1.0))
+			row.add_child(plus)
+			col.add_child(row)
+		grid.add_child(col)
+	_deal_judgement = Label.new()
+	_deal_judgement.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_deal_judgement.custom_minimum_size = Vector2(520, 0)
+	box.add_child(_deal_judgement)
+	_deal_result = Label.new()
+	_deal_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_deal_result.custom_minimum_size = Vector2(520, 0)
+	_deal_result.add_theme_color_override("font_color", Color(0.85, 0.92, 0.7))
+	box.add_child(_deal_result)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	buttons.add_theme_constant_override("separation", 10)
+	var propose := _button("Propose")
+	propose.custom_minimum_size = Vector2(140, 34)
+	propose.pressed.connect(_deal_propose)
+	buttons.add_child(propose)
+	var close := _button("Close")
+	close.custom_minimum_size = Vector2(110, 34)
+	close.pressed.connect(_deal_close)
+	buttons.add_child(close)
+	box.add_child(buttons)
+
+
+func _open_deal(nid: String) -> void:
+	_deal_for = nid
+	for side in _deal_amounts:
+		for good in _deal_amounts[side]:
+			_deal_amounts[side][good] = 0.0
+	_deal_result.text = ""
+	_pause_for_modal()
+	_deal.visible = true
+	_deal_refresh()
+	_place_modal(_deal)
+
+
+func _deal_step(side: String, good: String, dir: float) -> void:
+	var v: float = float(_deal_amounts[side][good]) + dir * float(DEAL_STEPS[good])
+	_deal_amounts[side][good] = maxf(v, 0.0)
+	_deal_result.text = ""
+	_deal_refresh()
+
+
+func _deal_refresh() -> void:
+	var n: Dictionary = sim.Settlers.find(sim, _deal_for)
+	if n.is_empty():
+		return
+	for c in _deal.get_child(0).get_child(0).get_children():
+		if c is Label and c.has_meta("deal_title"):
+			(c as Label).text = "A deal with the %ss" % str(n["family_name"])
+	var X = sim.Exchange
+	var info := "The %ss have %s of food (%d days) and %s of firewood. They think the %s are %s." % [str(n["family_name"]),
+		Simulation.tok("kg", X.has(sim, _deal_for, "food")), floori(X.days_of(sim, _deal_for, "food")),
+		Simulation.tok("kg", X.has(sim, _deal_for, "firewood")), sim.household.plural(), X.regard_label(sim, n)]
+	var owe: float = X.hours_owed(sim, _deal_for, "hales")
+	if owe > 0.0:
+		info += " They owe you %d hours of work." % roundi(owe)
+	info += "\nYou have %s of food and %s of firewood. Work you give is done by your household over the next weeks; work they give, they come and do." % [
+		Simulation.tok("kg", float(sim.stock["food"])), Simulation.tok("kg", float(sim.stock["firewood"]))]
+	_deal_info.text = Units.render(info)
+	for key in _deal_values:
+		var parts: PackedStringArray = str(key).split(":")
+		var amt: float = float(_deal_amounts[parts[0]][parts[1]])
+		(_deal_values[key] as Label).text = Units.render(("%d h" % roundi(amt)) if parts[1] == "hours" else Simulation.tok("kg", amt))
+	var j: Dictionary = X.judge(sim, _deal_for, _deal_amounts["give"], _deal_amounts["get"])
+	_deal_judgement.text = Units.render(("They'd accept: " if bool(j["ok"]) else "They'd say no: ") + str(j["reason"]))
+
+
+func _deal_propose() -> void:
+	var j: Dictionary = sim.Exchange.propose(sim, _deal_for, _deal_amounts["give"].duplicate(), _deal_amounts["get"].duplicate())
+	if bool(j["ok"]):
+		_deal_result.text = Units.render(str(j.get("text", "Done.")))
+		for side in _deal_amounts:
+			for good in _deal_amounts[side]:
+				_deal_amounts[side][good] = 0.0
+	else:
+		_deal_result.text = Units.render("They say no. " + str(j["reason"]))
+	_deal_refresh()
+	_refresh()
+
+
+func _deal_close() -> void:
+	_deal.visible = false
+	_resume_after_modal()
 
 
 # --- Announcements: a pop-up that pauses the game ---------------------------------
@@ -152,9 +413,7 @@ func _build_announce() -> void:
 func _on_announced(title: String, text: String) -> void:
 	_announce_queue.append([title, text])
 	if not _announce.visible:
-		if sim.speed > 0:
-			_speed_before_announce = sim.speed
-		sim.set_speed(0)
+		_pause_for_modal()
 		_show_next_announce()
 
 
@@ -181,7 +440,10 @@ func _close_announce() -> void:
 	if not _announce_queue.is_empty():
 		_show_next_announce()
 		return
-	sim.set_speed(_speed_before_announce)
+	if not _request_queue.is_empty():
+		_show_next_request()
+		return
+	_resume_after_modal()
 
 
 ## Hint across the top while redrawing the claim.
@@ -966,6 +1228,7 @@ func _refresh_neighbors() -> void:
 			child.queue_free()
 		_neighbor_buttons.clear()
 		_neighbor_lines.clear()
+		_neighbor_trade.clear()
 		if sim.neighbors.is_empty():
 			var l := Label.new()
 			l.text = "None yet. The Hales are alone in the valley."
@@ -983,6 +1246,12 @@ func _refresh_neighbors() -> void:
 				b.pressed.connect(show_person.bind(str(m["id"])))
 				_neighbors_box.add_child(b)
 				_neighbor_buttons[str(m["id"])] = b
+			var trade := _wrapping_label(12)
+			_neighbors_box.add_child(trade)
+			_neighbor_trade[str(n["id"])] = trade
+			var deal := _button("Make a deal with the %ss…" % str(n["family_name"]))
+			deal.pressed.connect(_open_deal.bind(str(n["id"])))
+			_neighbors_box.add_child(deal)
 	for n in sim.neighbors:
 		var head: Label = _neighbor_lines.get(str(n["id"]))
 		if head:
@@ -1005,6 +1274,13 @@ func _refresh_neighbors() -> void:
 			var worry := ""
 			if not short.is_empty():
 				worry = "  ·  short of " + ", ".join(PackedStringArray(short.keys()))
+			var tl: Label = _neighbor_trade.get(str(n["id"]))
+			if tl:
+				var lines: Array = sim.Exchange.summary_lines(sim, n)
+				var recent: Array = sim.Exchange.recent_ledger(sim, str(n["id"]), 3)
+				if not recent.is_empty():
+					lines.append("Lately: " + "; ".join(PackedStringArray(recent)))
+				tl.text = Units.render("\n".join(PackedStringArray(lines)))
 			head.text = Units.render("The %ss · arrived %s · %s%s\n%s · food %s · water %s%s" % [n["family_name"], str(n["arrived"]),
 				("claim " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no claim yet", "", state,
 				Simulation.tok("kg", float(st.get("food", 0))), Simulation.tok("L", float(st.get("water", 0))), worry])

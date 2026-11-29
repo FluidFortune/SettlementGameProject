@@ -250,6 +250,38 @@ impact. At the same time the level of impact should be somewhat random."
 - **Abel's line in the sample farmland card is out, for now (owner agreed):** households argue from their circumstances.
   "It might be appropriate later if he actually does turn out to be 'that guy.'"
 
+## Exchange between households (29 Nov, step 19: completes 0.0.3)
+
+- **Owner:** "Build the exchange." Built along the lines of the design handoff's bookkeeping rules (guidance, adapted):
+  goods and work move between the households' real stores; a transfer moves only what the giver has and the receiver
+  can store, so nothing is made or lost; every transfer goes in the **ledger**; promised work and goods lent are
+  **debts** that fall due, run late, then **default** after a grace month, never pushing a store below zero.
+- **Requests come to the player (SimCity 3000's petitioners, adapted):** a neighbour asks when circumstances make it
+  real, never on a timer. The Pratts ask for food when they're under about 18 days' worth (they forage below 14, and hover just above it all summer) (not in the week before their
+  harvest, at most once a month): lend (repaid after their harvest), trade for their work, give, or decline. At their
+  cabin raising they ask for a hand: send 16 hours in return for 16 of theirs, send it freely, or decline. A request
+  pauses the game, like an announcement.
+- **Deals the player proposes** (Make a deal…): food, firewood and hours each way. The neighbour judges by its own
+  needs: values what it's short of more (×1.6), keeps a reserve (two weeks of food, four days of firewood), values work
+  more while its cabin is going up, won't owe more than 48 hours, and accepts a little less from people it thinks well
+  of. The dialog says before you propose whether they'd accept, and why.
+- **When they work off what they owe:** once their own cabin is up, or within a week of the due date. (The first render
+  had them repaying the Hales' help at their raising in the middle of raising their own walls.)
+- **Work lands where it's needed:** a Pratt working for the Hales goes on a building that has its materials, else
+  haying in season, else firewood. A Hale helping the Pratts works on their cabin, else their garden in spring, else
+  their firewood.
+- **Regard (what the Pratts think of the Hales)** comes only from what the Hales do: lending, giving, trading fairly,
+  helping, paying what they owe; declining when the Pratts are short, offering a poor bargain, defaulting. No hidden
+  personality flag (Peter). Shown as words: warm, friendly, neutral, wary, resentful. Their **word** (debts paid, late,
+  defaulted) is recorded the other way.
+- **Values** (exchange.json) are in food-kg: an hour of work ≈ 2 kg of food, a day's firewood (45 kg) about the same.
+  Salt pork and cheese are worth more per kg than potatoes. Tune there.
+- **The Hales respect claims:** timber, stone and firewood only off other families' land (the owner: "Have the Hales
+  respect the claim rights the Pratts just made"). Foraging and fishing along the creek stay open, as custom had it.
+- **Not yet:** money; trades with more than one neighbour at once; the Hales asking for food (the Pratts have little to
+  spare until a harvest); animals as goods (lending oxen, the bull); prices that move. Salt as the first traded good
+  comes with meat preserving.
+
 ## Abel Hale: significant, but not a declared character arc (owner, 29 Nov)
 
 - Abel Hale is becoming a significant figure in the early game, partly by being first and partly because of where the
