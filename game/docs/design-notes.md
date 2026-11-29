@@ -117,7 +117,8 @@ impact. At the same time the level of impact should be somewhat random."
   "property ownership" at the town stage, with property disputes as one road to governance. So: a claim is what a family
   stepped out and marked on the ground; recording it (a land office, a surveyor, a deed) comes with government.
 - **Scale.** 1820s farms were 40–160 acres; our valley (one 256 m zone) is ~16 acres. A claim is a home lot of up to
-  6 acres (the Hales start with ~4.5), leaving room for one or two more families; fields and woodlots beyond it come
+  6 acres (the Hales start with ~4.5), leaving room for one or two more families (superseded the same day: see "The
+  bigger valley" — now up to 40 acres in a 146-acre zone); fields and woodlots beyond it come
   with the regional map. Settings in `data/rules/land.json`.
 - **A rectangle, like a footprint** (centre, width, depth, rotation) in region coordinates with its zone. Rectangles are
   easy to mark, test and overlap-check; irregular metes-and-bounds lines can come later.
@@ -130,7 +131,37 @@ impact. At the same time the level of impact should be somewhat random."
 - **Water and land meet:** the Hales' default claim straddles the creek, so they hold both banks. For the shared-water
   step: what does that mean for a family downstream, or one with no frontage at all? Water rights start here.
 
+## The bigger valley (29 Nov)
+
+- **Owner: "make the zone bigger … we don't want to make it too big."** The zone was 256 m (16 acres) — less than one
+  real farm. It's now 768 m square (~146 acres), with the original valley exactly in the middle (zone origin −256,−256;
+  the original area 0..256 is recorded in region.json). Room for the Hales and three or four more families on small farms.
+- **Nothing in the old valley moved.** The valley's shape is now measured from a fixed anchor (creek meander, bed slope),
+  not the zone's corner; tested point by point. The original 180 trees and 45 rocks keep their numbers (saves refer to
+  them); 1,400 trees and 240 rocks were added with their own random sequence. The new trees are drawn in bulk
+  (MultiMesh: 2 draw calls instead of ~2,800 nodes) for the MacBook Air.
+- **A bug caught on the way:** tree and rock scattering avoided the *current* house. After moving into the cabin, a
+  restart would have scattered the original trees differently and put saved stumps on the wrong trees. Scattering now
+  uses the original homestead's spot from the world data.
+- **Claims scale up:** 1–40 acres (a small farm); new worlds start the Hales with ~30 acres. Existing claims keep their
+  size (the owner's stays 4.5 acres until redrawn). Building reach stays 100 m from the house; fields come later.
+- Camera pulls back further (up to ~460 m); haze thinned a little for the longer views.
+
 ## Considering (not built yet — shape later steps around these)
+
+**A design document is coming from the owner and Peter (ChatGPT, "O.G. Pete").** It goes deeper into game concepts.
+When it arrives: read it against the roadmap and these notes, and fold it in. (If the owner mentions Peter, that's who.)
+
+**The first political question: who owns the farmland? (owner, 29 Nov)** When claims fill up and a second zone (the
+agricultural land) opens: is it a community co-op, owned in common, or does a dominant landowner take it? An early
+political decision with long consequences (tenancy, labour, who holds power, how disputes are settled). Talk about the
+second zone after some claims are taken.
+
+**Beavers (owner, 29 Nov).** A beaver dam upstream as early natural flood control: the pond holds back flood peaks and
+keeps water in dry spells. A real choice: trap them for pelts (money, a trade good) and lose the dam, or leave them. Their
+pond floods some land, and a dam can fail in a big storm (a worse flood all at once). Fits the creek model (a store that
+releases slowly). Possibly the first wildlife system.
+
 
 **Improving and expanding houses (owner, 29 Nov: "an option to expand/improve the cabin after building … probably only
 when others start to show up").** Houses as things you add to, not replace: a lean-to or second room, a loft, a plank

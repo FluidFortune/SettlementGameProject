@@ -12,11 +12,11 @@
         0
       ],
       "origin": {
-        "x": 0,
-        "z": 0
+        "x": -256,
+        "z": -256
       },
-      "size_m": 256,
-      "note": "The first zone. Its playable area is a 256 m sample for now; zones are meant to be a few km across.",
+      "size_m": 768,
+      "note": "The first zone: 768 m square (about 146 acres), with the original 256 m valley (0..256) in the middle. Enlarged 29 Nov 2026 so families can have farm-sized claims.",
       "terrain": {
         "seed": 77,
         "creek": {
@@ -34,7 +34,20 @@
         "hill_slope": 0.09,
         "noise_amplitude": 1.2,
         "noise_frequency": 0.012,
-        "note": "A valley: creek channel, banks 1.3 m above the bed, a floodplain rising gently, a terrace step ~34 m out, then hillsides. The creek bed falls 1 cm per metre downstream (+z)."
+        "note": "A valley: creek channel, banks 1.3 m above the bed, a floodplain rising gently, a terrace step ~34 m out, then hillsides. The creek bed falls 1 cm per metre downstream (+z).",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128,
+        "original_area": {
+          "origin": {
+            "x": 0,
+            "z": 0
+          },
+          "size_m": 256,
+          "note": "The first 256 m valley. Trees and rocks here keep their numbers from before the zone was enlarged (felled trees and quarried rocks are saved by number)."
+        }
       }
     }
   ]

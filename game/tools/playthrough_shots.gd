@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ## Run (needs a display; on a server use Xvfb):
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 \
-##       --path game -s res://tools/playthrough_shots.gd [-- cabin | -- land]
+##       --path game -s res://tools/playthrough_shots.gd [-- cabin | -- land | -- valley]
 ## With no argument: the livestock year (build-log step 13). With "cabin": the
 ## log cabin and moonlit nights (step 14). Shots are written to user://shots/.
 
@@ -44,6 +44,9 @@ func _run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("land"):
 		await _run_land()
+		return
+	if OS.get_cmdline_user_args().has("valley"):
+		await _run_valley()
 		return
 	var home: Vector3 = main.homestead_position
 
@@ -301,4 +304,23 @@ func _run_land() -> void:
 	var f := FileAccess.open(out_dir + "/journal_land.txt", FileAccess.WRITE)
 	f.store_string("\n".join(PackedStringArray(journal)))
 	f.close()
+	quit()
+
+
+# --- Step 16: the bigger valley -----------------------------------------------------
+
+## No player actions: a new world on its second morning, seen from far up and close in.
+func _run_valley() -> void:
+	var t0 := Time.get_ticks_msec()
+	var home: Vector3 = main.homestead_position
+	_advance_to(4, 2, 11)
+	await _settle()
+	var mid: Vector3 = main.origin + Vector3(main.zone_size / 2.0, 0, main.zone_size / 2.0)
+	_look(mid, 470.0, -42.0, 200.0)
+	await _shot("33_valley_768")
+	_look(home + Vector3(0, 0, 40), 260.0, -36.0, 160.0)
+	await _shot("34_valley_claim")
+	_look(Vector3(home.x - 180.0, 0, home.z - 120.0), 60.0, -18.0, 230.0)
+	await _shot("35_new_woods")
+	print("valley run took ", Time.get_ticks_msec() - t0, " ms; claim ", sim.claim_area_m2(sim.my_claim()), " m2; frames/s ", Engine.get_frames_per_second())
 	quit()

@@ -11,6 +11,10 @@ extends RefCounted
 
 var origin := Vector3.ZERO
 var size := 256.0
+## Where the valley's shape is measured from (fixed, so the land doesn't move
+## when the zone's edges do): the creek's meander and the bed's fall.
+var anchor := Vector3.ZERO
+var bed_reference_z := 128.0
 var creek_base_x := 110.0
 var creek_amplitude := 15.0
 var creek_wavelength := 30.0
@@ -31,6 +35,9 @@ func setup(zone: Dictionary) -> void:
 	origin = Vector3(float(o.get("x", 0)), 0.0, float(o.get("z", 0)))
 	size = float(zone.get("size_m", 256))
 	var t: Dictionary = zone.get("terrain", {})
+	var a: Dictionary = t.get("anchor", o)
+	anchor = Vector3(float(a.get("x", 0)), 0.0, float(a.get("z", 0)))
+	bed_reference_z = float(t.get("bed_reference_z", anchor.z + size / 2.0))
 	var c: Dictionary = t.get("creek", {})
 	creek_base_x = float(c.get("base_x", creek_base_x))
 	creek_amplitude = float(c.get("amplitude", creek_amplitude))
@@ -52,12 +59,12 @@ func setup(zone: Dictionary) -> void:
 
 ## Creek centre line (region x) at a given region z.
 func creek_x(z: float) -> float:
-	return origin.x + creek_base_x + creek_amplitude * sin((z - origin.z) / creek_wavelength)
+	return anchor.x + creek_base_x + creek_amplitude * sin((z - anchor.z) / creek_wavelength)
 
 
 ## Height of the creek bed at a given z.
 func bed(z: float) -> float:
-	return bed_at_middle - bed_slope * ((z - origin.z) - size / 2.0)
+	return bed_at_middle - bed_slope * (z - bed_reference_z)
 
 
 ## Height of the bank tops at a given z: above this, the creek floods.
@@ -67,7 +74,7 @@ func bank_top(z: float) -> float:
 
 ## Horizontal distance from the creek's centre line.
 func distance_to_creek(x: float, z: float) -> float:
-	var slope := creek_amplitude / creek_wavelength * cos((z - origin.z) / creek_wavelength)
+	var slope := creek_amplitude / creek_wavelength * cos((z - anchor.z) / creek_wavelength)
 	return absf(x - creek_x(z)) / sqrt(1.0 + slope * slope)
 
 

@@ -29,6 +29,10 @@ const CREEK_WAVELENGTH := 30.0
 const CREEK_WIDTH := 3.5
 const TREE_COUNT := 180
 const ROCK_COUNT := 45
+## Trees and rocks in the land added when the zone grew to 768 m (29 Nov).
+## The original 180 trees and 45 rocks keep their numbers (saves refer to them).
+const EXTRA_TREE_COUNT := 1400
+const EXTRA_ROCK_COUNT := 240
 const PERSON_COLORS := [Color(0.25, 0.35, 0.6), Color(0.6, 0.25, 0.25), Color(0.3, 0.5, 0.3),
 	Color(0.75, 0.6, 0.25), Color(0.5, 0.3, 0.55), Color(0.3, 0.55, 0.6)]
 
@@ -62,6 +66,12 @@ var _animals_root: Node3D
 var _animal_views := {}  # animal id -> AnimalView
 var _tree_positions: Array[Vector3] = []
 var _tree_nodes: Array[Node3D] = []
+# The extra trees are drawn in bulk (one MultiMesh for trunks, one for crowns).
+var _extra_trunks: MultiMesh
+var _extra_crowns: MultiMesh
+var _extra_tree_xforms: Array[Transform3D] = []
+var _original_origin := Vector3.ZERO
+var _original_size := WORLD_SIZE
 var _rock_spots: Array = []  # [{"pos": Vector3, "r": float}]
 var _rock_nodes: Array[MeshInstance3D] = []
 var _rock_scales: Array[Vector3] = []
@@ -98,6 +108,10 @@ func _ready() -> void:
 		var o: Dictionary = zones[0].get("origin", {})
 		origin = Vector3(float(o.get("x", 0)), 0.0, float(o.get("z", 0)))
 		zone_size = float(zones[0].get("size_m", WORLD_SIZE))
+		var orig: Dictionary = zones[0].get("terrain", {}).get("original_area", {})
+		var oo: Dictionary = orig.get("origin", o)
+		_original_origin = Vector3(float(oo.get("x", 0)), 0.0, float(oo.get("z", 0)))
+		_original_size = float(orig.get("size_m", zone_size))
 	_build_environment()
 
 	_paths = PathView.new()
@@ -146,6 +160,7 @@ func _ready() -> void:
 	_build_creek()
 	_scatter_trees(TREE_COUNT)
 	_scatter_rocks(ROCK_COUNT)
+	_scatter_extra_land()
 	_apply_felled()
 	_redraw_paths()
 	sim.sites = _work_sites()
@@ -180,6 +195,7 @@ func _ready() -> void:
 		_rig.position = homestead_position
 		_rig.world_min = Vector2(origin.x, origin.z)
 		_rig.world_max = Vector2(origin.x + zone_size, origin.z + zone_size)
+		_rig.max_distance = clampf(zone_size * 0.6, 220.0, 480.0)
 		_rig.ground = terrain.height
 	_weather_view = WeatherView.new()
 	_weather_view.name = "Weather"
@@ -327,6 +343,16 @@ func _apply_felled() -> void:
 ## A felled tree leaves a stump.
 func _set_stump(i: int, stump: bool) -> void:
 	if i < 0 or i >= _tree_nodes.size():
+		return
+	if i >= _extra_first_index:
+		var k := i - _extra_first_index
+		var x := _extra_tree_xforms[k]
+		if stump:
+			_extra_crowns.set_instance_transform(k, x * Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, 5.5, 0)))
+			_extra_trunks.set_instance_transform(k, x * Transform3D(Basis().scaled(Vector3(1.15, 0.13, 1.15)), Vector3(0, 0.2, 0)))
+		else:
+			_extra_crowns.set_instance_transform(k, x * Transform3D(Basis(), Vector3(0, 5.5, 0)))
+			_extra_trunks.set_instance_transform(k, x * Transform3D(Basis(), Vector3(0, 1.5, 0)))
 		return
 	var tree := _tree_nodes[i]
 	var trunk := tree.get_child(0) as Node3D
@@ -923,7 +949,7 @@ func _update_daylight() -> void:
 	var grey := Color(0.55, 0.57, 0.6)
 	_sky_mat.sky_top_color = _sky_top.lerp(grey, 1.0 - light)
 	_sky_mat.sky_horizon_color = _sky_horizon.lerp(grey.lightened(0.1), 1.0 - light)
-	var fog := 0.002
+	var fog := 0.0012
 	match kind:
 		"fog":
 			fog = 0.035
@@ -976,7 +1002,7 @@ func _build_environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.fog_enabled = true
-	env.fog_density = 0.002
+	env.fog_density = 0.0012
 	_env = env
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -1016,14 +1042,114 @@ func _build_creek() -> void:
 	_water_view.show_level(float(sim.creek.get("stage", 0.3)), bool(sim.creek.get("frozen", false)))
 
 
+## For scattering trees and rocks: away from the creek and from the original
+## homestead's spot (fixed, from the world data, so the layout never depends on
+## where the family lives now; saves refer to trees and rocks by number).
 func _is_clear(pos: Vector3, creek_margin: float, house_margin: float) -> bool:
 	if terrain.distance_to_creek(pos.x, pos.z) < terrain.channel_half_width + creek_margin:
 		return false
-	return Vector2(pos.x, pos.z).distance_to(Vector2(homestead_position.x, homestead_position.z)) > house_margin
+	return Vector2(pos.x, pos.z).distance_to(Vector2(_first_home.x, _first_home.z)) > house_margin
 
 
+## A random point in the original 256 m valley (the first scatter keeps its old layout).
 func _random_ground_point() -> Vector3:
-	return origin + Vector3(rng.randf_range(2.0, zone_size - 2.0), 0.0, rng.randf_range(2.0, zone_size - 2.0))
+	return _original_origin + Vector3(rng.randf_range(2.0, _original_size - 2.0), 0.0, rng.randf_range(2.0, _original_size - 2.0))
+
+
+func _in_original_area(p: Vector3) -> bool:
+	return p.x >= _original_origin.x and p.z >= _original_origin.z \
+		and p.x <= _original_origin.x + _original_size and p.z <= _original_origin.z + _original_size
+
+
+## Forest and field rocks in the land beyond the original valley. Their own
+## random sequence, so the original trees and rocks are untouched.
+func _scatter_extra_land() -> void:
+	if zone_size <= _original_size + 1.0:
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = WORLD_SEED + 101
+	var first := _tree_positions.size()
+	var trunk_mm := MultiMesh.new()
+	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.22
+	trunk_mesh.bottom_radius = 0.3
+	trunk_mesh.height = 3.0
+	trunk_mesh.radial_segments = 8
+	trunk_mm.mesh = trunk_mesh
+	var crown_mm := MultiMesh.new()
+	crown_mm.transform_format = MultiMesh.TRANSFORM_3D
+	var crown_mesh := CylinderMesh.new()
+	crown_mesh.top_radius = 0.0
+	crown_mesh.bottom_radius = 1.9
+	crown_mesh.height = 5.5
+	crown_mesh.radial_segments = 10
+	crown_mm.mesh = crown_mesh
+	var xforms: Array[Transform3D] = []
+	var attempts := 0
+	while xforms.size() < EXTRA_TREE_COUNT and attempts < EXTRA_TREE_COUNT * 20:
+		attempts += 1
+		var pos := origin + Vector3(r.randf_range(2.0, zone_size - 2.0), 0.0, r.randf_range(2.0, zone_size - 2.0))
+		if _in_original_area(pos) or not _is_clear(pos, 4.0, 14.0):
+			continue
+		pos.y = terrain.height(pos.x, pos.z)
+		var s := r.randf_range(0.7, 1.35)
+		var basis := Basis(Vector3.UP, r.randf_range(0.0, TAU)).scaled(Vector3(s, s * r.randf_range(0.9, 1.2), s))
+		xforms.append(Transform3D(basis, pos))
+		_tree_positions.append(pos)
+		_tree_nodes.append(null)
+	trunk_mm.instance_count = xforms.size()
+	crown_mm.instance_count = xforms.size()
+	for i in xforms.size():
+		trunk_mm.set_instance_transform(i, xforms[i] * Transform3D(Basis(), Vector3(0, 1.5, 0)))
+		crown_mm.set_instance_transform(i, xforms[i] * Transform3D(Basis(), Vector3(0, 5.5, 0)))
+	_extra_tree_xforms = xforms
+	_extra_trunks = trunk_mm
+	_extra_crowns = crown_mm
+	var trunks := MultiMeshInstance3D.new()
+	trunks.name = "ExtraTrunks"
+	trunks.multimesh = trunk_mm
+	trunks.material_override = _material(Color(0.33, 0.23, 0.14))
+	add_child(trunks)
+	var crowns := MultiMeshInstance3D.new()
+	crowns.name = "ExtraCrowns"
+	crowns.multimesh = crown_mm
+	crowns.material_override = _needles_mat
+	add_child(crowns)
+	_extra_first_index = first
+	# Field rocks.
+	var rocks := get_node_or_null("Rocks")
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 1.0
+	rock_mesh.height = 2.0
+	rock_mesh.radial_segments = 8
+	rock_mesh.rings = 4
+	var stone := _material(Color(0.5, 0.5, 0.47))
+	var placed := 0
+	attempts = 0
+	while placed < EXTRA_ROCK_COUNT and attempts < EXTRA_ROCK_COUNT * 20:
+		attempts += 1
+		var pos := origin + Vector3(r.randf_range(2.0, zone_size - 2.0), 0.0, r.randf_range(2.0, zone_size - 2.0))
+		if _in_original_area(pos) or not _is_clear(pos, 0.5, 8.0):
+			continue
+		var rock := MeshInstance3D.new()
+		rock.mesh = rock_mesh
+		rock.material_override = stone
+		rock.position = Vector3(pos.x, terrain.height(pos.x, pos.z) + 0.15, pos.z)
+		rock.rotation.y = r.randf_range(0.0, TAU)
+		rock.scale = Vector3(r.randf_range(0.4, 1.6), r.randf_range(0.3, 0.8), r.randf_range(0.4, 1.6))
+		if rocks:
+			rocks.add_child(rock)
+		else:
+			add_child(rock)
+		_rock_spots.append({"pos": rock.position, "r": maxf(rock.scale.x, rock.scale.z)})
+		_rock_nodes.append(rock)
+		_rock_scales.append(rock.scale)
+		placed += 1
+
+
+var _extra_first_index := 1 << 30
+var _first_home := WorldData.vec3(WorldData.load_json("res://data/world/building_000001.json").get("position", {}))
 
 
 func _scatter_trees(count: int) -> void:

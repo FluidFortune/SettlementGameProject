@@ -63,8 +63,9 @@ rain barrel; construction by the household with real timber; skills; life histor
 2. ~~A living creek, floods, flood risk~~ — done.
 3. ~~Stone~~ — done.
 4. ~~Building a house~~ — **done** 29 Nov (log cabin in six stages; the raising needs two people; move in).
-5. ~~Land~~ — **done** 29 Nov: claims as home lots (≤ 6 acres), marked bounds, redrawing, no overlaps; building outside
+5. ~~Land~~ — **done** 29 Nov: claims as home lots (≤ 6 acres at first; 40 after 5b), marked bounds, redrawing, no overlaps; building outside
    your claim is allowed with a warning. Deeds and a land office come with governance.
+5b. ~~A bigger valley~~ — **done** 29 Nov: 768 m (~146 acres), old valley untouched, claims up to 40 acres.
 6. **Shared water** — the creek as something people draw from upstream and downstream; a privy; first signs of strain.
 7. **Neighbours arrive (0.0.3)** — a settler family arrives, chooses a site, builds; exchange between households.
 Fire can come either side of neighbours. Livestock was pulled forward and built 28 Nov (the owner noticed there was no meat, and

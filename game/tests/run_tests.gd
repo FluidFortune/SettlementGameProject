@@ -5,6 +5,7 @@ extends SceneTree
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Clock = preload("res://scripts/simulation/clock.gd")
+const Terrain = preload("res://scripts/simulation/terrain.gd")
 const Household = preload("res://scripts/simulation/household.gd")
 const WorldData = preload("res://scripts/persistence/world_data.gd")
 const Units = preload("res://scripts/ui/units.gd")
@@ -659,8 +660,22 @@ func test_region() -> void:
 	print("region and zones")
 	var sim := make_sim(true)
 	give_trees(sim)
-	check(sim.active_zone == "zone_0_0" and sim.zone_size() == 256.0, "first zone: zone_0_0, 256 m")
-	check(sim.zone_origin() == Vector3.ZERO, "the first zone sits at the region's origin")
+	check(sim.active_zone == "zone_0_0" and sim.zone_size() == 768.0, "first zone: zone_0_0, 768 m (about 146 acres)")
+	check(sim.zone_origin() == Vector3(-256, 0, -256), "the original 256 m valley sits in the middle of it")
+	# Enlarging the zone didn't move the land: same creek and ground as the old 256 m valley.
+	var old_t := Terrain.new()
+	var z0: Dictionary = (sim.zone() as Dictionary).duplicate(true)
+	z0["origin"] = {"x": 0, "z": 0}
+	z0["size_m"] = 256
+	(z0["terrain"] as Dictionary).erase("anchor")
+	(z0["terrain"] as Dictionary).erase("bed_reference_z")
+	old_t.setup(z0)
+	var same := true
+	for p in [Vector2(125, 87), Vector2(110, 10), Vector2(30, 200), Vector2(240, 250), Vector2(175, 129)]:
+		if absf(old_t.height(p.x, p.y) - sim.terrain.height(p.x, p.y)) > 0.001 or absf(old_t.creek_x(p.y) - sim.terrain.creek_x(p.y)) > 0.001:
+			same = false
+	check(same, "the creek and the ground in the old valley are exactly where they were")
+	check(sim.terrain.height(-200.0, 100.0) > sim.terrain.height(30.0, 100.0) + 10.0, "the new land rises into hills away from the creek")
 	check(sim.buildings[0]["zone"] == "zone_0_0" and sim.household.zone == "zone_0_0", "homestead and household carry their zone")
 	var shed := sim.place_structure("woodshed", 132.0, 92.0, 0.0)
 	check(sim.find_building(shed)["zone"] == "zone_0_0", "new structures are stamped with the zone")
@@ -1103,14 +1118,14 @@ func test_land() -> void:
 	var c := sim.my_claim()
 	check(not c.is_empty() and str(c["status"]) == "claimed", "the Hales start with a claim, stepped out but not marked")
 	var a := sim.acres(sim.claim_area_m2(c))
-	check(a > 4.0 and a <= 6.0, "a home lot of %.1f acres (at most 6)" % a)
+	check(a > 25.0 and a <= 40.0, "a small farm of %.1f acres (at most 40)" % a)
 	var home := WorldData.vec3(sim.find_building(sim.household.home)["position"])
 	check(Simulation.in_claim(c, home.x, home.z), "the house is on it")
 	check(sim.claim_frontage_m(c) > 50.0, "with creek frontage (%d m)" % roundi(sim.claim_frontage_m(c)))
-	check(not Simulation.in_claim(c, 5.0, 250.0), "the far corner of the valley isn't")
+	check(not Simulation.in_claim(c, -240.0, 500.0), "the far corner of the valley isn't")
 	check(Units.q("land", 4046.86) == "1.0 acres" or Units.is_metric(), "area shown in acres (US)")
 	# Limits.
-	check(sim.why_not_claim({"x": 128.0, "z": 128.0, "width": 250.0, "depth": 250.0, "rotation_y_degrees": 0.0}).begins_with("Too big"), "no claiming the whole valley")
+	check(sim.why_not_claim({"x": 128.0, "z": 128.0, "width": 600.0, "depth": 600.0, "rotation_y_degrees": 0.0}).begins_with("Too big"), "no claiming the whole valley")
 	check(sim.why_not_claim({"x": 215.0, "z": 215.0, "width": 70.0, "depth": 70.0, "rotation_y_degrees": 0.0}).contains("house"), "your house has to be on your claim")
 	check(sim.why_not_claim({"x": home.x, "z": home.z, "width": 100.0, "depth": 100.0, "rotation_y_degrees": 30.0}) == "", "a turned claim of 2.5 acres around the house is fine")
 	check(sim.set_claim(home.x, home.z, 100.0, 100.0, 30.0) == "" and is_equal_approx(sim.claim_area_m2(sim.my_claim()), 10000.0), "the claim can be redrawn")
@@ -1148,7 +1163,7 @@ func test_land() -> void:
 	sim3.from_dict(old)
 	var oc := sim3.my_claim()
 	check(not oc.is_empty() and Simulation.in_claim(oc, home.x, home.z) and Simulation.in_claim(oc, home.x + 60.0, home.z + 40.0), "older save: the claim covers the old house and the new cabin")
-	check(sim3.acres(sim3.claim_area_m2(oc)) <= 6.01, "within the 6-acre limit")
+	check(sim3.acres(sim3.claim_area_m2(oc)) <= 40.01, "within the 40-acre limit")
 	sim.free()
 	sim2.free()
 	sim3.free()

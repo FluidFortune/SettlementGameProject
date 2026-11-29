@@ -1,11 +1,11 @@
 {
-  "notes": "Land claims. In 1824 a farm was 40-160 acres; this valley (one 256 m zone) is about 16 acres, so for now a claim is a family's home lot and outlying fields come with the regional map. Bounds are marked by walking them, blazing trees and setting corner stones; recording a deed needs a land office (later).",
+  "notes": "Land claims. The zone is 768 m square (~146 acres): room for the Hales and three or four more families on small farms. A claim is a rectangle of 1-40 acres holding the family's house; the Hales start with ~30. Bounds are marked by walking them, blazing trees and setting corner stones; recording a deed needs a land office (later).",
   "acre_m2": 4046.86,
-  "max_acres": 6.0,
+  "max_acres": 40.0,
   "min_acres": 1.0,
   "default_claim": {
-    "width": 130,
-    "depth": 140
+    "width": 300,
+    "depth": 400
   },
   "fit_margin_m": 20,
   "marking": {
