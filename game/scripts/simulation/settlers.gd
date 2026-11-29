@@ -1,0 +1,681 @@
+extends RefCounted
+## Neighbour households: families who come up the valley (data/world/settlers.json).
+##
+## They're simulated more simply than the player's own household: each morning
+## the family plans its day (water, firewood and food first; then their garden,
+## marking their claim, and raising their cabin), each job runs for its hours
+## and delivers at the end, and at midnight they eat, drink and burn wood, and
+## their health follows. They fell real trees and quarry real rocks on their own
+## claim, wear real paths, and drink from the creek where they fetch it — which
+## carries whatever comes down from upstream.
+##
+## Static functions taking the simulation (no preload of simulation.gd: that
+## would be circular).
+
+const Household = preload("res://scripts/simulation/household.gd")
+const Clock = preload("res://scripts/simulation/clock.gd")
+const WorldData = preload("res://scripts/persistence/world_data.gd")
+
+const SETTLERS_PATH := "res://data/world/settlers.json"
+const WORK_START := 7
+const WORK_END := 19
+const MEAL_HOURS := [12]
+
+
+static func data(sim) -> Dictionary:
+	if sim.settler_data.is_empty():
+		sim.settler_data = WorldData.load_json(SETTLERS_PATH)
+	return sim.settler_data
+
+
+static func arrival_date(sim, a: Dictionary) -> Array:
+	var start: Dictionary = sim.rules.get("start_date", {})
+	var ar: Dictionary = a.get("arrive", {})
+	return [int(start.get("year", 1824)) + int(ar.get("year_offset", 1)), int(ar.get("month", 4)), int(ar.get("day", 26))]
+
+
+static func _day_no(y: int, m: int, d: int) -> int:
+	return Clock.julian_day_number(y, m, d)
+
+
+static func today_no(sim) -> int:
+	return _day_no(sim.clock.year, sim.clock.month, sim.clock.day)
+
+
+static func find(sim, household_id: String) -> Dictionary:
+	for n in sim.neighbors:
+		if str(n["id"]) == household_id:
+			return n
+	return {}
+
+
+static func living(n: Dictionary) -> Array:
+	return (n["members"] as Array).filter(func(m): return Household.is_alive(m))
+
+
+static func plural(n: Dictionary) -> String:
+	return str(n["family_name"]) + "s"
+
+
+# --- Arrival -------------------------------------------------------------------
+
+## Once a day: has anyone arrived, and is it time for the first agreement?
+static func day_start(sim) -> void:
+	var d := data(sim)
+	for a in d.get("arrivals", []):
+		if not find(sim, str(a["id"])).is_empty():
+			continue
+		var due: Array = arrival_date(sim, a)
+		var due_no := _day_no(due[0], due[1], due[2])
+		var pending := int(sim.settler_pending.get(str(a["id"]), 0))
+		if pending > 0:
+			due_no = pending
+		if today_no(sim) >= due_no:
+			_arrive(sim, a)
+	var fa: Dictionary = d.get("first_agreement", {})
+	if not fa.is_empty() and sim.agreements.is_empty() and not sim.neighbors.is_empty():
+		var first: Dictionary = sim.neighbors[0]
+		if today_no(sim) >= int(first.get("arrived_no", 0)) + int(fa.get("days_after_first_arrival", 14)):
+			_first_agreement(sim, fa, first)
+	for n in sim.neighbors:
+		_plan_day(sim, n)
+
+
+## A save already past an arrival date: the family turns up a few days later.
+static func schedule_late_arrivals(sim) -> void:
+	for a in data(sim).get("arrivals", []):
+		if not find(sim, str(a["id"])).is_empty() or sim.settler_pending.has(str(a["id"])):
+			continue
+		var due: Array = arrival_date(sim, a)
+		if today_no(sim) > _day_no(due[0], due[1], due[2]):
+			sim.settler_pending[str(a["id"])] = today_no(sim) + 3
+
+
+static func _arrive(sim, a: Dictionary) -> void:
+	var n := {
+		"id": str(a["id"]), "zone": sim.active_zone, "family_name": str(a["family_name"]),
+		"members": [], "stock": (a.get("stock", {}) as Dictionary).duplicate(),
+		"capacity": (a.get("camp_capacity", {}) as Dictionary).duplicate(),
+		"home_capacity": (a.get("home_capacity", {}) as Dictionary).duplicate(),
+		"arrived": sim.clock.date_text(), "arrived_no": today_no(sim),
+		"buildings": [], "plan": [], "home": "", "claim": "", "garden": {"state": "none", "hours": 0.0},
+		"history": [{"date": sim.clock.date_text(), "event": "Came %s" % str(a.get("from", "up the valley"))}],
+		"builds": str(a.get("builds", "log_cabin")),
+	}
+	for src in a.get("members", []):
+		var m: Dictionary = (src as Dictionary).duplicate(true)
+		Household.ensure_defaults(m)
+		m["household"] = n["id"]
+		Household.add_history(m, sim.clock.date_text(), "Came to the valley with the %s" % plural(n))
+		n["members"].append(m)
+	sim.neighbors.append(n)
+	sim.settler_pending.erase(str(a["id"]))
+	_stake_claim(sim, n, float(a.get("claim_target_acres", 30)))
+	sim.announce("Neighbors", str(a.get("announcement", "A family has come up the valley.")))
+	sim.log_event("The %s have arrived and camped on their new claim." % plural(n))
+	sim.world_changed.emit()
+
+
+## A claim along the creek, right against the nearest claim (downstream if
+## there's room, otherwise upstream). No gap: there's no rule yet.
+static func _stake_claim(sim, n: Dictionary, acres: float) -> void:
+	var t = sim.terrain
+	var zone: Dictionary = sim.zone()
+	var o: Dictionary = zone.get("origin", {})
+	var size := float(zone.get("size_m", 256))
+	var ox := float(o.get("x", 0))
+	var oz := float(o.get("z", 0))
+	var lo_z := INF
+	var hi_z := -INF
+	for c in sim.claims:
+		for p in sim.claim_corners(c):
+			lo_z = minf(lo_z, p.z)
+			hi_z = maxf(hi_z, p.z)
+	var acre := float(sim.land_rules.get("acre_m2", 4046.86))
+	var want_m2 := minf(acres, float(sim.land_rules.get("max_acres", 40))) * acre
+	var down_room := oz + size - hi_z - 2.0
+	var up_room := lo_z - oz - 2.0
+	var depth: float
+	var cz: float
+	if down_room >= up_room:
+		depth = clampf(down_room, 60.0, 300.0)
+		cz = hi_z + 0.05 + depth / 2.0
+	else:
+		depth = clampf(up_room, 60.0, 300.0)
+		cz = lo_z - 0.05 - depth / 2.0
+	var width := clampf(want_m2 / depth, 120.0, minf(420.0, size - 4.0))
+	var cx: float = t.creek_x(cz)
+	cx = clampf(cx, ox + width / 2.0 + 1.0, ox + size - width / 2.0 - 1.0)
+	var claim := {"id": "claim_%06d" % (sim.claims.size() + 1), "zone": sim.active_zone, "holder": n["id"],
+		"holder_name": str(n["family_name"]), "status": "claimed", "since": sim.clock.date_text(),
+		"x": snappedf(cx, 0.1), "z": snappedf(cz, 0.1), "width": snappedf(width, 0.5), "depth": snappedf(depth, 0.5),
+		"rotation_y_degrees": 0.0, "history": []}
+	# Shrink a little if it would touch an existing claim (it sits right against it).
+	for _i in 10:
+		var overlap := false
+		for other in sim.claims:
+			if sim.claims_overlap(claim, other):
+				overlap = true
+		if not overlap:
+			break
+		claim["depth"] = float(claim["depth"]) - 1.0
+		claim["z"] = float(claim["z"]) + (0.5 if down_room >= up_room else -0.5)
+	(claim["history"] as Array).append({"date": sim.clock.date_text(), "event": "Claimed by the %s: %s, along the creek, with no gap between it and the next claim" % [plural(n), sim.tok("land", sim.claim_area_m2(claim))]})
+	sim.claims.append(claim)
+	n["claim"] = claim["id"]
+	_choose_sites(sim, n, claim)
+
+
+static func claim_of(sim, n: Dictionary) -> Dictionary:
+	for c in sim.claims:
+		if str(c["id"]) == str(n.get("claim", "")):
+			return c
+	return {}
+
+
+## Where the cabin goes (dry, fairly flat ground near the water), the camp
+## beside it, and their usual spots for water, wood and foraging.
+static func _choose_sites(sim, n: Dictionary, claim: Dictionary) -> void:
+	var t = sim.terrain
+	var best := Vector3.ZERO
+	var best_score := -INF
+	var cz := float(claim["z"])
+	var half_d := float(claim["depth"]) / 2.0 - 12.0
+	var z := cz - half_d
+	while z <= cz + half_d:
+		for side in [-1.0, 1.0]:
+			for dist in [30.0, 40.0, 50.0, 65.0, 80.0]:
+				var x: float = t.creek_x(z) + side * dist
+				var p := Vector3(x, 0, z)
+				if not sim.in_claim(claim, x, z):
+					continue
+				var g: Dictionary = t.ground_under(p, 6.0, 5.0, 0.0)
+				if float(g["range"]) > 0.9:
+					continue
+				var margin: float = float(g["mean"]) + 0.3 - t.bank_top(z)
+				if margin < 1.5:
+					continue
+				if _near_tree_or_rock(sim, p, 5.0):
+					continue
+				var score: float = -dist * 0.05 - float(g["range"]) * 4.0 + minf(margin, 4.0)
+				if score > best_score:
+					best_score = score
+					best = p
+		z += 8.0
+	if best_score == -INF:
+		best = Vector3(t.creek_x(cz) + 45.0, 0, cz)
+	n["site"] = {"x": snappedf(best.x, 0.1), "z": snappedf(best.z, 0.1)}
+	var side_sign: float = signf(best.x - t.creek_x(best.z))
+	n["camp"] = {"x": snappedf(best.x - side_sign * 9.0, 0.1), "z": snappedf(best.z + 7.0, 0.1)}
+	n["water_spot"] = {"x": snappedf(t.creek_x(best.z) + side_sign * 2.4, 0.1), "z": snappedf(best.z, 0.1)}
+	n["forage_spot"] = {"x": snappedf(best.x + side_sign * 40.0, 0.1), "z": snappedf(best.z - 30.0, 0.1)}
+	var camp_rec := {"id": "%s_camp" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "camp", "name": "The %s' camp" % str(n["family_name"]),
+		"status": "complete", "position": {"x": n["camp"]["x"], "y": 0.0, "z": n["camp"]["z"]}, "rotation_y_degrees": 0.0,
+		"footprint": {"width": 4.0, "depth": 3.0}, "history": [{"date": sim.clock.date_text(), "event": "Wagon unloaded, camp made"}]}
+	sim.settle_record(camp_rec)
+	n["buildings"].append(camp_rec)
+
+
+static func _near_tree_or_rock(sim, p: Vector3, r: float) -> bool:
+	for tr in sim.trees:
+		if sim.felled_trees.has(int(tr["i"])):
+			continue
+		if Vector2(float(tr["x"]) - p.x, float(tr["z"]) - p.z).length() < r:
+			return true
+	for rk in sim.rocks:
+		if Vector2(float(rk["x"]) - p.x, float(rk["z"]) - p.z).length() < r:
+			return true
+	return false
+
+
+# --- The first agreement -----------------------------------------------------------
+
+static func _first_agreement(sim, fa: Dictionary, n: Dictionary) -> void:
+	var head := {}
+	for m in living(n):
+		if str(m.get("role", "")) == "head":
+			head = m
+	var hale: Dictionary = sim.household.living()[0] if not sim.household.living().is_empty() else {}
+	var parties: Array = []
+	if not hale.is_empty():
+		parties.append(str(hale["name"]))
+	if not head.is_empty():
+		parties.append(str(head["name"]))
+	var ag := {"id": "agreement_%03d" % (sim.agreements.size() + 1), "date": sim.clock.date_text(), "date_no": today_no(sim),
+		"title": str(fa.get("title", "The first agreement")), "text": str(fa.get("announcement", "")),
+		"parties": parties, "rule": (fa.get("rule", {}) as Dictionary).duplicate()}
+	sim.agreements.append(ag)
+	for who in [hale, head]:
+		if not who.is_empty():
+			Household.add_history(who, sim.clock.date_text(), "Agreed the valley's first rule: ways to the water between claims")
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Agreed the first rule with the Hales: ways to the water"})
+	sim.announce(str(ag["title"]), str(ag["text"]))
+	sim.log_event("The valley's first rule: %s and %s agree that new claims along the creek must leave a public way to the water." % parties)
+
+
+# --- A day's work ----------------------------------------------------------------
+
+static func use_per_day(sim, n: Dictionary, resource: String) -> float:
+	var live := living(n)
+	if live.is_empty():
+		return 0.0
+	if resource == "firewood":
+		return sim.firewood_use_today()
+	var per: float = float(sim.rules.get("consumption_per_person_per_day", {}).get(resource, 0))
+	var child_under := int(sim.rules.get("child_age_under", 14))
+	var w := 0.0
+	for m in live:
+		w += float(sim.rules.get("child_consumption_factor", 0.6)) if Household.age_of(m, sim.clock) < child_under else 1.0
+	return per * w
+
+
+static func _hours_today(sim, m: Dictionary) -> float:
+	if not Household.is_alive(m) or m.has("illness") or str(m.get("condition", "")) == "sick":
+		return 0.0
+	return Household.labor_for_age(Household.age_of(m, sim.clock), sim.rules)
+
+
+## Builds today's plan: jobs with a person, start hour, length, kind and place.
+static func _plan_day(sim, n: Dictionary) -> void:
+	n["plan"] = []
+	var live := living(n)
+	if live.is_empty():
+		return
+	var left := {}
+	var next_hour := {}
+	for m in live:
+		left[m["id"]] = _hours_today(sim, m)
+		next_hour[m["id"]] = WORK_START
+	var add := func(kind: String, hours: float, min_age: int, site: Dictionary, label: String, extra := {}) -> bool:
+		# Youngest able person with time left takes light work; adults take the rest.
+		var pick := {}
+		for m in live:
+			if Household.age_of(m, sim.clock) < min_age or float(left[m["id"]]) < hours:
+				continue
+			if int(next_hour[m["id"]]) + ceili(hours) > WORK_END:
+				continue
+			if pick.is_empty() or float(left[m["id"]]) > float(left[pick["id"]]):
+				pick = m
+		if pick.is_empty():
+			return false
+		var start := int(next_hour[pick["id"]])
+		if start <= 12 and start + ceili(hours) > 12:
+			start = 13 if start >= 12 else start
+		var job := {"person": pick["id"], "start": start, "hours": hours, "kind": kind, "site": site, "label": label}
+		job.merge(extra)
+		(n["plan"] as Array).append(job)
+		left[pick["id"]] = float(left[pick["id"]]) - hours
+		next_hour[pick["id"]] = start + ceili(hours)
+		return true
+	var st: Dictionary = n["stock"]
+	var cap: Dictionary = n["capacity"]
+	var water_need := maxf(use_per_day(sim, n, "water") * 2.0 - float(st.get("water", 0)), 0.0)
+	var trips := mini(ceili(water_need / 60.0), 4)
+	for i in trips:
+		if not add.call("water", 1.0, 8, n["water_spot"], "Fetching water at the creek"):
+			# Nobody fit to work: someone still drags a bucket up from the creek.
+			if i == 0 and float(st.get("water", 0)) < use_per_day(sim, n, "water"):
+				for m in live:
+					if Household.age_of(m, sim.clock) >= 8:
+						(n["plan"] as Array).append({"person": m["id"], "start": 9, "hours": 1.0, "kind": "water", "site": n["water_spot"], "label": "Struggling to the creek for water"})
+						break
+			break
+	var wood_target := use_per_day(sim, n, "firewood") * (10.0 if sim.clock.season() == "autumn" or sim.clock.season() == "winter" else 6.0)
+	wood_target = minf(wood_target, float(cap.get("firewood", 300)))
+	var chops := mini(ceili(maxf(wood_target - float(st.get("firewood", 0)), 0.0) / 45.0), 3)
+	for i in chops:
+		if not add.call("wood", 3.0, 14, _wood_spot(sim, n), "Cutting firewood"):
+			break
+	var food_days := float(st.get("food", 0)) / maxf(use_per_day(sim, n, "food"), 0.1)
+	var season: String = sim.clock.season()
+	if food_days < 30.0 and (season == "autumn" or season == "winter"):
+		add.call("hunt", 6.0, 14, n["forage_spot"], "Hunting in the woods")
+	if food_days < 14.0:
+		for i in 2:
+			if not add.call("forage", 4.0, 8, n["forage_spot"], "Foraging and fishing"):
+				break
+	# The garden: dug in spring, tended through the summer, lifted in autumn.
+	var g: Dictionary = n["garden"]
+	var month: int = sim.clock.month
+	if str(g["state"]) == "none" and month >= 4 and month <= 6:
+		add.call("garden", 4.0, 14, _garden_site(n), "Digging a garden", {})
+		add.call("garden", 4.0, 14, _garden_site(n), "Digging a garden", {})
+	elif str(g["state"]) == "planted" and month >= 5 and month <= 9:
+		add.call("garden", 1.0, 8, _garden_site(n), "Weeding the garden", {"tend": true})
+	# Marking their claim (once).
+	var claim := claim_of(sim, n)
+	if not claim.is_empty() and str(claim.get("status", "")) != "marked":
+		add.call("mark", 6.0, 14, {"x": float(claim["x"]), "z": float(claim["z"]) - float(claim["depth"]) / 2.0}, "Walking the bounds of their claim")
+	# Their cabin: timber, then stone, then the building (adults only).
+	if str(n.get("home", "")) == "":
+		_plan_cabin(sim, n, add)
+
+
+static func _garden_site(n: Dictionary) -> Dictionary:
+	return {"x": float(n["site"]["x"]) + 9.0, "z": float(n["site"]["z"]) - 6.0}
+
+
+static func _wood_spot(sim, n: Dictionary) -> Dictionary:
+	var near := Vector3(float(n["site"]["x"]), 0, float(n["site"]["z"]))
+	var tr := _nearest_tree_on_claim(sim, n, near, {})
+	if tr.is_empty():
+		return n["forage_spot"]
+	return {"x": float(tr["x"]) + 1.2, "z": float(tr["z"])}
+
+
+static func _nearest_tree_on_claim(sim, n: Dictionary, near: Vector3, reserved: Dictionary) -> Dictionary:
+	var claim := claim_of(sim, n)
+	var best := {}
+	var best_d := INF
+	for tr in sim.trees:
+		var i := int(tr["i"])
+		if sim.felled_trees.has(i) or reserved.has(i):
+			continue
+		if not claim.is_empty() and not sim.in_claim(claim, float(tr["x"]), float(tr["z"])):
+			continue
+		var d := Vector2(float(tr["x"]) - near.x, float(tr["z"]) - near.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = tr
+	return best
+
+
+static func cabin(n: Dictionary) -> Dictionary:
+	for b in n["buildings"]:
+		if str(b.get("type", "")) == "log_cabin":
+			return b
+	return {}
+
+
+static func _plan_cabin(sim, n: Dictionary, add: Callable) -> void:
+	var b := cabin(n)
+	if b.is_empty():
+		var t: Dictionary = sim.structure_types.get(str(n.get("builds", "log_cabin")), {})
+		b = {"id": "%s_cabin" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "log_cabin", "name": "The %s' cabin" % str(n["family_name"]),
+			"status": "under_construction", "position": {"x": n["site"]["x"], "y": 0.0, "z": n["site"]["z"]}, "rotation_y_degrees": 0.0,
+			"footprint": (t.get("footprint", {}) as Dictionary).duplicate(),
+			"construction": {"labor_needed": float(t.get("labor_hours", 420)), "labor_done": 0.0, "timber_needed": float(t.get("timber_logs", 60)),
+				"timber_delivered": 0.0, "stone_needed": float(t.get("stone_kg", 1200)), "stone_delivered": 0.0, "builders": [], "started": sim.clock.date_text()},
+			"history": [{"date": sim.clock.date_text(), "event": "Staked out"}]}
+		sim.settle_record(b)
+		n["buildings"].append(b)
+	var c: Dictionary = b["construction"]
+	var site := {"x": float(b["position"]["x"]), "z": float(b["position"]["z"])}
+	var reserved := {}
+	for i in 4:
+		if float(c["timber_delivered"]) + 6.0 * reserved.size() < float(c["timber_needed"]):
+			var tr := _nearest_tree_on_claim(sim, n, Vector3(site["x"], 0, site["z"]), reserved)
+			if tr.is_empty():
+				break
+			reserved[int(tr["i"])] = true
+			if not add.call("fell", 6.0, 16, {"x": float(tr["x"]) + 1.2, "z": float(tr["z"])}, "Felling a tree for the cabin", {"tree": int(tr["i"])}):
+				break
+		elif float(c["stone_delivered"]) < float(c["stone_needed"]):
+			var rock: Dictionary = _nearest_rock_on_claim(sim, n, Vector3(site["x"], 0, site["z"]))
+			if rock.is_empty():
+				c["stone_delivered"] = float(c["stone_needed"])  # field stone gathered by hand
+				break
+			if not add.call("quarry", 4.0, 16, {"x": float(rock["x"]), "z": float(rock["z"])}, "Breaking stone for the cabin", {"rock": int(rock["i"])}):
+				break
+		else:
+			if not add.call("build", 3.0, 14, site, "Raising their cabin"):
+				break
+
+
+static func _nearest_rock_on_claim(sim, n: Dictionary, near: Vector3) -> Dictionary:
+	var claim := claim_of(sim, n)
+	var best := {}
+	var best_d := INF
+	for rk in sim.rocks:
+		if sim.rock_stone_left(int(rk["i"])) <= 1.0:
+			continue
+		if not claim.is_empty() and not sim.in_claim(claim, float(rk["x"]), float(rk["z"])):
+			continue
+		var d := Vector2(float(rk["x"]) - near.x, float(rk["z"]) - near.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = rk
+	return best
+
+
+# --- Hour by hour --------------------------------------------------------------------
+
+## Who's where, and jobs that finish this hour deliver.
+static func hour(sim) -> void:
+	for n in sim.neighbors:
+		var door := door_of(n)
+		for m in living(n):
+			var job := {}
+			for j in n["plan"]:
+				if str(j["person"]) == str(m["id"]) and sim.clock.hour >= int(j["start"]) and sim.clock.hour < int(j["start"]) + ceili(float(j["hours"])):
+					job = j
+			if not job.is_empty():
+				m["activity"] = str(job["label"])
+				m["place"] = "site"
+				m["site_pos"] = job["site"]
+			elif sim.is_sleep_hour(sim.clock.hour):
+				m["activity"] = "Asleep"
+				m["place"] = "asleep"
+				m["site_pos"] = door
+			elif m.has("illness") or str(m.get("condition", "")) == "sick":
+				m["activity"] = "Resting, unwell"
+				m["place"] = "asleep"
+				m["site_pos"] = door
+			elif Household.age_of(m, sim.clock) < 8:
+				m["activity"] = "Playing near the camp" if str(n.get("home", "")) == "" else "Playing near the house"
+				m["place"] = "play"
+				m["site_pos"] = door
+			else:
+				m["activity"] = "Busy about the camp" if str(n.get("home", "")) == "" else "Tending the homestead"
+				m["place"] = "home"
+				m["site_pos"] = door
+		# Jobs that end now.
+		var done: Array = (n["plan"] as Array).filter(func(j): return int(j["start"]) + ceili(float(j["hours"])) == sim.clock.hour + 1)
+		for j in done:
+			_deliver(sim, n, j)
+
+
+static func door_of(n: Dictionary) -> Dictionary:
+	if str(n.get("home", "")) != "":
+		for b in n["buildings"]:
+			if str(b["id"]) == str(n["home"]):
+				return {"x": float(b["position"]["x"]), "z": float(b["position"]["z"]) + 3.2}
+	return {"x": float(n["camp"]["x"]), "z": float(n["camp"]["z"]) + 2.5}
+
+
+static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
+	var m := {}
+	for p in living(n):
+		if str(p["id"]) == str(j["person"]):
+			m = p
+	if m.is_empty():
+		return
+	var st: Dictionary = n["stock"]
+	var cap: Dictionary = n["capacity"]
+	var rate: float = sim.weather_work_rate()
+	var door := door_of(n)
+	sim.wear_between(Vector2(float(door["x"]), float(door["z"])), Vector2(float(j["site"]["x"]), float(j["site"]["z"])), 2)
+	match str(j["kind"]):
+		"water":
+			st["water"] = minf(float(st.get("water", 0)) + 60.0, float(cap.get("water", 160)))
+		"wood":
+			st["firewood"] = minf(float(st.get("firewood", 0)) + 45.0 * rate, float(cap.get("firewood", 300)))
+		"forage":
+			st["food"] = minf(float(st.get("food", 0)) + sim.expected_amount("forage") * rate, float(cap.get("food", 400)))
+		"hunt":
+			var h: Dictionary = sim.animal_rules.get("hunting", {})
+			if sim.rng.randf() < float(h.get("chance_by_season", {}).get(sim.clock.season(), 0.3)):
+				var meat := float(h.get("deer_meat_kg", 25))
+				st["food"] = minf(float(st.get("food", 0)) + meat, float(cap.get("food", 400)))
+				sim.log_event("%s shot a deer." % str(m["name"]))
+		"garden":
+			var g: Dictionary = n["garden"]
+			if bool(j.get("tend", false)):
+				g["tended"] = int(g.get("tended", 0)) + 1
+			else:
+				g["hours"] = float(g.get("hours", 0.0)) + float(j["hours"])
+				if float(g["hours"]) >= 40.0 and str(g["state"]) == "none":
+					g["state"] = "planted"
+					g["planted"] = sim.clock.date_text()
+					var gs := _garden_site(n)
+					var rec := {"id": "%s_garden" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "garden_plot", "name": "The %s' garden" % str(n["family_name"]),
+						"status": "complete", "position": {"x": gs["x"], "y": 0.0, "z": gs["z"]}, "rotation_y_degrees": 0.0,
+						"footprint": {"width": 8.0, "depth": 6.0}, "history": [{"date": sim.clock.date_text(), "event": "Dug and planted"}]}
+					sim.settle_record(rec)
+					n["buildings"].append(rec)
+					sim.log_event("The %s have dug and planted a garden." % plural(n))
+		"mark":
+			var claim := claim_of(sim, n)
+			if not claim.is_empty():
+				claim["status"] = "marked"
+				claim["marked"] = sim.clock.date_text()
+				claim["corners"] = "posts"
+				(claim["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bounds walked and marked by %s: corner posts set" % Household.first_name(m)})
+				Household.add_history(m, sim.clock.date_text(), "Marked the bounds of the %s claim" % str(n["family_name"]))
+		"fell":
+			var i := int(j.get("tree", -1))
+			var b := cabin(n)
+			if i >= 0 and not sim.felled_trees.has(i):
+				sim.felled_trees.append(i)
+				sim.tree_felled.emit(i)
+				if not b.is_empty():
+					b["construction"]["timber_delivered"] = minf(float(b["construction"]["timber_delivered"]) + 6.0, float(b["construction"]["timber_needed"]))
+		"quarry":
+			var r := int(j.get("rock", -1))
+			var b2 := cabin(n)
+			if r >= 0 and not b2.is_empty():
+				var got := minf(150.0, sim.rock_stone_left(r))
+				sim.quarried[str(r)] = float(sim.quarried.get(str(r), 0.0)) + got
+				sim.rock_quarried.emit(r, sim.rock_fraction_left(r))
+				var c2: Dictionary = b2["construction"]
+				c2["stone_delivered"] = minf(float(c2["stone_delivered"]) + got, float(c2["stone_needed"]))
+		"build":
+			var b3 := cabin(n)
+			if not b3.is_empty() and str(b3.get("status", "")) != "complete":
+				var c3: Dictionary = b3["construction"]
+				var hours := float(j["hours"])
+				# The upper walls need two pairs of hands.
+				var ph: Dictionary = sim.build_phase(b3)
+				if int(ph.get("needs_crew", 1)) > 1:
+					var crew := (n["plan"] as Array).filter(func(x): return str(x["kind"]) == "build").map(func(x): return str(x["person"]))
+					var uniq := {}
+					for p in crew:
+						uniq[p] = true
+					if uniq.size() < 2:
+						hours *= 0.5
+				c3["labor_done"] = float(c3["labor_done"]) + hours
+				var names: Array = c3.get("builders", [])
+				if not names.has(Household.first_name(m)):
+					names.append(Household.first_name(m))
+				c3["builders"] = names
+				if float(c3["labor_done"]) >= float(c3["labor_needed"]):
+					_finish_cabin(sim, n, b3)
+	sim.world_changed.emit()
+
+
+static func _finish_cabin(sim, n: Dictionary, b: Dictionary) -> void:
+	b["status"] = "complete"
+	b["completed"] = sim.clock.date_text()
+	b["construction_year"] = sim.clock.year
+	b["occupancy_capacity"] = 6
+	var names: Array = b["construction"].get("builders", [])
+	(b["history"] as Array).append({"date": sim.clock.date_text(), "event": "Built by %s" % " and ".join(PackedStringArray(names))})
+	n["home"] = b["id"]
+	n["capacity"] = (n["home_capacity"] as Dictionary).duplicate()
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Moved into their cabin"})
+	for m in living(n):
+		Household.add_history(m, sim.clock.date_text(), "Moved into the new cabin")
+	sim.log_event("The %s have finished their cabin and moved in." % plural(n))
+
+
+# --- Midnight: eat, drink, keep warm, health -----------------------------------------------
+
+static func day_end(sim) -> void:
+	for n in sim.neighbors:
+		var live := living(n)
+		if live.is_empty():
+			continue
+		var st: Dictionary = n["stock"]
+		var short := {}
+		for r in ["water", "food", "firewood"]:
+			var use := use_per_day(sim, n, r)
+			if r == "food":
+				# What spoils: a little, like the Hales' fresh food.
+				st["food"] = float(st.get("food", 0)) * 0.99
+			if float(st.get(r, 0)) < use:
+				short[r] = true
+			st[r] = maxf(float(st.get(r, 0)) - use, 0.0)
+		# Autumn: lift the garden.
+		var g: Dictionary = n["garden"]
+		if str(g["state"]) == "planted" and sim.clock.month == 9 and sim.clock.day == 30:
+			var tended := clampf(float(g.get("tended", 0)) / 90.0, 0.3, 1.0)
+			var harvest := 650.0
+			for a in data(sim).get("arrivals", []):
+				if str(a["id"]) == str(n["id"]):
+					harvest = float(a.get("garden_harvest_kg", 650))
+			var crop := harvest * tended
+			st["food"] = minf(float(st.get("food", 0)) + crop, float(n["capacity"].get("food", 400)))
+			g["state"] = "harvested"
+			g["harvest_kg"] = snappedf(crop, 1.0)
+			sim.log_event("The %s have lifted their garden: %s of potatoes and turnips." % [plural(n), sim.tok("kg", crop)])
+		if str(g["state"]) == "harvested" and sim.clock.month == 3:
+			g["state"] = "none"
+			g["hours"] = 30.0  # the ground is already broken
+		# The water they drink comes from where they fetch it.
+		var conc: float = sim.creek_conc(float(n["water_spot"]["z"]))
+		n["water_conc"] = conc
+		var ill: Dictionary = sim.water_rules.get("illness", {})
+		var cold: bool = sim.is_cold_now() or float(sim.weather.get("temp_c", 10.0)) < 5.0
+		for m in live:
+			var v: float = sim.vulnerability(m)
+			var harm := 0.0
+			var cause := ""
+			if short.has("water"):
+				harm += 30.0 * v
+				cause = "thirst"
+			if short.has("food"):
+				harm += 6.0 * v
+				cause = "hunger" if cause == "" else cause
+			if short.has("firewood") and cold:
+				harm += 10.0 * v
+				cause = "cold" if cause == "" else cause
+			if m.has("illness"):
+				harm += float(ill.get("health_loss_per_hour", 0.25)) * 24.0 * v
+				cause = "flux" if cause == "" else cause
+				var left := int(m["illness"].get("days_left", 1)) - 1
+				if left <= 0:
+					m.erase("illness")
+					Household.add_history(m, sim.clock.date_text(), "Recovered from the flux")
+				else:
+					m["illness"]["days_left"] = left
+			elif conc > float(ill.get("safe_below", 0.03)):
+				if sim.rng.randf() < float(ill.get("chance_per_day_per_unit", 0.05)) * (conc - float(ill.get("safe_below", 0.03))) * v:
+					m["illness"] = {"name": "the flux", "days_left": sim.rng.randi_range(int(ill.get("days_min", 4)), int(ill.get("days_max", 9))), "since": sim.clock.date_text()}
+					Household.add_history(m, sim.clock.date_text(), "Fell ill with the flux")
+					sim.log_event("%s has the flux." % str(m["name"]))
+			var h := float(m.get("health", 100.0))
+			h = h - harm if harm > 0.0 else minf(h + 6.0, 100.0)
+			m["health"] = clampf(h, 0.0, 100.0)
+			m["condition"] = "sick" if h < 40.0 or m.has("illness") else "well"
+			if h <= 0.0:
+				m["alive"] = false
+				m["condition"] = "dead"
+				m["died"] = {"year": sim.clock.year, "month": sim.clock.month, "day": sim.clock.day, "cause": cause}
+				Household.add_history(m, sim.clock.date_text(), "Died %s" % sim.DEATH_CAUSE_TEXT.get(cause, "of illness"))
+				sim.log_event("%s has died %s." % [str(m["name"]), sim.DEATH_CAUSE_TEXT.get(cause, "of illness")])
+		n["short"] = short
+
+
+## Waste from a neighbour household (no privy yet): scattered round their camp or house.
+static func pollution_sources(sim, wash: Dictionary, wet: bool) -> Array:
+	var out: Array = []
+	for n in sim.neighbors:
+		var live := living(n)
+		if live.is_empty():
+			continue
+		var d := door_of(n)
+		out.append({"kind": "neighbours", "name": "the %s' camp" % str(n["family_name"]) if str(n.get("home", "")) == "" else "the %s' house" % str(n["family_name"]),
+			"pos": Vector3(float(d["x"]), 0, float(d["z"])), "load": float(live.size()) * float(sim.water_rules.get("waste_load_per_person_per_day", 1.0)),
+			"seep": float(sim.water_rules.get("surface_seep_length_m", 18.0)),
+			"wash": float(wash.get("surface_wet" if wet else "surface_dry", 1.0))})
+	return out

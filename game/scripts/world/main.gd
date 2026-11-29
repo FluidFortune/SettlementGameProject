@@ -143,6 +143,7 @@ func _ready() -> void:
 	sim.world_loaded.connect(_rebuild_animals)
 	sim.world_changed.connect(_sync_animals)
 	sim.world_changed.connect(_sync_claims)
+	sim.world_changed.connect(_sync_people)
 	sim.world_loaded.connect(_sync_claims)
 	sim.tree_felled.connect(func(i: int): _set_stump(i, true))
 	sim.paths_changed.connect(_redraw_paths)
@@ -272,7 +273,7 @@ func _sync_buildings() -> void:
 		return
 	var ids := {}
 	var fill := float(sim.stock.get("firewood", 0.0)) / maxf(sim.capacity("firewood"), 1.0)
-	for record in sim.buildings:
+	for record in sim.all_buildings():
 		var id := str(record.get("id", ""))
 		ids[id] = true
 		var v: BuildingView = _building_views.get(id)
@@ -549,7 +550,7 @@ func placement_problem(center: Vector3, w: float, d: float, rot_deg: float) -> S
 	for rock in _rock_spots:
 		if float(rock["r"]) > 0.0 and _in_rect(rock["pos"], center, w, d, rot_deg, float(rock["r"]) * 0.8):
 			return "A rock is in the way"
-	for b in sim.buildings:
+	for b in sim.all_buildings():
 		var fp: Dictionary = b.get("footprint", {})
 		var bc := WorldData.vec3(b.get("position", {}))
 		var bw := float(fp.get("width", 6))
@@ -566,6 +567,9 @@ func placement_problem(center: Vector3, w: float, d: float, rot_deg: float) -> S
 
 # --- People ------------------------------------------------------------------
 
+const NEIGHBOR_COLORS := [Color(0.45, 0.4, 0.2), Color(0.5, 0.3, 0.45), Color(0.25, 0.45, 0.5), Color(0.55, 0.45, 0.3), Color(0.35, 0.3, 0.25)]
+
+
 func _rebuild_people() -> void:
 	for child in _people_root.get_children():
 		_people_root.remove_child(child)
@@ -579,6 +583,17 @@ func _rebuild_people() -> void:
 		v.setup(m, PERSON_COLORS[i % PERSON_COLORS.size()], _body_size(m))
 		_views[str(m["id"])] = v
 		i += 1
+	var k := 0
+	for n in sim.neighbors:
+		for m in n["members"]:
+			var v := PersonView.new()
+			_people_root.add_child(v)
+			v.ground = sim.terrain.height
+			v.setup(m, NEIGHBOR_COLORS[k % NEIGHBOR_COLORS.size()], _body_size(m))
+			_views[str(m["id"])] = v
+			var d: Dictionary = m.get("site_pos", n.get("camp", {}))
+			v.position = Vector3(float(d.get("x", 0)), 0, float(d.get("z", 0)))
+			k += 1
 	_sync_people()
 	for v in _views.values():
 		v.position = v.target
@@ -632,6 +647,27 @@ func _sync_people() -> void:
 		if alive:
 			v.set_body_size(_body_size(m))
 		i += 1
+	# Neighbours: the simulation says where each one is.
+	var count := 0
+	for n in sim.neighbors:
+		count += (n["members"] as Array).size()
+		for m in n["members"]:
+			var nv = _views.get(str(m["id"]))
+			if nv == null:
+				continue
+			var pos: Dictionary = m.get("site_pos", n.get("camp", {}))
+			var place := str(m.get("place", "home"))
+			var target := Vector3(float(pos.get("x", 0)), 0, float(pos.get("z", 0)))
+			if place == "play" or place == "home":
+				var h := hash("%s:%d" % [m["id"], int(sim.clock.total_hours / 3)])
+				target += Vector3(float(h % 100) / 100.0 * 8.0 - 4.0, 0, float((h >> 8) % 100) / 100.0 * 6.0)
+			var nb: Dictionary = m.get("born", {})
+			var nd: Dictionary = m.get("died", {})
+			nv.set_state(place, target, place == "site", Household.is_alive(m), "%s\n%d–%d" % [m.get("name", "?"), int(nb.get("year", 0)), int(nd.get("year", 0))])
+			if Household.is_alive(m):
+				nv.set_body_size(_body_size(m))
+	if count + sim.household.members.size() != _views.size():
+		_rebuild_people.call_deferred()
 
 
 # --- Animals -----------------------------------------------------------------
@@ -750,7 +786,10 @@ func _sync_claims() -> void:
 			_claims_root.add_child(v)
 			_claim_views[id] = v
 		v.visible = not _claim_edit or str(c.get("holder", "")) != sim.household.id
-		v.show_claim(Simulation.claim_corners(c), str(c.get("status", "claimed")), str(c.get("corners", "")), show_bounds)
+		var kind := str(c.get("status", "claimed"))
+		if str(c.get("holder", "")) != sim.household.id:
+			kind = "other_" + kind
+		v.show_claim(Simulation.claim_corners(c), kind, str(c.get("corners", "")), show_bounds)
 	for id in _claim_views.keys():
 		if not seen.has(id):
 			_claim_views[id].queue_free()

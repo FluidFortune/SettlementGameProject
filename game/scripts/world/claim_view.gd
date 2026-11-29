@@ -36,7 +36,7 @@ func show_claim(corners: Array, kind: String, corner_kind := "", show_line := tr
 	if kind == "ok" or kind == "bad":
 		return
 	for p in corners:
-		_corner(p, corner_kind if kind == "marked" else "stake")
+		_corner(p, corner_kind if kind.ends_with("marked") else "stake")
 
 
 func _y(x: float, z: float) -> float:
@@ -82,6 +82,10 @@ func _line_material(kind: String) -> StandardMaterial3D:
 	match kind:
 		"marked":
 			m.albedo_color = Color(0.95, 0.93, 0.85, 0.75)
+		"other_marked":
+			m.albedo_color = Color(0.6, 0.78, 1.0, 0.75)
+		"other_claimed":
+			m.albedo_color = Color(0.55, 0.7, 1.0, 0.6)
 		"ok":
 			m.albedo_color = Color(0.35, 1.0, 0.45, 0.85)
 		"bad":

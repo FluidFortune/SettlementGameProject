@@ -204,7 +204,67 @@ impact. At the same time the level of impact should be somewhat random."
   - This feeds the open question already in these notes: whether the farmland is a co-op or a landowner's.
   - Cabins for sale or rent come after neighbours have settled: the first economic enterprise.
 
+## The first neighbours (29 Nov, version 0.0.3)
+
+- **Owner's refinements:** charging higher-ground families for creek access (cash or barter, so they could negotiate with
+  the Hales or others) was considered and rejected: it discourages development, and the Hales should encourage
+  development; their reasons should become clear later. The first neighbour's claim has **no** right-of-way. The rule is
+  made by the Hales and the first neighbours together, and it is **not a player decision but a foregone conclusion**: a
+  realisation between Abel Hale and the first neighbours that more are coming and they need community rules before the
+  community establishes itself. It gets a pop-up announcement in the game.
+- **Built:** the Pratts (Ezra 34, Hannah 29, Samuel 11, Lydia 7; `data/world/settlers.json`) come up the valley road in
+  late April of the second year (26 April 1825); a save already past that date sees them a few days after loading. Pop-up.
+  They stake ~23 acres along the creek right against the Hales' downstream boundary (no gap), camp by their wagon, mark
+  their bounds, dig and plant a garden, fell ten trees on their own claim, quarry their stone, and raise a log cabin
+  (about six weeks); they hunt and forage when food runs low, and lift ~650 kg from their garden in late September.
+- **The first agreement** comes 14 days after they arrive (10 May 1825): "word has come up the valley: more families are
+  on their way". Abel Hale and Ezra Pratt agree that every claim along the creek staked from now on must leave a public way
+  to the water (10 m) between it and the next; their own two claims stay as they are. Recorded as the valley's first
+  rule (`agreements` in the save), in both men's histories, the journal, the Land section, and a pop-up.
+  Enforcement applies to the next family's claim (not built yet: there's no third family).
+- **Neighbours are simulated more simply** than the Hales: a daily plan (water, firewood, food first; then garden, bounds,
+  cabin), jobs that deliver when they end, consumption and health at midnight, the flux from where they fetch water.
+  They're real in the world: people walking to real sites, real trees felled and rocks quarried, paths worn, waste in the
+  creek. Being downstream, they drink what passes the Hales.
+- **Balance, measured:** the first version had them starve and then die of thirst in their first December (a 320 kg
+  garden, no winter food, and nobody fit to fetch water once they weakened). Fixed with wagon provisions (flour, salt pork,
+  seed: 400 kg), a 650 kg garden, a root store, hunting in autumn and winter, and someone always dragging a bucket up from
+  the creek. Now all four come through the winter with ~50 kg of food left in April: a thin spring, which is where
+  exchange with the Hales comes in next.
+- **Version 0.0.3:** the second household has arrived. Exchange between households is the rest of the 0.0.3 milestone.
+- **Noticed for next time:** the Hales' own woodcutting picks the nearest tree, which could now be on the Pratts' claim.
+
+## Abel Hale: significant, but not a declared character arc (owner, 29 Nov)
+
+- Abel Hale is becoming a significant figure in the early game, partly by being first and partly because of where the
+  game is going (the first rules, the public ways, the question of who owns the farmland). It's *almost* a character
+  story arc, but the owner stops short of saying it is one: the game has free will, and the player determines a lot,
+  including how important Abel Hale turns out to be. That could change later.
+- **For the build:** nothing is scripted around Abel. His importance should come out of systems: what he's party to
+  (agreements, rules, trades), what he owns and lets, what neighbours think of him, what the journal records. If the
+  player's choices make him the valley's leader, a landlord, or just a farmer, all three are legitimate.
+- Peter (O.G. Pete) has written about Abel's early political importance and his ambiguous reasons; that material is
+  coming with the design document.
+
 ## Considering (not built yet — shape later steps around these)
+
+**The Hales' first cabin by the creek (owner, 29 Nov).** Their first shelter, by the creek, was replaced in the first
+year by the log cabin on higher ground once they saw how the creek floods. It now stands empty. It could be let to an
+early settler, for money (scarce in 1825) or in exchange for goods and services. Open question: how exactly is it used?
+Options to weigh:
+1. **Lodging a newcomer family while they build** (a season, not years): paid in work (help at the Hales' haying or a
+   cabin raising), a share of their first harvest, or a little cash. Closest to how it really went.
+2. **A hired hand's quarters:** a single man who works for the Hales for board and the cabin (the start of wage labour).
+3. **Rent in goods or cash** from a family who stays: the Hales as the valley's first landlord (feeds the co-op vs
+   landowner question).
+4. **Later, a common building:** a first store, a meeting place, a school — something the valley uses.
+Whatever the use, **the flood risk is a signal**: do the Hales tell a tenant why they moved out? Charging full rent for
+a house they left because it floods, or letting it cheaply with a warning, is exactly the kind of act that should shape
+how neighbours see them, without the game saying which kind of family they are. Mechanically: a household (like the
+Pratts) can live in a building it doesn't own; a lease record (who, what, terms in money/goods/work, start, end) in the
+save; terms paid on a schedule; the tenant's own story (they may buy land and leave).
+
+**Meat preserving (owner, 29 Nov: next set of features).** See the roadmap's "Next set of features".
 
 **A design document is coming from the owner and Peter (ChatGPT, "O.G. Pete").** It goes deeper into game concepts.
 When it arrives: read it against the roadmap and these notes, and fold it in. (If the owner mentions Peter, that's who.)

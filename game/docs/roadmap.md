@@ -13,7 +13,7 @@ when a milestone is reached.
 |---|---|---|
 | 0.0.1 | Terrain, creek, first house, persistent world | **Done** — real terrain and a living creek added 28 Nov; checklist 13/13 |
 | 0.0.2 | Survival and resource management | **Done**: individual needs, health, death; priorities; spoilage; storage |
-| 0.0.3 | Second household and exchange | Not started |
+| 0.0.3 | Second household and exchange | Second household **done** (the Pratts); exchange next |
 | 0.0.4 | Paths, movement, land ownership | Paths and informal land claims **done** early; deeds and registration later |
 | 0.0.5 | Agriculture and occupations | Garden **done** early (crops, seasons, frost); livestock **done** early (cow, pigs, chickens, hay, butchering, hunting); fields, occupations not started |
 | 0.1.0 | Functioning settlement | — |
@@ -68,11 +68,26 @@ rain barrel; construction by the household with real timber; skills; life histor
 5b. ~~A bigger valley~~ — **done** 29 Nov: 768 m (~146 acres), old valley untouched, claims up to 40 acres.
 6. ~~Shared water~~ — **done** 29 Nov: waste and the creek (privy, animals, downstream only, dilution by flow), drinking
    water quality, the flux, fetching upstream, a dug well, a flooded privy, the creek leaving your land.
-7. **Neighbours arrive (0.0.3)** — a settler family arrives, chooses a site, builds; exchange between households.
+7. ~~Neighbours arrive (0.0.3)~~ — **done** 29 Nov: the Pratts arrive (26 Apr 1825), stake a claim against the Hales' line,
+   camp, build a cabin; the first agreement (ways to the water) as a foregone conclusion with a pop-up. **Next: exchange
+   between households** (the rest of 0.0.3).
    Settlers stake claims along the creek; the Hales set aside public ways to the creek between claims, so families on
    higher ground can reach the water (owner's design, 29 Nov). Whether the Hales do it as community-builders or to hold
    the reins before there's any government stays open and should emerge in play. Cabins for sale or rent (the Hales'
    first enterprise) come after the first neighbours have settled.
+
+## Next set of features (after the first neighbours) — owner's list, 29 Nov
+- **Exchange between households** — the rest of 0.0.3. The Pratts come out of their first winter with ~50 kg of food.
+- **Meat salting and preserving** (owner: "something we were going to add after adding neighbors"). What exists now is
+  only the basics: salt pork from a 25 kg sack that runs out by design, and fresh meat that keeps while it freezes. Still
+  to come: salt as the first traded good (the Pratts or a trader bring it), a smokehouse (smoked hams and bacon), brine and
+  dry cures, lard rendering, sausage, and a butchering day with the neighbours swapping labour; hunted game and fish
+  preserved too (jerky, smoked fish).
+- **The Hales' first cabin by the creek** — empty since they moved up; how it's used (let to an early settler for money,
+  goods or work) is an open design question (see design notes, Considering).
+- **Owner decisions still open:** a hard second winter without a woodshed; a cap on Rose's weight; the Hales' woodcutting
+  reaching onto the Pratts' claim.
+
 Fire can come either side of neighbours. Livestock was pulled forward and built 28 Nov (the owner noticed there was no meat, and
 cited Pink Floyd's "Another Brick in the Wall, Part 2" as the science).
 

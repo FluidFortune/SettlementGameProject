@@ -9,7 +9,7 @@ Godot Project Manager → Import → choose this folder's `project.godot` → Im
 Mouse (MX Master 3S): scroll wheel zooms · thumb wheel rotates · right-drag orbits · press-and-drag the scroll wheel to pan
 Keyboard: WASD / arrows move · Q/E rotate · R/F tilt · Space pause · 1 slow · 2 normal · 3 fast · 4 fastest
 
-## Playing 0.0.2
+## Playing 0.0.3
 The Hale family (Abel 29, Martha 25, Thomas 8, Ruth 5) starts at the homestead on 1 April 1824 with a little water, food and firewood.
 
 **People.** Each person has their own water, food and health. If the household runs out of water, people go thirsty, fall ill
@@ -151,6 +151,16 @@ privy washes the pit into the creek for a few days.
   privy and the barn are well away from it; the family uses it when its water is clean. Placing a privy or a well shows
   how much will seep in, or how clean the water would be. Numbers in `data/rules/water.json`.
 
+**Neighbors (0.0.3).** In late April of the second year the Pratts come up the valley road (a pop-up announces them):
+Ezra and Hannah with Samuel and Lydia. They stake a claim along the creek right against the Hales' downstream line, camp
+by their wagon, mark their bounds, plant a garden, fell trees on their own land and raise a log cabin over about six
+weeks. Two weeks after they arrive, word comes that more families are on the way, and Abel Hale and Ezra Pratt make the
+valley's first rule (another pop-up): every claim along the creek from now on must leave a public way to the water.
+Their two claims stay as they are. Pop-ups pause the game until you click Continue. The Pratts are listed under
+Neighbors in the panel; click any of them to see their card. They're simulated more simply than the Hales (a daily plan
+of work, food, water and health) but they're real in the world: real trees and rocks, real paths, and being downstream,
+they drink what comes past the Hales. Their arrival and plans are in `data/world/settlers.json`.
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -172,10 +182,10 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (306 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (332 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste.
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)

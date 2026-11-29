@@ -1,0 +1,104 @@
+{
+  "notes": "Families who come up the valley. Arrival is in late April (after mud season, when the roads are passable), counted in years from the world's start. A save already past an arrival date sees the family arrive a few days after loading. Neighbour households are simulated more simply than the player's own: a daily plan of work (water, firewood, food, then their own building), consumption, health and the flux, shown hour by hour. Food: a wagon brought flour, salt pork and seed; a spring planting of potatoes, corn and turnips is lifted in late September; in autumn and winter, when food runs low, they hunt.",
+  "arrivals": [
+    {
+      "id": "household_000002",
+      "family_name": "Pratt",
+      "arrive": {
+        "year_offset": 1,
+        "month": 4,
+        "day": 26
+      },
+      "from": "up the valley road from downstream",
+      "announcement": "A wagon has come up the valley road: the Pratts — Ezra and Hannah, with Samuel and Lydia — bound for land along the creek below the Hales. They've brought a barrel of flour, salt pork and seed potatoes.",
+      "members": [
+        {
+          "id": "person_000101",
+          "name": "Ezra Pratt",
+          "sex": "male",
+          "born": {
+            "year": 1791,
+            "month": 2,
+            "day": 14
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.5,
+            "build": 0.5,
+            "chop_firewood": 0.4
+          }
+        },
+        {
+          "id": "person_000102",
+          "name": "Hannah Pratt",
+          "sex": "female",
+          "born": {
+            "year": 1795,
+            "month": 9,
+            "day": 3
+          },
+          "role": "spouse",
+          "skills": {
+            "forage": 0.5,
+            "garden": 0.4
+          }
+        },
+        {
+          "id": "person_000103",
+          "name": "Samuel Pratt",
+          "sex": "male",
+          "born": {
+            "year": 1813,
+            "month": 6,
+            "day": 22
+          },
+          "role": "child",
+          "skills": {
+            "fetch_water": 0.3
+          }
+        },
+        {
+          "id": "person_000104",
+          "name": "Lydia Pratt",
+          "sex": "female",
+          "born": {
+            "year": 1818,
+            "month": 1,
+            "day": 9
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 400,
+        "firewood": 90
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 500,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 900,
+        "firewood": 600
+      },
+      "claim_target_acres": 30,
+      "claim_rule": "along the creek, right against the nearest claim downstream (no gap: there's no rule yet)",
+      "builds": "log_cabin",
+      "garden_harvest_kg": 650
+    }
+  ],
+  "first_agreement": {
+    "days_after_first_arrival": 14,
+    "title": "The first agreement: ways to the water",
+    "announcement": "Word has come up the valley: more families are on their way. Abel Hale and Ezra Pratt have talked it over and agree, before anyone else stakes a claim, that from now on every claim along the creek must leave a public way to the water between it and the next, so that families who settle on higher ground can reach the creek. Their own two claims stay as they are. It is the valley's first rule.",
+    "rule": {
+      "kind": "public_ways_to_water",
+      "width_m": 10,
+      "applies_to": "claims staked after this agreement"
+    }
+  }
+}

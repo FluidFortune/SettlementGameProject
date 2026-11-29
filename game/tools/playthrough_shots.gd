@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ## Run (needs a display; on a server use Xvfb):
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 \
-##       --path game -s res://tools/playthrough_shots.gd [-- cabin | -- land | -- valley | -- water]
+##       --path game -s res://tools/playthrough_shots.gd [-- cabin | -- land | -- valley | -- water | -- neighbors]
 ## With no argument: the livestock year (build-log step 13). With "cabin": the
 ## log cabin and moonlit nights (step 14). Shots are written to user://shots/.
 
@@ -50,6 +50,9 @@ func _run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("water"):
 		await _run_water()
+		return
+	if OS.get_cmdline_user_args().has("neighbors"):
+		await _run_neighbors()
 		return
 	var home: Vector3 = main.homestead_position
 
@@ -411,6 +414,82 @@ func _run_water() -> void:
 	main._hud.fold_section("Land", false)
 	print("fetching from well: ", fetcher.get("name", "?"), " ", sim.clock.date_text(), " water ", sim.water_level_label(sim.water_conc))
 	var f := FileAccess.open(out_dir + "/journal_water.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
+	quit()
+
+
+# --- Step 18: the first neighbors -------------------------------------------------------
+
+## The player's only actions: a garden and a woodshed near the house in the first
+## April (sensible things, so the Hales are settled). Then a year of routine until
+## the Pratts come up the valley.
+func _run_neighbors() -> void:
+	var home: Vector3 = main.homestead_position
+	main._hud.fold_section("Animals", true)
+	main._hud.fold_section("Water", true)
+	_advance_to(4, 3, 9)
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	# A year of routine, until the wagon comes.
+	var guard := 0
+	while sim.neighbors.is_empty() and guard < 24 * 400:
+		sim.step_hour()
+		guard += 1
+	var n: Dictionary = sim.neighbors[0]
+	var camp := Vector3(float(n["camp"]["x"]), 0, float(n["camp"]["z"]))
+	print("arrived ", n["arrived"], " camp ", camp, " claim ", sim.Settlers.claim_of(sim, n)["id"])
+	await _settle()
+	_look((camp + home) / 2.0 + Vector3(0, 0, 30), 230.0, -40.0, 200.0)
+	await _frames(4)
+	await _shot("40_the_pratts_arrive")
+	main._hud._close_announce()
+	sim.set_speed(0)
+	# Their camp, the next morning.
+	_advance_to(4, 27, 10)
+	await _settle()
+	_look(camp, 16.0, -20.0, 160.0)
+	await _shot("41_the_pratts_camp")
+	# The first agreement.
+	while sim.agreements.is_empty() and guard < 24 * 500:
+		sim.step_hour()
+		guard += 1
+	print("agreement ", sim.agreements[0]["date"])
+	await _settle()
+	_look((camp + home) / 2.0, 260.0, -48.0, 200.0)
+	await _frames(4)
+	await _shot("42_the_first_agreement")
+	main._hud._close_announce()
+	sim.set_speed(0)
+	# Raising their cabin.
+	var cab: Dictionary = sim.Settlers.cabin(n)
+	var shot_build := false
+	while str(cab.get("status", "")) != "complete" and guard < 24 * 600:
+		sim.step_hour()
+		guard += 1
+		cab = sim.Settlers.cabin(n)
+		var c: Dictionary = cab.get("construction", {})
+		if not shot_build and float(c.get("labor_done", 0)) > 220.0 and sim.clock.hour == 10:
+			shot_build = true
+			await _settle()
+			var cp := Vector3(float(cab["position"]["x"]), 0, float(cab["position"]["z"]))
+			_look(cp, 20.0, -22.0, 150.0)
+			await _shot("43_raising_the_pratts_cabin")
+			print("raising: ", sim.clock.date_text(), " ", sim.construction_phase(cab))
+	print("cabin done ", cab.get("completed", "?"))
+	# Summer: Ezra's card, and the two homesteads.
+	_advance_to(7, 12, 10)
+	await _settle()
+	main._hud.fold_section("Land", true)
+	main._hud.show_person("person_000101")
+	var ev: Node3D = main._views.get("person_000101")
+	_look(ev.position if ev else camp, 22.0, -24.0, 160.0)
+	await _shot("44_ezra_pratt")
+	main._hud._card.visible = false
+	main._hud.fold_section("Land", false)
+	_look((camp + home) / 2.0 + Vector3(0, 0, 10), 150.0, -38.0, 230.0)
+	await _shot("45_two_homesteads")
+	var f := FileAccess.open(out_dir + "/journal_neighbors.txt", FileAccess.WRITE)
 	f.store_string("\n".join(PackedStringArray(journal)))
 	f.close()
 	quit()

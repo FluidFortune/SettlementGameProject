@@ -25,6 +25,8 @@ signal rock_quarried(rock_index: int, remaining: float)
 signal world_changed
 ## Footpaths changed (worn in, or grown over a little): the world redraws them.
 signal paths_changed
+## Something the player should see now (a family arriving, a first agreement).
+signal announced(title: String, text: String)
 
 const Clock = preload("res://scripts/simulation/clock.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -39,6 +41,7 @@ const CREEK_PATH := "res://data/rules/creek.json"
 const ANIMALS_PATH := "res://data/rules/animals.json"
 const LAND_PATH := "res://data/rules/land.json"
 const WATER_PATH := "res://data/rules/water.json"
+const Settlers = preload("res://scripts/simulation/settlers.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -101,6 +104,13 @@ var land_rules: Dictionary = {}
 var water_rules: Dictionary = {}
 var water_conc := 0.0
 var water_pulses: Array = []
+## Neighbour households (see settlers.gd), the valley's agreements, and the
+## announcements shown so far.
+var neighbors: Array = []
+var agreements: Array = []
+var announcements: Array = []
+var settler_data: Dictionary = {}
+var settler_pending: Dictionary = {}
 ## Livestock rules (data/rules/animals.json).
 var animal_rules: Dictionary = {}
 ## The day the animals were last tended ("" if not yet).
@@ -220,6 +230,10 @@ func new_world() -> void:
 	_settle_buildings()
 	claims = []
 	_ensure_claims(false)
+	neighbors = []
+	agreements = []
+	announcements = []
+	settler_pending = {}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
@@ -301,7 +315,11 @@ func step_hour() -> void:
 	_assign_tasks()
 	_update_activities()
 	_garden_hour()
+	if is_dawn:
+		Settlers.day_start(self)
+	Settlers.hour(self)
 	if crossed["day"]:
+		Settlers.day_end(self)
 		_check_birthdays()
 		_garden_day()
 		_animals_day()
@@ -947,6 +965,65 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 	world_changed.emit()
 	changed.emit()
 	return id
+
+
+## Shown to the player now (a pop-up), and kept as a record.
+func announce(title: String, text: String) -> void:
+	announcements.append({"date": clock.date_text(), "title": title, "text": text})
+	announced.emit(title, text)
+
+
+## Any person in the valley: the Hales or a neighbour.
+func find_person(person_id: String) -> Dictionary:
+	var m := household.find(person_id)
+	if not m.is_empty():
+		return m
+	for n in neighbors:
+		for p in n["members"]:
+			if str(p["id"]) == person_id:
+				return p
+	return {}
+
+
+func household_name_of(person: Dictionary) -> String:
+	var hid := str(person.get("household", household.id))
+	if hid == household.id:
+		return household.family_name
+	return str(Settlers.find(self, hid).get("family_name", "?"))
+
+
+## The Hales' buildings and every neighbour's.
+func all_buildings() -> Array:
+	var out: Array = buildings.duplicate()
+	for n in neighbors:
+		out.append_array(n["buildings"])
+	return out
+
+
+## Sets a record's height from the ground under it.
+func settle_record(b: Dictionary) -> void:
+	_settle(b)
+
+
+## Firewood a household burns today (weather or season).
+func firewood_use_today() -> float:
+	if weather_enabled and weather.has("temp_c"):
+		var ft: Dictionary = weather_rules.get("firewood_by_temperature", {})
+		return float(ft.get("base_kg", 4.0)) + float(ft.get("kg_per_degree_below", 1.0)) \
+			* maxf(0.0, float(ft.get("comfort_c", 15.0)) - float(weather["temp_c"]))
+	var by_season: Dictionary = rules.get("firewood_per_household_per_day", {})
+	return float(by_season.get(clock.season(), 0))
+
+
+## Wears the ground along a route (for trips that aren't the Hales' own tasks).
+func wear_between(a: Vector2, b: Vector2, passes: int) -> void:
+	var wear_per := float(path_rules().get("wear_per_pass", 1.0)) * passes
+	var seen := {}
+	for c in _route_cells(a, b):
+		var key: String = c[0]
+		if not seen.has(key):
+			seen[key] = true
+			path_wear[key] = float(path_wear.get(key, 0.0)) + wear_per
 
 
 ## Is this a finished house nobody lives in?
@@ -2675,6 +2752,7 @@ func pollution_sources() -> Array:
 		out.append({"kind": "animals", "name": "the animals in the barn" if not barn.is_empty() else "the animals kept by the house",
 			"pos": pen, "load": penned, "seep": float(water_rules.get("surface_seep_length_m", 18.0)),
 			"wash": float(wash.get("surface_wet" if wet else "surface_dry", 1.0))})
+	out.append_array(Settlers.pollution_sources(self, wash, wet))
 	for pulse in water_pulses:
 		out.append({"kind": "pulse", "name": str(pulse.get("name", "a flood")), "pos": Vector3(float(pulse["x"]), 0, float(pulse["z"])),
 			"load": float(pulse["load"]), "seep": 1000.0, "wash": 1.0})
@@ -3303,6 +3381,10 @@ func to_dict() -> Dictionary:
 		"tended_on": tended_on,
 		"claims": claims.duplicate(true),
 		"water_conc": water_conc,
+		"neighbors": neighbors.duplicate(true),
+		"agreements": agreements.duplicate(true),
+		"announcements": announcements.duplicate(true),
+		"settler_pending": settler_pending.duplicate(),
 		"water_pulses": water_pulses.duplicate(true),
 		"butchered_on": butchered_on,
 		"next_task_id": _next_task_id,
@@ -3385,6 +3467,16 @@ func from_dict(d: Dictionary) -> bool:
 	tended_on = str(d.get("tended_on", ""))
 	claims = (d.get("claims", []) as Array).duplicate(true)
 	water_conc = float(d.get("water_conc", 0.0))
+	neighbors = (d.get("neighbors", []) as Array).duplicate(true)
+	agreements = (d.get("agreements", []) as Array).duplicate(true)
+	announcements = (d.get("announcements", []) as Array).duplicate(true)
+	settler_pending = {}
+	for k in (d.get("settler_pending", {}) as Dictionary):
+		settler_pending[k] = int(d["settler_pending"][k])
+	for n in neighbors:
+		n["arrived_no"] = int(n.get("arrived_no", 0))
+		for j in n.get("plan", []):
+			j["start"] = int(j["start"])
 	water_pulses = (d.get("water_pulses", []) as Array).duplicate(true)
 	butchered_on = str(d.get("butchered_on", ""))
 	var pigs_before_breeding := household.animals.any(func(x): return str(x.get("species", "")) == "pig") \
@@ -3429,6 +3521,7 @@ func from_dict(d: Dictionary) -> bool:
 		_creek_day(true)
 	_settle_buildings()
 	_ensure_claims(true)
+	Settlers.schedule_late_arrivals(self)
 	var defaults: Dictionary = rules.get("priorities_default", {})
 	for k in defaults:
 		if not priorities.has(k):

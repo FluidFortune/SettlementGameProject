@@ -37,6 +37,7 @@ func _initialize() -> void:
 	test_cabin()
 	test_land()
 	test_water()
+	test_neighbors()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -1285,6 +1286,107 @@ func test_water() -> void:
 	check(is_equal_approx(sim2.water_conc, 0.07) and sim2.household.members[0].has("illness") and sim2.water_pulses.size() == 1, "water quality, illness and the flood's foulness are saved")
 	sim.free()
 	sim2.free()
+
+
+func _world_trees(sim: Simulation) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	sim.trees = []
+	for i in 1500:
+		var x := r.randf_range(-250.0, 510.0)
+		var z := r.randf_range(-250.0, 510.0)
+		if absf(x - sim.terrain.creek_x(z)) < 6.0:
+			continue
+		sim.trees.append({"i": sim.trees.size(), "x": x, "z": z})
+	sim.rocks = []
+	for i in 280:
+		sim.rocks.append({"i": i, "x": r.randf_range(-250.0, 510.0), "z": r.randf_range(-250.0, 510.0), "kg": r.randf_range(300.0, 1500.0)})
+
+
+func test_neighbors() -> void:
+	print("the first neighbors")
+	var sim := make_sim(true, true)
+	sim.weather_enabled = true
+	_world_trees(sim)
+	var heard: Array = []
+	sim.announced.connect(func(t, _x): heard.append([sim.clock.date_text(), t]))
+	sim.clock.from_dict({"year": 1825, "month": 4, "day": 20, "hour": 6, "total_hours": 9000})
+	for i in 24 * 5:
+		sim.step_hour()
+	check(sim.neighbors.is_empty(), "nobody yet on 25 April 1825")
+	var felled_before := sim.felled_trees.size()
+	for i in 24 * 2:
+		sim.step_hour()
+	check(sim.neighbors.size() == 1 and str(sim.neighbors[0]["family_name"]) == "Pratt", "the Pratts arrive on 26 April 1825 (the second spring)")
+	var n: Dictionary = sim.neighbors[0]
+	check((n["members"] as Array).size() == 4, "Ezra, Hannah, Samuel and Lydia")
+	check(heard.size() == 1 and str(heard[0][1]) == "Neighbors", "with an announcement")
+	var c := sim.Settlers.claim_of(sim, n)
+	var hales := sim.my_claim()
+	check(not c.is_empty() and not Simulation.claims_overlap(c, hales), "they stake a claim that doesn't overlap the Hales'")
+	var gap: float = float(c["z"]) - float(c["depth"]) / 2.0 - (float(hales["z"]) + float(hales["depth"]) / 2.0)
+	check(gap >= 0.0 and gap < 1.0, "right against the Hales' boundary, with no way between (gap %.2f m)" % gap)
+	check(sim.claim_frontage_m(c) > 100.0, "along the creek (%d m of bank)" % roundi(sim.claim_frontage_m(c)))
+	var a := sim.acres(sim.claim_area_m2(c))
+	check(a > 10.0 and a <= 40.0, "a small farm: %.1f acres" % a)
+	check(sim.find_person("person_000101").get("name", "") == "Ezra Pratt", "anyone in the valley can be looked up")
+	# The first agreement, two weeks on: a foregone conclusion, with an announcement.
+	check(sim.agreements.is_empty(), "no rule yet when they stake their claim")
+	for i in 24 * 15:
+		sim.step_hour()
+	check(sim.agreements.size() == 1, "two weeks later: the valley's first agreement (%s)" % (sim.agreements[0]["date"] if not sim.agreements.is_empty() else "none"))
+	if not sim.agreements.is_empty():
+		var ag: Dictionary = sim.agreements[0]
+		check((ag["parties"] as Array).has("Abel Hale") and (ag["parties"] as Array).has("Ezra Pratt"), "made by Abel Hale and Ezra Pratt")
+		check(str(ag["rule"]["kind"]) == "public_ways_to_water" and str(ag["rule"]["applies_to"]).contains("after"), "public ways to the water, for claims staked after it")
+		check(heard.size() == 2 and str(heard[1][1]).contains("first agreement"), "announced")
+		check((sim.find_person("person_000101")["history"] as Array).any(func(e): return str(e["event"]).contains("first rule")), "in Ezra's life history")
+		check((sim.household.members[0]["history"] as Array).any(func(e): return str(e["event"]).contains("first rule")), "and Abel's")
+	# They work: claim marked, trees felled on their own claim, a cabin raised by summer.
+	var cab := {}
+	for i in 24 * 75:
+		sim.step_hour()
+		cab = sim.Settlers.cabin(n)
+		if str(cab.get("status", "")) == "complete":
+			break
+	check(str(sim.Settlers.claim_of(sim, n)["status"]) == "marked", "they mark the bounds of their claim")
+	var on_claim := true
+	for i in range(felled_before, sim.felled_trees.size()):
+		var t: Dictionary = sim.trees[int(sim.felled_trees[i])]
+		if not Simulation.in_claim(c, float(t["x"]), float(t["z"])):
+			on_claim = false
+	check(sim.felled_trees.size() - felled_before >= 10 and on_claim, "they fell their cabin logs on their own claim (%d trees)" % (sim.felled_trees.size() - felled_before))
+	check(str(cab.get("status", "")) == "complete" and str(n["home"]) == str(cab["id"]), "and raise their cabin and move in (%s)" % str(cab.get("completed", "not yet")))
+	check(str(n["garden"]["state"]) == "planted", "they've dug and planted a garden")
+	var moves := (n["history"] as Array).filter(func(e): return str(e["event"]) == "Moved into their cabin").size()
+	check(moves == 1, "moving in is recorded once")
+	check(sim.pollution_sources().any(func(s): return str(s["name"]).contains("Pratt")), "their waste is a source too")
+	var p_spot := float(n["water_spot"]["z"])
+	check(sim.creek_conc(p_spot) > sim.creek_conc(float(hales["z"]) - float(hales["depth"]) / 2.0 - 5.0), "below the Hales, they drink what comes downstream")
+	# Saved and loaded.
+	var sim2 := Simulation.new()
+	sim2.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check(sim2.neighbors.size() == 1 and sim2.agreements.size() == 1 and sim2.find_person("person_000104").get("name", "") == "Lydia Pratt", "neighbors and agreements are saved")
+	sim2.free()
+	# Through their first winter.
+	while not (sim.clock.year == 1826 and sim.clock.month == 4 and sim.clock.day == 20):
+		sim.step_hour()
+	var alive := (n["members"] as Array).filter(func(m): return Household.is_alive(m)).size()
+	check(alive == 4, "all four Pratts come through their first winter (food left %d kg)" % int(n["stock"]["food"]))
+	sim.free()
+	# A save already past the arrival date: they turn up a few days later.
+	sim = make_sim(true, true)
+	var d: Dictionary = sim.to_dict()
+	d["clock"] = {"year": 1825, "month": 8, "day": 1, "hour": 6, "total_hours": 11000}
+	var sim3 := Simulation.new()
+	sim3.from_dict(JSON.parse_string(JSON.stringify(d)))
+	sim3.weather_enabled = false
+	_world_trees(sim3)
+	for i in 24 * 4:
+		sim3.step_hour()
+	check(sim3.neighbors.size() == 1, "an older save past the date: the Pratts arrive a few days after loading (%s)" % str(sim3.neighbors[0]["arrived"] if not sim3.neighbors.is_empty() else "no"))
+	sim.free()
+	sim3.free()
 
 
 func test_save_roundtrip() -> void:

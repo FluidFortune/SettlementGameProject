@@ -57,6 +57,15 @@ var _animal_buttons := {}
 var _animal_list_key := ""
 var _animal_checks := {}
 var _land_label: Label
+var _neighbors_box: VBoxContainer
+var _neighbors_key := ""
+var _neighbor_buttons := {}
+var _neighbor_lines := {}
+var _announce: PanelContainer
+var _announce_title: Label
+var _announce_text: Label
+var _announce_queue: Array = []
+var _speed_before_announce := 2
 var _water_label: Label
 var _mark_button: Button
 var _redraw_button: Button
@@ -82,6 +91,8 @@ func _ready() -> void:
 	_build_panel()
 	_build_card()
 	sim.changed.connect(_refresh)
+	sim.announced.connect(_on_announced)
+	_build_announce()
 	sim.world_loaded.connect(_rebuild_people_list)
 	_rebuild_people_list()
 	_refresh()
@@ -106,6 +117,71 @@ func show_building(building_id: String) -> void:
 	_card_kind = "building"
 	_card.visible = true
 	_refresh()
+
+
+# --- Announcements: a pop-up that pauses the game ---------------------------------
+
+func _build_announce() -> void:
+	_announce = PanelContainer.new()
+	_announce.theme = _panel_theme()
+	_announce.visible = false
+	_announce.set_anchors_preset(Control.PRESET_CENTER)
+	_announce.custom_minimum_size = Vector2(520, 0)
+	_announce.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_announce.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(_announce)
+	var box := _margin_box(_announce)
+	box.add_theme_constant_override("separation", 10)
+	_announce_title = Label.new()
+	_announce_title.add_theme_font_size_override("font_size", 22)
+	_announce_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_announce_title.custom_minimum_size = Vector2(480, 0)
+	box.add_child(_announce_title)
+	_announce_text = Label.new()
+	_announce_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_announce_text.custom_minimum_size = Vector2(480, 0)
+	_announce_text.add_theme_font_size_override("font_size", 16)
+	box.add_child(_announce_text)
+	var ok := _button("Continue")
+	ok.custom_minimum_size = Vector2(160, 36)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ok.pressed.connect(_close_announce)
+	box.add_child(ok)
+
+
+func _on_announced(title: String, text: String) -> void:
+	_announce_queue.append([title, text])
+	if not _announce.visible:
+		if sim.speed > 0:
+			_speed_before_announce = sim.speed
+		sim.set_speed(0)
+		_show_next_announce()
+
+
+func _show_next_announce() -> void:
+	if _announce_queue.is_empty():
+		return
+	var a: Array = _announce_queue.pop_front()
+	_announce_title.text = "%s  ·  %s" % [str(a[0]), sim.clock.date_text()]
+	_announce_text.text = Units.render(str(a[1]))
+	_announce.visible = true
+	_announce.reset_size()
+	_announce.move_to_front()
+	# Centre it in the view left of the side panel (340 px), so the panel never covers it.
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var room_w: float = view.x - 340.0
+	var x: float = (room_w - _announce.size.x) / 2.0
+	if x < 12.0:
+		x = (view.x - _announce.size.x) / 2.0
+	_announce.position = Vector2(maxf(x, 0.0), maxf((view.y - _announce.size.y) / 2.0, 0.0))
+
+
+func _close_announce() -> void:
+	_announce.visible = false
+	if not _announce_queue.is_empty():
+		_show_next_announce()
+		return
+	sim.set_speed(_speed_before_announce)
 
 
 ## Hint across the top while redrawing the claim.
@@ -212,6 +288,12 @@ func _build_panel() -> void:
 	box.add_child(_wellbeing_label)
 	_wellbeing_bar = _bar()
 	box.add_child(_wellbeing_bar)
+
+	# Neighbors
+	box.add_child(_heading("Neighbors"))
+	_neighbors_box = VBoxContainer.new()
+	_neighbors_box.add_theme_constant_override("separation", 0)
+	box.add_child(_neighbors_box)
 
 	# Animals
 	box.add_child(_heading("Animals"))
@@ -555,7 +637,7 @@ func _rebuild_people_list() -> void:
 		b.pressed.connect(show_person.bind(id))
 		_people_box.add_child(b)
 		_people_buttons[id] = b
-	if _card_id != "" and sim.household.find(_card_id).is_empty():
+	if _card_id != "" and _card_kind == "person" and sim.find_person(_card_id).is_empty():
 		_card.visible = false
 		_card_id = ""
 
@@ -693,6 +775,7 @@ func _refresh() -> void:
 		_animal_checks[key].set_pressed_no_signal(bool(sim.priorities.get(key, {}).get("enabled", false)))
 	_refresh_animals()
 	_refresh_land()
+	_refresh_neighbors()
 	_refresh_water()
 	for r in Simulation.RESOURCES:
 		if not _priority_checks.has(r):
@@ -796,10 +879,11 @@ func _refresh_card() -> void:
 	if _card_kind == "animal":
 		_refresh_animal_card()
 		return
-	var m := sim.household.find(_card_id)
+	var m := sim.find_person(_card_id)
 	if m.is_empty():
 		_card.visible = false
 		return
+	var neighbour := str(m.get("household", sim.household.id)) != sim.household.id
 	var c := sim.clock
 	var alive := Household.is_alive(m)
 	var born: Dictionary = m.get("born", {})
@@ -808,9 +892,13 @@ func _refresh_card() -> void:
 	var info := ""
 	if alive:
 		var labor := Household.labor_for_age(Household.age_of(m, c), sim.rules)
-		info = "Age %d · %s\n%s\nNow: %s\nCondition: %s" % [Household.age_of(m, c), sim.household.family_name + " household",
+		info = "Age %d · %s\n%s\nNow: %s\nCondition: %s" % [Household.age_of(m, c), sim.household_name_of(m) + " household" + (" (neighbors)" if neighbour else ""),
 			born_text, m.get("activity", ""), CONDITION_TEXT.get(m["condition"], m["condition"])]
-		if labor > 0.0:
+		if m.has("illness"):
+			info += " (the flux)"
+		if neighbour:
+			pass
+		elif labor > 0.0:
 			info += "\nWork today: %s of %s h" % [Simulation.fmt(float(m["labor_used_today"])), Simulation.fmt(labor)]
 		else:
 			info += "\nToo young to work"
@@ -867,6 +955,67 @@ func _refresh_water() -> void:
 	_water_label.text = Units.render("\n".join(PackedStringArray(lines)))
 
 
+func _refresh_neighbors() -> void:
+	var key := ""
+	for n in sim.neighbors:
+		key += str(n["id"]) + ":" + str((n["members"] as Array).size()) + ";"
+	if key != _neighbors_key:
+		_neighbors_key = key
+		for child in _neighbors_box.get_children():
+			_neighbors_box.remove_child(child)
+			child.queue_free()
+		_neighbor_buttons.clear()
+		_neighbor_lines.clear()
+		if sim.neighbors.is_empty():
+			var l := Label.new()
+			l.text = "None yet. The Hales are alone in the valley."
+			l.add_theme_font_size_override("font_size", 13)
+			_neighbors_box.add_child(l)
+		for n in sim.neighbors:
+			var head := _wrapping_label(13)
+			_neighbors_box.add_child(head)
+			_neighbor_lines[str(n["id"])] = head
+			for m in n["members"]:
+				var b := _button("")
+				b.flat = true
+				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				b.clip_text = true
+				b.pressed.connect(show_person.bind(str(m["id"])))
+				_neighbors_box.add_child(b)
+				_neighbor_buttons[str(m["id"])] = b
+	for n in sim.neighbors:
+		var head: Label = _neighbor_lines.get(str(n["id"]))
+		if head:
+			var cab: Dictionary = {}
+			for bld in n["buildings"]:
+				if str(bld.get("type", "")) == "log_cabin":
+					cab = bld
+			var state := "camped on their claim"
+			if not cab.is_empty():
+				if str(cab.get("status", "")) == "complete":
+					state = "in their cabin since %s" % str(cab.get("completed", ""))
+				else:
+					state = "building their cabin (%d%%)" % roundi(100.0 * float(cab["construction"]["labor_done"]) / maxf(float(cab["construction"]["labor_needed"]), 1.0))
+			var claim := {}
+			for cl in sim.claims:
+				if str(cl["id"]) == str(n.get("claim", "")):
+					claim = cl
+			var st: Dictionary = n["stock"]
+			var short: Dictionary = n.get("short", {})
+			var worry := ""
+			if not short.is_empty():
+				worry = "  ·  short of " + ", ".join(PackedStringArray(short.keys()))
+			head.text = Units.render("The %ss · arrived %s · %s%s\n%s · food %s · water %s%s" % [n["family_name"], str(n["arrived"]),
+				("claim " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no claim yet", "", state,
+				Simulation.tok("kg", float(st.get("food", 0))), Simulation.tok("L", float(st.get("water", 0))), worry])
+		for m in n["members"]:
+			var b: Button = _neighbor_buttons.get(str(m["id"]))
+			if b:
+				var alive := Household.is_alive(m)
+				b.text = ("✝ " if not alive else "") + "%s, %d · %s" % [m["name"], Household.age_of(m, sim.clock), str(m.get("activity", ""))] + ("  [the flux]" if m.has("illness") else "")
+				b.tooltip_text = b.text
+
+
 func _refresh_land() -> void:
 	var c := sim.my_claim()
 	if c.is_empty():
@@ -887,6 +1036,8 @@ func _refresh_land() -> void:
 	for other in sim.claims:
 		claimed += sim.claim_area_m2(other)
 	lines.append("Unclaimed land in the valley: %s" % Units.q("land", maxf(zone_m2 - claimed, 0.0)))
+	for ag in sim.agreements:
+		lines.append("Agreed %s: %s (%s)" % [str(ag["date"]), _sentence_case(str(ag["title"]).trim_prefix("The first agreement: ")), " and ".join(PackedStringArray(ag.get("parties", [])))])
 	_land_label.text = "\n".join(PackedStringArray(lines))
 	var why := sim.why_not_mark()
 	_mark_button.disabled = why != ""
@@ -1197,3 +1348,10 @@ func _refresh_garden_controls(b: Dictionary) -> void:
 		for j in buttons.size():
 			if (buttons[j] as Button).button_pressed != (j == idx):
 				(buttons[j] as Button).set_pressed_no_signal(j == idx)
+
+
+## First letter upper case, the rest as written ("ways to the water" -> "Ways to the water").
+func _sentence_case(t: String) -> String:
+	if t.is_empty():
+		return t
+	return t.substr(0, 1).to_upper() + t.substr(1)

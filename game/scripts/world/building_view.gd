@@ -56,6 +56,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 			_coop(w, d, built)
 		"privy":
 			_privy(w, d, built)
+		"camp":
+			_camp()
 		"well":
 			_well(built)
 		"log_cabin":
@@ -298,6 +300,48 @@ func _log_cabin(w: float, d: float, wall_h: float, built: float) -> void:
 	if built >= 0.97:
 		_box(Vector3(0.95, 1.9, 0.08), Vector3(-0.6, base + 0.95, d / 2.0 + 0.02), _mat("door", Color(0.2, 0.13, 0.08)))
 		_box(Vector3(0.7, 0.6, 0.06), Vector3(1.4, base + 1.4, d / 2.0 + 0.02), _mat("window", Color(0.25, 0.3, 0.32)))
+
+
+## A settler family's camp: the covered wagon, a lean-to and a fire ring.
+func _camp() -> void:
+	var wood := _mat("wagon", Color(0.45, 0.32, 0.2))
+	_box(Vector3(1.6, 0.6, 3.4), Vector3(0, 0.9, 0), wood)
+	for wx in [-0.85, 0.85]:
+		for wz in [-1.2, 1.2]:
+			var wheel := CylinderMesh.new()
+			wheel.top_radius = 0.55
+			wheel.bottom_radius = 0.55
+			wheel.height = 0.1
+			var wm := MeshInstance3D.new()
+			wm.mesh = wheel
+			wm.material_override = _mat("wheel", Color(0.3, 0.22, 0.14))
+			wm.rotation_degrees = Vector3(0, 0, 90)
+			wm.position = Vector3(wx, 0.55, wz)
+			add_child(wm)
+	var canvas := CylinderMesh.new()
+	canvas.top_radius = 0.95
+	canvas.bottom_radius = 0.95
+	canvas.height = 3.0
+	var cm := MeshInstance3D.new()
+	cm.mesh = canvas
+	cm.material_override = _mat("canvas", Color(0.9, 0.87, 0.78))
+	cm.rotation_degrees = Vector3(90, 0, 0)
+	cm.position = Vector3(0, 1.25, 0)
+	cm.scale = Vector3(0.85, 1.0, 1.0)
+	add_child(cm)
+	# Lean-to of poles and boughs.
+	_box(Vector3(2.4, 0.08, 2.0), Vector3(2.6, 1.0, 0.0), _mat("boughs", Color(0.25, 0.38, 0.22)), Vector3(0, 0, 32))
+	_box(Vector3(0.1, 1.6, 0.1), Vector3(3.6, 0.8, -0.9), _mat("timber", Color(0.5, 0.36, 0.22)))
+	_box(Vector3(0.1, 1.6, 0.1), Vector3(3.6, 0.8, 0.9), _mat("timber", Color(0.5, 0.36, 0.22)))
+	var ring := CylinderMesh.new()
+	ring.top_radius = 0.45
+	ring.bottom_radius = 0.5
+	ring.height = 0.15
+	var rm := MeshInstance3D.new()
+	rm.mesh = ring
+	rm.material_override = _mat("stone", Color(0.5, 0.5, 0.48))
+	rm.position = Vector3(-1.8, 0.07, 2.2)
+	add_child(rm)
 
 
 ## An outhouse: a narrow plank shed with a sloped roof and a crescent in the door.
