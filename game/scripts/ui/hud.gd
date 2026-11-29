@@ -45,7 +45,7 @@ var _card_skills_heading: Label
 var _card_garden_box: VBoxContainer
 var _card_garden_for := ""
 var _bed_labels: Array[Label] = []
-var _bed_options: Array[OptionButton] = []
+var _bed_buttons: Array = []  # per bed: Array of Buttons, one per choice in _crop_ids
 var _crop_ids: Array[String] = []
 var _garden_check: CheckBox
 var _card_name: Label
@@ -542,7 +542,8 @@ func _refresh_card() -> void:
 	if not _card.visible or _card_id == "":
 		return
 	_card_follow.visible = _card_kind == "person"
-	_card_garden_box.visible = false
+	if _card_kind == "person":
+		_card_garden_box.visible = false
 	_card_skills_heading.visible = _card_kind == "person"
 	_card_skills.visible = _card_kind == "person"
 	if _card_kind == "building":
@@ -623,6 +624,8 @@ func _refresh_building_card() -> void:
 	_card_info.text = "\n".join(PackedStringArray(lines))
 	if b.has("garden"):
 		_refresh_garden_controls(b)
+	elif _card_garden_box.visible:
+		_card_garden_box.visible = false
 	for key in _card_bars:
 		_card_bar_labels[key].visible = false
 		_card_bars[key].visible = false
@@ -644,12 +647,14 @@ func _build_garden_controls(b: Dictionary) -> void:
 		_card_garden_box.remove_child(child)
 		child.queue_free()
 	_bed_labels.clear()
-	_bed_options.clear()
-	_crop_ids = [""]
+	_bed_buttons.clear()
+	_crop_ids = []
 	for id in sim.crops():
 		_crop_ids.append(str(id))
-	_card_garden_box.add_child(_heading("Beds  (choose what each bed grows)"))
+	_crop_ids.append("")
+	_card_garden_box.add_child(_heading("Beds — tap a crop for each bed"))
 	var beds: Array = b["garden"]["beds"]
+	var bid := str(b["id"])
 	for i in beds.size():
 		var l := Label.new()
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -657,24 +662,37 @@ func _build_garden_controls(b: Dictionary) -> void:
 		l.add_theme_font_size_override("font_size", 12)
 		_card_garden_box.add_child(l)
 		_bed_labels.append(l)
-		var opt := OptionButton.new()
-		opt.focus_mode = Control.FOCUS_NONE
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 2)
+		var group := ButtonGroup.new()
+		var buttons: Array = []
 		for id in _crop_ids:
-			if id == "":
-				opt.add_item("Leave empty")
-			else:
-				var crop: Dictionary = sim.crops()[id]
-				var w: Array = crop.get("plant_window", [])
-				var when := ""
-				if w.size() == 2:
-					when = "  (sow %s–%s)" % [_short_date(w[0]), _short_date(w[1])]
-				opt.add_item("%s%s" % [crop.get("label", id), when])
-				opt.set_item_tooltip(opt.item_count - 1, str(crop.get("note", "")))
-		var bid := str(b["id"])
-		opt.item_selected.connect(func(idx: int): sim.set_bed_plan(bid, i, _crop_ids[idx]))
-		_card_garden_box.add_child(opt)
-		_bed_options.append(opt)
-	_card_garden_for = str(b["id"])
+			var btn := _button(str(sim.crops()[id]["label"]) if id != "" else "None")
+			btn.toggle_mode = true
+			btn.button_group = group
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.custom_minimum_size = Vector2(0, 30)
+			btn.add_theme_font_size_override("font_size", 12)
+			btn.clip_text = true
+			btn.pressed.connect(func(): sim.set_bed_plan(bid, i, id))
+			row.add_child(btn)
+			buttons.append(btn)
+		_card_garden_box.add_child(row)
+		_bed_buttons.append(buttons)
+	var help := Label.new()
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.custom_minimum_size = Vector2(280, 0)
+	help.add_theme_font_size_override("font_size", 11)
+	var notes: Array[String] = []
+	for id in sim.crops():
+		var crop: Dictionary = sim.crops()[id]
+		var w: Array = crop.get("plant_window", [])
+		if w.size() == 2:
+			notes.append("%s: sow %s–%s, ~%d days%s" % [crop["label"], _short_date(w[0]), _short_date(w[1]),
+				int(crop.get("days_to_ready", 0)), ", frost kills it" if crop.get("frost_tender", false) else ""])
+	help.text = "\n".join(PackedStringArray(notes))
+	_card_garden_box.add_child(help)
+	_card_garden_for = bid
 
 
 func _short_date(pair: Array) -> String:
@@ -684,7 +702,8 @@ func _short_date(pair: Array) -> String:
 func _refresh_garden_controls(b: Dictionary) -> void:
 	if _card_garden_for != str(b["id"]) or _bed_labels.size() != (b["garden"]["beds"] as Array).size():
 		_build_garden_controls(b)
-	_card_garden_box.visible = true
+	if not _card_garden_box.visible:
+		_card_garden_box.visible = true
 	var area := float(sim.garden_settings().get("bed_area_m2", 12))
 	var beds: Array = b["garden"]["beds"]
 	for i in beds.size():
@@ -698,7 +717,7 @@ func _refresh_garden_controls(b: Dictionary) -> void:
 			elif sim.in_planting_window(plan):
 				text += "empty — planting %s soon" % str(sim.crops()[plan]["label"]).to_lower()
 			else:
-				text += "empty — %s waits for sowing time" % str(sim.crops()[plan]["label"]).to_lower()
+				text += "empty — %s, waiting for sowing time" % str(sim.crops()[plan]["label"]).to_lower()
 		else:
 			var crop: Dictionary = sim.crops().get(str(bed.get("crop", "")), {})
 			var label := str(crop.get("label", "crop"))
@@ -708,7 +727,11 @@ func _refresh_garden_controls(b: Dictionary) -> void:
 				var days_left := ceili(float(int(bed["ready_at"]) - sim.clock.total_hours) / 24.0)
 				text += "%s growing %d%%, ready in ~%d days" % [label, roundi(100.0 * sim.bed_growth(bed)), days_left]
 			text += " · condition %d%%" % roundi(100.0 * float(bed.get("condition", 1.0)))
+		if plan != "" and state != "empty" and plan != str(bed.get("crop", "")):
+			text += "\n   next: %s" % str(sim.crops()[plan]["label"]).to_lower()
 		_bed_labels[i].text = text
 		var idx := _crop_ids.find(plan)
-		if idx >= 0 and _bed_options[i].selected != idx:
-			_bed_options[i].select(idx)
+		var buttons: Array = _bed_buttons[i]
+		for j in buttons.size():
+			if (buttons[j] as Button).button_pressed != (j == idx):
+				(buttons[j] as Button).set_pressed_no_signal(j == idx)
