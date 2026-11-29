@@ -93,6 +93,24 @@ Running log of design decisions for Settlement ("the new game"). Newest at the b
   the game is 0.0.2; it becomes 0.0.3 when neighbours arrive. Work done early from later milestones (paths, the garden,
   livestock) doesn't bump the number. The version lives in project.godot and the panel reads it.
 
+## Principle: free will, consequences, and luck (owner, 29 Nov)
+
+"The player is supposed to have free will. They should WANT to follow the logical path, but the game should allow the
+less logical path and have potential consequences … It doesn't make it the wrong decision but it can definitely have an
+impact. At the same time the level of impact should be somewhat random."
+
+- **Allow, don't forbid.** The game refuses only what's physically impossible (building in the creek, a barrow siring
+  piglets). Unwise choices are allowed: a cabin before the garden, a house on the floodplain, no coop.
+- **Make the sensible path attractive, not mandatory.** Defaults and the household's own judgement lean sensible (food
+  first), and the player can override them. Next: a "rush this" choice for a building that puts it ahead of farm work,
+  so the player can make the less logical call on purpose.
+- **Consequences come through the systems, not penalties.** A late-sown garden meets the first frost; a floodplain
+  house meets a flood; no coop meets a fox. Nothing is scripted as punishment.
+- **Luck sets the size.** The same choice can turn out mildly or badly: the weather, the fox, a flood's height. That's
+  already how floods, frost, foxes and hunting work. Keep the odds honest and visible (flood risk on placement; the
+  card says "no coop: foxes may take a hen"), so a bad outcome reads as a gamble that didn't pay, not as unfair.
+- **Record it.** Histories and the journal show what was chosen and what came of it.
+
 ## Considering (not built yet — shape later steps around these)
 
 **Co-ops and shared animals (owner, 29 Nov).** As settlers arrive with their own animals: borrowing a boar or a bull,
