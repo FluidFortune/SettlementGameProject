@@ -28,6 +28,9 @@
   After a build, update the tracker and the relevant "Where the game stands" boxes.
 - Design documents guide the build; they don't dictate it. Each idea is accepted, modified or set aside depending on
   what works for the flow of the game (owner, 29 Nov). Record each call in decisions.html and the tracker, with why.
+- Check the site before publishing: every page at desktop and tablet-portrait widths (534, 600, 800 px; the owner reads
+  it on an 8.7-inch tablet in portrait): no sideways scrolling, pagers and footers laid out, balanced HTML tags
+  (an unclosed tag leaks into everything after it), no broken images or links.
 - Screenshots: render them from a real playthrough (Xvfb + OpenGL), or capture the owner's own game with their
   permission. Never present staged or edited images as gameplay.
 - The live site repo is the source of truth; `website/` in this repo is a mirror — keep it in sync.
