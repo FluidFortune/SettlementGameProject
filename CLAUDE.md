@@ -11,7 +11,8 @@
 ## The website is the clean record
 - The site shows the plan (concept pages, concept art) and what was actually built (buildlog.html, with real
   screenshots). After each build: add a step to the build log (planned / built / measured, with screenshots from
-  the game), update the roadmap status on index.html, and keep concept art labelled as concept art.
+  the game), add the step's field notes to fieldnotes.html (which checks cover it, what they show, what playing
+  caught that the tests missed), update the roadmap status on index.html, and keep concept art labelled as concept art.
 - Screenshots: render them from a real playthrough (Xvfb + OpenGL), or capture the owner's own game with their
   permission. Never present staged or edited images as gameplay.
 - The live site repo is the source of truth; `website/` in this repo is a mirror — keep it in sync.
