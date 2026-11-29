@@ -2993,6 +2993,36 @@ static func claim_corners(c: Dictionary) -> Array:
 	return pts
 
 
+## Area of a claim on one side of the creek (side +1: east of the creek, -1: west),
+## sampled on a 4 m grid.
+func claim_side_area_m2(c: Dictionary, side: int) -> float:
+	if c.is_empty():
+		return 0.0
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in claim_corners(c):
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.z))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.z))
+	var step := 4.0
+	var n := 0
+	var z := lo.y + step / 2.0
+	while z < hi.y:
+		var cx: float = terrain.creek_x(z)
+		var x := lo.x + step / 2.0
+		while x < hi.x:
+			if signf(x - cx) == float(side) and in_claim(c, x, z):
+				n += 1
+			x += step
+		z += step
+	return n * step * step
+
+
+## Which side of the creek the Hales live on (+1 east, -1 west).
+func home_side() -> int:
+	var h := WorldData.vec3(find_building(household.home).get("position", {})) if household else Vector3.ZERO
+	return 1 if h.x >= terrain.creek_x(h.z) else -1
+
+
 static func in_claim(c: Dictionary, x: float, z: float) -> bool:
 	if c.is_empty():
 		return false
@@ -3521,6 +3551,7 @@ func from_dict(d: Dictionary) -> bool:
 		_creek_day(true)
 	_settle_buildings()
 	_ensure_claims(true)
+	Settlers.refit_claims(self)
 	Settlers.schedule_late_arrivals(self)
 	var defaults: Dictionary = rules.get("priorities_default", {})
 	for k in defaults:

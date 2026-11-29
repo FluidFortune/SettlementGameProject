@@ -1326,9 +1326,15 @@ func test_neighbors() -> void:
 	check(not c.is_empty() and not Simulation.claims_overlap(c, hales), "they stake a claim that doesn't overlap the Hales'")
 	var gap: float = float(c["z"]) - float(c["depth"]) / 2.0 - (float(hales["z"]) + float(hales["depth"]) / 2.0)
 	check(gap >= 0.0 and gap < 1.0, "right against the Hales' boundary, with no way between (gap %.2f m)" % gap)
-	check(sim.claim_frontage_m(c) > 100.0, "along the creek (%d m of bank)" % roundi(sim.claim_frontage_m(c)))
+	check(sim.claim_frontage_m(c) >= 80.0, "along the creek (%d m of bank)" % roundi(sim.claim_frontage_m(c)))
 	var a := sim.acres(sim.claim_area_m2(c))
-	check(a > 10.0 and a <= 40.0, "a small farm: %.1f acres" % a)
+	check(a >= 4.0 and a <= 6.5, "a home lot, not a farm: %.1f acres" % a)
+	var hs := sim.home_side()
+	check(sim.claim_side_area_m2(c, -hs) <= sim.claim_side_area_m2(hales, -hs) + 1.0, "across the creek they hold no more than the Hales (%.1f against %.1f acres)" % [sim.acres(sim.claim_side_area_m2(c, -hs)), sim.acres(sim.claim_side_area_m2(hales, -hs))])
+	check(int(n["home_side"]) == hs and signf(float(n["site"]["x"]) - sim.terrain.creek_x(float(n["site"]["z"]))) == float(hs), "and their cabin is on the Hales' side")
+	check(sim.claim_area_m2(c) <= sim.claim_area_m2(hales) + 1.0, "no bigger than the Hales' claim (%.1f against %.1f acres)" % [a, sim.acres(sim.claim_area_m2(hales))])
+	var camp_rec: Dictionary = (n["buildings"] as Array)[0]
+	check(str(camp_rec["name"]) == "The Pratts' camp", "named properly (%s)" % camp_rec["name"])
 	check(sim.find_person("person_000101").get("name", "") == "Ezra Pratt", "anyone in the valley can be looked up")
 	# The first agreement, two weeks on: a foregone conclusion, with an announcement.
 	check(sim.agreements.is_empty(), "no rule yet when they stake their claim")
@@ -1339,6 +1345,7 @@ func test_neighbors() -> void:
 		var ag: Dictionary = sim.agreements[0]
 		check((ag["parties"] as Array).has("Abel Hale") and (ag["parties"] as Array).has("Ezra Pratt"), "made by Abel Hale and Ezra Pratt")
 		check(str(ag["rule"]["kind"]) == "public_ways_to_water" and str(ag["rule"]["applies_to"]).contains("after"), "public ways to the water, for claims staked after it")
+		check(bool(ag["rule"].get("one_side_of_creek", false)) and str(ag["text"]).contains("one side of the creek"), "and later claims keep to one side of the creek")
 		check(heard.size() == 2 and str(heard[1][1]).contains("first agreement"), "announced")
 		check((sim.find_person("person_000101")["history"] as Array).any(func(e): return str(e["event"]).contains("first rule")), "in Ezra's life history")
 		check((sim.household.members[0]["history"] as Array).any(func(e): return str(e["event"]).contains("first rule")), "and Abel's")
@@ -1367,6 +1374,37 @@ func test_neighbors() -> void:
 	var sim2 := Simulation.new()
 	sim2.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
 	check(sim2.neighbors.size() == 1 and sim2.agreements.size() == 1 and sim2.find_person("person_000104").get("name", "") == "Lydia Pratt", "neighbors and agreements are saved")
+	# An older save where the Pratts took 30 acres: refitted on load to a home lot, keeping their sites.
+	var sim4 := Simulation.new()
+	sim4.from_dict(sim.to_dict())
+	var n4: Dictionary = sim4.neighbors[0]
+	var c4 := sim4.Settlers.claim_of(sim4, n4)
+	var h4 := sim4.my_claim()
+	var h_hi := float(h4["z"]) + float(h4["depth"]) / 2.0
+	c4["width"] = 404.5
+	c4["depth"] = 300.0
+	c4["z"] = h_hi + 0.05 + 150.0
+	c4["x"] = float(h4["x"])
+	(n4["buildings"] as Array)[0]["name"] = "The Pratt' camp"
+	var big := sim4.acres(sim4.claim_area_m2(c4))
+	var inside := true
+	var was_in := {}
+	for key in ["site", "camp", "water_spot", "forage_spot"]:
+		was_in[key] = Simulation.in_claim(c4, float(n4[key]["x"]), float(n4[key]["z"]))
+	sim4.Settlers.refit_claims(sim4)
+	for key in was_in:
+		if was_in[key] and not Simulation.in_claim(c4, float(n4[key]["x"]), float(n4[key]["z"])):
+			inside = false
+	var a4 := sim4.acres(sim4.claim_area_m2(c4))
+	var lo4 := float(c4["z"]) - float(c4["depth"]) / 2.0
+	check(big > 29.0 and a4 <= sim4.acres(sim4.claim_area_m2(h4)) + 0.5 and a4 < 9.0, "an older save's 30-acre claim is refitted: %.1f -> %.1f acres" % [big, a4])
+	check(inside and absf(lo4 - h_hi) < 1.0 and not Simulation.claims_overlap(c4, h4), "keeping their camp, cabin site and everything else on their land, against the Hales' line (edge gap %.2f m)" % (lo4 - h_hi))
+	check(str((n4["buildings"] as Array)[0]["name"]) == "The Pratts' camp", "and old names are fixed")
+	var hs4 := sim4.home_side()
+	check(sim4.claim_side_area_m2(c4, -hs4) <= sim4.claim_side_area_m2(h4, -hs4) + 1.0, "and across the creek no more than the Hales")
+	var before4 := sim4.claim_area_m2(c4)
+	sim4.Settlers.refit_claims(sim4)
+	check(is_equal_approx(before4, sim4.claim_area_m2(c4)), "refitting twice changes nothing")
 	sim2.free()
 	# Through their first winter.
 	while not (sim.clock.year == 1826 and sim.clock.month == 4 and sim.clock.day == 20):

@@ -233,6 +233,22 @@ impact. At the same time the level of impact should be somewhat random."
   exchange with the Hales comes in next.
 - **Version 0.0.3:** the second household has arrived. Exchange between households is the rest of the 0.0.3 milestone.
 - **Noticed for next time:** the Hales' own woodcutting picks the nearest tree, which could now be on the Pratts' claim.
+- **Claim size, changed after the owner played it (29 Nov):** the Pratts had staked 30 acres (404 × 300 m) beside the
+  Hales' 7.4: "a family that seems to be trying to outdo the Hales". The owner offered two fixes (grow the Hales' claim
+  and the map, or shrink the Pratts'); the Pratts' shrinks. **A newcomer's first claim is a home lot, not a farm: about
+  6 acres (~110 m of creek bank), never larger than the founders' claim** (`claim_target_acres`, `claim_frontage_m` in
+  settlers.json). **Across the creek a newcomer may hold no more than the Hales hold across from their own home**, and
+  builds on the Hales' side. Older saves are refitted on load: the claim keeps the edge it shares with the Hales and
+  everything the family uses on its land (camp, cabin, garden, water spot), with a note in the claim's history. In the
+  owner's save: 30.0 → 6.0 acres (1.7 across the creek against the Hales' 3.6); their cabin is done 10 June 1825.
+- **The first agreement gains a second clause (owner):** claims staked after it keep to one side of the creek, so a
+  larger community can form along it ("less about giving the two families more power and more about allowing for a larger
+  community to form"). Recorded in the rule (`one_side_of_creek`), the pop-up and both men's histories; enforced when the
+  third family stakes a claim.
+- **Timber and stone from the common woods:** a family cuts on its own claim first, then on unclaimed land, never on
+  another family's claim. (Needed now that home lots are small.)
+- **Abel's line in the sample farmland card is out, for now (owner agreed):** households argue from their circumstances.
+  "It might be appropriate later if he actually does turn out to be 'that guy.'"
 
 ## Abel Hale: significant, but not a declared character arc (owner, 29 Nov)
 
@@ -265,6 +281,13 @@ Pratts) can live in a building it doesn't own; a lease record (who, what, terms 
 save; terms paid on a schedule; the tenant's own story (they may buy land and leave).
 
 **Meat preserving (owner, 29 Nov: next set of features).** See the roadmap's "Next set of features".
+
+**Better graphics, more definition (owner, 29 Nov).** "While the focus should be on building out the simulation, I know
+that we have to be able to render better graphics than this." Options in the Compatibility renderer: a terrain shader
+(grass, dirt, rock and mud by slope and wetness, detail noise, snow), better trees (several species, layered crowns,
+size and colour variation, a little wind), ground cover (grass tufts, shrubs, fallen logs), materials on buildings
+(logs, bark, shingles, stone), softer shadows, antialiasing, a sky with a sun and tonemapping. Forward+ would add
+ambient occlusion and better shadows, at a cost on a MacBook Air and on tablets.
 
 **Design documents from the owner and Peter (ChatGPT, "O.G. Pete"), arrived 29 Nov.** Two documents, now on the site
 under Design docs: the *design handoff* (36 sections, six parts: lessons from SimCity 2000/3000/4, Societies and

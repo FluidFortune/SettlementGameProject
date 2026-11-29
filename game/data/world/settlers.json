@@ -85,7 +85,9 @@
         "food": 900,
         "firewood": 600
       },
-      "claim_target_acres": 30,
+      "claim_target_acres": 6,
+      "claim_frontage_m": 110,
+      "claim_size_note": "A home lot, not a farm: about 6 acres with ~110 m of creek bank, and never larger than the founding family's claim (owner, 29 Nov: 30 acres beside the Hales' 7 was too much on a limited map).",
       "claim_rule": "along the creek, right against the nearest claim downstream (no gap: there's no rule yet)",
       "builds": "log_cabin",
       "garden_harvest_kg": 650
@@ -94,10 +96,11 @@
   "first_agreement": {
     "days_after_first_arrival": 14,
     "title": "The first agreement: ways to the water",
-    "announcement": "Word has come up the valley: more families are on their way. Abel Hale and Ezra Pratt have talked it over and agree, before anyone else stakes a claim, that from now on every claim along the creek must leave a public way to the water between it and the next, so that families who settle on higher ground can reach the creek. Their own two claims stay as they are. It is the valley's first rule.",
+    "announcement": "Word has come up the valley: more families are on their way. Abel Hale and Ezra Pratt have talked it over and agree, before anyone else stakes a claim, that from now on every claim along the creek must leave a public way to the water between it and the next, so that families who settle on higher ground can reach the creek, and that each new claim keeps to one side of the creek, so there is room for more families along it. Their own two claims stay as they are. It is the valley's first rule.",
     "rule": {
       "kind": "public_ways_to_water",
       "width_m": 10,
+      "one_side_of_creek": true,
       "applies_to": "claims staked after this agreement"
     }
   }

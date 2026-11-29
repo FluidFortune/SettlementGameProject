@@ -110,7 +110,7 @@ static func _arrive(sim, a: Dictionary) -> void:
 		n["members"].append(m)
 	sim.neighbors.append(n)
 	sim.settler_pending.erase(str(a["id"]))
-	_stake_claim(sim, n, float(a.get("claim_target_acres", 30)))
+	_stake_claim(sim, n, allowed_acres(sim, a), float(a.get("claim_frontage_m", 110)))
 	sim.announce("Neighbors", str(a.get("announcement", "A family has come up the valley.")))
 	sim.log_event("The %s have arrived and camped on their new claim." % plural(n))
 	sim.world_changed.emit()
@@ -118,7 +118,26 @@ static func _arrive(sim, a: Dictionary) -> void:
 
 ## A claim along the creek, right against the nearest claim (downstream if
 ## there's room, otherwise upstream). No gap: there's no rule yet.
-static func _stake_claim(sim, n: Dictionary, acres: float) -> void:
+## How much a newcomer's first claim may be: a home lot (claim_target_acres,
+## about 6), and never more than the founding family's own claim. This isn't
+## farmland yet; the valley is small and more families are coming.
+static func allowed_acres(sim, a: Dictionary) -> float:
+	var acre := float(sim.land_rules.get("acre_m2", 4046.86))
+	var want := float(a.get("claim_target_acres", 6))
+	var founders: Dictionary = sim.my_claim()
+	if not founders.is_empty():
+		want = minf(want, sim.claim_area_m2(founders) / acre)
+	return maxf(want, float(sim.land_rules.get("min_acres", 1)))
+
+
+static func arrival_of(sim, n: Dictionary) -> Dictionary:
+	for a in data(sim).get("arrivals", []):
+		if str(a.get("id", "")) == str(n.get("id", "")):
+			return a
+	return {}
+
+
+static func _stake_claim(sim, n: Dictionary, acres: float, frontage: float = 110.0) -> void:
 	var t = sim.terrain
 	var zone: Dictionary = sim.zone()
 	var o: Dictionary = zone.get("origin", {})
@@ -137,11 +156,12 @@ static func _stake_claim(sim, n: Dictionary, acres: float) -> void:
 	var up_room := lo_z - oz - 2.0
 	var depth: float
 	var cz: float
+	# "depth" runs along the creek here (the bank they get); the width crosses it.
 	if down_room >= up_room:
-		depth = clampf(down_room, 60.0, 300.0)
+		depth = clampf(frontage, 40.0, maxf(down_room, 40.0))
 		cz = hi_z + 0.05 + depth / 2.0
 	else:
-		depth = clampf(up_room, 60.0, 300.0)
+		depth = clampf(frontage, 40.0, maxf(up_room, 40.0))
 		cz = lo_z - 0.05 - depth / 2.0
 	var width := clampf(want_m2 / depth, 120.0, minf(420.0, size - 4.0))
 	var cx: float = t.creek_x(cz)
@@ -160,6 +180,10 @@ static func _stake_claim(sim, n: Dictionary, acres: float) -> void:
 			break
 		claim["depth"] = float(claim["depth"]) - 1.0
 		claim["z"] = float(claim["z"]) + (0.5 if down_room >= up_room else -0.5)
+	# Their home goes on the Hales' side of the creek; across the creek they may
+	# hold no more than the Hales do.
+	n["home_side"] = sim.home_side()
+	fit_far_side(sim, claim, int(n["home_side"]))
 	(claim["history"] as Array).append({"date": sim.clock.date_text(), "event": "Claimed by the %s: %s, along the creek, with no gap between it and the next claim" % [plural(n), sim.tok("land", sim.claim_area_m2(claim))]})
 	sim.claims.append(claim)
 	n["claim"] = claim["id"]
@@ -183,7 +207,7 @@ static func _choose_sites(sim, n: Dictionary, claim: Dictionary) -> void:
 	var half_d := float(claim["depth"]) / 2.0 - 12.0
 	var z := cz - half_d
 	while z <= cz + half_d:
-		for side in [-1.0, 1.0]:
+		for side in ([float(n["home_side"])] if n.has("home_side") else [-1.0, 1.0]):
 			for dist in [30.0, 40.0, 50.0, 65.0, 80.0]:
 				var x: float = t.creek_x(z) + side * dist
 				var p := Vector3(x, 0, z)
@@ -209,7 +233,7 @@ static func _choose_sites(sim, n: Dictionary, claim: Dictionary) -> void:
 	n["camp"] = {"x": snappedf(best.x - side_sign * 9.0, 0.1), "z": snappedf(best.z + 7.0, 0.1)}
 	n["water_spot"] = {"x": snappedf(t.creek_x(best.z) + side_sign * 2.4, 0.1), "z": snappedf(best.z, 0.1)}
 	n["forage_spot"] = {"x": snappedf(best.x + side_sign * 40.0, 0.1), "z": snappedf(best.z - 30.0, 0.1)}
-	var camp_rec := {"id": "%s_camp" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "camp", "name": "The %s' camp" % str(n["family_name"]),
+	var camp_rec := {"id": "%s_camp" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "camp", "name": "The %s' camp" % plural(n),
 		"status": "complete", "position": {"x": n["camp"]["x"], "y": 0.0, "z": n["camp"]["z"]}, "rotation_y_degrees": 0.0,
 		"footprint": {"width": 4.0, "depth": 3.0}, "history": [{"date": sim.clock.date_text(), "event": "Wagon unloaded, camp made"}]}
 	sim.settle_record(camp_rec)
@@ -247,10 +271,10 @@ static func _first_agreement(sim, fa: Dictionary, n: Dictionary) -> void:
 	sim.agreements.append(ag)
 	for who in [hale, head]:
 		if not who.is_empty():
-			Household.add_history(who, sim.clock.date_text(), "Agreed the valley's first rule: ways to the water between claims")
-	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Agreed the first rule with the Hales: ways to the water"})
+			Household.add_history(who, sim.clock.date_text(), "Agreed the valley's first rule: ways to the water between claims, and new claims on one side of the creek")
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Agreed the first rule with the Hales: ways to the water, one side of the creek for new claims"})
 	sim.announce(str(ag["title"]), str(ag["text"]))
-	sim.log_event("The valley's first rule: %s and %s agree that new claims along the creek must leave a public way to the water." % parties)
+	sim.log_event("The valley's first rule: %s and %s agree that new claims along the creek must leave a public way to the water, and keep to one side of the creek." % parties)
 
 
 # --- A day's work ----------------------------------------------------------------
@@ -363,21 +387,36 @@ static func _wood_spot(sim, n: Dictionary) -> Dictionary:
 	return {"x": float(tr["x"]) + 1.2, "z": float(tr["z"])}
 
 
+## The nearest standing tree on their own claim; failing that, on unclaimed
+## land (the common woods, as any settler would). Never on another family's claim.
 static func _nearest_tree_on_claim(sim, n: Dictionary, near: Vector3, reserved: Dictionary) -> Dictionary:
 	var claim := claim_of(sim, n)
-	var best := {}
-	var best_d := INF
-	for tr in sim.trees:
-		var i := int(tr["i"])
-		if sim.felled_trees.has(i) or reserved.has(i):
-			continue
-		if not claim.is_empty() and not sim.in_claim(claim, float(tr["x"]), float(tr["z"])):
-			continue
-		var d := Vector2(float(tr["x"]) - near.x, float(tr["z"]) - near.z).length_squared()
-		if d < best_d:
-			best_d = d
-			best = tr
-	return best
+	for own in [true, false]:
+		var best := {}
+		var best_d := INF
+		for tr in sim.trees:
+			var i := int(tr["i"])
+			if sim.felled_trees.has(i) or reserved.has(i):
+				continue
+			if not _usable(sim, claim, float(tr["x"]), float(tr["z"]), own):
+				continue
+			var d := Vector2(float(tr["x"]) - near.x, float(tr["z"]) - near.z).length_squared()
+			if d < best_d:
+				best_d = d
+				best = tr
+		if not best.is_empty():
+			return best
+	return {}
+
+
+## Own claim (own = true), or unclaimed land (own = false).
+static func _usable(sim, claim: Dictionary, x: float, z: float, own: bool) -> bool:
+	if own:
+		return claim.is_empty() or sim.in_claim(claim, x, z)
+	for c in sim.claims:
+		if sim.in_claim(c, x, z):
+			return false
+	return true
 
 
 static func cabin(n: Dictionary) -> Dictionary:
@@ -391,7 +430,7 @@ static func _plan_cabin(sim, n: Dictionary, add: Callable) -> void:
 	var b := cabin(n)
 	if b.is_empty():
 		var t: Dictionary = sim.structure_types.get(str(n.get("builds", "log_cabin")), {})
-		b = {"id": "%s_cabin" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "log_cabin", "name": "The %s' cabin" % str(n["family_name"]),
+		b = {"id": "%s_cabin" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "log_cabin", "name": "The %s' cabin" % plural(n),
 			"status": "under_construction", "position": {"x": n["site"]["x"], "y": 0.0, "z": n["site"]["z"]}, "rotation_y_degrees": 0.0,
 			"footprint": (t.get("footprint", {}) as Dictionary).duplicate(),
 			"construction": {"labor_needed": float(t.get("labor_hours", 420)), "labor_done": 0.0, "timber_needed": float(t.get("timber_logs", 60)),
@@ -424,18 +463,21 @@ static func _plan_cabin(sim, n: Dictionary, add: Callable) -> void:
 
 static func _nearest_rock_on_claim(sim, n: Dictionary, near: Vector3) -> Dictionary:
 	var claim := claim_of(sim, n)
-	var best := {}
-	var best_d := INF
-	for rk in sim.rocks:
-		if sim.rock_stone_left(int(rk["i"])) <= 1.0:
-			continue
-		if not claim.is_empty() and not sim.in_claim(claim, float(rk["x"]), float(rk["z"])):
-			continue
-		var d := Vector2(float(rk["x"]) - near.x, float(rk["z"]) - near.z).length_squared()
-		if d < best_d:
-			best_d = d
-			best = rk
-	return best
+	for own in [true, false]:
+		var best := {}
+		var best_d := INF
+		for rk in sim.rocks:
+			if sim.rock_stone_left(int(rk["i"])) <= 1.0:
+				continue
+			if not _usable(sim, claim, float(rk["x"]), float(rk["z"]), own):
+				continue
+			var d := Vector2(float(rk["x"]) - near.x, float(rk["z"]) - near.z).length_squared()
+			if d < best_d:
+				best_d = d
+				best = rk
+		if not best.is_empty():
+			return best
+	return {}
 
 
 # --- Hour by hour --------------------------------------------------------------------
@@ -679,3 +721,129 @@ static func pollution_sources(sim, wash: Dictionary, wet: bool) -> Array:
 			"seep": float(sim.water_rules.get("surface_seep_length_m", 18.0)),
 			"wash": float(wash.get("surface_wet" if wet else "surface_dry", 1.0))})
 	return out
+
+
+## Older saves (before 29 Nov): a newcomer's claim could be far bigger than the
+## Hales' (the Pratts took 30 acres beside the Hales' 7). Refit it on load to
+## the home-lot rule, keeping the edge it shares with its neighbour and
+## everything the family already uses (camp, cabin, garden, water and forage
+## spots) inside. Also fixes "The Pratt' camp" style names.
+static func refit_claims(sim) -> void:
+	var acre := float(sim.land_rules.get("acre_m2", 4046.86))
+	for n in sim.neighbors:
+		for b in n.get("buildings", []):
+			var nm := str(b.get("name", ""))
+			var bad := "The %s' " % str(n["family_name"])
+			if nm.begins_with(bad):
+				b["name"] = "The %s' " % plural(n) + nm.substr(bad.length())
+		var c: Dictionary = claim_of(sim, n)
+		if c.is_empty():
+			continue
+		var allowed: float = allowed_acres(sim, arrival_of(sim, n))
+		if not n.has("home_side") and n.has("site"):
+			n["home_side"] = 1 if float(n["site"]["x"]) >= float(sim.terrain.creek_x(float(n["site"]["z"]))) else -1
+		var before: float = sim.claim_area_m2(c)
+		var before_far: float = sim.claim_side_area_m2(c, -int(n.get("home_side", 1)))
+		if sim.claim_area_m2(c) <= allowed * acre * 1.05:
+			_refit_far(sim, n, c, before, before_far)
+			continue
+		var lo := float(c["z"]) - float(c["depth"]) / 2.0
+		var hi := float(c["z"]) + float(c["depth"]) / 2.0
+		# Which edge touches another claim? Keep that one.
+		var anchor_low := true
+		for o in sim.claims:
+			if str(o["id"]) == str(c["id"]):
+				continue
+			var o_hi := float(o["z"]) + float(o["depth"]) / 2.0
+			var o_lo := float(o["z"]) - float(o["depth"]) / 2.0
+			if absf(o_lo - hi) < 2.0:
+				anchor_low = false
+			if absf(o_hi - lo) < 2.0:
+				anchor_low = true
+		var pts: Array = []
+		for key in ["site", "camp", "water_spot", "forage_spot"]:
+			if n.has(key) and n[key] is Dictionary and (n[key] as Dictionary).has("x"):
+				pts.append(n[key])
+		if n.has("site"):
+			pts.append(_garden_site(n))
+		for b in n.get("buildings", []):
+			pts.append({"x": float(b["position"]["x"]), "z": float(b["position"]["z"])})
+		# Only what lies on their own land counts (foraging can range anywhere).
+		pts = pts.filter(func(p): return sim.in_claim(c, float(p["x"]), float(p["z"])))
+		var margin := 20.0
+		var min_x := INF
+		var max_x := -INF
+		var far := 0.0
+		for p in pts:
+			min_x = minf(min_x, float(p["x"]) - margin)
+			max_x = maxf(max_x, float(p["x"]) + margin)
+			far = maxf(far, (float(p["z"]) - lo) if anchor_low else (hi - float(p["z"])))
+		var frontage := maxf(float(arrival_of(sim, n).get("claim_frontage_m", 110)), far + margin)
+		frontage = minf(frontage, float(c["depth"]))
+		var width := maxf(allowed * acre / frontage, 120.0)
+		if max_x > min_x:
+			width = maxf(width, max_x - min_x)
+		width = minf(width, float(c["width"]))
+		var cx: float = float(sim.terrain.creek_x(lo + frontage / 2.0 if anchor_low else hi - frontage / 2.0))
+		if max_x > min_x:
+			cx = clampf(cx, max_x - width / 2.0, min_x + width / 2.0)
+		var ox := float(c["x"])
+		var ow := float(c["width"])
+		cx = clampf(cx, ox - ow / 2.0 + width / 2.0, ox + ow / 2.0 - width / 2.0)
+		c["depth"] = snappedf(frontage, 0.5)
+		c["z"] = snappedf(lo + frontage / 2.0 if anchor_low else hi - frontage / 2.0, 0.05)
+		c["width"] = snappedf(width, 0.5)
+		c["x"] = snappedf(cx, 0.1)
+		if not c.has("history"):
+			c["history"] = []
+		(c["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bounds refitted from %s to %s (game update: a newcomer's first claim is a home lot, no bigger than the founders')" % [sim.tok("land", before), sim.tok("land", sim.claim_area_m2(c))]})
+		_refit_far(sim, n, c, sim.claim_area_m2(c), sim.claim_side_area_m2(c, -int(n.get("home_side", 1))))
+
+
+static func _refit_far(sim, n: Dictionary, c: Dictionary, before: float, before_far: float) -> void:
+	if before_far <= far_side_limit_m2(sim) + 1.0:
+		return
+	var keep: Array = []
+	for key in ["site", "camp"]:
+		if n.has(key) and (n[key] as Dictionary).has("x") and sim.in_claim(c, float(n[key]["x"]), float(n[key]["z"])):
+			keep.append(n[key])
+	for b in n.get("buildings", []):
+		keep.append({"x": float(b["position"]["x"]), "z": float(b["position"]["z"])})
+	if fit_far_side(sim, c, int(n.get("home_side", 1)), keep):
+		if not c.has("history"):
+			c["history"] = []
+		(c["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bounds refitted across the creek: %s there, no more than the Hales hold across from their home (game update)" % sim.tok("land", sim.claim_side_area_m2(c, -int(n.get("home_side", 1))))})
+
+
+## The far side of the creek: a newcomer may not hold more land across the
+## creek from their home than the Hales hold across from theirs (owner, 29 Nov).
+## Moves the claim toward its home side (keeping its size) until it fits.
+static func far_side_limit_m2(sim) -> float:
+	var hales: Dictionary = sim.my_claim()
+	return sim.claim_side_area_m2(hales, -sim.home_side()) if not hales.is_empty() else INF
+
+
+static func fit_far_side(sim, c: Dictionary, home_side: int, keep: Array = []) -> bool:
+	var limit := far_side_limit_m2(sim)
+	var moved := false
+	for _i in 200:
+		if sim.claim_side_area_m2(c, -home_side) <= limit + 1.0:
+			break
+		var nx := float(c["x"]) + 2.0 * home_side
+		var ok := true
+		for p in keep:
+			var hw := float(c["width"]) / 2.0
+			if absf(float(p["x"]) - nx) > hw:
+				ok = false
+		if not ok:
+			# Can't slide further without losing what they use: trim the far edge instead.
+			if float(c["width"]) <= 60.0:
+				break
+			c["width"] = float(c["width"]) - 2.0
+			c["x"] = float(c["x"]) + 1.0 * home_side
+		else:
+			c["x"] = nx
+		moved = true
+	c["x"] = snappedf(float(c["x"]), 0.1)
+	c["width"] = snappedf(float(c["width"]), 0.5)
+	return moved
