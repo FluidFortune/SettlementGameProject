@@ -6,3 +6,5 @@ figure{margin:18px 0}figure img{width:100%;height:auto;display:block;border-radi
 .toc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 22px;padding:0;list-style:none;counter-reset:step}.toc li a{text-decoration:none}.toc li::before{counter-increment:step;content:counter(step) ". ";color:var(--accent);font-weight:700}
 .checklist .item{display:flex;align-items:flex-start;gap:11px;background:var(--white);padding:10px 12px;border:1px solid var(--line);border-radius:5px}.checklist .item small{display:block}
 @media(max-width:800px){.status-strip{grid-template-columns:1fr}.shots,.shots.three,.toc{grid-template-columns:1fr}}
+
+.log-entry .fn-link{margin:14px 0 0;font-size:14px}.log-entry .meta a{color:inherit}.log-entry .why ul{margin:6px 0 0}
