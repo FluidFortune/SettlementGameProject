@@ -34,6 +34,8 @@ than 70 m from the house. Thumb wheel or Z / X rotates it, left-click places it,
 builds it alongside their routine work: adults fell trees for timber (the trees become stumps, for good), then build.
 - Garden plot (8 × 6 m): 40 h of work. Dug and fenced, with four 12 m² beds.
 - Woodshed (4 × 3 m): 12 logs (2 trees) + 60 h of work. Raises firewood storage from 400 to 2,000 kg; the stack inside shows how full it is.
+- Root cellar (3 × 4 m): 6 logs (1 tree) + 50 h of digging and roofing. Food storage 300 → 900 kg; the cellar holds 600 kg
+  of garden produce, which spoils at a third of the rate there, and roots in it don't freeze in winter.
 Under Build you can follow progress or abandon an unfinished site. Click any building to see its record and history.
 
 **The garden and the farming year (0.0.2).** Click a garden to choose what each bed grows. With the Garden priority ticked,
@@ -44,7 +46,8 @@ the household sows each bed when its sowing time comes, weeds and waters weekly,
 - Turnips: sow 15 Jul–25 Aug, ~60 days, 2.0 kg/m². A late crop after an early harvest; frost-hardy.
 Beds left untended lose condition; crops left too long after ripening rot; the ground freezes on 1 December.
 
-**Food spoils.** Foraged food (berries, greens, fish) loses about 4% a day; potatoes, turnips, corn and beans keep for months.
+**Food spoils.** Potatoes and turnips kept in the house freeze in winter and spoil three times faster — a root cellar
+prevents that. Foraged food (berries, greens, fish) loses about 4% a day; potatoes, turnips, corn and beans keep for months.
 The family eats whatever spoils fastest first, and outside winter it keeps itself in fresh food and leaves the garden stores
 for winter. Winter foraging is poor, so stores matter: with the same routine, winter takes about 10 h of work a day with no
 garden, 7 h with one, 5 h with two.
@@ -60,7 +63,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (108 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (118 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, save/load).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)

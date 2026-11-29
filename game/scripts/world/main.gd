@@ -160,6 +160,8 @@ func _sync_buildings() -> void:
 			_buildings_root.add_child(v)
 			_building_views[id] = v
 		var extra := {}
+		if str(record.get("type", "")) == "root_cellar":
+			extra = {"cellar_fill": sim.food_in_cellar() / maxf(sim.cellar_capacity(), 1.0)}
 		if record.has("garden"):
 			extra = {"growth": (record["garden"]["beds"] as Array).map(func(b): return sim.bed_growth(b)),
 				"crops": sim.crops()}

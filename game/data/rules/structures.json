@@ -3,7 +3,10 @@
     "label": "Garden plot",
     "type": "agricultural",
     "description": "Cleared, dug and fenced ground beside the house. Ready for planting (farming arrives in 0.0.2).",
-    "footprint": {"width": 8, "depth": 6},
+    "footprint": {
+      "width": 8,
+      "depth": 6
+    },
     "labor_hours": 40,
     "timber_logs": 0,
     "doing": "Clearing and digging the garden",
@@ -13,10 +16,36 @@
     "label": "Woodshed",
     "type": "storage",
     "description": "An open-fronted shed that keeps firewood dry. Raises firewood storage from 400 to 2,000 kg.",
-    "footprint": {"width": 4, "depth": 3},
+    "footprint": {
+      "width": 4,
+      "depth": 3
+    },
     "labor_hours": 60,
     "timber_logs": 12,
     "doing": "Building the woodshed",
-    "effects": {"storage_capacity": {"firewood": 1600}}
+    "effects": {
+      "storage_capacity": {
+        "firewood": 1600
+      }
+    }
+  },
+  "root_cellar": {
+    "label": "Root cellar",
+    "type": "storage",
+    "description": "Dug into the ground and covered with earth: cool, dark, frost-free. Holds 600 kg (food storage 300 → 900 kg); food kept in it spoils at a third of the rate, and roots don't freeze in winter.",
+    "footprint": {
+      "width": 3,
+      "depth": 4
+    },
+    "labor_hours": 50,
+    "timber_logs": 6,
+    "doing": "Digging the root cellar",
+    "effects": {
+      "storage_capacity": {
+        "food": 600
+      },
+      "cellar_kg": 600,
+      "cellar_spoilage_multiplier": 0.3
+    }
   }
 }

@@ -896,6 +896,56 @@ func _spoil_rate(kind: String) -> float:
 	return float(food_kinds().get(kind, {}).get("spoil_per_day", 0.04))
 
 
+## Sum of an effect over finished buildings (e.g. "cellar_kg").
+func building_effect(effect: String) -> float:
+	var total := 0.0
+	for b in buildings:
+		if str(b.get("status", "complete")) != "complete":
+			continue
+		var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
+		total += float(t.get("effects", {}).get(effect, 0.0))
+	return total
+
+
+func cellar_capacity() -> float:
+	return building_effect("cellar_kg")
+
+
+## Garden produce kept in the cellar (it takes the long-keeping food first).
+func food_in_cellar() -> float:
+	var produce := 0.0
+	for k in food_lots:
+		if k != "forage":
+			produce += float(food_lots[k])
+	return minf(produce, cellar_capacity())
+
+
+## Spoilage per day for a kind, given where it's kept: the cellar slows it;
+## roots kept in the house freeze in winter and spoil faster.
+func effective_spoil_rate(kind: String) -> float:
+	var base := _spoil_rate(kind)
+	if kind == "forage":
+		return base
+	var produce := 0.0
+	for k in food_lots:
+		if k != "forage":
+			produce += float(food_lots[k])
+	var cellar := cellar_capacity()
+	var protected := 1.0 if produce <= 0.0 else clampf(cellar / produce, 0.0, 1.0)
+	var cellar_mult := 1.0
+	for b in buildings:
+		if str(b.get("status", "complete")) == "complete":
+			var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
+			if t.get("effects", {}).has("cellar_spoilage_multiplier"):
+				cellar_mult = float(t["effects"]["cellar_spoilage_multiplier"])
+	if cellar <= 0.0:
+		protected = 0.0
+	var outside_mult := 1.0
+	if clock.season() == "winter" and bool(food_kinds().get(kind, {}).get("freezes", false)):
+		outside_mult = float(garden_settings().get("winter_freeze_spoilage_multiplier", 3.0))
+	return base * (protected * cellar_mult + (1.0 - protected) * outside_mult)
+
+
 ## If something changed stock["food"] directly, treat the difference as fresh food.
 func _sync_food_lots() -> void:
 	var total := 0.0
@@ -943,15 +993,18 @@ func _take_food(kg: float) -> void:
 
 
 func _spoil_hour() -> void:
+	var rates := {}
 	for k in food_lots.keys():
-		food_lots[k] = float(food_lots[k]) * (1.0 - _spoil_rate(k) / 24.0)
+		rates[k] = effective_spoil_rate(k)
+	for k in food_lots.keys():
+		food_lots[k] = float(food_lots[k]) * (1.0 - float(rates[k]) / 24.0)
 	_recount_food()
 
 
 func spoilage_per_day() -> float:
 	var total := 0.0
 	for k in food_lots:
-		total += float(food_lots[k]) * _spoil_rate(k)
+		total += float(food_lots[k]) * effective_spoil_rate(k)
 	return total
 
 

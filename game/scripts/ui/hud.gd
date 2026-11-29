@@ -237,7 +237,7 @@ func _build_panel() -> void:
 		var logs := float(t.get("timber_logs", 0))
 		if logs > 0.0:
 			var trees := ceili(logs / maxf(sim.expected_amount("fell_timber"), 1.0))
-			cost += " + %s logs (%d trees)" % [Simulation.fmt(logs), trees]
+			cost += " + %s logs (%d tree%s)" % [Simulation.fmt(logs), trees, "" if trees == 1 else "s"]
 		b.text = "%s   %s" % [t["label"], cost]
 		b.tooltip_text = "%s\nClick, then choose where it goes." % t.get("description", "")
 		b.pressed.connect(func(): build_requested.emit(type_id))
@@ -434,6 +434,10 @@ func _refresh() -> void:
 		var detail := "uses %s %s/day" % [Simulation.fmt(sim.daily_use(r)), unit]
 		if r == "food" and have > 0.5:
 			detail = "%s\n   %s · spoiling ~%s kg/day" % [detail, sim.food_breakdown(), Simulation.fmt(sim.spoilage_per_day())]
+			if sim.cellar_capacity() > 0.0:
+				detail += "\n   in the root cellar: %s of %s kg" % [Simulation.fmt(sim.food_in_cellar()), Simulation.fmt(sim.cellar_capacity())]
+			elif sim.clock.season() == "winter" and (sim.food_lots.has("potatoes") or sim.food_lots.has("turnips")):
+				detail += "\n   roots freezing in the house (no cellar)"
 		_stock_labels[r].text = "%s  %s / %s %s%s%s\n   %s" % [
 			r.capitalize(), Simulation.fmt(have), Simulation.fmt(cap), unit, days_text, warn, detail]
 		_stock_bars[r].value = 100.0 * have / cap if cap > 0.0 else 0.0

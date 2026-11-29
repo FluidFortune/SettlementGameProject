@@ -23,6 +23,7 @@ func _initialize() -> void:
 	test_priorities()
 	test_construction()
 	test_garden()
+	test_cellar()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -433,6 +434,48 @@ func test_garden() -> void:
 		sim.step_hour()
 	check(float(sim.food_lots.get("forage", 0.0)) < 0.5 and float(sim.food_lots.get("potatoes", 0.0)) < 50.0, "fresh food is eaten first, then stores")
 	sim.free()
+
+
+func test_cellar() -> void:
+	print("root cellar")
+	var sim := make_sim()
+	sim.household.members = []
+	sim.clock.from_dict({"year": 1824, "month": 12, "day": 15, "hour": 12, "total_hours": 6000})
+	sim.food_lots = {"potatoes": 100.0, "beans": 50.0}
+	sim.stock["food"] = 150.0
+	var winter_rate := sim.effective_spoil_rate("potatoes")
+	check(is_equal_approx(winter_rate, 0.009), "no cellar: potatoes in the house in winter spoil 3× (0.9%/day)")
+	check(is_equal_approx(sim.effective_spoil_rate("beans"), 0.0005), "dried beans don't freeze")
+	give_trees(sim)
+	sim.free()
+
+	sim = make_sim(true)
+	give_trees(sim)
+	var cid := sim.place_structure("root_cellar", 135.0, 75.0, 0.0)
+	var c := sim.find_building(cid)
+	var hours := 0
+	while c["status"] != "complete" and hours < 24 * 30:
+		sim.step_hour()
+		hours += 1
+	check(c["status"] == "complete", "root cellar dug and roofed in %d days" % ceili(hours / 24.0))
+	check(sim.felled_trees.size() == 1, "one tree for the door frame and beams")
+	check(is_equal_approx(sim.capacity("food"), 900.0), "food storage 300 → 900 kg")
+	check(is_equal_approx(sim.cellar_capacity(), 600.0), "cellar holds 600 kg")
+	sim.clock.from_dict({"year": 1824, "month": 12, "day": 15, "hour": 12, "total_hours": sim.clock.total_hours})
+	sim.food_lots = {"potatoes": 100.0}
+	sim.stock["food"] = 100.0
+	check(is_equal_approx(sim.effective_spoil_rate("potatoes"), 0.003 * 0.3), "in the cellar: potatoes spoil at 0.3× and don't freeze")
+	sim.food_lots = {"potatoes": 1200.0}
+	sim.stock["food"] = 1200.0
+	var r := sim.effective_spoil_rate("potatoes")
+	check(r > 0.003 * 0.3 and r < 0.009, "more than the cellar holds: the rest spoils at the house rate (%.4f/day)" % r)
+	check(is_equal_approx(sim.food_in_cellar(), 600.0), "cellar full at 600 kg")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var b := Simulation.new()
+	b.from_dict(d)
+	check(is_equal_approx(b.capacity("food"), 900.0), "cellar still counts after loading")
+	sim.free()
+	b.free()
 
 
 func strip_time(d: Dictionary) -> Dictionary:

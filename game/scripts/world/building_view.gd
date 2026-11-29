@@ -43,6 +43,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 	match str(record.get("type", "residential")):
 		"woodshed":
 			_woodshed(w, d, built, firewood_fraction if complete else 0.0)
+		"root_cellar":
+			_root_cellar(w, d, built, float(extra.get("cellar_fill", 0.0)))
 		"garden_plot":
 			if record.has("garden"):
 				_garden_beds(w, d, record["garden"]["beds"], extra.get("growth", []), extra.get("crops", {}))
@@ -121,6 +123,50 @@ func _woodshed(w: float, d: float, built: float, wood_fill: float) -> void:
 		# Stacked firewood: fills the shed as the woodpile grows.
 		var h := 1.7 * clampf(wood_fill, 0.03, 1.0)
 		_box(Vector3(w - 0.5, h, d - 0.9), Vector3(0, h / 2.0, -0.25), _mat("firewood", Color(0.45, 0.3, 0.18)))
+
+
+## Dug first (a pit that deepens), then framed and roofed with timber,
+## then covered with earth and turf: a grassy mound with a door at the front.
+func _root_cellar(w: float, d: float, built: float, _fill: float) -> void:
+	var earth := _mat("earth", Color(0.4, 0.32, 0.22))
+	var turf := _mat("turf", Color(0.33, 0.47, 0.24))
+	var timber := _mat("timber", Color(0.5, 0.36, 0.22))
+	if built < 0.85:
+		var dig := clampf(built / 0.5, 0.0, 1.0)
+		# The pit: shown as dark ground, with spoil heaped beside it.
+		_box(Vector3(w, 0.05, d), Vector3(0, 0.03, 0), _mat("pit", Color(0.2, 0.15, 0.1).lerp(Color(0.33, 0.24, 0.16), 1.0 - dig)))
+		if dig > 0.0:
+			var heap := SphereMesh.new()
+			heap.radius = 1.2
+			heap.height = 1.2 * dig
+			var mi := MeshInstance3D.new()
+			mi.mesh = heap
+			mi.material_override = earth
+			mi.position = Vector3(w / 2.0 + 1.4, 0.0, 0.0)
+			mi.scale = Vector3(1.0, 1.0, 1.6)
+			add_child(mi)
+		if built > 0.5:
+			# Timber frame going in.
+			var frame := clampf((built - 0.5) / 0.35, 0.0, 1.0)
+			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				_box(Vector3(0.2, 1.4 * frame, 0.2), Vector3(corner.x * (w / 2.0 - 0.15), 0.7 * frame, corner.y * (d / 2.0 - 0.15)), timber)
+			if frame > 0.6:
+				for z in [-d / 2.0 + 0.3, 0.0, d / 2.0 - 0.3]:
+					_box(Vector3(w, 0.18, 0.18), Vector3(0, 1.45, z), timber)
+		return
+	var mound := SphereMesh.new()
+	mound.radius = 1.0
+	mound.height = 2.0
+	var mi2 := MeshInstance3D.new()
+	mi2.mesh = mound
+	mi2.material_override = turf
+	mi2.scale = Vector3(w / 2.0 + 0.6, 1.5, d / 2.0 + 0.6)
+	mi2.position.y = -0.2
+	add_child(mi2)
+	# Stone-faced front with a plank door.
+	_box(Vector3(1.6, 1.7, 0.5), Vector3(0, 0.85, d / 2.0 + 0.35), _mat("stone", Color(0.5, 0.5, 0.48)))
+	_box(Vector3(0.9, 1.4, 0.08), Vector3(0, 0.7, d / 2.0 + 0.62), _mat("door", Color(0.2, 0.13, 0.08)))
+	_box(Vector3(0.15, 0.6, 0.15), Vector3(0.0, 1.9, -0.3), _mat("vent", Color(0.35, 0.27, 0.18)))
 
 
 func _garden(w: float, d: float, built: float, complete: bool) -> void:

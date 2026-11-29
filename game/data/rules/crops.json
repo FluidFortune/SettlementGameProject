@@ -26,7 +26,8 @@
       "beans",
       "corn"
     ],
-    "eat_fresh_outside_winter": true
+    "eat_fresh_outside_winter": true,
+    "winter_freeze_spoilage_multiplier": 3.0
   },
   "crops": {
     "potatoes": {
@@ -129,7 +130,8 @@
     },
     "potatoes": {
       "label": "potatoes",
-      "spoil_per_day": 0.003
+      "spoil_per_day": 0.003,
+      "freezes": true
     },
     "beans": {
       "label": "beans",
@@ -141,7 +143,8 @@
     },
     "turnips": {
       "label": "turnips",
-      "spoil_per_day": 0.004
+      "spoil_per_day": 0.004,
+      "freezes": true
     }
   }
 }
