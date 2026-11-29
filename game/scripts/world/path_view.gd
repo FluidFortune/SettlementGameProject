@@ -26,8 +26,22 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+var _last_cells: Array = []
+var _snow := 0.0
+const TRODDEN_SNOW := Color(0.76, 0.77, 0.8)
+
+
+## 0..1: how snow-covered the ground is. Paths become trodden snow.
+func set_snow(cover: float) -> void:
+	if absf(cover - _snow) < 0.05:
+		return
+	_snow = cover
+	redraw(_last_cells)
+
+
 ## cells: Array of [x, z, level index]
 func redraw(cells: Array) -> void:
+	_last_cells = cells
 	multimesh.instance_count = cells.size()
 	for i in cells.size():
 		var c: Array = cells[i]
@@ -35,4 +49,4 @@ func redraw(cells: Array) -> void:
 		var r: float = LEVEL_RADIUS[level]
 		var t := Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(float(c[0]), 0.008 + 0.001 * level, float(c[1])))
 		multimesh.set_instance_transform(i, t)
-		multimesh.set_instance_color(i, LEVEL_COLORS[level])
+		multimesh.set_instance_color(i, (LEVEL_COLORS[level] as Color).lerp(TRODDEN_SNOW, _snow))

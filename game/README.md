@@ -34,6 +34,8 @@ than 70 m from the house. Thumb wheel or Z / X rotates it, left-click places it,
 builds it alongside their routine work: adults fell trees for timber (the trees become stumps, for good), then build.
 - Garden plot (8 × 6 m): 40 h of work. Dug and fenced, with four 12 m² beds.
 - Woodshed (4 × 3 m): 12 logs (2 trees) + 60 h of work. Raises firewood storage from 400 to 2,000 kg; the stack inside shows how full it is.
+- Rain barrel (at the house, no placing): 8 h. Catches rain off the ~38 m² roof (10 mm of rain ≈ 300 L) and adds 200 L of
+  water storage (200 → 400 L). The household water barrel by the door shows how full the water store is.
 - Root cellar (3 × 4 m): 6 logs (1 tree) + 50 h of digging and roofing. Food storage 300 → 900 kg; the cellar holds 600 kg
   of garden produce, which spoils at a third of the rate there, and roots in it don't freeze in winter.
 Under Build you can follow progress or abandon an unfinished site. Click any building to see its record and history.
@@ -58,6 +60,14 @@ wear in first; foraging roams. When most of a route is footpath it's named in th
 ("A path is worn to the creek"). Walking time comes out of each person's working day and is quicker on paths — at
 homestead distances that's minutes (about 2 min a day, paths save ~20 s), but the mechanism is what longer routes will use.
 
+**Weather.** A temperate climate (cold, snowy winters; warm summers; rain in every season — roughly 1820s New England), in
+`data/rules/weather.json`. Each day's temperature wanders around the month's average, wet days come in spells, and wet days
+below freezing bring snow, which lies on the ground, settles and melts. Weather shows as overcast skies, rain, snow, fog and
+white ground, and in the panel ("Snow, -4°C"). It matters: firewood use follows the temperature (a cold snap burns more),
+heavy rain and snow slow outdoor work, cold nights without a fire hurt, and rain fills the rain barrel. Notable weather
+(heavy rain or snow, first snow, cold snaps) goes in the journal. Over a year of real weather, winter work is about 12 h/day
+with no garden and about 8 h/day with a garden and root cellar. Frost dates for crops are still fixed calendar dates.
+
 Speeds (game day takes): 1 slow = 2 minutes · 2 normal = 24 seconds · 3 fast = 6 seconds · 4 fastest = about 1 second. Starts on normal.
 
 ## Saving
@@ -69,17 +79,17 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (128 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (141 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, save/load).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
-- `scripts/world/` — world construction, build mode, and how people (person_view.gd), buildings (building_view.gd) and footpaths (path_view.gd) appear
+- `scripts/world/` — world construction, build mode, and how people (person_view.gd), buildings (building_view.gd) footpaths (path_view.gd) and rain and snow (weather_view.gd) appear
 - `scripts/camera/` — camera rig
 - `scripts/persistence/` — loading/saving world records
 - `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load)
 - `scripts/ui/` — on-screen panel
 - `data/world/` — world records (JSON): the homestead and the Hale household
-- `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`)
+- `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`), climate and weather (`weather.json`)
 - `assets/`, `saves/`, `tests/`, `tools/`, `docs/`
 
 ## Principle

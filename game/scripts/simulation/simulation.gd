@@ -32,6 +32,7 @@ const FORMAT_VERSION := 2
 const RULES_PATH := "res://data/rules/survival.json"
 const STRUCTURES_PATH := "res://data/rules/structures.json"
 const CROPS_PATH := "res://data/rules/crops.json"
+const WEATHER_PATH := "res://data/rules/weather.json"
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const SAVE_FILE := "settlement_save.json"
@@ -63,6 +64,15 @@ var priorities: Dictionary = {}
 var structure_types: Dictionary = {}
 ## Crops, frost dates, garden settings and food kinds (data/rules/crops.json).
 var crops_data: Dictionary = {}
+## Climate and weather rules (data/rules/weather.json).
+var weather_rules: Dictionary = {}
+## Today's weather: {"type", "temp_c", "precip_mm", "snow_cm", "anomaly"}.
+var weather: Dictionary = {}
+## Tests switch weather off to get the same day every time.
+var weather_enabled := true
+var weather_rng := RandomNumberGenerator.new()
+## Rain caught from the roof today (L).
+var rain_caught_today := 0.0
 ## Footpath wear by ground cell ("i,j" -> wear). Saved: the land remembers.
 var path_wear: Dictionary = {}
 ## Routes that have become real paths, by name ("the creek" -> date).
@@ -107,6 +117,8 @@ func _ensure_rules() -> void:
 		structure_types = WorldData.load_json(STRUCTURES_PATH)
 	if crops_data.is_empty():
 		crops_data = WorldData.load_json(CROPS_PATH)
+	if weather_rules.is_empty():
+		weather_rules = WorldData.load_json(WEATHER_PATH)
 
 
 func new_world() -> void:
@@ -131,6 +143,10 @@ func new_world() -> void:
 	habit_sites = {}
 	walked_today = 0.0
 	walk_saved_today = 0.0
+	weather_enabled = true
+	weather_rng.seed = int(weather_rules.get("random_seed", 4242))
+	weather = {}
+	_new_weather_day(true)
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
@@ -200,7 +216,11 @@ func step_hour() -> void:
 			m["labor_used_today"] = 0.0
 		walked_today = 0.0
 		walk_saved_today = 0.0
+		rain_caught_today = 0.0
+	if crossed["day"]:
+		_new_weather_day(false)
 	_consume_hour()
+	_catch_rain()
 	_update_health()
 	_work_hour()
 	_plan_work()
@@ -242,6 +262,10 @@ func daily_use(resource: String) -> float:
 	if resource == "firewood":
 		if household.living().is_empty():
 			return 0.0
+		if weather_enabled and weather.has("temp_c"):
+			var ft: Dictionary = weather_rules.get("firewood_by_temperature", {})
+			return float(ft.get("base_kg", 4.0)) + float(ft.get("kg_per_degree_below", 1.0)) \
+				* maxf(0.0, float(ft.get("comfort_c", 15.0)) - float(weather["temp_c"]))
 		var by_season: Dictionary = rules.get("firewood_per_household_per_day", {})
 		return float(by_season.get(clock.season(), 0))
 	var per_person: Dictionary = rules.get("consumption_per_person_per_day", {})
@@ -315,6 +339,9 @@ func vulnerability(m: Dictionary) -> float:
 func is_cold_now() -> bool:
 	var cold_pen: Dictionary = rules.get("wellbeing", {}).get("cold_penalty_per_hour", {})
 	var night := clock.hour >= 18 or clock.hour < 8
+	if weather_enabled and weather.has("temp_c"):
+		var cn: Dictionary = weather_rules.get("cold_night", {})
+		return shortages.get("firewood", false) and night and float(weather["temp_c"]) < float(cn.get("below_c", 10.0))
 	return shortages.get("firewood", false) and night and float(cold_pen.get(clock.season(), 0)) > 0.0
 
 
@@ -347,7 +374,12 @@ func _update_health() -> void:
 		if nour <= 0.0:
 			harms["hunger"] = float(loss_table.get("hunger", 0.4)) * v
 		if cold:
-			harms["cold"] = float(cold_pen.get(clock.season(), 0)) * v
+			if weather_enabled and weather.has("temp_c"):
+				var cn: Dictionary = weather_rules.get("cold_night", {})
+				harms["cold"] = float(cn.get("health_loss_per_degree_hour", 0.04)) \
+					* (float(cn.get("below_c", 10.0)) - float(weather["temp_c"])) * v
+			else:
+				harms["cold"] = float(cold_pen.get(clock.season(), 0)) * v
 		var health := float(m["health"])
 		if not harms.is_empty():
 			var worst := ""
@@ -637,7 +669,7 @@ func _work_hour() -> void:
 		var task := task_of(m)
 		if task.is_empty():
 			continue
-		task["done"] = float(task["done"]) + work_rate(m)
+		task["done"] = float(task["done"]) + work_rate(m) * weather_work_rate()
 		m["labor_used_today"] = float(m["labor_used_today"]) + 1.0
 		var skills: Dictionary = m["skills"]
 		skills[task["action"]] = minf(float(skills.get(task["action"], 0.0)) + gain, 1.0)
@@ -713,10 +745,22 @@ func _next_building_id() -> String:
 	return "building_%06d" % (n + 1)
 
 
+func count_structures(type_id: String) -> int:
+	return buildings.filter(func(b): return str(b.get("type", "")) == type_id).size()
+
+
+## Empty if another of this type can be built, otherwise why not.
+func why_not_build(type_id: String) -> String:
+	var t: Dictionary = structure_types.get(type_id, {})
+	if t.has("max_count") and count_structures(type_id) >= int(t["max_count"]):
+		return "Already built (one per house)."
+	return ""
+
+
 ## Stakes out a new structure. The household builds it over the coming days.
 func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -> String:
 	var t: Dictionary = structure_types.get(type_id, {})
-	if t.is_empty():
+	if t.is_empty() or why_not_build(type_id) != "":
 		return ""
 	var id := _next_building_id()
 	var record := {
@@ -924,6 +968,104 @@ func _finish_structure(b: Dictionary) -> void:
 		log_event("The %s is finished." % str(b["name"]).to_lower())
 	else:
 		log_event("%s finished the %s." % [by.trim_prefix(" by "), str(b["name"]).to_lower()])
+
+
+# --- Weather -------------------------------------------------------------------
+
+func weather_type() -> Dictionary:
+	var types: Dictionary = weather_rules.get("types", {})
+	return types.get(str(weather.get("type", "clear")), {"label": "Clear", "light": 1.0, "work_rate": 1.0})
+
+
+## Bad weather slows outdoor work.
+func weather_work_rate() -> float:
+	if not weather_enabled:
+		return 1.0
+	return float(weather_type().get("work_rate", 1.0))
+
+
+## e.g. "Rain, 9°C".
+func weather_text() -> String:
+	if not weather_enabled or weather.is_empty():
+		return ""
+	return "%s, %d°C" % [weather_type().get("label", ""), roundi(float(weather.get("temp_c", 0)))]
+
+
+func snow_cm() -> float:
+	return float(weather.get("snow_cm", 0.0)) if weather_enabled else 0.0
+
+
+## Draws a new day's weather: temperature wanders around the month's average,
+## wet days come in spells, wet days below freezing bring snow.
+func _new_weather_day(first: bool) -> void:
+	if not weather_enabled:
+		return
+	var w := weather_rules
+	var mean := float((w.get("monthly_mean_temp_c", []) as Array)[clock.month - 1])
+	var sd := float(w.get("daily_temp_sd_c", 4.0))
+	var persist := float(w.get("temp_persistence", 0.6))
+	var anomaly := persist * float(weather.get("anomaly", 0.0)) + sqrt(1.0 - persist * persist) * sd * weather_rng.randfn(0.0, 1.0)
+	var temp := mean + anomaly
+	var p := float((w.get("monthly_wet_day_chance", []) as Array)[clock.month - 1])
+	var was_wet := float(weather.get("precip_mm", 0.0)) > 0.0
+	if was_wet:
+		p += float(w.get("wet_spell_persistence", 0.35)) * (1.0 - p)
+	var mm := 0.0
+	var kind := "clear"
+	var heavy := false
+	if weather_rng.randf() < p:
+		heavy = weather_rng.randf() < float(w.get("heavy_chance_on_wet_day", 0.15))
+		if heavy:
+			mm = float(w.get("heavy_mm", 25.0)) * weather_rng.randf_range(0.7, 1.4)
+		else:
+			mm = float(w.get("wet_day_mean_mm", 7.0)) * weather_rng.randf_range(0.3, 1.7)
+		var snowing := temp < float(w.get("snow_below_c", 0.5))
+		kind = ("heavy_" if heavy else "") + ("snow" if snowing else "rain")
+	else:
+		var fog: Dictionary = w.get("fog_chance_on_dry_day", {})
+		if weather_rng.randf() < float(fog.get(clock.season(), 0.05)):
+			kind = "fog"
+		elif weather_rng.randf() < float(w.get("overcast_chance_on_dry_day", 0.3)):
+			kind = "overcast"
+	var snow_before := float(weather.get("snow_cm", 0.0))
+	var snow := snow_before
+	if kind.ends_with("snow"):
+		snow += mm * float(w.get("snow_cm_per_mm", 1.0))
+	if temp > 0.0:
+		snow -= temp * float(w.get("snow_melt_cm_per_degree_day", 0.6))
+	if kind.ends_with("rain"):
+		snow -= mm * 0.5
+	# Lying snow settles and compacts.
+	snow *= 1.0 - float(w.get("snow_settle_per_day", 0.08))
+	snow = maxf(snow, 0.0)
+	weather = {"type": kind, "temp_c": snappedf(temp, 0.1), "precip_mm": snappedf(mm, 0.1),
+		"snow_cm": snappedf(snow, 0.1), "anomaly": anomaly}
+	if first:
+		return
+	if heavy:
+		log_event("%s all day (%d mm)." % [weather_type()["label"], roundi(mm)])
+	if kind.ends_with("snow") and snow_before < 0.5 and clock.month >= 9:
+		log_event("First snow of the winter.")
+	if temp < mean - 2.0 * sd:
+		log_event("A cold snap: %d°C." % roundi(temp))
+	if snow_before >= 1.0 and snow < 0.5:
+		log_event("The last of the snow has melted.")
+
+
+## Rain off the roof into the rain barrel, if there is one.
+func _catch_rain() -> void:
+	if not weather_enabled or not str(weather.get("type", "")).ends_with("rain"):
+		return
+	var area := building_effect("rain_catch_m2")
+	if area <= 0.0:
+		return
+	var eff := building_effect("rain_catch_efficiency")
+	eff = clampf(eff, 0.0, 1.0) if eff > 0.0 else 0.8
+	var litres := float(weather.get("precip_mm", 0.0)) / 24.0 * area * eff
+	var room := maxf(capacity("water") - float(stock["water"]), 0.0)
+	var kept := minf(litres, room)
+	stock["water"] = float(stock["water"]) + kept
+	rain_caught_today += kept
 
 
 # --- Footpaths -----------------------------------------------------------------
@@ -1470,6 +1612,9 @@ func to_dict() -> Dictionary:
 		"path_wear": path_wear.duplicate(),
 		"named_routes": named_routes.duplicate(),
 		"habit_sites": habit_sites.duplicate(true),
+		"weather": weather.duplicate(),
+		"weather_enabled": weather_enabled,
+		"weather_rng": {"seed": str(weather_rng.seed), "state": str(weather_rng.state)},
 		"next_task_id": _next_task_id,
 		# Stored as strings: JSON numbers can't hold 64-bit integers exactly.
 		"rng": {"seed": str(rng.seed), "state": str(rng.state)},
@@ -1503,6 +1648,15 @@ func from_dict(d: Dictionary) -> bool:
 	path_wear = (d.get("path_wear", {}) as Dictionary).duplicate()
 	named_routes = (d.get("named_routes", {}) as Dictionary).duplicate()
 	habit_sites = (d.get("habit_sites", {}) as Dictionary).duplicate(true)
+	weather_enabled = bool(d.get("weather_enabled", true))
+	weather = (d.get("weather", {}) as Dictionary).duplicate()
+	if d.has("weather_rng"):
+		weather_rng.seed = str(d["weather_rng"].get("seed", "4242")).to_int()
+		weather_rng.state = str(d["weather_rng"].get("state", "0")).to_int()
+	else:
+		weather_rng.seed = int(weather_rules.get("random_seed", 4242)) + clock.total_hours
+	if weather.is_empty():
+		_new_weather_day(true)
 	var defaults: Dictionary = rules.get("priorities_default", {})
 	for k in defaults:
 		if not priorities.has(k):

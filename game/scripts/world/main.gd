@@ -11,6 +11,9 @@ const CameraRig = preload("res://scripts/camera/camera_rig.gd")
 const Household = preload("res://scripts/simulation/household.gd")
 const BuildingView = preload("res://scripts/world/building_view.gd")
 const PathView = preload("res://scripts/world/path_view.gd")
+const WeatherView = preload("res://scripts/world/weather_view.gd")
+const GRASS := Color(0.36, 0.5, 0.26)
+const SNOW := Color(0.92, 0.93, 0.96)
 
 const WORLD_SIZE := 256.0
 const WORLD_SEED := 1824
@@ -37,6 +40,14 @@ var _tree_nodes: Array[Node3D] = []
 var _rock_spots: Array = []  # [{"pos": Vector3, "r": float}]
 var _building_views := {}  # building id -> BuildingView
 var _paths: PathView
+var _weather_view: WeatherView
+var _sky_mat: ProceduralSkyMaterial
+var _sky_top: Color
+var _sky_horizon: Color
+var _ground_mat: StandardMaterial3D
+var _shown_weather := ""
+var _needles_mat: StandardMaterial3D
+const NEEDLES := Color(0.16, 0.34, 0.18)
 
 # Build mode
 var _placing_type := ""
@@ -101,6 +112,10 @@ func _ready() -> void:
 	_rig = get_node_or_null("CameraRig") as CameraRig
 	if _rig:
 		_rig.position = homestead_position
+	_weather_view = WeatherView.new()
+	_weather_view.name = "Weather"
+	_weather_view.follow = _rig
+	add_child(_weather_view)
 	_update_daylight()
 	_sync_people()
 	for v in _views.values():
@@ -168,8 +183,11 @@ func _sync_buildings() -> void:
 			_buildings_root.add_child(v)
 			_building_views[id] = v
 		var extra := {}
+		if id == sim.household.home or str(record.get("type", "")) == "rain_barrel":
+			extra = {"water_fill": float(sim.stock.get("water", 0.0)) / maxf(sim.capacity("water"), 1.0)}
 		if str(record.get("type", "")) == "root_cellar":
-			extra = {"cellar_fill": sim.food_in_cellar() / maxf(sim.cellar_capacity(), 1.0)}
+			extra = {"cellar_fill": sim.food_in_cellar() / maxf(sim.cellar_capacity(), 1.0),
+				"snow": clampf(sim.snow_cm() / 15.0, 0.0, 1.0)}
 		if record.has("garden"):
 			extra = {"growth": (record["garden"]["beds"] as Array).map(func(b): return sim.bed_growth(b)),
 				"crops": sim.crops()}
@@ -219,6 +237,13 @@ func _start_placing(type_id: String) -> void:
 	_cancel_placing()
 	var t: Dictionary = sim.structure_types.get(type_id, {})
 	if t.is_empty():
+		return
+	if str(t.get("attach", "")) == "home":
+		# Goes at the house itself (under the eaves): no choosing a spot.
+		var house: Node3D = _building_views.get(sim.household.home)
+		if house:
+			var spot := house.to_global(Vector3(3.6, 0.0, 1.9))
+			sim.place_structure(type_id, spot.x, spot.z, house.rotation_degrees.y)
 		return
 	_placing_type = type_id
 	var fp: Dictionary = t.get("footprint", {})
@@ -519,9 +544,36 @@ func _update_daylight() -> void:
 	var angle := (t - 0.25) * 360.0  # 0 at 06:00, 90 at noon, 180 at 18:00
 	var daylight := clampf(sin(deg_to_rad(angle)) * 3.0, 0.0, 1.0)
 	_sun.rotation_degrees = Vector3(-clampf(angle, 6.0, 174.0), -30.0, 0.0)
-	_sun.light_energy = daylight
-	_env.background_energy_multiplier = lerpf(0.06, 1.0, daylight)
-	_env.ambient_light_energy = lerpf(0.12, 1.0, daylight)
+	# Weather: cloud dims the sun and greys the sky; fog and falling rain or
+	# snow thicken the air; snow on the ground whitens it.
+	var wtype := sim.weather_type() if sim.weather_enabled else {}
+	var light := float(wtype.get("light", 1.0))
+	var kind := str(sim.weather.get("type", "clear")) if sim.weather_enabled else "clear"
+	_sun.light_energy = daylight * light
+	_env.background_energy_multiplier = lerpf(0.06, 1.0, daylight) * lerpf(0.55, 1.0, light)
+	_env.ambient_light_energy = lerpf(0.12, 1.0, daylight) * lerpf(0.75, 1.0, light)
+	var grey := Color(0.55, 0.57, 0.6)
+	_sky_mat.sky_top_color = _sky_top.lerp(grey, 1.0 - light)
+	_sky_mat.sky_horizon_color = _sky_horizon.lerp(grey.lightened(0.1), 1.0 - light)
+	var fog := 0.002
+	match kind:
+		"fog":
+			fog = 0.035
+		"rain", "snow":
+			fog = 0.006
+		"heavy_rain", "heavy_snow":
+			fog = 0.014
+	_env.fog_density = fog
+	var snow_cover := clampf(float(sim.weather.get("snow_cm", 0.0)) / 15.0, 0.0, 1.0) if sim.weather_enabled else 0.0
+	_ground_mat.albedo_color = GRASS.lerp(SNOW, snow_cover)
+	if _paths:
+		_paths.set_snow(snow_cover)
+	if _needles_mat:
+		_needles_mat.albedo_color = NEEDLES.lerp(SNOW, snow_cover * 0.45)
+	_sun.shadow_opacity = clampf(light * 1.4 - 0.4, 0.15, 1.0)
+	if _weather_view and kind != _shown_weather:
+		_shown_weather = kind
+		_weather_view.set_weather(kind)
 
 
 ## X position of the creek's centre line at a given z.
@@ -538,7 +590,10 @@ func _material(color: Color, roughness := 1.0) -> StandardMaterial3D:
 
 func _build_environment() -> void:
 	var sky := Sky.new()
-	sky.sky_material = ProceduralSkyMaterial.new()
+	_sky_mat = ProceduralSkyMaterial.new()
+	_sky_top = _sky_mat.sky_top_color
+	_sky_horizon = _sky_mat.sky_horizon_color
+	sky.sky_material = _sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -565,7 +620,8 @@ func _build_terrain() -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "Terrain"
 	ground.mesh = plane
-	ground.material_override = _material(Color(0.36, 0.5, 0.26))
+	_ground_mat = _material(GRASS)
+	ground.material_override = _ground_mat
 	ground.position = Vector3(WORLD_SIZE / 2.0, 0.0, WORLD_SIZE / 2.0)
 	add_child(ground)
 
@@ -619,7 +675,8 @@ func _scatter_trees(count: int) -> void:
 	crown_mesh.bottom_radius = 1.9
 	crown_mesh.height = 5.5
 	var bark := _material(Color(0.33, 0.23, 0.14))
-	var needles := _material(Color(0.16, 0.34, 0.18))
+	var needles := _material(NEEDLES)
+	_needles_mat = needles
 
 	var placed := 0
 	var attempts := 0

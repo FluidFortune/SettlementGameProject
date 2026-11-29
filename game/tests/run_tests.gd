@@ -25,6 +25,7 @@ func _initialize() -> void:
 	test_garden()
 	test_cellar()
 	test_paths()
+	test_weather()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -41,10 +42,12 @@ func check(cond: bool, msg: String) -> void:
 
 
 ## A new world with household priorities switched off, so tests control
-## the work by hand. test_priorities switches them on.
+## the work by hand (test_priorities switches them on), and with weather
+## off so every day is the same (test_weather switches it on).
 func make_sim(with_priorities := false) -> Simulation:
 	var sim := Simulation.new()
 	sim.new_world()
+	sim.weather_enabled = false
 	if not with_priorities:
 		for r in sim.priorities:
 			sim.priorities[r]["enabled"] = false
@@ -526,6 +529,88 @@ func test_paths() -> void:
 	check(sim.path_level_index(float(sim.path_wear.get(mid, 0.0))) == 0, "after four months unused, it has grown over")
 	sim.free()
 	b.free()
+
+
+func test_weather() -> void:
+	print("weather")
+	var sim := make_sim(true)
+	sim.weather_enabled = true
+	give_trees(sim)
+	var by_month := {}
+	var wet := 0
+	var days := 0
+	var snow_out_of_season := false
+	var winter_snow_days := 0
+	var max_snow := 0.0
+	var winter_wood := 0.0
+	var summer_wood := 0.0
+	var wd := 0
+	var sd := 0
+	for d in 365:
+		for h in 24:
+			sim.step_hour()
+		var w := sim.weather
+		var m := sim.clock.month
+		by_month[m] = float(by_month.get(m, 0.0)) + float(w["temp_c"])
+		days += 1
+		if float(w["precip_mm"]) > 0.0:
+			wet += 1
+		if str(w["type"]).ends_with("snow"):
+			if m >= 5 and m <= 9:
+				snow_out_of_season = true
+			if m == 12 or m <= 2:
+				winter_snow_days += 1
+		max_snow = maxf(max_snow, float(w["snow_cm"]))
+		if m == 1:
+			winter_wood += sim.daily_use("firewood")
+			wd += 1
+		if m == 7:
+			summer_wood += sim.daily_use("firewood")
+			sd += 1
+	var jan := float(by_month[1]) / 31.0
+	var jul := float(by_month[7]) / 31.0
+	check(jan < 0.0 and jul > 18.0, "January averages below freezing (%.1f°C), July warm (%.1f°C)" % [jan, jul])
+	var wet_share := float(wet) / days
+	check(wet_share > 0.25 and wet_share < 0.45, "it rains or snows on about a third of days (%d%%)" % roundi(wet_share * 100.0))
+	check(not snow_out_of_season, "no snow from May to September")
+	check(winter_snow_days >= 5 and max_snow >= 10.0, "snow in winter (%d days, up to %d cm on the ground)" % [winter_snow_days, roundi(max_snow)])
+	check(winter_wood / wd > 3.0 * summer_wood / sd, "firewood: January %s kg/day vs July %s kg/day" % [Simulation.fmt(winter_wood / wd), Simulation.fmt(summer_wood / sd)])
+	var alive := sim.household.members.filter(func(m): return Household.is_alive(m)).size()
+	check(alive == 4, "everyone survives a year of real weather on routine work")
+	sim.weather = {"type": "heavy_rain", "temp_c": 12.0, "precip_mm": 30.0, "snow_cm": 0.0, "anomaly": 0.0}
+	check(is_equal_approx(sim.weather_work_rate(), 0.6), "heavy rain slows outdoor work")
+	check(sim.weather_text().begins_with("Heavy rain, 12°C"), "weather text: %s" % sim.weather_text())
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var b := Simulation.new()
+	b.from_dict(d)
+	for i in 24 * 5:
+		sim.step_hour()
+		b.step_hour()
+	check(JSON.stringify(sim.weather) == JSON.stringify(b.weather), "same weather after loading a save")
+	sim.free()
+	b.free()
+
+	# Rain barrel: built at the house, fills from the roof.
+	sim = make_sim(true)
+	sim.weather_enabled = true
+	var rb := sim.place_structure("rain_barrel", 128.0, 89.0, 0.0)
+	check(rb != "" and sim.why_not_build("rain_barrel") != "", "one rain barrel per house")
+	var r := sim.find_building(rb)
+	while r["status"] != "complete":
+		sim.step_hour()
+	check(is_equal_approx(sim.capacity("water"), 400.0), "water storage 200 → 400 L")
+	sim.set_priority("water", false, 2)
+	sim.stock["water"] = 100.0
+	sim.weather = {"type": "rain", "temp_c": 12.0, "precip_mm": 10.0, "snow_cm": 0.0, "anomaly": 0.0}
+	var before := float(sim.stock["water"])
+	sim._catch_rain()
+	var per_hour := float(sim.stock["water"]) - before
+	check(is_equal_approx(per_hour, 10.0 / 24.0 * 38.0 * 0.8), "10 mm of rain: %.1f L an hour off the roof (~300 L a day)" % per_hour)
+	sim.weather = {"type": "snow", "temp_c": -3.0, "precip_mm": 10.0, "snow_cm": 5.0, "anomaly": 0.0}
+	before = float(sim.stock["water"])
+	sim._catch_rain()
+	check(is_equal_approx(float(sim.stock["water"]), before), "snow doesn't fill the barrel")
+	sim.free()
 
 
 func strip_time(d: Dictionary) -> Dictionary:

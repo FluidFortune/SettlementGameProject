@@ -22,6 +22,7 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		for i in beds.size():
 			var g := float(growth[i]) if i < growth.size() else 0.0
 			key += "|%s:%s:%d:%d" % [beds[i]["state"], beds[i]["crop"], roundi(g * 12.0), roundi(float(beds[i]["condition"]) * 5.0)]
+	key += "|w%d|s%d" % [roundi(float(extra.get("water_fill", 0.0)) * 10.0), roundi(float(extra.get("snow", 0.0)) * 4.0)]
 	if key == _key:
 		return
 	_key = key
@@ -44,7 +45,9 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		"woodshed":
 			_woodshed(w, d, built, firewood_fraction if complete else 0.0)
 		"root_cellar":
-			_root_cellar(w, d, built, float(extra.get("cellar_fill", 0.0)))
+			_root_cellar(w, d, built, float(extra.get("cellar_fill", 0.0)), float(extra.get("snow", 0.0)))
+		"rain_barrel":
+			_rain_barrel(built, complete, float(extra.get("water_fill", 0.0)))
 		"garden_plot":
 			if record.has("garden"):
 				_garden_beds(w, d, record["garden"]["beds"], extra.get("growth", []), extra.get("crops", {}))
@@ -53,7 +56,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 				_garden(w, d, built, complete)
 		_:
 			_house(record, w, d)
-	if not complete:
+			_barrel(Vector3(-1.8, 0.0, d / 2.0 + 0.7), float(extra.get("water_fill", 0.0)), false)
+	if not complete and str(record.get("type", "")) != "rain_barrel":
 		_stakes(w, d)
 		_log_pile(w, d, float(c.get("timber_delivered", 0)) - (float(c.get("timber_needed", 0)) * built))
 	_pick_area(w, d)
@@ -127,9 +131,9 @@ func _woodshed(w: float, d: float, built: float, wood_fill: float) -> void:
 
 ## Dug first (a pit that deepens), then framed and roofed with timber,
 ## then covered with earth and turf: a grassy mound with a door at the front.
-func _root_cellar(w: float, d: float, built: float, _fill: float) -> void:
+func _root_cellar(w: float, d: float, built: float, _fill: float, snow := 0.0) -> void:
 	var earth := _mat("earth", Color(0.4, 0.32, 0.22))
-	var turf := _mat("turf", Color(0.33, 0.47, 0.24))
+	var turf := _mat("turf_%d" % roundi(snow * 4.0), Color(0.33, 0.47, 0.24).lerp(Color(0.92, 0.93, 0.96), snow))
 	var timber := _mat("timber", Color(0.5, 0.36, 0.22))
 	if built < 0.85:
 		var dig := clampf(built / 0.5, 0.0, 1.0)
@@ -167,6 +171,58 @@ func _root_cellar(w: float, d: float, built: float, _fill: float) -> void:
 	_box(Vector3(1.6, 1.7, 0.5), Vector3(0, 0.85, d / 2.0 + 0.35), _mat("stone", Color(0.5, 0.5, 0.48)))
 	_box(Vector3(0.9, 1.4, 0.08), Vector3(0, 0.7, d / 2.0 + 0.62), _mat("door", Color(0.2, 0.13, 0.08)))
 	_box(Vector3(0.15, 0.6, 0.15), Vector3(0.0, 1.9, -0.3), _mat("vent", Color(0.35, 0.27, 0.18)))
+
+
+## An open-topped barrel with iron hoops; the water inside shows how full it is.
+func _barrel(pos: Vector3, fill: float, _open_top: bool) -> void:
+	var wood := _mat("barrel", Color(0.45, 0.31, 0.18))
+	var hoop := _mat("hoop", Color(0.22, 0.22, 0.22))
+	var body := CylinderMesh.new()
+	body.top_radius = 0.42
+	body.bottom_radius = 0.38
+	body.height = 0.95
+	var mi := MeshInstance3D.new()
+	mi.mesh = body
+	mi.material_override = wood
+	mi.position = pos + Vector3(0, 0.475, 0)
+	add_child(mi)
+	for y in [0.15, 0.8]:
+		var ring := CylinderMesh.new()
+		ring.top_radius = 0.43
+		ring.bottom_radius = 0.43
+		ring.height = 0.05
+		var r := MeshInstance3D.new()
+		r.mesh = ring
+		r.material_override = hoop
+		r.position = pos + Vector3(0, y, 0)
+		add_child(r)
+	if fill > 0.02:
+		# Water surface, just below the rim when full.
+		var water := CylinderMesh.new()
+		water.top_radius = 0.38
+		water.bottom_radius = 0.38
+		water.height = 0.02
+		var wmi := MeshInstance3D.new()
+		wmi.mesh = water
+		wmi.material_override = _mat("barrelwater", Color(0.2, 0.35, 0.5))
+		wmi.position = pos + Vector3(0, 0.1 + 0.85 * clampf(fill, 0.0, 1.0), 0)
+		add_child(wmi)
+
+
+func _rain_barrel(built: float, complete: bool, fill: float) -> void:
+	if not complete:
+		# Staves and hoops laid out, then standing as it comes together.
+		var wood := _mat("barrel", Color(0.45, 0.31, 0.18))
+		var n := int(round(8.0 * built))
+		for i in n:
+			var a := TAU * i / 8.0
+			_box(Vector3(0.09, 0.95, 0.03), Vector3(cos(a) * 0.4, 0.48, sin(a) * 0.4), wood, Vector3(0, -rad_to_deg(a), 0))
+		return
+	_barrel(Vector3.ZERO, fill, true)
+	# Downspout from the eaves.
+	var spout := _mat("spout", Color(0.35, 0.27, 0.18))
+	_box(Vector3(0.12, 2.0, 0.12), Vector3(-0.25, 2.0, -0.35), spout)
+	_box(Vector3(0.12, 0.12, 0.4), Vector3(-0.25, 1.05, -0.2), spout)
 
 
 func _garden(w: float, d: float, built: float, complete: bool) -> void:

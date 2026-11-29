@@ -1,0 +1,95 @@
+{
+  "climate": "Temperate, with cold snowy winters and warm summers (roughly New England in the 1820s).",
+  "random_seed": 4242,
+  "monthly_mean_temp_c": [
+    -4,
+    -3,
+    2,
+    8,
+    14,
+    19,
+    22,
+    21,
+    17,
+    10,
+    4,
+    -2
+  ],
+  "daily_temp_sd_c": 4.0,
+  "temp_persistence": 0.6,
+  "monthly_wet_day_chance": [
+    0.262,
+    0.246,
+    0.271,
+    0.287,
+    0.287,
+    0.271,
+    0.246,
+    0.246,
+    0.23,
+    0.246,
+    0.271,
+    0.271
+  ],
+  "wet_spell_persistence": 0.35,
+  "wet_day_mean_mm": 7.0,
+  "heavy_chance_on_wet_day": 0.15,
+  "heavy_mm": 25.0,
+  "snow_below_c": 0.5,
+  "fog_chance_on_dry_day": {
+    "spring": 0.06,
+    "summer": 0.03,
+    "autumn": 0.1,
+    "winter": 0.04
+  },
+  "overcast_chance_on_dry_day": 0.3,
+  "snow_cm_per_mm": 1.0,
+  "snow_melt_cm_per_degree_day": 0.6,
+  "types": {
+    "clear": {
+      "label": "Clear",
+      "light": 1.0,
+      "work_rate": 1.0
+    },
+    "overcast": {
+      "label": "Overcast",
+      "light": 0.6,
+      "work_rate": 1.0
+    },
+    "fog": {
+      "label": "Fog",
+      "light": 0.55,
+      "work_rate": 0.95
+    },
+    "rain": {
+      "label": "Rain",
+      "light": 0.45,
+      "work_rate": 0.85
+    },
+    "heavy_rain": {
+      "label": "Heavy rain",
+      "light": 0.3,
+      "work_rate": 0.6
+    },
+    "snow": {
+      "label": "Snow",
+      "light": 0.5,
+      "work_rate": 0.8
+    },
+    "heavy_snow": {
+      "label": "Heavy snow",
+      "light": 0.35,
+      "work_rate": 0.55
+    }
+  },
+  "firewood_by_temperature": {
+    "base_kg": 4.0,
+    "kg_per_degree_below": 1.0,
+    "comfort_c": 15.0
+  },
+  "cold_night": {
+    "below_c": 10.0,
+    "health_loss_per_degree_hour": 0.04
+  },
+  "snow_settle_per_day": 0.08
+}

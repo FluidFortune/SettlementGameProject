@@ -47,5 +47,26 @@
       "cellar_kg": 600,
       "cellar_spoilage_multiplier": 0.3
     }
+  },
+  "rain_barrel": {
+    "label": "Rain barrel",
+    "type": "water",
+    "attach": "home",
+    "max_count": 1,
+    "description": "A barrel under the eaves of the house. Catches rain off the roof (about 38 m², so 10 mm of rain fills ~300 L) and adds 200 L of water storage (200 → 400 L). Fewer trips to the creek in wet weather.",
+    "footprint": {
+      "width": 1,
+      "depth": 1
+    },
+    "labor_hours": 8,
+    "timber_logs": 0,
+    "doing": "Setting up the rain barrel",
+    "effects": {
+      "storage_capacity": {
+        "water": 200
+      },
+      "rain_catch_m2": 38,
+      "rain_catch_efficiency": 0.8
+    }
   }
 }

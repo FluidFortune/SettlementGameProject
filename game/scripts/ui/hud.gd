@@ -34,6 +34,7 @@ var _new_button: Button
 var _new_armed := false
 
 var _construction_box: VBoxContainer
+var _build_buttons := {}
 var _construction_rows := {}  # building id -> {"label", "bar", "button", "armed"}
 var _placing_label: Label
 
@@ -133,6 +134,7 @@ func _build_panel() -> void:
 	panel.offset_right = -10
 	panel.offset_top = 10
 	panel.offset_bottom = -10
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(panel)
 
 	var scroll := ScrollContainer.new()
@@ -169,7 +171,7 @@ func _build_panel() -> void:
 	# Stores
 	box.add_child(_heading("Stores"))
 	for r in Simulation.RESOURCES:
-		var l := Label.new()
+		var l := _wrapping_label(13)
 		box.add_child(l)
 		_stock_labels[r] = l
 		var bar := _bar()
@@ -205,7 +207,7 @@ func _build_panel() -> void:
 		_priority_labels[r] = l
 		box.add_child(row)
 	_garden_check = CheckBox.new()
-	_garden_check.text = "Garden — plant, weed and harvest as planned"
+	_garden_check.text = "Garden (sow, weed, harvest)"
 	_garden_check.focus_mode = Control.FOCUS_NONE
 	_garden_check.tooltip_text = "Let the household work the garden beds on its own (click a garden to plan its beds)"
 	_garden_check.toggled.connect(func(on: bool): sim.set_priority("garden", on, 0))
@@ -213,7 +215,7 @@ func _build_panel() -> void:
 
 	# Work
 	box.add_child(_heading("Work"))
-	_labor_label = Label.new()
+	_labor_label = _wrapping_label(14)
 	box.add_child(_labor_label)
 	for id in sim.actions().keys():
 		if sim.actions()[id].get("manual", true) == false:
@@ -223,8 +225,7 @@ func _build_panel() -> void:
 		b.pressed.connect(func(): sim.perform(id))
 		box.add_child(b)
 		_action_buttons[id] = b
-	_queue_label = Label.new()
-	_queue_label.add_theme_font_size_override("font_size", 12)
+	_queue_label = _wrapping_label(12)
 	box.add_child(_queue_label)
 
 	# Build
@@ -239,9 +240,11 @@ func _build_panel() -> void:
 			var trees := ceili(logs / maxf(sim.expected_amount("fell_timber"), 1.0))
 			cost += " + %s logs (%d tree%s)" % [Simulation.fmt(logs), trees, "" if trees == 1 else "s"]
 		b.text = "%s   %s" % [t["label"], cost]
-		b.tooltip_text = "%s\nClick, then choose where it goes." % t.get("description", "")
+		var where := "It goes at the house." if str(t.get("attach", "")) == "home" else "Click, then choose where it goes."
+		b.tooltip_text = "%s\n%s" % [t.get("description", ""), where]
 		b.pressed.connect(func(): build_requested.emit(type_id))
 		box.add_child(b)
+		_build_buttons[type_id] = b
 	_construction_box = VBoxContainer.new()
 	box.add_child(_construction_box)
 
@@ -366,6 +369,15 @@ func _rebuild_people_list() -> void:
 		_card_id = ""
 
 
+## A label that wraps to the panel's width instead of pushing it wider.
+func _wrapping_label(font_size: int) -> Label:
+	var l := Label.new()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(290, 0)
+	l.add_theme_font_size_override("font_size", font_size)
+	return l
+
+
 func _button(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -409,7 +421,10 @@ func _refresh() -> void:
 	if sim.clock == null:
 		return
 	var c := sim.clock
-	_date_label.text = "%s  ·  %s\n%s" % [c.time_text(), c.date_text(), c.season().capitalize()]
+	var wx := sim.weather_text()
+	_date_label.text = "%s  ·  %s\n%s%s" % [c.time_text(), c.date_text(), c.season().capitalize(), ("  ·  " + wx) if wx != "" else ""]
+	if sim.snow_cm() >= 1.0:
+		_date_label.text += "\nSnow on the ground: %d cm" % roundi(sim.snow_cm())
 	for i in _speed_buttons.size():
 		_speed_buttons[i].button_pressed = sim.speed == i
 
@@ -432,6 +447,8 @@ func _refresh() -> void:
 		var days_text := "" if is_inf(days) else "  ·  %s days" % Simulation.fmt(days)
 		var warn := "  EMPTY" if sim.shortages.get(r, false) else ""
 		var detail := "uses %s %s/day" % [Simulation.fmt(sim.daily_use(r)), unit]
+		if r == "water" and sim.rain_caught_today >= 1.0:
+			detail += " · rain barrel caught %s L today" % Simulation.fmt(sim.rain_caught_today)
 		if r == "food" and have > 0.5:
 			detail = "%s\n   %s · spoiling ~%s kg/day" % [detail, sim.food_breakdown(), Simulation.fmt(sim.spoilage_per_day())]
 			if sim.cellar_capacity() > 0.0:
@@ -460,6 +477,9 @@ func _refresh() -> void:
 		b.tooltip_text = reason if reason != "" else "Ask for an extra trip: %s" % str(action["label"]).to_lower()
 	_queue_label.text = _queue_text()
 	_refresh_construction()
+	for type_id in _build_buttons:
+		var why := sim.why_not_build(type_id)
+		_build_buttons[type_id].disabled = why != ""
 
 	_garden_check.set_pressed_no_signal(bool(sim.priorities.get("garden", {}).get("enabled", false)))
 	for r in Simulation.RESOURCES:
@@ -516,8 +536,7 @@ func _refresh_construction() -> void:
 	for b in sites:
 		var id := str(b["id"])
 		if not _construction_rows.has(id):
-			var l := Label.new()
-			l.add_theme_font_size_override("font_size", 12)
+			var l := _wrapping_label(12)
 			var bar := _bar()
 			var btn := _button("Abandon")
 			btn.tooltip_text = "Stop building this (click twice)"
