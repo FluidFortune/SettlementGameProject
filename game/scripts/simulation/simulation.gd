@@ -1,0 +1,764 @@
+extends Node
+## The simulation core: clock, household and its people, stockpile, work and
+## save/load. Pure data and rules. It knows nothing about meshes or UI; the
+## world scene and the HUD read from it and listen to its signals.
+##
+## Each game hour:
+##   1. the clock advances
+##   2. the household draws water, food and firewood from the stores
+##   3. each person's water, food and health respond to whether they got them
+##   4. people at work make progress; finished work is delivered
+##   5. the household plans routine work to keep its stores at the levels the
+##      player asked for (priorities), and waiting work is handed to whoever
+##      is free and able
+##   6. everyone's activity is updated (asleep, working, eating, playing...)
+
+signal changed
+signal logged(text: String)
+signal world_loaded
+signal day_started
+signal person_died(person_id: String)
+
+const Clock = preload("res://scripts/simulation/clock.gd")
+const Household = preload("res://scripts/simulation/household.gd")
+const WorldData = preload("res://scripts/persistence/world_data.gd")
+
+const FORMAT_VERSION := 2
+const RULES_PATH := "res://data/rules/survival.json"
+const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
+const BUILDING_PATHS := ["res://data/world/building_000001.json"]
+const SAVE_FILE := "settlement_save.json"
+const RESOURCES := ["water", "food", "firewood"]
+const UNITS := {"water": "L", "food": "kg", "firewood": "kg"}
+const SHORTAGE_TEXT := {
+	"water": "The water barrel is empty.",
+	"food": "The food store is empty. The family goes hungry.",
+	"firewood": "The woodpile is gone. No fire tonight.",
+}
+const DEATH_CAUSE_TEXT := {"thirst": "of thirst", "hunger": "of hunger", "cold": "of cold", "": "of illness"}
+## Real seconds per game hour, for speeds 0 (paused) to 4.
+## 1 slow (a day takes 2 min), 2 normal (24 s), 3 fast (6 s), 4 fastest (1.2 s).
+const SECONDS_PER_HOUR := [0.0, 5.0, 1.0, 0.25, 0.05]
+const SPEED_NAMES := ["Paused", "Slow", "Normal", "Fast", "Fastest"]
+const DEFAULT_SPEED := 2
+const MAX_STEPS_PER_FRAME := 48
+const LOG_LIMIT := 200
+
+var rules: Dictionary = {}
+var clock: Clock
+var household: Household
+var stock: Dictionary = {}
+var buildings: Array = []
+var tasks: Array = []
+## Standing orders: resource -> {"enabled": bool, "days": float}.
+var priorities: Dictionary = {}
+var log_lines: Array = []
+var shortages: Dictionary = {}
+var speed := DEFAULT_SPEED
+var rng := RandomNumberGenerator.new()
+## Where work happens, by resource: Array of {"x", "z"}. Set by the world
+## (it knows where the creek and trees are). Not saved; the world rebuilds it.
+var sites: Dictionary = {}
+
+var _next_task_id := 1
+var _accum := 0.0
+var _fraction := 0.0
+var _resume_speed := DEFAULT_SPEED
+var _suffering_logged := false
+var _silence_logged := false
+
+
+# --- Setup -----------------------------------------------------------------
+
+func _ensure_rules() -> void:
+	if rules.is_empty():
+		rules = WorldData.load_json(RULES_PATH)
+
+
+func new_world() -> void:
+	_ensure_rules()
+	clock = Clock.new()
+	clock.from_dict(rules.get("start_date", {}))
+	var hh: Dictionary = WorldData.load_json(HOUSEHOLD_PATH)
+	household = Household.new()
+	household.from_dict(hh)
+	var start_stock: Dictionary = hh.get("stockpile", {})
+	stock = {}
+	for r in RESOURCES:
+		stock[r] = float(start_stock.get(r, 0))
+	buildings = []
+	for p in BUILDING_PATHS:
+		buildings.append(WorldData.load_json(p))
+	tasks = []
+	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
+	_next_task_id = 1
+	rng.seed = int(rules.get("random_seed", 1824))
+	log_lines = []
+	shortages = {}
+	_suffering_logged = false
+	_silence_logged = false
+	_accum = 0.0
+	for m in household.members:
+		_add_birth_history(m)
+		Household.add_history(m, clock.date_text(), "Settled at the homestead beside the creek")
+	_update_activities()
+	log_event("Spring, %d. The %s family settles beside the creek." % [clock.year, household.family_name])
+	world_loaded.emit()
+	changed.emit()
+
+
+func _add_birth_history(m: Dictionary) -> void:
+	var born: Dictionary = m.get("born", {})
+	if born.is_empty():
+		return
+	Household.add_history(m, Clock.format_date(int(born["year"]), int(born["month"]), int(born["day"])), "Born")
+
+
+func schedule() -> Dictionary:
+	return rules.get("schedule", {})
+
+
+# --- Time ------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if clock == null or speed <= 0:
+		return
+	var sph: float = SECONDS_PER_HOUR[speed]
+	_accum += delta
+	var steps := 0
+	while _accum >= sph and steps < MAX_STEPS_PER_FRAME and speed > 0:
+		_accum -= sph
+		step_hour()
+		steps += 1
+	if steps >= MAX_STEPS_PER_FRAME:
+		_accum = 0.0
+	_fraction = clampf(_accum / sph, 0.0, 1.0)
+
+
+## How far through the current hour we are (0..1), for smooth visuals.
+func hour_fraction() -> float:
+	return _fraction
+
+
+func set_speed(s: int) -> void:
+	speed = clampi(s, 0, SECONDS_PER_HOUR.size() - 1)
+	if speed > 0:
+		_resume_speed = speed
+	changed.emit()
+
+
+func toggle_pause() -> void:
+	set_speed(_resume_speed if speed == 0 else 0)
+
+
+func step_hour() -> void:
+	var crossed: Dictionary = clock.advance_hour()
+	var is_dawn := clock.hour == int(schedule().get("wake_hour", 6))
+	if is_dawn:
+		for m in household.members:
+			m["labor_used_today"] = 0.0
+	_consume_hour()
+	_update_health()
+	_work_hour()
+	_plan_work()
+	_assign_tasks()
+	_update_activities()
+	if crossed["day"]:
+		_check_birthdays()
+	if crossed["season"]:
+		log_event("%s has begun." % clock.season().capitalize())
+	changed.emit()
+	if is_dawn:
+		day_started.emit()
+
+
+func _check_birthdays() -> void:
+	for m in household.living():
+		var born: Dictionary = m.get("born", {})
+		if int(born.get("month", 0)) == clock.month and int(born.get("day", 0)) == clock.day:
+			log_event("%s turns %d." % [Household.first_name(m), Household.age_of(m, clock)])
+
+
+func is_work_hour(h: int) -> bool:
+	var s := schedule()
+	return h >= int(s.get("wake_hour", 6)) and h < int(s.get("work_end_hour", 20))
+
+
+func is_sleep_hour(h: int) -> bool:
+	var s := schedule()
+	return h >= int(s.get("sleep_hour", 21)) or h < int(s.get("wake_hour", 6))
+
+
+# --- Needs and health --------------------------------------------------------
+
+## How much of a resource the household uses per day right now.
+func daily_use(resource: String) -> float:
+	if resource == "firewood":
+		if household.living().is_empty():
+			return 0.0
+		var by_season: Dictionary = rules.get("firewood_per_household_per_day", {})
+		return float(by_season.get(clock.season(), 0))
+	var per_person: Dictionary = rules.get("consumption_per_person_per_day", {})
+	return float(per_person.get(resource, 0)) * household.consumption_weight(clock, rules)
+
+
+func days_of_supply(resource: String) -> float:
+	var use := daily_use(resource)
+	if use <= 0.0:
+		return INF
+	return float(stock[resource]) / use
+
+
+func capacity(resource: String) -> float:
+	var caps: Dictionary = rules.get("storage_capacity", {})
+	return float(caps.get(resource, 0))
+
+
+func _consume_hour() -> void:
+	var season := clock.season()
+	var wb: Dictionary = rules.get("wellbeing", {})
+	var shortage_pen: Dictionary = wb.get("shortage_penalty_per_hour", {})
+	var cold_pen: Dictionary = wb.get("cold_penalty_per_hour", {})
+	var penalty := 0.0
+	for r in RESOURCES:
+		var need := daily_use(r) / 24.0
+		var have := float(stock[r])
+		var is_short := need > 0.0 and have < need
+		stock[r] = maxf(have - need, 0.0)
+		if is_short:
+			if r == "firewood":
+				penalty += float(cold_pen.get(season, 0))
+			else:
+				penalty += float(shortage_pen.get(r, 0))
+			if not shortages.get(r, false):
+				log_event(SHORTAGE_TEXT[r])
+		shortages[r] = is_short
+
+	if penalty > 0.0:
+		household.wellbeing = maxf(household.wellbeing - penalty, 0.0)
+	else:
+		household.wellbeing = minf(household.wellbeing + float(wb.get("recovery_per_hour", 0.1)), 100.0)
+	if household.wellbeing < 30.0 and not _suffering_logged and not household.living().is_empty():
+		log_event("The %s family is suffering." % household.family_name)
+		_suffering_logged = true
+	elif household.wellbeing > 50.0:
+		_suffering_logged = false
+
+
+func vulnerability(m: Dictionary) -> float:
+	var n: Dictionary = rules.get("needs", {})
+	var age := Household.age_of(m, clock)
+	if age < int(n.get("vulnerable_under_age", 8)) or age >= int(n.get("vulnerable_from_age", 60)):
+		return float(n.get("vulnerability_factor", 1.5))
+	return 1.0
+
+
+func is_cold_now() -> bool:
+	var cold_pen: Dictionary = rules.get("wellbeing", {}).get("cold_penalty_per_hour", {})
+	var night := clock.hour >= 18 or clock.hour < 8
+	return shortages.get("firewood", false) and night and float(cold_pen.get(clock.season(), 0)) > 0.0
+
+
+func _update_health() -> void:
+	var n: Dictionary = rules.get("needs", {})
+	var loss_table: Dictionary = n.get("health_loss_per_hour", {})
+	var cold_pen: Dictionary = rules.get("wellbeing", {}).get("cold_penalty_per_hour", {})
+	var cold := is_cold_now()
+	var sick_below := float(n.get("sick_below_health", 40))
+	for m in household.living():
+		var v := vulnerability(m)
+		var hyd := float(m["hydration"])
+		var nour := float(m["nourishment"])
+		if shortages.get("water", false):
+			hyd -= float(n.get("hydration_drain_per_hour", 2.0))
+		else:
+			hyd += float(n.get("hydration_recover_per_hour", 10.0))
+		if shortages.get("food", false):
+			nour -= float(n.get("nourishment_drain_per_hour", 0.4))
+		else:
+			nour += float(n.get("nourishment_recover_per_hour", 2.0))
+		hyd = clampf(hyd, 0.0, 100.0)
+		nour = clampf(nour, 0.0, 100.0)
+		m["hydration"] = hyd
+		m["nourishment"] = nour
+
+		var harms := {}
+		if hyd <= 0.0:
+			harms["thirst"] = float(loss_table.get("thirst", 3.0)) * v
+		if nour <= 0.0:
+			harms["hunger"] = float(loss_table.get("hunger", 0.4)) * v
+		if cold:
+			harms["cold"] = float(cold_pen.get(clock.season(), 0)) * v
+		var health := float(m["health"])
+		if not harms.is_empty():
+			var worst := ""
+			var total := 0.0
+			for cause in harms:
+				total += float(harms[cause])
+				if worst == "" or float(harms[cause]) > float(harms[worst]):
+					worst = cause
+			health -= total
+			m["last_harm"] = worst
+		elif hyd > 50.0 and nour > 50.0:
+			health += float(n.get("health_recover_per_hour", 0.3))
+		health = clampf(health, 0.0, 100.0)
+		m["health"] = health
+
+		if health <= 0.0:
+			_die(m, str(m.get("last_harm", "")))
+			continue
+
+		var old: String = m["condition"]
+		var cond := "well"
+		if health < sick_below:
+			cond = "sick"
+		elif hyd < 30.0:
+			cond = "thirsty"
+		elif nour < 30.0:
+			cond = "hungry"
+		elif cold:
+			cond = "cold"
+		m["condition"] = cond
+		if cond == "sick" and old != "sick":
+			log_event("%s has fallen ill." % Household.first_name(m))
+			Household.add_history(m, clock.date_text(), "Fell ill (%s)" % str(m.get("last_harm", "")))
+		elif old == "sick" and cond != "sick":
+			log_event("%s is recovering." % Household.first_name(m))
+			Household.add_history(m, clock.date_text(), "Recovered")
+
+
+func _die(m: Dictionary, cause: String) -> void:
+	m["alive"] = false
+	m["health"] = 0.0
+	m["condition"] = "dead"
+	m["died"] = {"year": clock.year, "month": clock.month, "day": clock.day, "cause": cause}
+	var cause_text: String = DEATH_CAUSE_TEXT.get(cause, "of illness")
+	Household.add_history(m, clock.date_text(), "Died %s" % cause_text)
+	var task := task_of(m)
+	if not task.is_empty():
+		task["person"] = ""
+		task["done"] = 0.0
+	m["task"] = 0
+	log_event("%s has died %s, aged %d." % [m.get("name", "?"), cause_text, Household.age_of(m, clock)])
+	person_died.emit(str(m.get("id", "")))
+	if household.living().is_empty() and not _silence_logged:
+		_silence_logged = true
+		log_event("The %s homestead falls silent." % household.family_name)
+		set_speed(0)
+
+
+# --- Work ------------------------------------------------------------------
+
+func actions() -> Dictionary:
+	return rules.get("actions", {})
+
+
+## The typical amount an action yields right now (before skill and chance).
+func expected_amount(action_id: String) -> float:
+	var action: Dictionary = actions().get(action_id, {})
+	if action.has("amount_by_season"):
+		var by_season: Dictionary = action["amount_by_season"]
+		return float(by_season.get(clock.season(), 0))
+	return float(action.get("amount", 0))
+
+
+func pending_amount(resource: String) -> float:
+	var total := 0.0
+	for t in tasks:
+		var action: Dictionary = actions().get(t["action"], {})
+		if action.get("resource", "") == resource:
+			total += expected_amount(t["action"])
+	return total
+
+
+func can_do(m: Dictionary, action_id: String) -> bool:
+	var action: Dictionary = actions().get(action_id, {})
+	return Household.is_alive(m) and Household.age_of(m, clock) >= int(action.get("min_age", 0))
+
+
+## Empty string if the work can be asked for, otherwise the reason it can't.
+func why_not(action_id: String) -> String:
+	var action: Dictionary = actions().get(action_id, {})
+	if action.is_empty():
+		return "Unknown work."
+	if tasks.size() >= int(rules.get("max_queued_tasks", 8)):
+		return "Enough work is already waiting."
+	var anyone := false
+	for m in household.members:
+		if can_do(m, action_id):
+			anyone = true
+	if not anyone:
+		return "No one in the household can do this."
+	var r: String = action["resource"]
+	if float(stock[r]) + pending_amount(r) >= capacity(r):
+		return "The %s store will be full." % r
+	return ""
+
+
+## Asks the household to do some work. Someone free and able takes it now
+## (in working hours) or first thing in the morning.
+func perform(action_id: String) -> bool:
+	var reason := why_not(action_id)
+	if reason != "":
+		log_event(reason)
+		changed.emit()
+		return false
+	_queue(action_id, false)
+	_assign_tasks()
+	_update_activities()
+	changed.emit()
+	return true
+
+
+func _queue(action_id: String, routine: bool) -> void:
+	var action: Dictionary = actions()[action_id]
+	tasks.append({
+		"id": _next_task_id,
+		"action": action_id,
+		"person": "",
+		"done": 0.0,
+		"hours": float(action["hours"]),
+		"site": _pick_site(str(action["resource"])),
+		"routine": routine,
+	})
+	_next_task_id += 1
+
+
+# --- Priorities ----------------------------------------------------------------
+
+## The first action that produces a resource.
+func action_for(resource: String) -> String:
+	for id in actions():
+		if actions()[id].get("resource", "") == resource:
+			return id
+	return ""
+
+
+## Daily use the household plans around. In autumn it plans firewood for
+## winter, so the woodpile is built up before the cold arrives.
+func planning_use(resource: String) -> float:
+	if resource == "firewood" and clock.season() == "autumn" and not household.living().is_empty():
+		var by_season: Dictionary = rules.get("firewood_per_household_per_day", {})
+		return maxf(daily_use(resource), float(by_season.get("winter", 0)))
+	return daily_use(resource)
+
+
+## The amount the household tries to keep on hand.
+func priority_target(resource: String) -> float:
+	var p: Dictionary = priorities.get(resource, {})
+	if not p.get("enabled", false):
+		return 0.0
+	return minf(float(p.get("days", 0)) * planning_use(resource), capacity(resource))
+
+
+func set_priority(resource: String, enabled: bool, days: float) -> void:
+	priorities[resource] = {"enabled": enabled, "days": maxf(days, 0.0)}
+	if not enabled:
+		# Drop routine work for it that nobody has started.
+		tasks = tasks.filter(func(t): return not (t.get("routine", false) and t["person"] == ""
+			and actions().get(t["action"], {}).get("resource", "") == resource))
+	_plan_work()
+	_assign_tasks()
+	_update_activities()
+	changed.emit()
+
+
+## Day step up/down through the allowed values (1, 2, 3, 5, 7, 10 ...).
+func step_priority_days(resource: String, direction: int) -> void:
+	var steps: Array = rules.get("priority_day_steps", [1, 2, 3, 5, 7, 14, 30])
+	var p: Dictionary = priorities.get(resource, {"enabled": true, "days": 2})
+	var current := float(p.get("days", 2))
+	var i := 0
+	while i < steps.size() - 1 and float(steps[i]) < current:
+		i += 1
+	if direction > 0 and float(steps[i]) <= current:
+		i = mini(i + 1, steps.size() - 1)
+	elif direction < 0:
+		i = maxi(i - 1, 0)
+	set_priority(resource, bool(p.get("enabled", true)), float(steps[i]))
+
+
+## Queues routine work when a store is below its target and someone is free
+## to do it. Runs every working hour.
+func _plan_work() -> void:
+	if not is_work_hour(clock.hour) or household.living().is_empty():
+		return
+	var max_routine := int(rules.get("max_routine_tasks", 4))
+	for r in RESOURCES:
+		var action_id := action_for(r)
+		var per_trip := expected_amount(action_id) if action_id != "" else 0.0
+		if per_trip <= 0.0:
+			continue
+		var deficit := priority_target(r) - (float(stock[r]) + pending_amount(r))
+		var free := _free_people_for(action_id) - _waiting_count()
+		while deficit > 0.0 and free > 0 and _routine_count() < max_routine:
+			_queue(action_id, true)
+			deficit -= per_trip
+			free -= 1
+
+
+func _free_people_for(action_id: String) -> int:
+	var hours := float(actions()[action_id]["hours"])
+	var n := 0
+	for m in household.living():
+		if int(m["task"]) == 0 and m["condition"] != "sick" and can_do(m, action_id) \
+				and household.person_labor_left(m, clock, rules) >= hours:
+			n += 1
+	return n
+
+
+func _waiting_count() -> int:
+	return tasks.filter(func(t): return t["person"] == "").size()
+
+
+func _routine_count() -> int:
+	return tasks.filter(func(t): return t.get("routine", false)).size()
+
+
+func _pick_site(resource: String) -> Dictionary:
+	var list: Array = sites.get(resource, [])
+	if list.is_empty():
+		return {}
+	return (list[rng.randi_range(0, list.size() - 1)] as Dictionary).duplicate()
+
+
+func task_of(m: Dictionary) -> Dictionary:
+	var tid := int(m.get("task", 0))
+	if tid == 0:
+		return {}
+	for t in tasks:
+		if int(t["id"]) == tid:
+			return t
+	return {}
+
+
+func work_rate(m: Dictionary) -> float:
+	var rates: Dictionary = rules.get("needs", {}).get("work_rate", {})
+	return float(rates.get(m.get("condition", "well"), 1.0))
+
+
+## Progress for the hour that just passed.
+func _work_hour() -> void:
+	var prev_hour := (clock.hour + 23) % 24
+	if not is_work_hour(prev_hour):
+		return
+	var gain := float(rules.get("skill_gain_per_hour", 0.005))
+	for m in household.living():
+		var task := task_of(m)
+		if task.is_empty():
+			continue
+		task["done"] = float(task["done"]) + work_rate(m)
+		m["labor_used_today"] = float(m["labor_used_today"]) + 1.0
+		var skills: Dictionary = m["skills"]
+		skills[task["action"]] = minf(float(skills.get(task["action"], 0.0)) + gain, 1.0)
+		if float(task["done"]) >= float(task["hours"]):
+			_complete(task, m)
+
+
+func _complete(task: Dictionary, m: Dictionary) -> void:
+	var action: Dictionary = actions()[task["action"]]
+	var r: String = action["resource"]
+	var amount := expected_amount(task["action"])
+	var variation := float(action.get("variation", 0.0))
+	if variation > 0.0:
+		amount *= rng.randf_range(1.0 - variation, 1.0 + variation)
+	if action.get("skill_affects", false):
+		amount *= 0.75 + 0.5 * Household.skill(m, task["action"])
+	amount = snappedf(amount, 0.1)
+	var gained := minf(amount, capacity(r) - float(stock[r]))
+	stock[r] = float(stock[r]) + gained
+	tasks.erase(task)
+	m["task"] = 0
+	log_event("%s brought back %s %s of %s." % [Household.first_name(m), fmt(gained), UNITS[r], r])
+
+
+## Hands waiting work to people who are free, able and awake.
+func _assign_tasks() -> void:
+	if not is_work_hour(clock.hour):
+		return
+	for task in tasks:
+		if task["person"] != "":
+			continue
+		var best: Dictionary = {}
+		for m in household.living():
+			if int(m["task"]) != 0 or m["condition"] == "sick" or not can_do(m, task["action"]):
+				continue
+			if household.person_labor_left(m, clock, rules) < float(task["hours"]):
+				continue
+			if best.is_empty() or Household.skill(m, task["action"]) > Household.skill(best, task["action"]):
+				best = m
+		if not best.is_empty():
+			task["person"] = str(best["id"])
+			best["task"] = int(task["id"])
+
+
+# --- Activities ------------------------------------------------------------
+
+func _update_activities() -> void:
+	var child_under := int(rules.get("child_age_under", 14))
+	var meals: Array = schedule().get("meal_hours", [])
+	for m in household.members:
+		var activity := "Tending the homestead"
+		var place := "home"
+		var task := task_of(m)
+		if not Household.is_alive(m):
+			activity = "Buried in the family plot"
+			place = "grave"
+		elif not task.is_empty() and is_work_hour(clock.hour):
+			activity = str(actions()[task["action"]].get("doing", "Working"))
+			place = "site"
+		elif is_sleep_hour(clock.hour):
+			activity = "Asleep"
+			place = "asleep"
+		elif m["condition"] == "sick":
+			activity = "Resting, unwell"
+			place = "asleep"
+		elif meals.has(clock.hour) or meals.has(float(clock.hour)):
+			activity = "Eating"
+			place = "home"
+		elif Household.age_of(m, clock) < child_under:
+			activity = "Playing near the house"
+			place = "play"
+		m["activity"] = activity
+		m["place"] = place
+
+
+func person_summary(m: Dictionary) -> String:
+	if not Household.is_alive(m):
+		var born: Dictionary = m.get("born", {})
+		var died: Dictionary = m.get("died", {})
+		return "%s (%d–%d)" % [m.get("name", "?"), int(born.get("year", 0)), int(died.get("year", 0))]
+	return "%s, %d · %s" % [m.get("name", "?"), Household.age_of(m, clock), m.get("activity", "")]
+
+
+# --- Log -------------------------------------------------------------------
+
+func log_event(text: String) -> void:
+	var line := "%s · %s" % [clock.short_date_text(), text] if clock else text
+	log_lines.append(line)
+	if log_lines.size() > LOG_LIMIT:
+		log_lines.pop_front()
+	logged.emit(line)
+
+
+static func fmt(x: float) -> String:
+	if absf(x) >= 10.0 or is_equal_approx(x, roundf(x)):
+		return str(roundi(x))
+	return "%.1f" % x
+
+
+# --- Save / load -----------------------------------------------------------
+
+## Saves next to the project while running from the editor (so they're easy
+## to find on disk); in an exported game, in the user's app-data folder.
+static func save_dir() -> String:
+	return "res://saves" if OS.has_feature("editor") else "user://saves"
+
+
+static func default_save_path() -> String:
+	return save_dir().path_join(SAVE_FILE)
+
+
+func has_save(path := "") -> bool:
+	return FileAccess.file_exists(path if path != "" else default_save_path())
+
+
+func to_dict() -> Dictionary:
+	return {
+		"game": "Settlement",
+		"format_version": FORMAT_VERSION,
+		"saved_at": Time.get_datetime_string_from_system(),
+		"clock": clock.to_dict(),
+		"household": household.to_dict(),
+		"stockpile": stock.duplicate(),
+		"shortages": shortages.duplicate(),
+		"buildings": buildings.duplicate(true),
+		"tasks": tasks.duplicate(true),
+		"priorities": priorities.duplicate(true),
+		"next_task_id": _next_task_id,
+		# Stored as strings: JSON numbers can't hold 64-bit integers exactly.
+		"rng": {"seed": str(rng.seed), "state": str(rng.state)},
+		"log": log_lines.duplicate(),
+	}
+
+
+func from_dict(d: Dictionary) -> bool:
+	var version := int(d.get("format_version", 0))
+	if version < 1 or version > FORMAT_VERSION:
+		push_error("Unsupported save format: %s" % d.get("format_version"))
+		return false
+	_ensure_rules()
+	clock = Clock.new()
+	clock.from_dict(d.get("clock", {}))
+	household = Household.new()
+	household.from_dict(d.get("household", {}))
+	var saved_stock: Dictionary = d.get("stockpile", {})
+	stock = {}
+	for r in RESOURCES:
+		stock[r] = float(saved_stock.get(r, 0))
+	shortages = (d.get("shortages", {}) as Dictionary).duplicate()
+	buildings = (d.get("buildings", []) as Array).duplicate(true)
+	tasks = (d.get("tasks", []) as Array).duplicate(true)
+	for t in tasks:
+		t["id"] = int(t["id"])
+	_next_task_id = int(d.get("next_task_id", 1))
+	priorities = (d.get("priorities", rules.get("priorities_default", {})) as Dictionary).duplicate(true)
+	var saved_rng: Dictionary = d.get("rng", {})
+	rng.seed = str(saved_rng.get("seed", "1824")).to_int()
+	rng.state = str(saved_rng.get("state", "0")).to_int()
+	log_lines = (d.get("log", []) as Array).duplicate()
+	if version == 1:
+		_migrate_from_v1()
+	_suffering_logged = household.wellbeing < 30.0
+	_silence_logged = household.living().is_empty()
+	_accum = 0.0
+	_update_activities()
+	return true
+
+
+## Version 1 saves had no individual people data: fill it in from the
+## household file (skills) and give everyone a starting history.
+func _migrate_from_v1() -> void:
+	var fresh := Household.new()
+	fresh.from_dict(WorldData.load_json(HOUSEHOLD_PATH))
+	var start: Dictionary = rules.get("start_date", {})
+	var settled := Clock.format_date(int(start.get("year", 1824)), int(start.get("month", 4)), int(start.get("day", 1)))
+	for m in household.members:
+		var src := fresh.find(str(m.get("id", "")))
+		if not src.is_empty() and (m["skills"] as Dictionary).is_empty():
+			m["skills"] = (src["skills"] as Dictionary).duplicate()
+		if (m["history"] as Array).is_empty():
+			_add_birth_history(m)
+			Household.add_history(m, settled, "Settled at the homestead beside the creek")
+	log_event("(Save upgraded: the family now lives as individuals.)")
+
+
+func save_game(quiet := false, path := "") -> bool:
+	if clock == null:
+		return false
+	var p := path if path != "" else default_save_path()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(p.get_base_dir()))
+	var file := FileAccess.open(p, FileAccess.WRITE)
+	if file == null:
+		log_event("Could not save (%s)." % error_string(FileAccess.get_open_error()))
+		changed.emit()
+		return false
+	file.store_string(JSON.stringify(to_dict(), "  "))
+	file.close()
+	if not quiet:
+		log_event("Game saved.")
+		changed.emit()
+	return true
+
+
+func load_game(path := "") -> bool:
+	var p := path if path != "" else default_save_path()
+	if not FileAccess.file_exists(p):
+		return false
+	var d: Dictionary = WorldData.load_json(p)
+	if d.is_empty() or not from_dict(d):
+		return false
+	log_event("Welcome back. The %s family is as you left them." % household.family_name)
+	world_loaded.emit()
+	changed.emit()
+	return true

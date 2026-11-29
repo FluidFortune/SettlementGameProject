@@ -1,0 +1,14 @@
+{
+  "id": "building_000001",
+  "name": "Original Homestead",
+  "type": "residential",
+  "construction_year": 1824,
+  "position": {"x": 125, "y": 0, "z": 87},
+  "rotation_y_degrees": -20,
+  "footprint": {"width": 6, "depth": 5, "wall_height": 3},
+  "materials": ["timber", "stone"],
+  "occupancy_capacity": 4,
+  "condition": 100,
+  "utilities": {"water": "creek", "electricity": false, "sewage": false},
+  "history": [{"year": 1824, "event": "constructed"}]
+}

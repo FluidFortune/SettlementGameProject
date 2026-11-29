@@ -1,0 +1,8 @@
+# macOS
+.DS_Store
+._*
+
+# Godot editor cache and personal save files
+game/.godot/
+game/saves/*.json
+game/export_presets.cfg

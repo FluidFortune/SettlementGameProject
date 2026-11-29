@@ -1,0 +1,138 @@
+{
+  "buildings": [
+    {
+      "condition": 100.0,
+      "construction_year": 1824.0,
+      "footprint": {
+        "depth": 5.0,
+        "wall_height": 3.0,
+        "width": 6.0
+      },
+      "history": [
+        {
+          "event": "constructed",
+          "year": 1824.0
+        }
+      ],
+      "id": "building_000001",
+      "materials": [
+        "timber",
+        "stone"
+      ],
+      "name": "Original Homestead",
+      "occupancy_capacity": 4.0,
+      "position": {
+        "x": 125.0,
+        "y": 0.0,
+        "z": 87.0
+      },
+      "rotation_y_degrees": -20.0,
+      "type": "residential",
+      "utilities": {
+        "electricity": false,
+        "sewage": false,
+        "water": "creek"
+      }
+    }
+  ],
+  "clock": {
+    "day": 3,
+    "hour": 19,
+    "month": 4,
+    "total_hours": 61,
+    "year": 1824
+  },
+  "format_version": 1,
+  "game": "Settlement",
+  "household": {
+    "family_name": "Hale",
+    "home": "building_000001",
+    "id": "household_000001",
+    "labor_used_today": 21.0,
+    "members": [
+      {
+        "born": {
+          "day": 14.0,
+          "month": 3.0,
+          "year": 1795.0
+        },
+        "id": "person_000001",
+        "name": "Abel Hale",
+        "sex": "male"
+      },
+      {
+        "born": {
+          "day": 2.0,
+          "month": 9.0,
+          "year": 1798.0
+        },
+        "id": "person_000002",
+        "name": "Martha Hale",
+        "sex": "female"
+      },
+      {
+        "born": {
+          "day": 21.0,
+          "month": 6.0,
+          "year": 1815.0
+        },
+        "id": "person_000003",
+        "name": "Thomas Hale",
+        "sex": "male"
+      },
+      {
+        "born": {
+          "day": 10.0,
+          "month": 4.0,
+          "year": 1818.0
+        },
+        "id": "person_000004",
+        "name": "Ruth Hale",
+        "sex": "female"
+      }
+    ],
+    "wellbeing": 100.0
+  },
+  "log": [
+    "1 Apr 1824 · Spring, 1824. The Hale family settles beside the creek.",
+    "1 Apr 1824 · Fetch water: +60 L.",
+    "1 Apr 1824 · Fetch water: +60 L.",
+    "1 Apr 1824 · Chop firewood: +45 kg.",
+    "2 Apr 1824 · Chop firewood: +45 kg.",
+    "2 Apr 1824 · Forage & fish: +5.8 kg.",
+    "2 Apr 1824 · Forage & fish: +6.2 kg.",
+    "2 Apr 1824 · Fetch water: +42 L.",
+    "2 Apr 1824 · Chop firewood: +45 kg.",
+    "2 Apr 1824 · Fetch water: +1.1 L.",
+    "2 Apr 1824 · Forage & fish: +7.4 kg.",
+    "2 Apr 1824 · Forage & fish: +7.8 kg.",
+    "2 Apr 1824 · Chop firewood: +45 kg.",
+    "2 Apr 1824 · Fetch water: +14 L.",
+    "2 Apr 1824 · Fetch water: +1.1 L.",
+    "2 Apr 1824 · Fetch water: +1.1 L.",
+    "2 Apr 1824 · Chop firewood: +45 kg.",
+    "2 Apr 1824 · Forage & fish: +4.5 kg.",
+    "3 Apr 1824 · Fetch water: +8.5 L.",
+    "3 Apr 1824 · Chop firewood: +45 kg.",
+    "3 Apr 1824 · Forage & fish: +7.5 kg.",
+    "3 Apr 1824 · Chop firewood: +45 kg.",
+    "3 Apr 1824 · Forage & fish: +6.3 kg.",
+    "3 Apr 1824 · Chop firewood: +45 kg.",
+    "3 Apr 1824 · Forage & fish: +5.9 kg."
+  ],
+  "rng": {
+    "seed": "1824",
+    "state": "-6706154234721373182"
+  },
+  "saved_at": "2026-11-28T21:07:51",
+  "shortages": {
+    "firewood": false,
+    "food": false,
+    "water": false
+  },
+  "stockpile": {
+    "firewood": 484.583333333333,
+    "food": 83.2666666666665,
+    "water": 182.933333333333
+  }
+}

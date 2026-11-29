@@ -1,0 +1,464 @@
+extends CanvasLayer
+## On-screen panel: date and speed, household, stores, work, journal and
+## save/load, plus a person card (click someone in the world or in the list).
+## Reads everything from the simulation; holds no game state of its own.
+
+signal follow_requested(person_id: String)
+
+const Simulation = preload("res://scripts/simulation/simulation.gd")
+const Household = preload("res://scripts/simulation/household.gd")
+const Clock = preload("res://scripts/simulation/clock.gd")
+const LOG_SHOWN := 7
+const SPEED_LABELS := ["⏸", "Slow", "▶", "▶▶", "▶▶▶"]
+const CONDITION_TEXT := {"well": "Well", "thirsty": "Thirsty", "hungry": "Hungry",
+	"cold": "Cold", "sick": "Sick", "dead": "Deceased"}
+
+var sim: Simulation
+
+var _date_label: Label
+var _speed_buttons: Array[Button] = []
+var _people_box: VBoxContainer
+var _people_buttons := {}
+var _wellbeing_label: Label
+var _wellbeing_bar: ProgressBar
+var _labor_label: Label
+var _queue_label: Label
+var _stock_labels := {}
+var _stock_bars := {}
+var _action_buttons := {}
+var _priority_checks := {}
+var _priority_labels := {}
+var _log_label: Label
+var _new_button: Button
+var _new_armed := false
+
+var _card: PanelContainer
+var _card_id := ""
+var _card_name: Label
+var _card_info: Label
+var _card_bars := {}
+var _card_bar_labels := {}
+var _card_skills: Label
+var _card_history: Label
+
+
+func _ready() -> void:
+	_build_hint()
+	_build_panel()
+	_build_card()
+	sim.changed.connect(_refresh)
+	sim.world_loaded.connect(_rebuild_people_list)
+	_rebuild_people_list()
+	_refresh()
+
+
+func show_person(person_id: String) -> void:
+	_card_id = person_id
+	_card.visible = true
+	_refresh()
+
+
+# --- Layout ----------------------------------------------------------------
+
+func _build_hint() -> void:
+	var hint := Label.new()
+	hint.position = Vector2(16, 12)
+	hint.text = "SETTLEMENT 0.0.1\n" \
+		+ "Scroll: zoom · Thumb wheel: rotate · Right-drag: orbit · Wheel-click drag: pan · WASD: move\n" \
+		+ "Click a person to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest"
+	hint.add_theme_color_override("font_outline_color", Color.BLACK)
+	hint.add_theme_constant_override("outline_size", 4)
+	add_child(hint)
+
+
+func _panel_theme() -> Theme:
+	var theme := Theme.new()
+	theme.default_font_size = 14
+	return theme
+
+
+func _build_panel() -> void:
+	var panel := PanelContainer.new()
+	panel.theme = _panel_theme()
+	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	panel.offset_left = -340
+	panel.offset_right = -10
+	panel.offset_top = 10
+	panel.offset_bottom = -10
+	add_child(panel)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	var box := _margin_box(scroll)
+
+	# Date and speed
+	_date_label = Label.new()
+	_date_label.add_theme_font_size_override("font_size", 17)
+	box.add_child(_date_label)
+	var speed_row := HBoxContainer.new()
+	for i in SPEED_LABELS.size():
+		var b := _button(SPEED_LABELS[i])
+		b.toggle_mode = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = "Paused (Space)" if i == 0 else "%s: 1 game hour every %s s (key %d)" % [
+			Simulation.SPEED_NAMES[i], Simulation.fmt(Simulation.SECONDS_PER_HOUR[i]), i]
+		b.pressed.connect(sim.set_speed.bind(i))
+		speed_row.add_child(b)
+		_speed_buttons.append(b)
+	box.add_child(speed_row)
+
+	# Household
+	box.add_child(_heading("Household"))
+	_people_box = VBoxContainer.new()
+	_people_box.add_theme_constant_override("separation", 0)
+	box.add_child(_people_box)
+	_wellbeing_label = Label.new()
+	box.add_child(_wellbeing_label)
+	_wellbeing_bar = _bar()
+	box.add_child(_wellbeing_bar)
+
+	# Stores
+	box.add_child(_heading("Stores"))
+	for r in Simulation.RESOURCES:
+		var l := Label.new()
+		box.add_child(l)
+		_stock_labels[r] = l
+		var bar := _bar()
+		box.add_child(bar)
+		_stock_bars[r] = bar
+
+	# Priorities
+	box.add_child(_heading("Household priorities"))
+	for r in Simulation.RESOURCES:
+		var row := HBoxContainer.new()
+		var check := CheckBox.new()
+		check.text = r.capitalize()
+		check.focus_mode = Control.FOCUS_NONE
+		check.custom_minimum_size = Vector2(92, 0)
+		check.tooltip_text = "Let the household keep %s stocked on its own" % r
+		check.toggled.connect(func(on: bool):
+			var p: Dictionary = sim.priorities.get(r, {})
+			sim.set_priority(r, on, float(p.get("days", 2))))
+		row.add_child(check)
+		_priority_checks[r] = check
+		var less := _button("−")
+		less.tooltip_text = "Keep less on hand"
+		less.pressed.connect(func(): sim.step_priority_days(r, -1))
+		row.add_child(less)
+		var more := _button("+")
+		more.tooltip_text = "Keep more on hand"
+		more.pressed.connect(func(): sim.step_priority_days(r, 1))
+		row.add_child(more)
+		var l := Label.new()
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.clip_text = true
+		row.add_child(l)
+		_priority_labels[r] = l
+		box.add_child(row)
+
+	# Work
+	box.add_child(_heading("Work"))
+	_labor_label = Label.new()
+	box.add_child(_labor_label)
+	for id in sim.actions().keys():
+		var b := _button("")
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.pressed.connect(func(): sim.perform(id))
+		box.add_child(b)
+		_action_buttons[id] = b
+	_queue_label = Label.new()
+	_queue_label.add_theme_font_size_override("font_size", 12)
+	box.add_child(_queue_label)
+
+	# Journal
+	box.add_child(_heading("Journal"))
+	_log_label = Label.new()
+	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_log_label.custom_minimum_size = Vector2(290, 0)
+	_log_label.add_theme_font_size_override("font_size", 12)
+	box.add_child(_log_label)
+
+	# Save / load
+	var save_row := HBoxContainer.new()
+	var save_b := _button("Save")
+	save_b.pressed.connect(func(): sim.save_game())
+	var load_b := _button("Load")
+	load_b.pressed.connect(func():
+		if not sim.load_game():
+			sim.log_event("No saved game found.")
+			_refresh())
+	_new_button = _button("New world")
+	_new_button.pressed.connect(_on_new_world)
+	for b in [save_b, load_b, _new_button]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		save_row.add_child(b)
+	box.add_child(save_row)
+
+
+func _build_card() -> void:
+	_card = PanelContainer.new()
+	_card.theme = _panel_theme()
+	_card.visible = false
+	_card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_card.offset_left = 10
+	_card.offset_right = 330
+	_card.offset_top = -470
+	_card.offset_bottom = -10
+	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_card)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_card.add_child(scroll)
+	var box := _margin_box(scroll)
+
+	var top := HBoxContainer.new()
+	_card_name = Label.new()
+	_card_name.add_theme_font_size_override("font_size", 18)
+	_card_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_card_name)
+	var follow := _button("Follow")
+	follow.tooltip_text = "Camera follows this person (move the camera to stop)"
+	follow.pressed.connect(func(): follow_requested.emit(_card_id))
+	top.add_child(follow)
+	var close := _button("✕")
+	close.pressed.connect(func():
+		_card.visible = false
+		_card_id = "")
+	top.add_child(close)
+	box.add_child(top)
+
+	_card_info = Label.new()
+	_card_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_card_info.custom_minimum_size = Vector2(280, 0)
+	box.add_child(_card_info)
+
+	for key in ["health", "hydration", "nourishment"]:
+		var l := Label.new()
+		box.add_child(l)
+		_card_bar_labels[key] = l
+		var bar := _bar()
+		box.add_child(bar)
+		_card_bars[key] = bar
+
+	box.add_child(_heading("Skills"))
+	_card_skills = Label.new()
+	box.add_child(_card_skills)
+	box.add_child(_heading("Life"))
+	_card_history = Label.new()
+	_card_history.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_card_history.custom_minimum_size = Vector2(280, 0)
+	_card_history.add_theme_font_size_override("font_size", 12)
+	box.add_child(_card_history)
+
+
+func _margin_box(parent: Control) -> VBoxContainer:
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	parent.add_child(margin)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 4)
+	margin.add_child(box)
+	return box
+
+
+func _rebuild_people_list() -> void:
+	for child in _people_box.get_children():
+		_people_box.remove_child(child)
+		child.queue_free()
+	_people_buttons.clear()
+	if sim.household == null:
+		return
+	for m in sim.household.members:
+		var id := str(m["id"])
+		var b := _button("")
+		b.flat = true
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.tooltip_text = "Show %s" % m.get("name", "?")
+		b.pressed.connect(show_person.bind(id))
+		_people_box.add_child(b)
+		_people_buttons[id] = b
+	if _card_id != "" and sim.household.find(_card_id).is_empty():
+		_card.visible = false
+		_card_id = ""
+
+
+func _button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE  # keep Space / number keys for the game
+	return b
+
+
+func _bar() -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 8)
+	bar.max_value = 100.0
+	return bar
+
+
+func _heading(text: String) -> Label:
+	var l := Label.new()
+	l.text = text.to_upper()
+	l.add_theme_color_override("font_color", Color(0.75, 0.82, 0.6))
+	l.add_theme_font_size_override("font_size", 12)
+	return l
+
+
+func _on_new_world() -> void:
+	if not _new_armed:
+		_new_armed = true
+		_new_button.text = "Sure? Click again"
+		get_tree().create_timer(3.0).timeout.connect(func():
+			_new_armed = false
+			_new_button.text = "New world")
+		return
+	_new_armed = false
+	_new_button.text = "New world"
+	sim.new_world()
+	sim.save_game(true)
+
+
+# --- Refresh ---------------------------------------------------------------
+
+func _refresh() -> void:
+	if sim.clock == null:
+		return
+	var c := sim.clock
+	_date_label.text = "%s  ·  %s\n%s" % [c.time_text(), c.date_text(), c.season().capitalize()]
+	for i in _speed_buttons.size():
+		_speed_buttons[i].button_pressed = sim.speed == i
+
+	var hh := sim.household
+	for m in hh.members:
+		var b: Button = _people_buttons.get(str(m["id"]))
+		if b:
+			var flag := ""
+			if Household.is_alive(m) and m["condition"] != "well":
+				flag = "  [%s]" % CONDITION_TEXT.get(m["condition"], "")
+			b.text = ("✝ " if not Household.is_alive(m) else "") + sim.person_summary(m) + flag
+	_wellbeing_label.text = "Household morale  %d / 100" % roundi(hh.wellbeing)
+	_wellbeing_bar.value = hh.wellbeing
+
+	for r in Simulation.RESOURCES:
+		var have := float(sim.stock[r])
+		var cap := sim.capacity(r)
+		var unit: String = Simulation.UNITS[r]
+		var days := sim.days_of_supply(r)
+		var days_text := "" if is_inf(days) else "  ·  %s days" % Simulation.fmt(days)
+		var warn := "  EMPTY" if sim.shortages.get(r, false) else ""
+		_stock_labels[r].text = "%s  %s / %s %s%s%s\n   uses %s %s/day" % [
+			r.capitalize(), Simulation.fmt(have), Simulation.fmt(cap), unit, days_text, warn,
+			Simulation.fmt(sim.daily_use(r)), unit]
+		_stock_bars[r].value = 100.0 * have / cap if cap > 0.0 else 0.0
+
+	_labor_label.text = "Work hours left today  %s / %s h" % [
+		Simulation.fmt(hh.labor_left(c, sim.rules)), Simulation.fmt(hh.labor_capacity(c, sim.rules))]
+	for id in _action_buttons:
+		var action: Dictionary = sim.actions()[id]
+		var r: String = action["resource"]
+		var b: Button = _action_buttons[id]
+		var approx := "~" if action.has("variation") or action.get("skill_affects", false) else ""
+		b.text = "%s   %s h  →  %s+%s %s" % [action["label"], Simulation.fmt(float(action["hours"])),
+			approx, Simulation.fmt(sim.expected_amount(id)), Simulation.UNITS[r]]
+		var reason := sim.why_not(id)
+		b.disabled = reason != ""
+		b.tooltip_text = reason if reason != "" else "Ask for an extra trip: %s" % str(action["label"]).to_lower()
+	_queue_label.text = _queue_text()
+
+	for r in Simulation.RESOURCES:
+		var p: Dictionary = sim.priorities.get(r, {})
+		var on := bool(p.get("enabled", false))
+		_priority_checks[r].set_pressed_no_signal(on)
+		var text := "keep %s days" % Simulation.fmt(float(p.get("days", 0)))
+		if on:
+			text += " (%s %s)" % [Simulation.fmt(sim.priority_target(r)), Simulation.UNITS[r]]
+			if r == "firewood" and c.season() == "autumn":
+				text += ", for winter"
+		else:
+			text = "off — you decide"
+		_priority_labels[r].text = text
+		_priority_labels[r].tooltip_text = text
+
+	var shown := sim.log_lines.slice(maxi(sim.log_lines.size() - LOG_SHOWN, 0))
+	shown.reverse()
+	_log_label.text = "\n".join(PackedStringArray(shown))
+
+	_refresh_card()
+
+
+func _queue_text() -> String:
+	if sim.tasks.is_empty():
+		return "No work waiting."
+	var lines: Array[String] = []
+	for t in sim.tasks:
+		var action: Dictionary = sim.actions().get(t["action"], {})
+		var label := str(action.get("label", t["action"]))
+		var tag := " (routine)" if t.get("routine", false) else ""
+		if t["person"] == "":
+			var when := "waiting for someone free" if sim.is_work_hour(c_hour()) else "waiting for morning"
+			lines.append("• %s%s — %s" % [label, tag, when])
+		else:
+			var m := sim.household.find(t["person"])
+			var left := maxf(float(t["hours"]) - float(t["done"]), 0.0)
+			lines.append("• %s%s — %s, about %s h left" % [label, tag, Household.first_name(m), Simulation.fmt(ceilf(left))])
+	return "\n".join(PackedStringArray(lines))
+
+
+func c_hour() -> int:
+	return sim.clock.hour
+
+
+func _refresh_card() -> void:
+	if not _card.visible or _card_id == "":
+		return
+	var m := sim.household.find(_card_id)
+	if m.is_empty():
+		_card.visible = false
+		return
+	var c := sim.clock
+	var alive := Household.is_alive(m)
+	var born: Dictionary = m.get("born", {})
+	_card_name.text = ("✝ " if not alive else "") + str(m.get("name", "?"))
+	var born_text := "Born %s" % Clock.format_date(int(born.get("year", 0)), int(born.get("month", 1)), int(born.get("day", 1)))
+	var info := ""
+	if alive:
+		var labor := Household.labor_for_age(Household.age_of(m, c), sim.rules)
+		info = "Age %d · %s\n%s\nNow: %s\nCondition: %s" % [Household.age_of(m, c), sim.household.family_name + " household",
+			born_text, m.get("activity", ""), CONDITION_TEXT.get(m["condition"], m["condition"])]
+		if labor > 0.0:
+			info += "\nWork today: %s of %s h" % [Simulation.fmt(float(m["labor_used_today"])), Simulation.fmt(labor)]
+		else:
+			info += "\nToo young to work"
+	else:
+		var died: Dictionary = m.get("died", {})
+		info = "%s\nDied %s, %s, aged %d" % [born_text,
+			Clock.format_date(int(died.get("year", 0)), int(died.get("month", 1)), int(died.get("day", 1))),
+			Simulation.DEATH_CAUSE_TEXT.get(str(died.get("cause", "")), ""), Household.age_of(m, c)]
+	_card_info.text = info
+
+	var names := {"health": "Health", "hydration": "Water", "nourishment": "Food"}
+	for key in _card_bars:
+		var value := float(m.get(key, 0.0))
+		_card_bar_labels[key].text = "%s  %d / 100" % [names[key], roundi(value)]
+		_card_bars[key].value = value
+		_card_bar_labels[key].visible = alive
+		_card_bars[key].visible = alive
+
+	var skill_lines: Array[String] = []
+	for id in sim.actions():
+		var s := Household.skill(m, id)
+		if s > 0.0:
+			skill_lines.append("%s  %d%%" % [sim.actions()[id]["label"], roundi(s * 100.0)])
+	_card_skills.text = "None yet" if skill_lines.is_empty() else "\n".join(PackedStringArray(skill_lines))
+
+	var hist: Array[String] = []
+	for e in m.get("history", []):
+		hist.append("%s — %s" % [e.get("date", ""), e.get("event", "")])
+	hist.reverse()
+	_card_history.text = "\n".join(PackedStringArray(hist))

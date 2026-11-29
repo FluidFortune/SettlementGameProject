@@ -1,0 +1,74 @@
+{
+  "start_date": {"year": 1824, "month": 4, "day": 1, "hour": 6},
+  "random_seed": 1824,
+
+  "schedule": {
+    "wake_hour": 6,
+    "work_end_hour": 20,
+    "sleep_hour": 21,
+    "meal_hours": [7, 12, 18]
+  },
+
+  "consumption_per_person_per_day": {"water": 8, "food": 1.0},
+  "child_age_under": 14,
+  "child_consumption_factor": 0.6,
+  "firewood_per_household_per_day": {"winter": 25, "spring": 10, "summer": 4, "autumn": 12},
+
+  "labor_hours_by_age": [
+    {"min_age": 0, "hours": 0},
+    {"min_age": 8, "hours": 3},
+    {"min_age": 14, "hours": 6},
+    {"min_age": 16, "hours": 10},
+    {"min_age": 60, "hours": 5}
+  ],
+
+  "priorities_default": {
+    "water": {"enabled": true, "days": 2},
+    "food": {"enabled": true, "days": 7},
+    "firewood": {"enabled": true, "days": 7}
+  },
+  "priority_day_steps": [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90],
+  "max_routine_tasks": 4,
+
+  "storage_capacity": {"water": 200, "food": 300, "firewood": 2000},
+  "max_queued_tasks": 8,
+
+  "actions": {
+    "fetch_water": {
+      "label": "Fetch water", "doing": "Fetching water at the creek",
+      "hours": 1, "min_age": 8, "resource": "water", "amount": 60
+    },
+    "chop_firewood": {
+      "label": "Chop firewood", "doing": "Chopping firewood",
+      "hours": 3, "min_age": 14, "resource": "firewood", "amount": 45, "skill_affects": true
+    },
+    "forage": {
+      "label": "Forage & fish", "doing": "Foraging and fishing",
+      "hours": 4, "min_age": 8, "resource": "food",
+      "amount_by_season": {"winter": 3, "spring": 6, "summer": 10, "autumn": 12},
+      "variation": 0.3, "skill_affects": true
+    }
+  },
+
+  "skill_gain_per_hour": 0.005,
+
+  "needs": {
+    "hydration_drain_per_hour": 2.0,
+    "hydration_recover_per_hour": 10.0,
+    "nourishment_drain_per_hour": 0.4,
+    "nourishment_recover_per_hour": 2.0,
+    "health_loss_per_hour": {"thirst": 3.0, "hunger": 0.4},
+    "health_recover_per_hour": 0.3,
+    "vulnerable_under_age": 8,
+    "vulnerable_from_age": 60,
+    "vulnerability_factor": 1.5,
+    "sick_below_health": 40,
+    "work_rate": {"well": 1.0, "thirsty": 0.75, "hungry": 0.75, "cold": 0.9, "sick": 0.5}
+  },
+
+  "wellbeing": {
+    "recovery_per_hour": 0.1,
+    "shortage_penalty_per_hour": {"water": 0.6, "food": 0.25},
+    "cold_penalty_per_hour": {"winter": 0.4, "spring": 0.1, "summer": 0.0, "autumn": 0.15}
+  }
+}

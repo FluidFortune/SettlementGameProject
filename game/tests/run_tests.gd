@@ -1,0 +1,321 @@
+extends SceneTree
+## Headless tests for the simulation core.
+## Run from the game folder:
+##   godot --headless --path . -s res://tests/run_tests.gd
+
+const Simulation = preload("res://scripts/simulation/simulation.gd")
+const Clock = preload("res://scripts/simulation/clock.gd")
+const Household = preload("res://scripts/simulation/household.gd")
+const WorldData = preload("res://scripts/persistence/world_data.gd")
+const TEST_SAVE := "user://test_settlement_save.json"
+
+var failures := 0
+var passes := 0
+
+
+func _initialize() -> void:
+	test_clock()
+	test_household()
+	test_consumption()
+	test_actions()
+	test_death()
+	test_migration()
+	test_priorities()
+	test_save_roundtrip()
+	test_save_file()
+	print("\n%d passed, %d failed" % [passes, failures])
+	quit(1 if failures > 0 else 0)
+
+
+func check(cond: bool, msg: String) -> void:
+	if cond:
+		passes += 1
+		print("  ok   ", msg)
+	else:
+		failures += 1
+		print("  FAIL ", msg)
+
+
+## A new world with household priorities switched off, so tests control
+## the work by hand. test_priorities switches them on.
+func make_sim(with_priorities := false) -> Simulation:
+	var sim := Simulation.new()
+	sim.new_world()
+	if not with_priorities:
+		for r in sim.priorities:
+			sim.priorities[r]["enabled"] = false
+	return sim
+
+
+func test_clock() -> void:
+	print("clock")
+	var c := Clock.new()
+	c.from_dict({"year": 1824, "month": 2, "day": 28, "hour": 23})
+	c.advance_hour()
+	check(c.month == 2 and c.day == 29, "1824 is a leap year: Feb 29 exists")
+	c.from_dict({"year": 1825, "month": 2, "day": 28, "hour": 23})
+	c.advance_hour()
+	check(c.month == 3 and c.day == 1, "1825 is not a leap year")
+	c.from_dict({"year": 1824, "month": 12, "day": 31, "hour": 23})
+	var crossed := c.advance_hour()
+	check(c.year == 1825 and c.month == 1 and c.day == 1 and c.hour == 0, "New Year rollover")
+	check(crossed["year"] and crossed["month"] and crossed["day"], "rollover reports crossings")
+	c.from_dict({"year": 1824, "month": 5, "day": 31, "hour": 23})
+	crossed = c.advance_hour()
+	check(crossed["season"] and c.season() == "summer", "June starts summer")
+
+
+func test_household() -> void:
+	print("household")
+	var sim := make_sim()
+	var hh := sim.household
+	check(hh.members.size() == 4, "four people in the Hale household")
+	var ages: Array = []
+	for m in hh.members:
+		ages.append(Household.age_of(m, sim.clock))
+	check(ages == [29, 25, 8, 5], "ages on 1 Apr 1824 are 29, 25, 8, 5 (got %s)" % [ages])
+	check(is_equal_approx(hh.labor_capacity(sim.clock, sim.rules), 23.0), "labor: 10 + 10 + 3 + 0 = 23 h/day")
+	check((hh.members[0]["history"] as Array).size() == 2, "history: born, settled")
+	check(is_equal_approx(hh.consumption_weight(sim.clock, sim.rules), 3.2), "consumption weight 1 + 1 + 0.6 + 0.6")
+	sim.free()
+
+
+func test_consumption() -> void:
+	print("consumption")
+	var sim := make_sim()
+	var water0 := float(sim.stock["water"])
+	var food0 := float(sim.stock["food"])
+	var wood0 := float(sim.stock["firewood"])
+	for i in 24:
+		sim.step_hour()
+	check(is_equal_approx(water0 - float(sim.stock["water"]), 8.0 * 3.2), "one day uses 25.6 L water")
+	check(is_equal_approx(food0 - float(sim.stock["food"]), 3.2), "one day uses 3.2 kg food")
+	check(is_equal_approx(wood0 - float(sim.stock["firewood"]), 10.0), "one spring day uses 10 kg firewood")
+	check(is_equal_approx(sim.household.wellbeing, 100.0), "no shortage: wellbeing stays 100")
+	# Run dry: 60 L lasts ~2.3 days.
+	for i in 48:
+		sim.step_hour()
+	check(float(sim.stock["water"]) == 0.0, "water runs out after 3 days without fetching")
+	check(sim.shortages.get("water", false), "water shortage flagged")
+	check(sim.household.wellbeing < 100.0, "shortage lowers wellbeing")
+	var found := false
+	for line in sim.log_lines:
+		if "water barrel is empty" in line:
+			found = true
+	check(found, "shortage written to the journal")
+	sim.free()
+
+
+func test_actions() -> void:
+	print("work")
+	var sim := make_sim()  # 06:00, 1 Apr 1824
+	var w := float(sim.stock["water"])
+	check(sim.perform("fetch_water"), "asking for water succeeds")
+	var thomas := sim.household.find("person_000003")
+	check(sim.tasks.size() == 1 and sim.tasks[0]["person"] == "person_000003", "Thomas (best at it) takes the water job")
+	check(thomas["activity"] == "Fetching water at the creek", "Thomas is shown fetching water")
+	check(is_equal_approx(float(sim.stock["water"]), w), "water hasn't arrived yet")
+	sim.step_hour()
+	check(sim.tasks.is_empty(), "one hour later the job is done")
+	check(float(sim.stock["water"]) > w + 50.0, "water delivered (60 L less an hour's use)")
+	check(is_equal_approx(float(thomas["labor_used_today"]), 1.0), "Thomas worked 1 hour")
+	check(Household.skill(thomas, "fetch_water") > 0.6, "Thomas got a little better at it")
+
+	sim.perform("chop_firewood")
+	sim.perform("forage")
+	var abel := sim.household.find("person_000001")
+	var martha := sim.household.find("person_000002")
+	check(sim.task_of(abel).get("action", "") == "chop_firewood", "Abel chops wood")
+	check(sim.task_of(martha).get("action", "") == "forage", "Martha forages")
+	var ruth := sim.household.find("person_000004")
+	check(ruth["activity"] == "Eating", "07:00: Ruth (5) is at breakfast")
+	sim.step_hour()
+	check(ruth["activity"] == "Playing near the house", "08:00: Ruth plays")
+	var f := float(sim.stock["food"])
+	for i in 4:
+		sim.step_hour()
+	check(float(sim.stock["food"]) > f, "forage delivered after 4 hours")
+	check(sim.tasks.is_empty(), "both jobs finished")
+
+	# Nobody can take work at night: it waits for morning.
+	while sim.clock.hour != 22:
+		sim.step_hour()
+	sim.perform("fetch_water")
+	check(sim.tasks[0]["person"] == "", "at 22:00 the job waits")
+	check(abel["activity"] == "Asleep", "everyone is asleep at 22:00")
+	while sim.clock.hour != 6:
+		sim.step_hour()
+	check(sim.tasks[0]["person"] != "", "taken at dawn")
+
+	# Children are too young for some jobs.
+	sim.free()
+	sim = make_sim()
+	for m in sim.household.members:
+		if m["id"] != "person_000004":
+			m["alive"] = false
+	check(sim.why_not("chop_firewood") != "", "Ruth (5) can't chop wood")
+	sim.free()
+
+	sim = make_sim()
+	sim.stock["water"] = 200.0
+	check(sim.why_not("fetch_water") != "", "full barrel blocks fetching")
+	sim.free()
+
+
+func test_death() -> void:
+	print("health and death")
+	var sim := make_sim()
+	sim.stock["water"] = 0.0
+	var ruth := sim.household.find("person_000004")
+	var abel := sim.household.find("person_000001")
+	var first_dead := ""
+	var hours := 0
+	while first_dead == "" and hours < 24 * 10:
+		sim.step_hour()
+		hours += 1
+		for m in sim.household.members:
+			if not Household.is_alive(m):
+				first_dead = m["id"]
+	check(first_dead == "person_000004", "with no water, the youngest (Ruth) dies first")
+	check(hours > 48 and hours < 24 * 5, "after 2–5 days (took %d h)" % hours)
+	check(ruth["died"]["cause"] == "thirst", "cause recorded: thirst")
+	check(str(ruth["history"].back()["event"]) == "Died of thirst", "death in her life history")
+	check(abel["condition"] == "sick", "Abel is sick by then")
+	check(not Household.is_alive(ruth) and ruth["activity"] == "Buried in the family plot", "Ruth is buried")
+	var found := false
+	for line in sim.log_lines:
+		if "Ruth Hale has died of thirst, aged 5" in line:
+			found = true
+	check(found, "death written to the journal")
+	# Water returns: the living recover.
+	sim.stock["water"] = 200.0
+	for i in 24 * 8:
+		sim.step_hour()
+		sim.stock["water"] = 200.0
+	check(Household.is_alive(abel) and abel["condition"] != "sick", "with water back, Abel recovers")
+	check(sim.household.consumption_weight(sim.clock, sim.rules) < 3.2, "the dead no longer eat or drink")
+	sim.free()
+
+
+func test_migration() -> void:
+	print("old save upgrade")
+	var d: Dictionary = WorldData.load_json("res://tests/fixtures/save_v1.json")
+	var sim := Simulation.new()
+	check(sim.from_dict(d), "version 1 save loads")
+	var abel := sim.household.find("person_000001")
+	check(abel["health"] == 100.0 and Household.is_alive(abel), "people get health")
+	check(Household.skill(abel, "chop_firewood") > 0.0, "people get skills")
+	check((abel["history"] as Array).size() == 2, "people get a history")
+	check(sim.clock.total_hours == int(d["clock"]["total_hours"]), "clock kept")
+	for i in 30:
+		sim.step_hour()
+	check(sim.to_dict()["format_version"] == 2, "saves as version 2")
+	sim.free()
+
+
+func test_priorities() -> void:
+	print("household priorities")
+	var sim := make_sim(true)
+	check(sim.priorities["water"]["enabled"] and float(sim.priorities["water"]["days"]) == 2.0, "default: keep 2 days of water")
+	# A whole year with no clicks at all.
+	var low_water_hours := 0
+	var died := false
+	var winter_min_wood := INF
+	var nov_end_wood := 0.0
+	for i in 24 * 365:
+		sim.step_hour()
+		if sim.shortages.get("water", false):
+			low_water_hours += 1
+		if sim.clock.season() == "winter":
+			winter_min_wood = minf(winter_min_wood, float(sim.stock["firewood"]))
+		if sim.clock.month == 11 and sim.clock.day == 30 and sim.clock.hour == 20:
+			nov_end_wood = float(sim.stock["firewood"])
+		for m in sim.household.members:
+			if not Household.is_alive(m):
+				died = true
+	check(not died, "everyone survives a year on routine work alone")
+	check(low_water_hours == 0, "the water barrel never ran dry")
+	check(nov_end_wood >= 7.0 * 25.0 * 0.9, "woodpile built up for winter by end of November (%s kg)" % Simulation.fmt(nov_end_wood))
+	check(winter_min_wood > 0.0, "firewood never ran out in winter")
+	var healthy := true
+	for m in sim.household.members:
+		if float(m["health"]) < 90.0:
+			healthy = false
+	check(healthy, "everyone healthy after a year (all health ≥ 90)")
+	var ruth := sim.household.find("person_000004")
+	check(Household.age_of(ruth, sim.clock) == 6, "Ruth is 6 a year later")
+	sim.free()
+
+	sim = make_sim(true)
+	sim.stock["water"] = 0.0
+	sim.step_hour()
+	var water_jobs := sim.tasks.filter(func(t): return t["action"] == "fetch_water" and t["routine"])
+	check(water_jobs.size() >= 1, "empty barrel: water trips planned straight away")
+	sim.free()
+
+	sim = make_sim(true)
+	while sim.clock.hour != 22:
+		sim.step_hour()
+	sim.stock["water"] = 0.0
+	sim.step_hour()
+	check(sim.tasks.is_empty(), "no routine work planned at night")
+	sim.set_priority("water", false, 2)
+	while sim.clock.hour != 9:
+		sim.step_hour()
+	check(sim.tasks.filter(func(t): return t["action"] == "fetch_water").is_empty(), "water priority off: no water trips")
+	sim.step_priority_days("food", 1)
+	check(float(sim.priorities["food"]["days"]) == 10.0, "food 7 days → + → 10 days")
+	sim.step_priority_days("food", -1)
+	sim.step_priority_days("food", -1)
+	check(float(sim.priorities["food"]["days"]) == 5.0, "− − → 5 days")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var b := Simulation.new()
+	b.from_dict(d)
+	check(not b.priorities["water"]["enabled"] and float(b.priorities["food"]["days"]) == 5.0, "priorities saved and loaded")
+	sim.free()
+	b.free()
+
+
+func strip_time(d: Dictionary) -> Dictionary:
+	var copy := d.duplicate(true)
+	copy.erase("saved_at")
+	return copy
+
+
+func test_save_roundtrip() -> void:
+	print("save round-trip")
+	var a := make_sim()
+	for i in 30:
+		a.step_hour()
+	a.perform("forage")
+	a.perform("fetch_water")
+	var d := a.to_dict()
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(d))
+	var b := Simulation.new()
+	check(b.from_dict(parsed), "loads its own save")
+	check(JSON.stringify(strip_time(b.to_dict())) == JSON.stringify(strip_time(d)), "loaded state matches saved state")
+	# Same future after loading: random forage results included.
+	for i in 50:
+		a.step_hour()
+		b.step_hour()
+	a.perform("forage")
+	b.perform("forage")
+	check(JSON.stringify(strip_time(a.to_dict())) == JSON.stringify(strip_time(b.to_dict())), "identical future after load (random state restored)")
+	a.free()
+	b.free()
+
+
+func test_save_file() -> void:
+	print("save file")
+	var a := make_sim()
+	for i in 10:
+		a.step_hour()
+	a.perform("chop_firewood")
+	check(a.save_game(true, TEST_SAVE), "writes save file")
+	var b := Simulation.new()
+	check(b.load_game(TEST_SAVE), "reads save file")
+	check(b.clock.total_hours == 10 and b.household.family_name == "Hale", "same clock and household")
+	check(b.buildings.size() == 1 and b.buildings[0]["id"] == "building_000001", "homestead record preserved")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
+	a.free()
+	b.free()
