@@ -949,6 +949,18 @@ func find_building(building_id: String) -> Dictionary:
 	return {}
 
 
+## A building of any household (the Hales' or a neighbour's), for cards.
+func find_any_building(building_id: String) -> Dictionary:
+	var b := find_building(building_id)
+	if not b.is_empty():
+		return b
+	for n in neighbors:
+		for nb in n.get("buildings", []):
+			if str(nb.get("id", "")) == building_id:
+				return nb
+	return {}
+
+
 func _next_building_id() -> String:
 	var n := 0
 	for b in buildings:
@@ -3612,6 +3624,7 @@ func from_dict(d: Dictionary) -> bool:
 	_settle_buildings()
 	_ensure_claims(true)
 	Settlers.refit_claims(self)
+	Settlers.upgrade_gardens(self)
 	Settlers.schedule_late_arrivals(self)
 	var defaults: Dictionary = rules.get("priorities_default", {})
 	for k in defaults:

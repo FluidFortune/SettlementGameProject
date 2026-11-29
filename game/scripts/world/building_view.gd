@@ -524,7 +524,7 @@ func _garden_beds(w: float, d: float, beds: Array, growth: Array, crops: Diction
 		var bed: Dictionary = beds[i]
 		var state := str(bed.get("state", "empty"))
 		_box(Vector3(bw, 0.1, bd), Vector3(cx, 0.05, cz), _mat("soil", Color(0.33, 0.24, 0.16)))
-		if state == "empty":
+		if state == "empty" or state == "lifted":
 			for r in 3:
 				_box(Vector3(bw - 0.3, 0.08, 0.25), Vector3(cx, 0.12, cz - bd / 2.0 + 0.4 + r * (bd - 0.8) / 2.0),
 					_mat("ridge", Color(0.28, 0.2, 0.13)))
@@ -541,25 +541,39 @@ func _garden_beds(w: float, d: float, beds: Array, growth: Array, crops: Diction
 		var mat := _mat("crop_%s_%s_%d" % [bed.get("crop", ""), state, roundi(cond * 5.0)], color)
 		var h := maxf(float(crop.get("height", 0.6)) * g, 0.06)
 		var tall := float(crop.get("height", 0.6)) > 1.0
-		for px in 4:
-			for pz in 3:
-				var pos := Vector3(cx - bw / 2.0 + bw * (px + 0.5) / 4.0, 0.1, cz - bd / 2.0 + bd * (pz + 0.5) / 3.0)
-				var mi := MeshInstance3D.new()
-				if tall:
-					var cyl := CylinderMesh.new()
-					cyl.top_radius = 0.06
-					cyl.bottom_radius = 0.14
-					cyl.height = h
-					mi.mesh = cyl
-					mi.position = pos + Vector3(0, h / 2.0, 0)
-				else:
-					var sph := SphereMesh.new()
-					sph.radius = maxf(0.3 * g, 0.05)
-					sph.height = maxf(h, 0.06)
-					mi.mesh = sph
-					mi.position = pos + Vector3(0, h / 2.0, 0)
-				mi.material_override = mat
-				add_child(mi)
+		# Plants about 0.8 m apart, as rows were planted; small beds keep at least 4 × 3.
+		var nx := maxi(4, roundi(bw / 0.8))
+		var nz := maxi(3, roundi(bd / 0.8))
+		var mesh: Mesh
+		var lift := h / 2.0
+		if tall:
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.06
+			cyl.bottom_radius = 0.14
+			cyl.height = h
+			cyl.radial_segments = 6
+			mesh = cyl
+		else:
+			var sph := SphereMesh.new()
+			sph.radius = maxf(0.3 * g, 0.05)
+			sph.height = maxf(h, 0.06)
+			sph.radial_segments = 8
+			sph.rings = 4
+			mesh = sph
+		mesh.surface_set_material(0, mat)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = nx * nz
+		var k := 0
+		for px in nx:
+			for pz in nz:
+				var pos := Vector3(cx - bw / 2.0 + bw * (px + 0.5) / nx, 0.1 + lift, cz - bd / 2.0 + bd * (pz + 0.5) / nz)
+				mm.set_instance_transform(k, Transform3D(Basis(), pos))
+				k += 1
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		add_child(mmi)
 
 
 ## A simple post-and-rail fence keeps the animals out.

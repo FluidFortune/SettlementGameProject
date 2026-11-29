@@ -1463,9 +1463,13 @@ func _refresh_animal_card() -> void:
 
 
 func _refresh_building_card() -> void:
-	var b := sim.find_building(_card_id)
+	var b := sim.find_any_building(_card_id)
 	if b.is_empty():
 		_card.visible = false
+		return
+	var owner_n: Dictionary = sim.Settlers.find(sim, str(b.get("owner", "")))
+	if not owner_n.is_empty():
+		_refresh_neighbor_building_card(b, owner_n)
 		return
 	var t: Dictionary = sim.structure_types.get(str(b.get("type", "")), {})
 	var fp: Dictionary = b.get("footprint", {})
@@ -1525,6 +1529,65 @@ func _refresh_building_card() -> void:
 		if when.ends_with(".0"):
 			when = when.trim_suffix(".0")
 		hist.append("%s — %s" % [when, str(e.get("event", "")).capitalize() if str(e.get("event", "")) == "constructed" else e.get("event", "")])
+	hist.reverse()
+	_card_history.text = Units.render("\n".join(PackedStringArray(hist)))
+
+
+## A neighbour's building: look, don't touch. Who it belongs to, how it's
+## coming along, and for a garden, what's in each bed.
+func _refresh_neighbor_building_card(b: Dictionary, n: Dictionary) -> void:
+	var fp: Dictionary = b.get("footprint", {})
+	var complete := str(b.get("status", "complete")) == "complete"
+	var fam := "%ss" % str(n["family_name"])
+	_card_name.text = str(b.get("name", "Building"))
+	var lines: Array[String] = []
+	lines.append("%s · %s × %s %s" % [str(b.get("type", "")).capitalize(), Units.num(Units.to_display("ft", float(fp.get("width", 0)))),
+		Units.num(Units.to_display("ft", float(fp.get("depth", 0)))), Units.label("ft")])
+	lines.append("Belongs to the %s (neighbors)" % fam)
+	match str(b.get("type", "")):
+		"camp":
+			lines.append("Their wagon and a lean-to: where they lived while they built." if str(n.get("home", "")) != "" else "Their wagon and a lean-to: where they live until their cabin is up.")
+		"log_cabin":
+			if complete:
+				lines.append("Home of the %s, since %s" % [fam, str(b.get("completed", "?"))] if str(n.get("home", "")) == str(b["id"]) else "Empty")
+	if not complete and b.has("construction"):
+		var c: Dictionary = b["construction"]
+		lines.append("Under construction: %s (%d%%)" % [sim.construction_phase(b), roundi(100.0 * sim.construction_progress(b))])
+		lines.append("Logs %d / %d · stone %s / %s · work %d / %d hours" % [roundi(float(c.get("timber_delivered", 0))), roundi(float(c.get("timber_needed", 0))),
+			Units.q("kg", float(c.get("stone_delivered", 0))), Units.q("kg", float(c.get("stone_needed", 0))), roundi(float(c.get("labor_done", 0))), roundi(float(c.get("labor_needed", 0)))])
+	if b.has("garden"):
+		var area := float(b["garden"].get("bed_area_m2", 70))
+		var i := 0
+		for bed in b["garden"]["beds"]:
+			i += 1
+			var st := str(bed["state"])
+			var crop: Dictionary = sim.crops().get(str(bed.get("crop", "")) if str(bed.get("crop", "")) != "" else str(bed.get("plan", "")), {})
+			var lab := str(crop.get("label", bed.get("plan", "")))
+			match st:
+				"growing":
+					lines.append("Bed %d: %s, growing (%d%%) · condition %d%%" % [i, lab.to_lower(), roundi(100.0 * sim.bed_growth(bed)), roundi(100.0 * float(bed["condition"]))])
+				"lifted":
+					lines.append("Bed %d: %s, lifted" % [i, lab.to_lower()])
+				_:
+					lines.append("Bed %d: waiting for %s" % [i, lab.to_lower()])
+		lines.append("Beds of %s each" % Units.q("m2", area))
+		var hk := float(n["garden"].get("harvest_kg", 0.0))
+		if hk > 0.0:
+			lines.append("Lifted so far this year: %s" % Units.q("kg", hk))
+	if complete and sim.terrain and str(b.get("type", "")) in ["log_cabin", "camp"]:
+		var margin := sim.floor_above_banks(b)
+		lines.append("Floor %s the creek banks · flood risk %s" % [
+			(Units.q("ft", absf(margin)) + (" above" if margin >= 0.0 else " below")), Simulation.flood_risk_label(margin)])
+	_card_info.text = Units.render("\n".join(PackedStringArray(lines)))
+	_card_move.visible = false
+	_card_garden_box.visible = false
+	for key in _card_bars:
+		_card_bar_labels[key].visible = false
+		_card_bars[key].visible = false
+	_card_skills.text = ""
+	var hist: Array[String] = []
+	for e in b.get("history", []):
+		hist.append("%s — %s" % [str(e.get("date", "")), str(e.get("event", ""))])
 	hist.reverse()
 	_card_history.text = Units.render("\n".join(PackedStringArray(hist)))
 

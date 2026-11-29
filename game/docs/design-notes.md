@@ -247,6 +247,39 @@ impact. At the same time the level of impact should be somewhat random."
   third family stakes a claim.
 - **Timber and stone from the common woods:** a family cuts on its own claim first, then on unclaimed land, never on
   another family's claim. (Needed now that home lots are small.)
+- **The Pratts' garden is real (owner, 29 Nov: "The garden doesn't appear to actually be growing anything").** It had
+  been only a counter (dug, then a flat 650 kg on 30 September), so the view drew bare rows all summer. Now it is a
+  potato patch of four 70 m² beds (three of potatoes, one of turnips), planted in each crop's season, growing by the same
+  rules as the Hales' beds (condition falls if they stop weeding), and lifted when ripe: potatoes mid-August (~525 kg),
+  turnips mid-September (~140 kg). Older saves get beds on load, with potatoes already in the ground from 1 May. The
+  same garden is dug again each spring. The view now spaces plants ~0.8 m apart (as rows were planted), so big beds
+  look planted; a lifted bed shows as dug soil.
+- **Neighbours' buildings have cards (owner: "I can't query their build-out items"):** click the Pratts' camp, cabin or
+  garden: who it belongs to, how the building is coming along (logs, stone, hours), each bed and how it's growing, and
+  its history. Look, don't touch: no planning their beds, no moving in.
+- **The Pratts learn by doing (owner, 29 Nov).** "Part of what makes this early go work is that they lack resources but
+  can provide labor, although they need to develop skills… Working for the Hales in these trades gives them early skill
+  building." Now true: every hour of a neighbour's work raises the skill it uses (same rate as the Hales), their own
+  chores and the work they do for the Hales alike, and their work for the Hales is worth 0.75 + 0.5 × skill, as the
+  Hales' own is. (Their own chores aren't scaled yet, to keep their survival balance; a later step can.)
+- **Reputation: decisions have consequences (owner, 29 Nov).** "In the early going, the Hale family is the important one
+  and decisions they make should not only shape the early city but also their reputation. Decisions should have
+  consequences." (Not copying GTA, but reputation persists as a concept.) Whether the player stays with the Hales'
+  perspective as the city grows is a decision for later. The Hales could, in principle, silently reject the Pratts
+  after the land-rules agreement; the owner won't play that way, but it's a legitimate path, and its consequences should
+  be real: development can stall, and a later, better-resourced family may be favoured. What exists: the Pratts' regard
+  for the Hales, from their acts, nudging what deals they accept. What it should grow into (0.0.4 on): reputation that
+  **travels** (a newcomer hears what the Pratts say before deciding to settle, and on what terms); **warmth that acts**
+  (a warm neighbour helps unasked at haying or a raising, shares a deer); **resentment that acts** (slow repayment,
+  refusing help, a family that gives up and leaves); and the **journal** telling the story of how the Hales came to be
+  seen as they are.
+- **The Hales are the default storyline (owner, 29 Nov).** "The Hales could be the default story line. The user can use
+  that to develop their first settlement and learn the game mechanics. Then create their own worlds." Abel has no set
+  character arc; he and his family drive the first settlement's story, and the player decides the arc and whether/how it
+  continues. Later: custom storylines with the player's own characters and traits (a light touch, "not… the level of The
+  Sims"), worth it because decisions have consequences. Much later, possibly online play. For now: development, and a
+  loose, modifiable storyline. (Implication for the build: keep the Hales' starting family in data, as now, so another
+  family could be a different file.)
 - **Abel's line in the sample farmland card is out, for now (owner agreed):** households argue from their circumstances.
   "It might be appropriate later if he actually does turn out to be 'that guy.'"
 
@@ -313,6 +346,14 @@ Pratts) can live in a building it doesn't own; a lease record (who, what, terms 
 save; terms paid on a schedule; the tenant's own story (they may buy land and leave).
 
 **Meat preserving (owner, 29 Nov: next set of features).** See the roadmap's "Next set of features".
+
+**Spoilage as compost (owner, 29 Nov).** The owner grew extra garden "in anticipation that more are coming", and
+noted: "The issue may be spoilage but at the same time that can be used as compost." Today spoiled food simply
+disappears. Shape for later: spoiled food (and manure from the barn, privy contents with care) goes to a **compost heap**
+that matures over months; working compost into a bed raises its yield the next season (a soil-fertility value per bed,
+which also falls if the same crop is grown year after year). Historically, scraps and spoiled potatoes went to **the
+pigs** first, so spoilage could also feed them. Ties to the water model (a heap near the creek or the well leaches)
+and to exchange (surplus or compost to trade with newcomers).
 
 **Better graphics, more definition (owner, 29 Nov).** "While the focus should be on building out the simulation, I know
 that we have to be able to render better graphics than this." Options in the Compatibility renderer: a terrain shader

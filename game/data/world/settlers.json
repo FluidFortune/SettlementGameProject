@@ -90,7 +90,13 @@
       "claim_size_note": "A home lot, not a farm: about 6 acres with ~110 m of creek bank, and never larger than the founding family's claim (owner, 29 Nov: 30 acres beside the Hales' 7 was too much on a limited map).",
       "claim_rule": "along the creek, right against the nearest claim downstream (no gap: there's no rule yet)",
       "builds": "log_cabin",
-      "garden_harvest_kg": 650
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": ["potatoes", "potatoes", "potatoes", "turnips"],
+        "note": "A potato patch sized for what it feeds: three 70 m2 beds of potatoes (about 525 kg) and one of turnips (about 140 kg), planted in their seasons and lifted when ripe, using the same crop rules as the Hales' garden (data/rules/crops.json)."
+      }
     }
   ],
   "first_agreement": {

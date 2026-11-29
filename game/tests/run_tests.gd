@@ -1407,11 +1407,43 @@ func test_neighbors() -> void:
 	sim4.Settlers.refit_claims(sim4)
 	check(is_equal_approx(before4, sim4.claim_area_m2(c4)), "refitting twice changes nothing")
 	sim2.free()
-	# Through their first winter.
-	while not (sim.clock.year == 1826 and sim.clock.month == 4 and sim.clock.day == 20):
+	# Their garden: real beds that grow, and are lifted when ripe.
+	var grec: Dictionary = sim.Settlers.garden_record(n)
+	var gbeds: Array = grec.get("garden", {}).get("beds", [])
+	check(gbeds.size() == 4 and float(grec["footprint"]["width"]) * float(grec["footprint"]["depth"]) >= 250.0, "their garden is a patch of four beds, sized to feed them (%d m2)" % roundi(float(grec["footprint"]["width"]) * float(grec["footprint"]["depth"])))
+	var cabp := WorldData.vec3(cab["position"])
+	var gp := WorldData.vec3(grec["position"])
+	check(absf(cabp.x - gp.x) > float(grec["footprint"]["width"]) / 2.0 or absf(cabp.z - gp.z) > float(grec["footprint"]["depth"]) / 2.0, "clear of their cabin")
+	check(Simulation.in_claim(sim.Settlers.claim_of(sim, n), gp.x, gp.z), "on their own claim")
+	# A save from before the beds: the counter becomes beds, potatoes already in the ground.
+	var dd: Dictionary = sim.to_dict()
+	for b in dd["neighbors"][0]["buildings"]:
+		if str(b["type"]) == "garden_plot":
+			b.erase("garden")
+			b["footprint"] = {"width": 8.0, "depth": 6.0}
+	var sim5 := Simulation.new()
+	sim5.from_dict(dd)
+	var g5: Dictionary = sim5.Settlers.garden_record(sim5.neighbors[0])
+	var grow5: Array = (g5.get("garden", {}).get("beds", []) as Array).filter(func(b): return str(b["state"]) == "growing" and str(b["crop"]) == "potatoes")
+	check(grow5.size() == 3 and sim5.bed_growth(grow5[0]) > 0.0, "an older save's garden gets its beds, with the potatoes already growing (%d%%)" % roundi(100.0 * (sim5.bed_growth(grow5[0]) if not grow5.is_empty() else 0.0)))
+	sim5.free()
+	while not (sim.clock.month == 7 and sim.clock.day == 20):
+		sim.step_hour()
+	var pot := (gbeds as Array).filter(func(b): return str(b["crop"]) == "potatoes")
+	var gr := sim.bed_growth(pot[0]) if not pot.is_empty() else 0.0
+	check(pot.size() == 3 and gr > 0.3 and gr < 1.0, "by late July the potatoes are visibly growing (%d%%)" % roundi(100.0 * gr))
+	check(gbeds.any(func(b): return str(b["crop"]) == "turnips" and str(b["state"]) == "growing"), "and the turnips are sown in their season")
+	while not (sim.clock.month == 10 and sim.clock.day == 1):
+		sim.step_hour()
+	var lifted := (grec["history"] as Array).filter(func(e): return str(e["event"]).begins_with("Lifted"))
+	check(not lifted.is_empty() and float(n["garden"].get("harvest_kg", 0)) >= 500.0, "lifted when ripe: %s, %d kg in all" % [", ".join(PackedStringArray(lifted.map(func(e): return "%s (%s)" % [e["event"], e["date"]]))).replace("[[kg:", "").replace("]]", " kg"), int(n["garden"].get("harvest_kg", 0))])
+	# Through their first winter, and into the second spring.
+	while not (sim.clock.year == 1826 and sim.clock.month == 5 and sim.clock.day == 20):
 		sim.step_hour()
 	var alive := (n["members"] as Array).filter(func(m): return Household.is_alive(m)).size()
 	check(alive == 4, "all four Pratts come through their first winter (food left %d kg)" % int(n["stock"]["food"]))
+	var plots := (n["buildings"] as Array).filter(func(b): return str(b["type"]) == "garden_plot").size()
+	check(plots == 1 and str(n["garden"]["state"]) == "planted", "the next spring they dig the same garden again, not a second one")
 	sim.free()
 	# A save already past the arrival date: they turn up a few days later.
 	sim = make_sim(true, true)
@@ -1469,6 +1501,9 @@ func test_exchange() -> void:
 	n["stock"]["food"] = 200.0
 	var fair: Dictionary = X.propose(sim, nid, {"food": 60.0}, {"hours": 20.0})
 	check(bool(fair["ok"]) and is_equal_approx(X.hours_owed(sim, nid, "hales"), 20.0), "and accept a fair one: food now, 20 hours of their work owed (%s)" % str(fair["reason"]))
+	var skill0 := {}
+	for m in n["members"]:
+		skill0[str(m["id"])] = (m.get("skills", {}) as Dictionary).duplicate()
 	var hay0 := float(sim.stock.get("hay", 0.0))
 	var wood0 := float(sim.stock["firewood"])
 	var led0: int = sim.ledger.size()
@@ -1485,6 +1520,13 @@ func test_exchange() -> void:
 		hrs += float(x["goods"]["hours"])
 	check(is_equal_approx(hrs, 20.0) and X.hours_owed(sim, nid, "hales") <= 0.01, "and work it off before it falls due (%d hours, debt due %s)" % [roundi(hrs), str(sim.debts[0]["due"]) if not sim.debts.is_empty() else "?"])
 	check(X.record_of(sim, nid)["paid"] == 1, "and the debt is marked paid")
+	var learned: Array = []
+	for m in n["members"]:
+		var was: Dictionary = skill0[str(m["id"])]
+		for k in (m.get("skills", {}) as Dictionary):
+			if float(m["skills"][k]) > float(was.get(k, 0.0)) + 0.05:
+				learned.append("%s %s %d%%→%d%%" % [str(m["name"]).get_slice(" ", 0), k, roundi(100.0 * float(was.get(k, 0.0))), roundi(100.0 * float(m["skills"][k]))])
+	check(learned.size() >= 3, "they get better at what they do, their own work and the Hales' (%s)" % ", ".join(PackedStringArray(learned.slice(0, 4))))
 	check(float(sim.stock.get("hay", 0.0)) > hay0 or float(sim.stock["firewood"]) > wood0 or worked.any(func(x): return str(x["why"]).contains("on ")), "their work lands where the Hales need it (%s)" % (str(worked[0]["why"]) if not worked.is_empty() else "none"))
 	# A request: short of food.
 	var reg0: float = X.regard(n)

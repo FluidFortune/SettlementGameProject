@@ -57,6 +57,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("garden"):
+		await _run_pratt_garden()
+		return
 	var home: Vector3 = main.homestead_position
 
 	# The player's only actions: a barn and a chicken coop in the first spring.
@@ -629,4 +632,73 @@ func _run_exchange() -> void:
 	for e in sim.ledger:
 		lf.store_line("%s  %s -> %s  %s  %s" % [e["date"], e["from"], e["to"], str(e["goods"]), e["why"]])
 	lf.close()
+	quit()
+
+
+# --- The Pratts' garden: real beds (after the owner played it) -------------------
+## Same start as the neighbours run. Requests are answered as in the exchange
+## run (help at the raising in return for theirs; lend food if the Hales can).
+func _answer_pending() -> void:
+	if main._hud._announce.visible:
+		main._hud._close_announce()
+	if not sim.requests.any(func(r): return str(r["status"]) == "pending"):
+		return
+	for r in sim.requests:
+		if str(r["status"]) != "pending":
+			continue
+		var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+		var pick := "trade" if ids.has("trade") else ("lend" if ids.has("lend") else "decline")
+		main._hud._answer_request(str(r["id"]), pick)
+		print("answered ", r["title"], " -> ", pick, " on ", sim.clock.date_text())
+	sim.set_speed(0)
+
+
+func _garden_shot(name: String) -> void:
+	var n: Dictionary = sim.neighbors[0]
+	var g: Dictionary = sim.Settlers.garden_record(n)
+	main._hud.fold_section("Household", true)
+	main._hud.fold_section("Neighbors", true)
+	await _settle()
+	main._hud.show_building(str(g["id"]))
+	_look(Vector3(float(g["position"]["x"]), 0.0, float(g["position"]["z"])), 34.0, -36.0, 205.0)
+	await _frames(6)
+	await _shot(name)
+	print(name, ": ", main._hud._card_info.text.replace("\n", " | "))
+	main._hud._card.visible = false
+	main._hud.fold_section("Household", false)
+	main._hud.fold_section("Neighbors", false)
+
+
+func _clear_morning() -> void:
+	for i in 24 * 10:
+		sim.step_hour()
+		_answer_pending()
+		if sim.clock.hour == 0:
+			await process_frame
+		if sim.clock.hour == 10 and not sim.weather_text().to_lower().contains("rain") and not sim.weather_text().to_lower().contains("fog") and not sim.weather_text().to_lower().contains("snow"):
+			return
+
+
+func _run_pratt_garden() -> void:
+	var home: Vector3 = main.homestead_position
+	main._hud.fold_section("Animals", true)
+	main._hud.fold_section("Water", true)
+	main._hud.fold_section("Land", true)
+	_advance_to(4, 3, 9)
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	while not (sim.clock.year == 1825 and sim.clock.month == 7 and sim.clock.day == 24):
+		sim.step_hour()
+		_answer_pending()
+		if sim.clock.hour == 0:
+			await process_frame  # let freed nodes go; a year without frames runs out of memory
+	await _clear_morning()
+	await _garden_shot("52_the_pratts_garden")
+	while not (sim.clock.month == 8 and sim.clock.day == 24):
+		sim.step_hour()
+		_answer_pending()
+		if sim.clock.hour == 0:
+			await process_frame  # let freed nodes go; a year without frames runs out of memory
+	await _clear_morning()
+	await _garden_shot("53_potatoes_lifted")
 	quit()

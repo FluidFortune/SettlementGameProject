@@ -292,14 +292,33 @@ static func _apply_work_to_neighbor(sim, n: Dictionary, hours: float) -> String:
 ## A neighbour worked hours for the Hales: on whatever the Hales most need doing.
 static func neighbor_help_done(sim, n: Dictionary, j: Dictionary, m: Dictionary) -> void:
 	var hours := float(j["hours"])
-	var what := _apply_work_to_hales(sim, hours)
+	var what := _apply_work_to_hales(sim, hours, m)
 	_pay_hours(sim, str(n["id"]), HALES, hours)
 	_record(sim, str(n["id"]), HALES, {"hours": hours}, "%s worked for the %s: %s" % [Household.first_name(m), sim.household.plural(), what])
 	Household.add_history(m, sim.clock.date_text(), "Worked for the %s: %s" % [sim.household.plural(), what])
 	sim.log_event("%s helped the %s: %s." % [str(m.get("name", Household.first_name(m))), sim.household.plural(), what])
 
 
-static func _apply_work_to_hales(sim, hours: float) -> String:
+## What the Hales most need doing, for someone who comes to work: a building
+## with its materials in, else haying in season, else firewood.
+static func hales_work_kind(sim) -> String:
+	for b in sim.buildings:
+		if str(b.get("status", "")) != "under_construction":
+			continue
+		var c: Dictionary = b["construction"]
+		if float(c.get("timber_delivered", 0)) >= float(c.get("timber_needed", 0)) and float(c.get("stone_delivered", 0)) >= float(c.get("stone_needed", 0)):
+			return "build"
+	if sim.action_available("make_hay") and sim.living_animals().size() > 0:
+		return "make_hay"
+	return "chop_firewood"
+
+
+static func _apply_work_to_hales(sim, hours: float, m: Dictionary = {}) -> String:
+	# Skill counts, as it does for the Hales: 0.75 + 0.5 × skill.
+	var factor: float = 1.0
+	if not m.is_empty():
+		factor = 0.75 + 0.5 * Household.skill(m, hales_work_kind(sim))
+	hours *= factor
 	for b in sim.buildings:
 		if str(b.get("status", "")) != "under_construction":
 			continue
@@ -380,12 +399,14 @@ static func plan_neighbor_help(sim, n: Dictionary, add: Callable) -> void:
 	var p := WorldData.vec3(home.get("position", {}))
 	var site := {"x": p.x + 4.0, "z": p.z + 4.0}
 	var per := float(R(sim, "help_task_hours", 4))
+	var kind := hales_work_kind(sim)
+	var what: String = str({"build": "building", "make_hay": "haying", "chop_firewood": "cutting firewood"}.get(kind, ""))
 	var planned := 0.0
 	for i in 2:
 		if planned >= owe:
 			break
 		var h := minf(per, owe - planned)
-		if not add.call("help_hales", h, 14, site, "Working for the %s" % sim.household.plural()):
+		if not add.call("help_hales", h, 14, site, "Working for the %s: %s" % [sim.household.plural(), what], {"skill": kind}):
 			break
 		planned += h
 
@@ -432,12 +453,11 @@ static func _debts_day(sim) -> void:
 				sim.log_event("%s haven't paid what they owe (%s). It's long overdue." % [name_of(sim, debtor).capitalize(), _amount_text(sim, good, owed(d))])
 
 
-static func _harvest_soon(sim, within: int) -> bool:
-	# Neighbours lift their gardens on 30 September.
-	var hy: int = sim.clock.year
-	var harvest: int = Settlers._day_no(hy, 9, 30)
+static func _harvest_soon(sim, n: Dictionary, within: int) -> bool:
+	# The next bed of theirs to ripen.
+	var harvest: int = Settlers.next_harvest_day(sim, n)
 	var t := today(sim)
-	return t <= harvest and harvest - t <= within
+	return harvest >= 0 and harvest - t <= within
 
 
 static func _pending(sim, n: Dictionary, kind: String) -> bool:
@@ -459,7 +479,7 @@ static func _maybe_food_request(sim, n: Dictionary) -> void:
 		return
 	if _pending(sim, n, "food_short") or today(sim) - _last_request_day(sim, n, "food_short") < int(q.get("cooldown_days", 30)):
 		return
-	if _harvest_soon(sim, int(q.get("no_ask_within_days_of_harvest", 7))):
+	if _harvest_soon(sim, n, int(q.get("no_ask_within_days_of_harvest", 7))):
 		return
 	var ask := minf(use_per_day(sim, nid, "food") * float(q.get("ask_days", 30)), float(q.get("max_kg", 200)))
 	ask = minf(ask, room(sim, nid, "food"))
@@ -468,9 +488,12 @@ static func _maybe_food_request(sim, n: Dictionary) -> void:
 	var head: Dictionary = _head(n)
 	var who := str(head.get("name", "Their head of household"))
 	var t: String = sim.clock.date_text()
-	var due_days := maxi(Settlers._day_no(sim.clock.year if sim.clock.month <= 9 else sim.clock.year + 1, 9, 30) - today(sim), 0) + int(q.get("repay_after_harvest_days", 14))
+	var next_h: int = Settlers.next_harvest_day(sim, n)
+	if next_h < 0:
+		next_h = Settlers._day_no(sim.clock.year if sim.clock.month <= 9 else sim.clock.year + 1, 9, 30)
+	var due_days := maxi(next_h - today(sim), 0) + int(q.get("repay_after_harvest_days", 14))
 	var hours := ceilf(value_of(sim, "food", can) / float(R(sim, "values", {}).get("hours", 2.0)))
-	var text := "%s comes up to the house. The %s are down to %s of food, about %d days, and their garden won't come in until the end of September. He asks if the %s can spare %s." % [
+	var text := "%s comes up to the house. The %s are down to %s of food, about %d days, and their garden won't come in for weeks yet. He asks if the %s can spare %s." % [
 		who, Settlers.plural(n), sim.tok("kg", has(sim, nid, "food")), floori(days_of(sim, nid, "food")), sim.household.plural(), sim.tok("kg", ask)]
 	var options: Array = []
 	if can >= float(q.get("min_spare_kg", 10)):

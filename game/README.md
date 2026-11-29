@@ -161,7 +161,9 @@ Neighbors in the panel; click any of them to see their card. They're simulated m
 of work, food, water and health) but they're real in the world: real trees and rocks, real paths, and being downstream,
 they drink what comes past the Hales. Their arrival and plans are in `data/world/settlers.json`. A newcomer's first
 claim is a home lot of about 6 acres, never larger than the Hales', and holds no more across the creek than the Hales
-do; the first agreement also keeps later claims to one side of the creek.
+do; the first agreement also keeps later claims to one side of the creek. Their garden is a real potato patch: four
+beds (potatoes and turnips) that grow by the same rules as the Hales' and are lifted when ripe. Click any of their
+buildings (camp, cabin, garden) for a card: whose it is, how it's coming along, what's in each bed.
 
 **Trading with the neighbors (0.0.3).** Food, firewood and work move between the households' real stores, and nothing is
 made or lost on the way. The Pratts come to you when they need something: food when they're running short (lend it,
@@ -195,7 +197,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (368 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (378 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.

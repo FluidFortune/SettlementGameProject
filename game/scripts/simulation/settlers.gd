@@ -377,8 +377,33 @@ static func _plan_day(sim, n: Dictionary) -> void:
 		_plan_cabin(sim, n, add)
 
 
+## Their garden: a potato patch big enough to feed the family (about 650 kg),
+## beside the cabin, on the side away from the creek.
 static func _garden_site(n: Dictionary) -> Dictionary:
-	return {"x": float(n["site"]["x"]) + 9.0, "z": float(n["site"]["z"]) - 6.0}
+	var hs := float(n.get("home_side", 1))
+	return {"x": float(n["site"]["x"]) + 16.0 * hs, "z": float(n["site"]["z"]) - 6.0}
+
+
+static func garden_plan(sim, n: Dictionary) -> Dictionary:
+	var a: Dictionary = {}
+	for x in data(sim).get("arrivals", []):
+		if str(x["id"]) == str(n["id"]):
+			a = x
+	return a.get("garden", {"width": 20.0, "depth": 15.0, "bed_area_m2": 70.0, "beds": ["potatoes", "potatoes", "potatoes", "turnips"]})
+
+
+static func garden_record(n: Dictionary) -> Dictionary:
+	for b in n.get("buildings", []):
+		if str(b.get("type", "")) == "garden_plot":
+			return b
+	return {}
+
+
+static func _new_beds(plan: Dictionary) -> Array:
+	var beds: Array = []
+	for c in plan.get("beds", []):
+		beds.append({"plan": str(c), "crop": "", "state": "empty", "planted_at": 0, "ready_at": 0, "last_tended": 0, "condition": 1.0})
+	return beds
 
 
 static func _wood_spot(sim, n: Dictionary) -> Dictionary:
@@ -485,7 +510,13 @@ static func _nearest_rock_on_claim(sim, n: Dictionary, near: Vector3) -> Diction
 # --- Hour by hour --------------------------------------------------------------------
 
 ## Who's where, and jobs that finish this hour deliver.
+## The skill each kind of job practises (the same skills the Hales have).
+const JOB_SKILL := {"water": "fetch_water", "wood": "chop_firewood", "forage": "forage", "hunt": "hunt",
+	"garden": "tend_bed", "mark": "mark_bounds", "fell": "fell_timber", "quarry": "quarry_stone", "build": "build"}
+
+
 static func hour(sim) -> void:
+	var gain := float(sim.rules.get("skill_gain_per_hour", 0.005))
 	for n in sim.neighbors:
 		var door := door_of(n)
 		for m in living(n):
@@ -497,6 +528,13 @@ static func hour(sim) -> void:
 				m["activity"] = str(job["label"])
 				m["place"] = "site"
 				m["site_pos"] = job["site"]
+				# An hour's practice, like the Hales: people get better at what they do.
+				var sk := str(job.get("skill", JOB_SKILL.get(str(job["kind"]), "")))
+				if sk != "":
+					if not m.has("skills"):
+						m["skills"] = {}
+					var skills: Dictionary = m["skills"]
+					skills[sk] = minf(float(skills.get(sk, 0.0)) + gain, 1.0)
 			elif sim.is_sleep_hour(sim.clock.hour):
 				m["activity"] = "Asleep"
 				m["place"] = "asleep"
@@ -556,18 +594,30 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 			var g: Dictionary = n["garden"]
 			if bool(j.get("tend", false)):
 				g["tended"] = int(g.get("tended", 0)) + 1
+				var gr := garden_record(n)
+				if gr.has("garden"):
+					for bed in gr["garden"]["beds"]:
+						if str(bed["state"]) in ["growing", "ready"]:
+							bed["last_tended"] = sim.clock.total_hours
 			else:
 				g["hours"] = float(g.get("hours", 0.0)) + float(j["hours"])
 				if float(g["hours"]) >= 40.0 and str(g["state"]) == "none":
 					g["state"] = "planted"
 					g["planted"] = sim.clock.date_text()
-					var gs := _garden_site(n)
-					var rec := {"id": "%s_garden" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "garden_plot", "name": "The %s' garden" % str(n["family_name"]),
-						"status": "complete", "position": {"x": gs["x"], "y": 0.0, "z": gs["z"]}, "rotation_y_degrees": 0.0,
-						"footprint": {"width": 8.0, "depth": 6.0}, "history": [{"date": sim.clock.date_text(), "event": "Dug and planted"}]}
-					sim.settle_record(rec)
-					n["buildings"].append(rec)
-					sim.log_event("The %s have dug and planted a garden." % plural(n))
+					g["hours"] = 0.0
+					var plan := garden_plan(sim, n)
+					var rec := garden_record(n)
+					if rec.is_empty():
+						var gs := _garden_site(n)
+						rec = {"id": "%s_garden" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "garden_plot", "name": "The %s' garden" % plural(n),
+							"status": "complete", "position": {"x": gs["x"], "y": 0.0, "z": gs["z"]}, "rotation_y_degrees": 0.0,
+							"footprint": {"width": float(plan.get("width", 20)), "depth": float(plan.get("depth", 15))}, "history": []}
+						sim.settle_record(rec)
+						n["buildings"].append(rec)
+					rec["garden"] = {"beds": _new_beds(plan), "bed_area_m2": float(plan.get("bed_area_m2", 70))}
+					(rec["history"] as Array).append({"date": sim.clock.date_text(), "event": "Dug for planting"})
+					sim.log_event("The %s have dug their garden." % plural(n))
+					_garden_beds_day(sim, n)
 		"help_hales":
 			sim.Exchange.neighbor_help_done(sim, n, j, m)
 		"mark":
@@ -651,21 +701,12 @@ static func day_end(sim) -> void:
 			if float(st.get(r, 0)) < use:
 				short[r] = true
 			st[r] = maxf(float(st.get(r, 0)) - use, 0.0)
-		# Autumn: lift the garden.
+		# The garden: beds planted in their season, grow, and are lifted when ripe.
 		var g: Dictionary = n["garden"]
-		if str(g["state"]) == "planted" and sim.clock.month == 9 and sim.clock.day == 30:
-			var tended := clampf(float(g.get("tended", 0)) / 90.0, 0.3, 1.0)
-			var harvest := 650.0
-			for a in data(sim).get("arrivals", []):
-				if str(a["id"]) == str(n["id"]):
-					harvest = float(a.get("garden_harvest_kg", 650))
-			var crop := harvest * tended
-			st["food"] = minf(float(st.get("food", 0)) + crop, float(n["capacity"].get("food", 400)))
-			g["state"] = "harvested"
-			g["harvest_kg"] = snappedf(crop, 1.0)
-			sim.log_event("The %s have lifted their garden: %s of potatoes and turnips." % [plural(n), sim.tok("kg", crop)])
+		_garden_beds_day(sim, n)
 		if str(g["state"]) == "harvested" and sim.clock.month == 3:
 			g["state"] = "none"
+			g["hours"] = 0.0
 			g["hours"] = 30.0  # the ground is already broken
 		# The water they drink comes from where they fetch it.
 		var conc: float = sim.creek_conc(float(n["water_spot"]["z"]))
@@ -851,3 +892,107 @@ static func fit_far_side(sim, c: Dictionary, home_side: int, keep: Array = []) -
 	c["x"] = snappedf(float(c["x"]), 0.1)
 	c["width"] = snappedf(float(c["width"]), 0.5)
 	return moved
+
+
+## Each day: plant beds whose season has come, let tended beds keep their
+## condition (neglected ones lose it, as the Hales' do), and lift ripe beds.
+## When the last bed is lifted, the garden is done for the year.
+static func _garden_beds_day(sim, n: Dictionary) -> void:
+	var g: Dictionary = n["garden"]
+	var rec := garden_record(n)
+	if str(g["state"]) != "planted" or not rec.has("garden"):
+		return
+	var gs: Dictionary = sim.garden_settings()
+	var area := float(rec["garden"].get("bed_area_m2", 70))
+	var lifted: Array = []
+	var total := 0.0
+	for bed in rec["garden"]["beds"]:
+		var st := str(bed["state"])
+		if st == "empty" and str(bed.get("plan", "")) != "" and sim.in_planting_window(str(bed["plan"])):
+			var crop: Dictionary = sim.crops().get(str(bed["plan"]), {})
+			bed["crop"] = str(bed["plan"])
+			bed["state"] = "growing"
+			bed["planted_at"] = sim.clock.total_hours
+			bed["ready_at"] = sim.clock.total_hours + int(float(crop.get("days_to_ready", 100)) * 24.0)
+			bed["last_tended"] = sim.clock.total_hours
+			bed["condition"] = 1.0
+			(rec["history"] as Array).append({"date": sim.clock.date_text(), "event": "Planted %s" % str(crop.get("label", bed["crop"])).to_lower()})
+		elif st == "growing":
+			if sim.days_since(int(bed["last_tended"])) > float(gs.get("tend_every_days", 7)):
+				bed["condition"] = maxf(float(bed["condition"]) - float(gs.get("neglect_loss_per_day", 0.03)), 0.2)
+			if sim.clock.total_hours >= int(bed["ready_at"]):
+				var crop2: Dictionary = sim.crops().get(str(bed["crop"]), {})
+				var kg := area * float(crop2.get("yield_kg_per_m2", 2.0)) * float(bed["condition"])
+				var stf: Dictionary = n["stock"]
+				var room := maxf(float(n["capacity"].get("food", 400)) - float(stf.get("food", 0)), 0.0)
+				stf["food"] = float(stf.get("food", 0)) + minf(kg, room)
+				total += kg
+				var lab := str(crop2.get("label", bed["crop"])).to_lower()
+				if not lifted.has(lab):
+					lifted.append(lab)
+				bed["state"] = "lifted"
+	if not lifted.is_empty():
+		g["harvest_kg"] = snappedf(float(g.get("harvest_kg", 0.0)) + total, 1.0)
+		(rec["history"] as Array).append({"date": sim.clock.date_text(), "event": "Lifted %s: %s" % [" and ".join(PackedStringArray(lifted)), sim.tok("kg", total)]})
+		sim.log_event("The %s have lifted their %s: %s." % [plural(n), " and ".join(PackedStringArray(lifted)), sim.tok("kg", total)])
+	var waiting := (rec["garden"]["beds"] as Array).any(func(b): return str(b["state"]) in ["empty", "growing"])
+	if not waiting:
+		g["state"] = "harvested"
+		for bed in rec["garden"]["beds"]:
+			bed["state"] = "empty"
+			bed["crop"] = ""
+
+
+## Next day a bed of theirs ripens (a day number), or -1.
+static func next_harvest_day(sim, n: Dictionary) -> int:
+	var rec := garden_record(n)
+	if not rec.has("garden"):
+		return -1
+	var best := -1
+	for bed in rec["garden"]["beds"]:
+		if str(bed["state"]) == "growing":
+			var d := today_no(sim) + int(ceil(float(int(bed["ready_at"]) - sim.clock.total_hours) / 24.0))
+			if best < 0 or d < best:
+				best = d
+	return best
+
+
+## Older saves: a garden that was only a counter (no beds) gets real beds, sized
+## for what it feeds, moved clear of the cabin; crops already in the ground are
+## given their planting date (the day the season opened, or the day it was dug).
+static func upgrade_gardens(sim) -> void:
+	for n in sim.neighbors:
+		var g: Dictionary = n.get("garden", {})
+		var rec := garden_record(n)
+		if rec.is_empty() or rec.has("garden"):
+			continue
+		var plan := garden_plan(sim, n)
+		var gs := _garden_site(n)
+		rec["position"] = {"x": gs["x"], "y": 0.0, "z": gs["z"]}
+		rec["footprint"] = {"width": float(plan.get("width", 20)), "depth": float(plan.get("depth", 15))}
+		rec["name"] = "The %s' garden" % plural(n)
+		sim.settle_record(rec)
+		rec["garden"] = {"beds": _new_beds(plan), "bed_area_m2": float(plan.get("bed_area_m2", 70))}
+		if not rec.has("history"):
+			rec["history"] = []
+		(rec["history"] as Array).append({"date": sim.clock.date_text(), "event": "Laid out in beds (game update)"})
+		if str(g.get("state", "")) != "planted":
+			continue
+		var t: int = sim.clock.total_hours
+		for bed in rec["garden"]["beds"]:
+			var crop: Dictionary = sim.crops().get(str(bed["plan"]), {})
+			var w: Array = crop.get("plant_window", [])
+			if w.size() < 2:
+				continue
+			var opens := _day_no(sim.clock.year, int(w[0][0]), int(w[0][1]))
+			var today := today_no(sim)
+			if today < opens:
+				continue
+			var days_in := today - opens
+			bed["crop"] = str(bed["plan"])
+			bed["state"] = "growing"
+			bed["planted_at"] = t - days_in * 24 - sim.clock.hour
+			bed["ready_at"] = int(bed["planted_at"]) + int(float(crop.get("days_to_ready", 100)) * 24.0)
+			bed["last_tended"] = t
+			bed["condition"] = 1.0
+		_garden_beds_day(sim, n)
