@@ -102,7 +102,7 @@ func set_placing(label: String, problem: String) -> void:
 func _build_placing_label() -> void:
 	_placing_label = Label.new()
 	_placing_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_placing_label.position = Vector2(-430, 80)
+	_placing_label.position = Vector2(-430, 108)
 	_placing_label.custom_minimum_size = Vector2(860, 0)
 	_placing_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_placing_label.add_theme_color_override("font_outline_color", Color.BLACK)

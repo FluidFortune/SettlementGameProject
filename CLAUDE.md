@@ -3,9 +3,18 @@
 ## Scope (set by the owner, 2026-11-28)
 - Work ONLY in this repository (FluidFortune/SettlementGameProject) and, on the owner's computer,
   in the `Settlement` folder on the Aries drive (`/Volumes/Aries/Settlement`).
-- Do not touch any other repository — including FluidFortune/projectsettlement (the public concept
-  website) — or any other folder on Aries, unless the owner names that specific repository or folder.
-  If this project later gains additional repositories, the owner will say so.
+- Also permitted (owner, 2026-11-28): FluidFortune/projectsettlement — the public website
+  (settlementproject.fluidfortune.com) — for updating its pages only.
+- Do not touch any other repository, or any other folder on Aries, unless the owner names that specific
+  repository or folder. If this project later gains additional repositories, the owner will say so.
+
+## The website is the clean record
+- The site shows the plan (concept pages, concept art) and what was actually built (buildlog.html, with real
+  screenshots). After each build: add a step to the build log (planned / built / measured, with screenshots from
+  the game), update the roadmap status on index.html, and keep concept art labelled as concept art.
+- Screenshots: render them from a real playthrough (Xvfb + OpenGL), or capture the owner's own game with their
+  permission. Never present staged or edited images as gameplay.
+- The live site repo is the source of truth; `website/` in this repo is a mirror — keep it in sync.
 - Write project files directly into the Aries folder with the device shell, not through the
   filesystem MCP server (it is being moved).
 
