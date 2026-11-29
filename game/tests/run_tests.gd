@@ -36,6 +36,7 @@ func _initialize() -> void:
 	test_moon()
 	test_cabin()
 	test_land()
+	test_water()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -1167,6 +1168,123 @@ func test_land() -> void:
 	sim.free()
 	sim2.free()
 	sim3.free()
+
+
+func _water_sites(sim: Simulation) -> void:
+	var water: Array = []
+	var z := 57.0
+	while z <= 117.0:
+		water.append({"x": sim.terrain.creek_x(z) + 2.35, "z": z})
+		z += 5.0
+	sim.sites = {"water": water}
+
+
+func _add_building(sim: Simulation, type_id: String, x: float, z: float) -> Dictionary:
+	var b := {"id": "building_%s_%d" % [type_id, sim.buildings.size()], "type": type_id, "name": type_id.capitalize(), "status": "complete",
+		"position": {"x": x, "y": sim.terrain.height(x, z), "z": z}, "zone": "zone_0_0", "history": []}
+	sim.buildings.append(b)
+	return b
+
+
+func test_water() -> void:
+	print("water and waste")
+	var sim := make_sim()
+	_water_sites(sim)
+	sim.creek["flow"] = 0.36
+	var srcs := sim.pollution_sources()
+	check(srcs.any(func(x): return str(x["name"]) == "the family (no privy)"), "no privy: the family's waste is round the house")
+	var cx := sim.terrain.creek_x(80.0)
+	var up := sim.creek_conc(40.0)
+	var down := sim.creek_conc(95.0)
+	check(up == 0.0 and down > 0.0, "the creek is clean upstream of the house and carries waste downstream")
+	check(sim.creek_conc(400.0) < down, "and it fades further down the valley")
+	# A privy: where you dig it matters.
+	var p := _add_building(sim, "privy", cx + 4.0, 80.0)
+	var near := sim.creek_conc(95.0)
+	p["position"] = {"x": cx + 35.0, "y": 0.0, "z": 80.0}
+	var far := sim.creek_conc(95.0)
+	check(near > far * 5.0, "a privy by the creek fouls it; one dug well back hardly does (%.3f vs %.3f)" % [near, far])
+	check(sim.water_level_label(far) == "clean", "the privy 35 m back: the creek stays clean")
+	p["position"] = {"x": cx + 4.0, "y": 0.0, "z": 80.0}
+	sim.creek["flow"] = 1.0
+	var wet_flow := sim.creek_conc(95.0)
+	sim.creek["flow"] = 0.1
+	var dry_flow := sim.creek_conc(95.0)
+	check(dry_flow > wet_flow * 5.0 and sim.water_level_label(dry_flow) == "fouled", "low summer flow concentrates it: fouled")
+	# The barrel: fetched water mixes in; rain is clean.
+	sim.stock["water"] = 100.0
+	sim.water_conc = 0.0
+	sim._mix_water(100.0, 0.2)
+	check(is_equal_approx(sim.water_conc, 0.1), "fetched water mixes into the barrel")
+	sim._mix_water(200.0, 0.0)
+	check(sim.water_conc < 0.06, "rain water dilutes it")
+	# The family moves upstream when the usual spot is fouled.
+	sim.habit_sites["water"] = {"x": sim.terrain.creek_x(97.0) + 2.35, "z": 97.0}
+	var lines_before := sim.log_lines.size()
+	var peek := sim.water_source()
+	check(sim.log_lines.size() == lines_before and float(sim.habit_sites["water"]["z"]) == 97.0, "looking at the water report changes nothing")
+	var src := sim.water_source(true)
+	check(not src.is_empty() and float(src["z"]) < 80.0 and float(peek["z"]) == float(src["z"]), "with the usual spot fouled, they fetch upstream of the privy instead")
+	check(sim.log_lines.any(func(l): return str(l).contains("further upstream")), "and the journal says so")
+	sim.free()
+
+	# The flux: fouled water makes people ill; clean water doesn't.
+	sim = make_sim()
+	sim.water_conc = 0.0
+	for i in 120:
+		sim._water_day()
+	check(not sim.household.members.any(func(m): return m.has("illness")), "clean water: nobody gets the flux")
+	sim.water_conc = 0.4
+	var got := ""
+	for i in 120:
+		sim._water_day()
+		for m in sim.household.members:
+			if m.has("illness") and got == "":
+				got = str(m["name"])
+	check(got != "", "fouled water: someone gets the flux (%s)" % got)
+	var patient: Dictionary = {}
+	for m in sim.household.members:
+		if m.has("illness"):
+			patient = m
+	if not patient.is_empty():
+		sim._update_health()
+		check(str(patient["condition"]) == "sick", "the flux keeps them from work")
+		sim.water_conc = 0.0
+		for i in 12:
+			sim._water_day()
+		check(not patient.has("illness"), "and passes after some days")
+		check((patient["history"] as Array).any(func(e): return str(e["event"]) == "Fell ill with the flux"), "it's in their life history")
+	sim.free()
+
+	# A well: clean if the privy is far; fouled if it's close. The family uses it.
+	sim = make_sim()
+	_water_sites(sim)
+	sim.creek["flow"] = 0.36
+	var home := WorldData.vec3(sim.find_building(sim.household.home)["position"])
+	var w := _add_building(sim, "well", home.x + 8.0, home.z + 6.0)
+	_add_building(sim, "privy", home.x + 50.0, home.z - 20.0)
+	check(sim.water_level_label(sim.well_conc()) == "clean", "a well with the privy %d m away is clean" % roundi(Vector2(42, 26).length()))
+	var ws := sim.water_source()
+	check(bool(ws.get("well", false)), "and the family fetches from it")
+	sim.privy()["position"] = {"x": home.x + 12.0, "y": 0.0, "z": home.z + 6.0}
+	check(sim.water_level_label(sim.well_conc()) != "clean", "a privy 4 m from the well fouls it (%s)" % sim.water_level_label(sim.well_conc()))
+	check(sim.water_placement_note("privy", home.x + 12.0, home.z + 6.0).contains("too close"), "placing a privy by the well warns you")
+	check(sim.water_placement_note("well", home.x + 13.0, home.z + 6.0).contains("fouled"), "placing a well by the privy says the water would be fouled")
+	check(sim.water_placement_note("privy", sim.terrain.creek_x(80.0) + 3.0, 80.0).contains("seeps in"), "placing one by the creek says how much seeps in")
+	# A flood washes out a low privy.
+	sim.privy()["position"] = {"x": sim.terrain.creek_x(80.0) + 5.0, "y": 0.0, "z": 80.0}
+	sim.creek["flooding"] = true
+	sim.creek["stage"] = 3.0
+	sim._water_day()
+	check(not sim.water_pulses.is_empty() and sim.log_lines.any(func(l): return str(l).contains("washed out the privy")), "a flood washes out a low privy, fouling the creek below for a few days")
+	# Saved and loaded.
+	sim.water_conc = 0.07
+	sim.household.members[0]["illness"] = {"name": "the flux", "days_left": 3, "since": "1 April 1824"}
+	var sim2 := Simulation.new()
+	sim2.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check(is_equal_approx(sim2.water_conc, 0.07) and sim2.household.members[0].has("illness") and sim2.water_pulses.size() == 1, "water quality, illness and the flood's foulness are saved")
+	sim.free()
+	sim2.free()
 
 
 func test_save_roundtrip() -> void:

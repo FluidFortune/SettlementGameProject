@@ -13,6 +13,13 @@
   screenshots). After each build: add a step to the build log (planned / built / measured, with screenshots from
   the game), add the step's field notes to fieldnotes.html (which checks cover it, what they show, what playing
   caught that the tests missed), update the roadmap status on index.html, and keep concept art labelled as concept art.
+- Site layout (split 29 Nov): index.html (home: status, latest build, find-your-way), vision.html, systems.html,
+  technical.html, roadmap.html, decisions.html (the decision tree: add every new decision, with who raised it, why, and
+  what it led to; mark open and later ones), buildlog.html (index of steps, newest first, one-line summary each, and the
+  "Latest build" card), log/step-NN.html (one page per step: the entry plus its field notes, with previous/next links),
+  fieldnotes.html (overview and table linking to each step's notes). A new build adds a step page, updates the index
+  cards and latest card on buildlog.html and index.html, the previous step's "next" link, the field-notes table,
+  decisions.html and roadmap.html.
 - Screenshots: render them from a real playthrough (Xvfb + OpenGL), or capture the owner's own game with their
   permission. Never present staged or edited images as gameplay.
 - The live site repo is the source of truth; `website/` in this repo is a mirror — keep it in sync.

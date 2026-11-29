@@ -147,6 +147,36 @@ impact. At the same time the level of impact should be somewhat random."
   size (the owner's stays 4.5 acres until redrawn). Building reach stays 100 m from the house; fields come later.
 - Camera pulls back further (up to ~460 m); haze thinned a little for the longer views.
 
+## Water and waste (29 Nov)
+
+- **One system with the creek in the middle**, as the notes said from the start. Sources: the family (one pit if there's
+  a privy, otherwise scattered round the house), animals when kept in (at the barn, or by the house), the hens, a cow at
+  pasture wading in, and a flooded privy. Share reaching the creek = exp(−distance to the water / seep length) (privy
+  10 m, surface 18 m) × how much rain or thaw washes it in (frozen ground: little until the thaw). It flows downstream
+  only, fades over ~250 m, and is diluted by the flow (concentration = load / (flow m³/s × 86.4)). Settings in
+  `data/rules/water.json`.
+- **Drinking water** is the barrel's mix of fetched water and clean rain. The flux: daily chance 0.05 × (concentration −
+  0.03) × vulnerability; 4–9 days; 0.25 health an hour (children and the old 1.5×); keeps people from work.
+- **Calibration, measured.** First version: 13 cases a year and two deaths with no privy. The illness chance was 10× too
+  high and the flux took 12 health a day from a child for up to 9 days, which made it a death sentence. After fixing both,
+  and making frozen ground hold waste until the thaw, over four weather years: no privy ~1.5 cases a year, privy 30 m back
+  ~0.5, privy on the bank ~3.5, mostly late summer, no flux deaths. A sensible family that fetches upstream mostly avoids
+  it; the cost of a creekside privy then lands downstream.
+- **The household is sensible, the player is free:** when the usual spot is fouled they fetch upstream; when a well is
+  clean they use it. A privy can go anywhere (the preview says how much seeps in).
+- **Bugs caught in playtesting renders:** the panel's water report called the same function that moves the family's
+  water spot, so *looking* changed the game (and the random sequence). Reports are now read-only. Also: "The Hale have
+  moved" — families are now plural ("the Hales").
+- **Strain:** at this scale, withdrawals are nothing next to the creek's flow (a family draws ~100 L a day; the creek
+  carries ~30 million). The first strain is quality, and low flow concentrating it. Withdrawals matter at village scale and
+  with irrigation.
+- **For neighbours:** the panel already shows "the creek leaving your land": what the next family downstream gets.
+- **Found while measuring (not caused by this step): a hard second winter without a woodshed.** Without a woodshed the
+  woodpile holds 400 kg (about two weeks in a cold snap). With animals kept in and water through ice, a family with no
+  woodshed and no garden can run out of firewood by February; in one test run all four died of cold in February 1826.
+  With woodsheds and gardens they come through. Free will says a family can skip the woodshed — but the household's own
+  planning should see the winter coming (stockpile, or warn). To decide with the owner.
+
 ## Considering (not built yet — shape later steps around these)
 
 **A design document is coming from the owner and Peter (ChatGPT, "O.G. Pete").** It goes deeper into game concepts.

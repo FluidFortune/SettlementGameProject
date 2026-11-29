@@ -475,6 +475,8 @@ func _update_ghost() -> void:
 		var floors: Dictionary = sim.creek_rules.get("floor_above_ground_m", {})
 		var margin := float(g["mean"]) + float(floors.get(_placing_type, 0.2)) - terrain.bank_top(p.z)
 		risk = "Flood risk: %s" % Simulation.flood_risk_label(margin)
+		if _placing_type == "privy" or _placing_type == "well":
+			risk += "  ·  " + Units.render(sim.water_placement_note(_placing_type, p.x, p.z))
 		var mine := sim.my_claim()
 		if not mine.is_empty():
 			risk += "  ·  " + ("On your claim" if Simulation.in_claim(mine, p.x, p.z) else "Outside your claim: you can, but the land isn't yours")

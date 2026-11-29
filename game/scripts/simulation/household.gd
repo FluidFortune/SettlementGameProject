@@ -73,6 +73,14 @@ static func labor_for_age(age: int, rules: Dictionary) -> float:
 	return hours
 
 
+## "the Hales" — the family as a plural (for sentences like "the Hales have moved").
+func plural() -> String:
+	var n := family_name
+	if n.ends_with("s") or n.ends_with("x") or n.ends_with("z") or n.ends_with("ch") or n.ends_with("sh"):
+		return n + "es"
+	return n + "s"
+
+
 static func first_name(member: Dictionary) -> String:
 	return str(member.get("name", "?")).get_slice(" ", 0)
 

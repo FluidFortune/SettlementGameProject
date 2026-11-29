@@ -38,6 +38,7 @@ const WEATHER_PATH := "res://data/rules/weather.json"
 const CREEK_PATH := "res://data/rules/creek.json"
 const ANIMALS_PATH := "res://data/rules/animals.json"
 const LAND_PATH := "res://data/rules/land.json"
+const WATER_PATH := "res://data/rules/water.json"
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -54,7 +55,7 @@ const SHORTAGE_TEXT := {
 	"hay": "The hay is gone. The cow goes hungry.",
 	"salt": "The salt is gone.",
 }
-const DEATH_CAUSE_TEXT := {"thirst": "of thirst", "hunger": "of hunger", "cold": "of cold", "": "of illness"}
+const DEATH_CAUSE_TEXT := {"thirst": "of thirst", "hunger": "of hunger", "cold": "of cold", "flux": "of the flux (dysentery)", "": "of illness"}
 ## Real seconds per game hour, for speeds 0 (paused) to 4.
 ## 1 slow (a day takes 2 min), 2 normal (24 s), 3 fast (6 s), 4 fastest (1.2 s).
 const SECONDS_PER_HOUR := [0.0, 5.0, 1.0, 0.25, 0.05]
@@ -95,6 +96,11 @@ var flood_history: Array = []
 ## Land claims: one per household, a rectangle in region coordinates.
 var claims: Array = []
 var land_rules: Dictionary = {}
+## Water quality: rules, how fouled the household's stored water is, and
+## short-lived pulses (a flooded privy).
+var water_rules: Dictionary = {}
+var water_conc := 0.0
+var water_pulses: Array = []
 ## Livestock rules (data/rules/animals.json).
 var animal_rules: Dictionary = {}
 ## The day the animals were last tended ("" if not yet).
@@ -173,6 +179,8 @@ func _ensure_rules() -> void:
 		animal_rules = WorldData.load_json(ANIMALS_PATH)
 	if land_rules.is_empty():
 		land_rules = WorldData.load_json(LAND_PATH)
+	if water_rules.is_empty():
+		water_rules = WorldData.load_json(WATER_PATH)
 	if terrain == null:
 		terrain = Terrain.new()
 		terrain.setup(zone())
@@ -297,6 +305,7 @@ func step_hour() -> void:
 		_check_birthdays()
 		_garden_day()
 		_animals_day()
+		_water_day()
 		_paths_day()
 	if crossed["season"]:
 		log_event("%s has begun." % clock.season().capitalize())
@@ -456,6 +465,8 @@ func _update_health() -> void:
 					* (float(cn.get("below_c", 10.0)) - float(weather["temp_c"])) * v
 			else:
 				harms["cold"] = float(cold_pen.get(clock.season(), 0)) * v
+		if m.has("illness"):
+			harms["flux"] = float(water_rules.get("illness", {}).get("health_loss_per_hour", 0.35)) * v
 		var health := float(m["health"])
 		if not harms.is_empty():
 			var worst := ""
@@ -477,7 +488,7 @@ func _update_health() -> void:
 
 		var old: String = m["condition"]
 		var cond := "well"
-		if health < sick_below:
+		if health < sick_below or m.has("illness"):
 			cond = "sick"
 		elif hyd < 30.0:
 			cond = "thirsty"
@@ -486,7 +497,7 @@ func _update_health() -> void:
 		elif cold:
 			cond = "cold"
 		m["condition"] = cond
-		if cond == "sick" and old != "sick":
+		if cond == "sick" and old != "sick" and not m.has("illness"):
 			log_event("%s has fallen ill." % Household.first_name(m))
 			Household.add_history(m, clock.date_text(), "Fell ill (%s)" % str(m.get("last_harm", "")))
 		elif old == "sick" and cond != "sick":
@@ -711,6 +722,10 @@ func _routine_count() -> int:
 ## Mostly the usual spot for this kind of work (that's how paths form),
 ## sometimes somewhere new. The first usual spot is the nearest one.
 func _pick_site(resource: String) -> Dictionary:
+	if resource == "water":
+		var w := water_source(true)
+		if not w.is_empty():
+			return w
 	if resource == "stone":
 		var rock := _nearest_rock_with_stone()
 		return {} if rock.is_empty() else {"x": float(rock["x"]), "z": float(rock["z"]), "rock": int(rock["i"])}
@@ -816,6 +831,8 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 		gained = add_food("forage", amount)
 	else:
 		gained = minf(amount, capacity(r) - float(stock[r]))
+		if r == "water":
+			_mix_water(gained, source_conc_at(task.get("site", {})))
 		stock[r] = float(stock[r]) + gained
 	tasks.erase(task)
 	m["task"] = 0
@@ -943,7 +960,7 @@ func why_not_move(building_id: String) -> String:
 	if b.is_empty() or not is_house(b):
 		return "Not a house."
 	if building_id == household.home:
-		return "The %s already live here." % household.family_name
+		return "The %s already live here." % household.plural()
 	if str(b.get("status", "complete")) != "complete":
 		return "It isn't finished yet."
 	if household.living().size() > int(b.get("occupancy_capacity", 4)):
@@ -967,7 +984,7 @@ func move_home(building_id: String) -> bool:
 	for m in household.living():
 		Household.add_history(m, when, "Moved into the %s" % str(b["name"]).to_lower())
 	var margin := floor_above_banks(b)
-	log_event("The %s have moved into the %s (flood risk %s)." % [household.family_name, str(b["name"]).to_lower(), flood_risk_label(margin)])
+	log_event("The %s have moved into the %s (flood risk %s)." % [household.plural(), str(b["name"]).to_lower(), flood_risk_label(margin)])
 	refuge = {}
 	_update_activities()
 	world_changed.emit()
@@ -1404,6 +1421,11 @@ func _creek_day(first: bool) -> void:
 		_flood_damage()
 
 
+## Which flood this is (each flood gets an entry in the flood history).
+func flood_event_id() -> int:
+	return flood_history.size()
+
+
 ## Water over a building's floor does damage once per flood.
 func _flood_damage() -> void:
 	var losses: Dictionary = creek_rules.get("flood_losses", {})
@@ -1585,6 +1607,7 @@ func _catch_rain() -> void:
 	var litres := float(weather.get("precip_mm", 0.0)) / 24.0 * area * eff
 	var room := maxf(capacity("water") - float(stock["water"]), 0.0)
 	var kept := minf(litres, room)
+	_mix_water(kept, 0.0)  # rain is clean
 	stock["water"] = float(stock["water"]) + kept
 	rain_caught_today += kept
 
@@ -2563,6 +2586,298 @@ func animal_summary(a: Dictionary) -> String:
 	return str(a.get("name", "?"))
 
 
+# --- Water quality and waste -----------------------------------------------------
+# Waste (people, and animals when they're kept in) seeps toward the creek: a
+# privy concentrates it in one pit; without one it's scattered round the house
+# and rain washes it in. What reaches the creek fades with distance from the
+# water, flows downstream only (+z), fades downstream, and is diluted by the
+# flow — so a dry summer concentrates it. The household's stored water is a mix
+# of what was fetched (and clean rain). Fouled water brings the flux.
+
+func water_level_label(conc: float) -> String:
+	var lv: Dictionary = water_rules.get("levels", {})
+	if conc < float(lv.get("clean_below", 0.03)):
+		return "clean"
+	if conc < float(lv.get("fouled_from", 0.12)):
+		return "slightly fouled"
+	return "fouled"
+
+
+func _building_of_type(type_id: String) -> Dictionary:
+	for b in buildings:
+		if str(b.get("type", "")) == type_id and str(b.get("status", "complete")) == "complete":
+			return b
+	return {}
+
+
+func privy() -> Dictionary:
+	return _building_of_type("privy")
+
+
+func well() -> Dictionary:
+	return _building_of_type("well")
+
+
+func _ground_frozen() -> bool:
+	if not weather_enabled:
+		return clock.season() == "winter"
+	return float(weather.get("temp_c", 5.0)) < 0.0 or float(weather.get("snow_cm", 0.0)) > 5.0
+
+
+func _wet_today() -> bool:
+	return weather_enabled and float(weather.get("precip_mm", 0.0)) > 0.0
+
+
+## Every source of waste: where it is, how much a day, and how it travels.
+func pollution_sources() -> Array:
+	var out: Array = []
+	var wash: Dictionary = (water_rules.get("wash", {}) as Dictionary).duplicate()
+	var wet := _wet_today()
+	if _ground_frozen():
+		# Frozen, snow-covered ground: little washes in until the thaw.
+		wash["surface_dry"] = float(wash.get("surface_frozen", 0.1))
+		wash["surface_wet"] = float(wash.get("surface_frozen", 0.1))
+		wash["privy_dry"] = float(wash.get("privy_frozen", 0.5))
+		wash["privy_wet"] = float(wash.get("privy_frozen", 0.5))
+	var people := float(household.living().size()) * float(water_rules.get("waste_load_per_person_per_day", 1.0)) if household else 0.0
+	var home := WorldData.vec3(find_building(household.home).get("position", {})) if household else Vector3.ZERO
+	var p := privy()
+	if people > 0.0:
+		if p.is_empty():
+			out.append({"kind": "people", "name": "the family (no privy)", "pos": home, "load": people,
+				"seep": float(water_rules.get("surface_seep_length_m", 18.0)),
+				"wash": float(wash.get("surface_wet" if wet else "surface_dry", 1.0))})
+		else:
+			out.append({"kind": "privy", "name": "the privy", "pos": WorldData.vec3(p["position"]), "load": people,
+				"seep": float(water_rules.get("privy_seep_length_m", 10.0)),
+				"wash": float(wash.get("privy_wet" if wet else "privy_dry", 1.0))})
+	var al: Dictionary = water_rules.get("animal_load_per_day", {})
+	var barn := _building_of_type("barn")
+	var pen := WorldData.vec3(barn["position"]) if not barn.is_empty() else home
+	var penned := 0.0
+	for a in living_animals():
+		var sp := str(a["species"])
+		var load := float(al.get(sp, 0.0))
+		if sp == "chickens":
+			load *= maxf(float(int(a.get("hens", 0)) + int(a.get("roosters", 0))) / 7.0, 0.0)
+			out.append({"kind": "animals", "name": "the hens", "pos": home, "load": load,
+				"seep": float(water_rules.get("surface_seep_length_m", 18.0)),
+				"wash": float(wash.get("surface_wet" if wet else "surface_dry", 1.0))})
+			continue
+		if is_housed(sp):
+			penned += load
+		elif sp == "cow":
+			# A cow at pasture wades in to drink.
+			var cz := home.z
+			out.append({"kind": "animals", "name": "the cow at pasture", "pos": Vector3(terrain.creek_x(cz) if terrain else home.x, 0, cz),
+				"load": load * float(water_rules.get("grazing_cow_share_into_creek", 0.25)), "seep": 1000.0, "wash": 1.0})
+	if penned > 0.0:
+		out.append({"kind": "animals", "name": "the animals in the barn" if not barn.is_empty() else "the animals kept by the house",
+			"pos": pen, "load": penned, "seep": float(water_rules.get("surface_seep_length_m", 18.0)),
+			"wash": float(wash.get("surface_wet" if wet else "surface_dry", 1.0))})
+	for pulse in water_pulses:
+		out.append({"kind": "pulse", "name": str(pulse.get("name", "a flood")), "pos": Vector3(float(pulse["x"]), 0, float(pulse["z"])),
+			"load": float(pulse["load"]), "seep": 1000.0, "wash": 1.0})
+	return out
+
+
+## How much of a source's waste reaches the creek each day, and where.
+func _entering_creek(src: Dictionary) -> float:
+	if terrain == null:
+		return 0.0
+	var pos: Vector3 = src["pos"]
+	var d := maxf(terrain.distance_to_creek(pos.x, pos.z) - terrain.channel_half_width, 0.0)
+	return float(src["load"]) * exp(-d / float(src["seep"])) * float(src["wash"])
+
+
+## Share of a source's waste that reaches the creek (for cards and previews).
+func seep_share(pos: Vector3, seep_m: float) -> float:
+	if terrain == null:
+		return 0.0
+	var d := maxf(terrain.distance_to_creek(pos.x, pos.z) - terrain.channel_half_width, 0.0)
+	return exp(-d / seep_m)
+
+
+## How fouled the creek is at a point along it (sources upstream only).
+func creek_conc(z: float, sources: Array = []) -> float:
+	if sources.is_empty():
+		sources = pollution_sources()
+	var fade := float(water_rules.get("downstream_fade_m", 250.0))
+	var total := 0.0
+	for src in sources:
+		var sz: float = (src["pos"] as Vector3).z
+		if sz > z + 1.0:
+			continue  # downstream of here
+		total += _entering_creek(src) * exp(-maxf(z - sz, 0.0) / fade)
+	var q := maxf(float(creek.get("flow", 0.36)), 0.02)
+	return total / (q * float(water_rules.get("dilution_per_m3s", 86.4)))
+
+
+## How fouled a well is: waste seeping through the ground nearby.
+func well_conc(w: Dictionary = {}) -> float:
+	if w.is_empty():
+		w = well()
+	if w.is_empty():
+		return 0.0
+	return well_conc_at(WorldData.vec3(w["position"]))
+
+
+func well_conc_at(wp: Vector3) -> float:
+	var wr: Dictionary = water_rules.get("well", {})
+	var total := 0.0
+	for src in pollution_sources():
+		if str(src["kind"]) == "pulse" or str(src.get("name", "")) == "the cow at pasture":
+			continue
+		var d := Vector2(wp.x - (src["pos"] as Vector3).x, wp.z - (src["pos"] as Vector3).z).length()
+		total += float(src["load"]) * exp(-d / float(wr.get("seep_length_m", 6.0)))
+	return total / float(wr.get("volume", 3.0))
+
+
+## How fouled the water fetched at a site is (the well, or the creek there).
+func source_conc_at(site: Dictionary) -> float:
+	if site.is_empty():
+		return 0.0
+	if bool(site.get("well", false)):
+		return well_conc()
+	return creek_conc(float(site.get("z", 0.0)))
+
+
+## Where to fetch water: the well if there is one and its water is clean (or no
+## worse than the creek); otherwise the usual spot on the bank — unless it's
+## fouled and a cleaner spot (upstream) is among the usual places, then that one.
+## Only the household's own planning (apply = true) moves the usual spot; looking
+## (the panel) never changes anything.
+func water_source(apply := false) -> Dictionary:
+	var list: Array = sites.get("water", [])
+	var sources := pollution_sources()
+	var best := {}
+	var best_c := INF
+	for site in list:
+		var c := creek_conc(float(site["z"]), sources)
+		if c < best_c - 0.002:
+			best_c = c
+			best = site
+	var w := well()
+	if not w.is_empty():
+		var wc := well_conc(w)
+		if best.is_empty() or water_level_label(wc) == "clean" or wc <= best_c + 0.01:
+			var wp := WorldData.vec3(w["position"])
+			return {"x": wp.x + 1.2, "z": wp.z, "well": true}
+	var habit: Dictionary = habit_sites.get("water", {})
+	if habit.is_empty() or best.is_empty():
+		return {}
+	var hc := creek_conc(float(habit["z"]), sources)
+	if water_level_label(hc) == "fouled" and best_c < hc * 0.7:
+		if not apply:
+			return (best as Dictionary).duplicate()
+		if not bool(habit.get("moved_for_quality", false)):
+			log_event("The water at the usual spot tastes off. The %s now fetch it further upstream." % household.plural())
+		habit_sites["water"] = (best as Dictionary).duplicate()
+		habit_sites["water"]["moved_for_quality"] = true
+		return (best as Dictionary).duplicate()
+	return {}
+
+
+## Fetched or caught water mixes into what's in the barrel.
+func _mix_water(litres: float, conc: float) -> void:
+	var have := float(stock.get("water", 0.0))
+	if have + litres <= 0.0:
+		return
+	water_conc = (water_conc * have + conc * litres) / (have + litres)
+
+
+## Once a day: who falls ill from the water, who recovers, floods and the privy.
+func _water_day() -> void:
+	# Pulses (a flooded privy) wear off.
+	water_pulses = water_pulses.filter(func(p): return int(p.get("until", 0)) > clock.total_hours)
+	var pr := privy()
+	if not pr.is_empty() and bool(creek.get("flooding", false)) and int(pr.get("flood_washed_event", -1)) != int(flood_event_id()):
+		var pp := WorldData.vec3(pr["position"])
+		if terrain and terrain.height(pp.x, pp.z) < water_level(pp.z):
+			pr["flood_washed_event"] = int(flood_event_id())
+			var pf: Dictionary = water_rules.get("privy_flood", {})
+			water_pulses.append({"name": "the flooded privy", "x": terrain.creek_x(pp.z), "z": pp.z,
+				"load": float(pf.get("load", 20.0)), "until": clock.total_hours + 24 * int(pf.get("days", 3))})
+			(pr["history"] as Array).append({"date": clock.date_text(), "event": "Flooded: the pit washed into the creek"})
+			log_event("The flood has washed out the privy pit. The creek below it is foul for a few days.")
+	var ill: Dictionary = water_rules.get("illness", {})
+	for m in household.living():
+		if m.has("illness"):
+			var left := int(m["illness"].get("days_left", 1)) - 1
+			if left <= 0:
+				m.erase("illness")
+				log_event("%s is over the flux." % Household.first_name(m))
+				Household.add_history(m, clock.date_text(), "Recovered from the flux")
+			else:
+				m["illness"]["days_left"] = left
+			continue
+		var excess := water_conc - float(ill.get("safe_below", 0.03))
+		if excess <= 0.0:
+			continue
+		var chance := float(ill.get("chance_per_day_per_unit", 0.05)) * excess * vulnerability(m)
+		if rng.randf() < chance:
+			var days := rng.randi_range(int(ill.get("days_min", 4)), int(ill.get("days_max", 9)))
+			m["illness"] = {"name": str(ill.get("name", "the flux")), "days_left": days, "since": clock.date_text()}
+			m["last_harm"] = "flux"
+			log_event("%s has the flux (bad water, %s)." % [Household.first_name(m), water_level_label(water_conc)])
+			Household.add_history(m, clock.date_text(), "Fell ill with the flux")
+
+
+## A hint while placing a privy or a well.
+func water_placement_note(type_id: String, x: float, z: float) -> String:
+	if terrain == null:
+		return ""
+	var d := maxf(terrain.distance_to_creek(x, z) - terrain.channel_half_width, 0.0)
+	if type_id == "privy":
+		var share := exp(-d / float(water_rules.get("privy_seep_length_m", 10.0)))
+		var note := "%s from the creek: about %d%% seeps in" % [tok("m", d), roundi(share * 100.0)]
+		var spot: Dictionary = habit_sites.get("water", {})
+		if not spot.is_empty() and z < float(spot["z"]) - 1.0 and share > 0.05:
+			note += ", upstream of where you fetch water"
+		var w := well()
+		if not w.is_empty():
+			var wp := WorldData.vec3(w["position"])
+			var wd := Vector2(wp.x - x, wp.z - z).length()
+			note += "  ·  %s from the well%s" % [tok("m", wd), " (too close)" if wd < 20.0 else ""]
+		return note
+	# A well: how clean the water here would be, and the biggest nearby source.
+	var label := water_level_label(well_conc_at(Vector3(x, 0, z)))
+	var worst := 0.0
+	var what := ""
+	var dist := 0.0
+	var seep := float(water_rules.get("well", {}).get("seep_length_m", 6.0))
+	for src in pollution_sources():
+		if str(src["kind"]) == "pulse" or str(src.get("name", "")) == "the cow at pasture":
+			continue
+		var sd := Vector2((src["pos"] as Vector3).x - x, (src["pos"] as Vector3).z - z).length()
+		var reach := float(src["load"]) * exp(-sd / seep)
+		if reach > worst:
+			worst = reach
+			what = str(src["name"])
+			dist = sd
+	if what == "":
+		return "Water here would be clean"
+	return "Water here would be %s (nearest waste: %s, %s away)" % [label, what, tok("m", dist)]
+
+
+## What the panel says about water.
+func water_report() -> Dictionary:
+	var sources := pollution_sources()
+	var src := water_source()
+	var at := src if not src.is_empty() else (habit_sites.get("water", {}) as Dictionary)
+	var spot_conc := source_conc_at(at) if not at.is_empty() else 0.0
+	var c := my_claim()
+	var leaving := 0.0
+	if not c.is_empty() and terrain:
+		# Where the creek leaves the claim (its furthest-downstream point inside it).
+		var z := float(c["z"]) + float(c["depth"]) / 2.0 + float(c["width"]) / 2.0
+		while z > float(c["z"]) - 300.0 and not in_claim(c, terrain.creek_x(z), z):
+			z -= 2.0
+		leaving = creek_conc(z + 2.0, sources)
+	return {"drinking": water_conc, "source": "the well" if bool(at.get("well", false)) else "the creek", "spot": spot_conc,
+		"leaving": leaving, "flow": float(creek.get("flow", 0.0)), "sources": sources}
+
+
 # --- Land claims ----------------------------------------------------------------
 # A claim is a rectangle (centre, width, depth, rotation) in region coordinates,
 # the same shape as a building footprint. Status: "claimed" (stepped out, not yet
@@ -2884,6 +3199,8 @@ func _update_activities() -> void:
 			place = "asleep"
 		elif not task.is_empty() and is_work_hour(clock.hour):
 			activity = str(actions()[task["action"]].get("doing", "Working"))
+			if task["action"] == "fetch_water" and bool(task.get("site", {}).get("well", false)):
+				activity = "Drawing water at the well"
 			if task["action"] == "build":
 				var b := find_building(str(task.get("building", "")))
 				var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
@@ -2985,6 +3302,8 @@ func to_dict() -> Dictionary:
 		"refuge": refuge.duplicate(),
 		"tended_on": tended_on,
 		"claims": claims.duplicate(true),
+		"water_conc": water_conc,
+		"water_pulses": water_pulses.duplicate(true),
 		"butchered_on": butchered_on,
 		"next_task_id": _next_task_id,
 		# Stored as strings: JSON numbers can't hold 64-bit integers exactly.
@@ -3065,6 +3384,8 @@ func from_dict(d: Dictionary) -> bool:
 	refuge = (d.get("refuge", {}) as Dictionary).duplicate()
 	tended_on = str(d.get("tended_on", ""))
 	claims = (d.get("claims", []) as Array).duplicate(true)
+	water_conc = float(d.get("water_conc", 0.0))
+	water_pulses = (d.get("water_pulses", []) as Array).duplicate(true)
 	butchered_on = str(d.get("butchered_on", ""))
 	var pigs_before_breeding := household.animals.any(func(x): return str(x.get("species", "")) == "pig") \
 		and not household.animals.any(func(x): return x.has("castrated"))

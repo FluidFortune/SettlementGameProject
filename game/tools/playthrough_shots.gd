@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ## Run (needs a display; on a server use Xvfb):
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 \
-##       --path game -s res://tools/playthrough_shots.gd [-- cabin | -- land | -- valley]
+##       --path game -s res://tools/playthrough_shots.gd [-- cabin | -- land | -- valley | -- water]
 ## With no argument: the livestock year (build-log step 13). With "cabin": the
 ## log cabin and moonlit nights (step 14). Shots are written to user://shots/.
 
@@ -47,6 +47,9 @@ func _run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("valley"):
 		await _run_valley()
+		return
+	if OS.get_cmdline_user_args().has("water"):
+		await _run_water()
 		return
 	var home: Vector3 = main.homestead_position
 
@@ -323,4 +326,91 @@ func _run_valley() -> void:
 	_look(Vector3(home.x - 180.0, 0, home.z - 120.0), 60.0, -18.0, 230.0)
 	await _shot("35_new_woods")
 	print("valley run took ", Time.get_ticks_msec() - t0, " ms; claim ", sim.claim_area_m2(sim.my_claim()), " m2; frames/s ", Engine.get_frames_per_second())
+	quit()
+
+
+# --- Step 17: shared water ------------------------------------------------------------
+
+## The player's actions, on purpose the less sensible ones first: a privy on the
+## creek bank just upstream of the usual water spot (2 April); then, after the
+## consequences, a well by the house (1 September). Everything else is routine.
+func _run_water() -> void:
+	var home: Vector3 = main.homestead_position
+	main._hud.fold_section("Animals", true)
+	main._hud.fold_section("Land", true)
+	var cam: Camera3D
+	_advance_to(4, 2, 10)
+	var spot: Dictionary = sim.habit_sites.get("water", {})
+	var sz := float(spot.get("z", home.z)) - 12.0
+	var privy_at := Vector3(sim.terrain.creek_x(sz) + 5.5, 0, sz)
+	await _settle()
+	_look(privy_at, 26.0, -32.0, 200.0)
+	await _frames(3)
+	main._start_placing("privy")
+	cam = root.get_viewport().get_camera_3d()
+	Input.warp_mouse(cam.unproject_position(Vector3(privy_at.x, sim.terrain.height(privy_at.x, privy_at.z), privy_at.z)))
+	await _frames(6)
+	await _shot("36_privy_by_the_creek")
+	main._cancel_placing()
+	sim.place_structure("privy", privy_at.x, privy_at.z, 0.0)
+	print("privy at ", privy_at, " usual water spot z ", spot.get("z", "?"))
+	# High summer, low water: the family drinks from upstream of their privy;
+	# the creek leaving their land carries it on downstream.
+	_advance_to(8, 14, 11)
+	await _settle()
+	var r := sim.water_report()
+	print("14 Aug: drinking %s, spot %s, leaving %s, flow %.2f" % [sim.water_level_label(r["drinking"]), sim.water_level_label(r["spot"]), sim.water_level_label(r["leaving"]), r["flow"]])
+	_look(privy_at + Vector3(0, 0, 20), 46.0, -34.0, 200.0)
+	await _shot("37_downstream_of_the_privy")
+	# Spring 1825: a flood washes out the privy pit.
+	var g2 := 0
+	while sim.water_pulses.is_empty() and g2 < 24 * 260:
+		sim.step_hour()
+		g2 += 1
+	if not sim.water_pulses.is_empty():
+		while sim.clock.hour < 9 or sim.clock.hour > 16:
+			sim.step_hour()
+		await _settle()
+		print("privy flooded: ", sim.clock.date_text(), " stage ", sim.creek.get("stage"))
+		_look(privy_at, 40.0, -30.0, 200.0)
+		await _shot("37b_privy_flooded")
+	# The answer: a well by the house, away from the privy and the barn.
+	_advance_to(9, 1, 10)
+	var well_at := home + Vector3(10.0, 0, 14.0)
+	_look(well_at, 22.0, -30.0, 160.0)
+	await _frames(3)
+	main._start_placing("well")
+	cam = root.get_viewport().get_camera_3d()
+	Input.warp_mouse(cam.unproject_position(Vector3(well_at.x, sim.terrain.height(well_at.x, well_at.z), well_at.z)))
+	await _frames(6)
+	await _shot("38_well_preview")
+	main._cancel_placing()
+	var wid := sim.place_structure("well", well_at.x, well_at.z, 0.0)
+	var w := sim.find_building(wid)
+	var guard := 0
+	while str(w.get("status", "")) != "complete" and guard < 24 * 60:
+		sim.step_hour()
+		guard += 1
+	print("well done: ", w.get("completed", "?"))
+	# The next fetch from the well.
+	guard = 0
+	var fetcher: Dictionary = {}
+	while fetcher.is_empty() and guard < 24 * 20:
+		sim.step_hour()
+		guard += 1
+		if sim.clock.hour < 7 or sim.clock.hour > 18:
+			continue
+		for m in sim.household.members:
+			if str(sim.task_of(m).get("action", "")) == "fetch_water" and bool(sim.task_of(m).get("site", {}).get("well", false)) and str(m.get("place", "")) == "site":
+				fetcher = m
+	await _settle()
+	var fv: Node3D = main._views.get(str(fetcher.get("id", "")))
+	_look(fv.position if fv else well_at, 12.0, -20.0, 330.0)
+	await _shot("39_fetching_from_the_well")
+	main._hud.fold_section("Animals", false)
+	main._hud.fold_section("Land", false)
+	print("fetching from well: ", fetcher.get("name", "?"), " ", sim.clock.date_text(), " water ", sim.water_level_label(sim.water_conc))
+	var f := FileAccess.open(out_dir + "/journal_water.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
 	quit()

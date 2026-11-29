@@ -153,5 +153,37 @@
     ],
     "lone_worker_rate": 0.5,
     "effects": {}
+  },
+  "privy": {
+    "label": "Privy",
+    "type": "utility",
+    "description": "An outhouse over a dug pit. Keeps the family's waste in one place — so where you put it matters: close to the creek it seeps in (and the creek carries it downstream); dug well back from the water and from any well, it's safe. Floods can wash a low privy out.",
+    "footprint": {
+      "width": 1.2,
+      "depth": 1.2
+    },
+    "labor_hours": 10,
+    "timber_logs": 2,
+    "doing": "Digging and building the privy",
+    "max_count": 1,
+    "effects": {
+      "privy": 1
+    }
+  },
+  "well": {
+    "label": "Dug well",
+    "type": "utility",
+    "description": "A well dug down to groundwater and lined with stone: clean water close to the house, and it doesn't freeze over like the creek. Keep the privy and the barn well away from it — waste seeps through the ground into a well too.",
+    "footprint": {
+      "width": 1.6,
+      "depth": 1.6
+    },
+    "labor_hours": 50,
+    "stone_kg": 400,
+    "doing": "Digging the well",
+    "max_count": 1,
+    "effects": {
+      "well": 1
+    }
   }
 }

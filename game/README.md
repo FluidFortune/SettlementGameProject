@@ -134,6 +134,23 @@ creek frontage, trees, rocks and buildings, and how much of the valley is still 
 - **Building:** you can build up to 100 m from the house; outside your claim the preview warns you, but it's allowed.
 - **Show the bounds** draws the claim on the ground as a dashed line (yellow while stepped out, white once marked).
 
+**Water and waste (step 6 before neighbours).** The creek is shared and it flows one way. Waste from the family, and
+from the animals when they're kept in, seeps toward it. With no privy it's scattered round the house and rain washes it in;
+with a **privy** (Build: 2 logs, 10 h) it all goes in one pit, so where you dig it matters: about 70% seeps in from a
+few metres off the bank, almost nothing from 30 m back. What reaches the creek flows downstream only, fades with distance,
+and is diluted by the flow, so a dry August concentrates it. Frozen ground holds it until the thaw. A flood over a low
+privy washes the pit into the creek for a few days.
+- The water in your barrel is a mix of what was fetched and clean rain. The **Water** section of the panel shows how
+  clean your drinking water is, where it comes from, the creek leaving your land (what a family downstream will get), the
+  flow, and how much your privy leaks.
+- Fouled water brings **the flux** (dysentery): a few days to a week and a half off work and losing health, worst for
+  small children. In test years: about 1–2 cases a year with no privy, under 1 with a privy dug well back, 3–4 with one
+  on the bank (mostly late summer).
+- When the usual water spot is fouled, the family fetches further upstream (and says so in the journal).
+- A **dug well** (Build: 400 kg of stone, 50 h) gives clean water by the house and doesn't freeze over, as long as the
+  privy and the barn are well away from it; the family uses it when its water is clean. Placing a privy or a well shows
+  how much will seep in, or how clean the water would be. Numbers in `data/rules/water.json`.
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -155,10 +172,10 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (282 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (306 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley.
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste.
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)

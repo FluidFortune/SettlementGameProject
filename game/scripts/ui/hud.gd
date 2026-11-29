@@ -11,6 +11,7 @@ signal bounds_toggled(on: bool)
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Household = preload("res://scripts/simulation/household.gd")
+const WorldData = preload("res://scripts/persistence/world_data.gd")
 const Clock = preload("res://scripts/simulation/clock.gd")
 const Units = preload("res://scripts/ui/units.gd")
 const LOG_SHOWN := 7
@@ -56,10 +57,12 @@ var _animal_buttons := {}
 var _animal_list_key := ""
 var _animal_checks := {}
 var _land_label: Label
+var _water_label: Label
 var _mark_button: Button
 var _redraw_button: Button
 var _bounds_check: CheckBox
 var _claim_editing := false
+var _section_headers: Array = []
 var _bed_labels: Array[Label] = []
 var _bed_buttons: Array = []  # per bed: Array of Buttons, one per choice in _crop_ids
 var _crop_ids: Array[String] = []
@@ -238,6 +241,11 @@ func _build_panel() -> void:
 	_bounds_check.toggled.connect(func(on: bool): bounds_toggled.emit(on))
 	box.add_child(_bounds_check)
 
+	# Water
+	box.add_child(_heading("Water"))
+	_water_label = _wrapping_label(13)
+	box.add_child(_water_label)
+
 	# Stores
 	box.add_child(_heading("Stores"))
 	for r in Simulation.RESOURCES:
@@ -379,6 +387,15 @@ func _build_panel() -> void:
 	_make_collapsible(box)
 
 
+## Folds or unfolds a panel section by its title (used by the screenshot tool).
+func fold_section(title: String, folded: bool) -> void:
+	for node in _section_headers:
+		if str(node.get_meta("title", "")) == title:
+			var body: Control = node.get_meta("body")
+			if body.visible == folded:
+				node.emit_signal("pressed")
+
+
 ## Turns each panel heading into a header you can click to fold its section
 ## away. Which sections are folded is remembered between games.
 func _make_collapsible(box: VBoxContainer) -> void:
@@ -407,6 +424,9 @@ func _make_collapsible(box: VBoxContainer) -> void:
 		node.queue_free()
 		box.add_child(header)
 		box.move_child(header, idx)
+		header.set_meta("title", title)
+		header.set_meta("body", body)
+		_section_headers.append(header)
 		box.add_child(body)
 		box.move_child(body, idx + 1)
 		var j := i + 1
@@ -673,6 +693,7 @@ func _refresh() -> void:
 		_animal_checks[key].set_pressed_no_signal(bool(sim.priorities.get(key, {}).get("enabled", false)))
 	_refresh_animals()
 	_refresh_land()
+	_refresh_water()
 	for r in Simulation.RESOURCES:
 		if not _priority_checks.has(r):
 			continue
@@ -820,6 +841,30 @@ func _refresh_card() -> void:
 		hist.append("%s — %s" % [e.get("date", ""), e.get("event", "")])
 	hist.reverse()
 	_card_history.text = Units.render("\n".join(PackedStringArray(hist)))
+
+
+func _refresh_water() -> void:
+	var r := sim.water_report()
+	var lines: Array[String] = []
+	lines.append("Drinking water: %s" % sim.water_level_label(float(r["drinking"])))
+	var where := "from the well" if str(r["source"]) == "the well" else "from the creek"
+	lines.append("Fetched %s: %s there" % [where, sim.water_level_label(float(r["spot"]))])
+	var c := sim.my_claim()
+	if not c.is_empty():
+		lines.append("The creek leaving your land: %s" % sim.water_level_label(float(r["leaving"])))
+	var flow := float(r["flow"])
+	var low := flow < 0.2
+	lines.append("Creek flow %s m³/s%s" % [Simulation.fmt(snappedf(flow, 0.01)), " (low: waste concentrates)" if low else ""])
+	var pr := sim.privy()
+	if pr.is_empty():
+		lines.append("No privy: waste is scattered round the house")
+	else:
+		var pp := WorldData.vec3(pr["position"])
+		lines.append("Privy: about %d%% seeps into the creek" % roundi(100.0 * sim.seep_share(pp, float(sim.water_rules.get("privy_seep_length_m", 10.0)))))
+	var ill := sim.household.living().filter(func(m): return m.has("illness"))
+	if not ill.is_empty():
+		lines.append("Down with the flux: %s" % ", ".join(PackedStringArray(ill.map(func(m): return Household.first_name(m)))))
+	_water_label.text = Units.render("\n".join(PackedStringArray(lines)))
 
 
 func _refresh_land() -> void:
@@ -1019,6 +1064,13 @@ func _refresh_building_card() -> void:
 			lines.append("Heavy lifting: goes at half pace with only one adult on it.")
 	if t.has("description"):
 		lines.append(Units.render(str(t["description"])))
+	if complete and str(b.get("type", "")) == "privy":
+		var pp := WorldData.vec3(b["position"])
+		lines.append(Units.render(sim.water_placement_note("privy", pp.x, pp.z)))
+	if complete and str(b.get("type", "")) == "well":
+		lines.append("Water here: %s" % sim.water_level_label(sim.well_conc(b)))
+		var wp := WorldData.vec3(b["position"])
+		lines.append(Units.render(sim.water_placement_note("well", wp.x, wp.z)))
 	if complete and sim.terrain:
 		var margin := sim.floor_above_banks(b)
 		lines.append("Floor %s the creek banks · flood risk %s" % [

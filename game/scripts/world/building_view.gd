@@ -54,6 +54,10 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 			_barn(w, d, built)
 		"chicken_coop":
 			_coop(w, d, built)
+		"privy":
+			_privy(w, d, built)
+		"well":
+			_well(built)
 		"log_cabin":
 			var fp2: Dictionary = record.get("footprint", {})
 			_log_cabin(w, d, float(fp2.get("wall_height", 2.6)), built)
@@ -294,6 +298,61 @@ func _log_cabin(w: float, d: float, wall_h: float, built: float) -> void:
 	if built >= 0.97:
 		_box(Vector3(0.95, 1.9, 0.08), Vector3(-0.6, base + 0.95, d / 2.0 + 0.02), _mat("door", Color(0.2, 0.13, 0.08)))
 		_box(Vector3(0.7, 0.6, 0.06), Vector3(1.4, base + 1.4, d / 2.0 + 0.02), _mat("window", Color(0.25, 0.3, 0.32)))
+
+
+## An outhouse: a narrow plank shed with a sloped roof and a crescent in the door.
+func _privy(w: float, d: float, built: float) -> void:
+	var plank := _mat("plank", Color(0.58, 0.42, 0.27))
+	if built < 0.4:
+		_box(Vector3(w * 0.8, 0.05, d * 0.8), Vector3(0, 0.03, 0), _mat("pit", Color(0.2, 0.15, 0.1)))
+		return
+	var h := 2.1 * clampf((built - 0.4) / 0.5, 0.2, 1.0)
+	_box(Vector3(w, h, d), Vector3(0, h / 2.0, 0), plank)
+	if built >= 0.9:
+		_box(Vector3(w + 0.25, 0.08, d + 0.3), Vector3(0, h + 0.1, 0), _mat("shingle", Color(0.33, 0.25, 0.18)), Vector3(-10, 0, 0))
+		_box(Vector3(0.7, 1.8, 0.05), Vector3(0, 0.95, d / 2.0 + 0.02), _mat("door", Color(0.2, 0.13, 0.08)))
+		_box(Vector3(0.12, 0.16, 0.06), Vector3(0, 1.6, d / 2.0 + 0.05), _mat("crescent", Color(0.95, 0.85, 0.5)))
+
+
+## A stone-lined well: a ring of stone, two posts, a crossbar and a bucket.
+func _well(built: float) -> void:
+	var stone := _mat("stone", Color(0.5, 0.5, 0.48))
+	var dig := clampf(built / 0.6, 0.0, 1.0)
+	if dig < 1.0:
+		_box(Vector3(1.4, 0.05, 1.4), Vector3(0, 0.03, 0), _mat("pit", Color(0.2, 0.15, 0.1)))
+		var heap := SphereMesh.new()
+		heap.radius = 0.9
+		heap.height = 1.0 * dig
+		var mi := MeshInstance3D.new()
+		mi.mesh = heap
+		mi.material_override = _mat("earth", Color(0.4, 0.32, 0.22))
+		mi.position = Vector3(1.8, 0, 0)
+		add_child(mi)
+		return
+	var ring := CylinderMesh.new()
+	ring.top_radius = 0.75
+	ring.bottom_radius = 0.8
+	ring.height = 0.8 * clampf((built - 0.6) / 0.3, 0.1, 1.0)
+	var r := MeshInstance3D.new()
+	r.mesh = ring
+	r.material_override = stone
+	r.position.y = ring.height / 2.0
+	add_child(r)
+	var hole := CylinderMesh.new()
+	hole.top_radius = 0.55
+	hole.bottom_radius = 0.55
+	hole.height = 0.02
+	var hm := MeshInstance3D.new()
+	hm.mesh = hole
+	hm.material_override = _mat("wellwater", Color(0.05, 0.07, 0.08))
+	hm.position.y = ring.height + 0.01
+	add_child(hm)
+	if built >= 0.95:
+		var timber := _mat("timber", Color(0.5, 0.36, 0.22))
+		for side in [-1.0, 1.0]:
+			_box(Vector3(0.12, 1.6, 0.12), Vector3(side * 0.85, 0.8, 0), timber)
+		_box(Vector3(1.9, 0.1, 0.1), Vector3(0, 1.55, 0), timber)
+		_box(Vector3(0.25, 0.25, 0.25), Vector3(0.2, 1.1, 0), _mat("bucket", Color(0.42, 0.3, 0.18)))
 
 
 ## A little plank house on legs with a ramp.
