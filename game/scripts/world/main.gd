@@ -159,7 +159,11 @@ func _sync_buildings() -> void:
 			v = BuildingView.new()
 			_buildings_root.add_child(v)
 			_building_views[id] = v
-		v.refresh(record, fill)
+		var extra := {}
+		if record.has("garden"):
+			extra = {"growth": (record["garden"]["beds"] as Array).map(func(b): return sim.bed_growth(b)),
+				"crops": sim.crops()}
+		v.refresh(record, fill, extra)
 		if id == sim.household.home:
 			homestead_position = v.position
 	for id in _building_views.keys():

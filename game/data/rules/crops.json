@@ -1,0 +1,147 @@
+{
+  "frost": {
+    "last_spring_frost": [
+      4,
+      20
+    ],
+    "first_autumn_frost": [
+      10,
+      10
+    ],
+    "ground_freezes": [
+      12,
+      1
+    ]
+  },
+  "garden": {
+    "beds": 4,
+    "bed_area_m2": 12,
+    "tend_every_days": 7,
+    "neglect_loss_per_day": 0.03,
+    "overripe_after_days": 21,
+    "overripe_loss_per_day": 0.03,
+    "default_plan": [
+      "potatoes",
+      "potatoes",
+      "beans",
+      "corn"
+    ],
+    "eat_fresh_outside_winter": true
+  },
+  "crops": {
+    "potatoes": {
+      "label": "Potatoes",
+      "plant_window": [
+        [
+          5,
+          1
+        ],
+        [
+          6,
+          15
+        ]
+      ],
+      "days_to_ready": 110,
+      "yield_kg_per_m2": 2.5,
+      "frost_tender": false,
+      "color": [
+        0.32,
+        0.55,
+        0.25
+      ],
+      "height": 0.6,
+      "note": "Dependable and heavy. Plant in May, lift in late summer. Underground, so frost doesn't touch them. Keeps for months."
+    },
+    "beans": {
+      "label": "Beans",
+      "plant_window": [
+        [
+          5,
+          15
+        ],
+        [
+          6,
+          30
+        ]
+      ],
+      "days_to_ready": 90,
+      "yield_kg_per_m2": 1.2,
+      "frost_tender": true,
+      "color": [
+        0.38,
+        0.62,
+        0.3
+      ],
+      "height": 1.6,
+      "note": "Dried beans keep almost forever. Killed by the first frost if still in the ground."
+    },
+    "corn": {
+      "label": "Corn",
+      "plant_window": [
+        [
+          5,
+          15
+        ],
+        [
+          6,
+          15
+        ]
+      ],
+      "days_to_ready": 110,
+      "yield_kg_per_m2": 1.5,
+      "frost_tender": true,
+      "color": [
+        0.45,
+        0.6,
+        0.25
+      ],
+      "height": 2.2,
+      "note": "Dried corn keeps well. Killed by the first frost if still in the ground."
+    },
+    "turnips": {
+      "label": "Turnips",
+      "plant_window": [
+        [
+          7,
+          15
+        ],
+        [
+          8,
+          25
+        ]
+      ],
+      "days_to_ready": 60,
+      "yield_kg_per_m2": 2.0,
+      "frost_tender": false,
+      "color": [
+        0.4,
+        0.6,
+        0.35
+      ],
+      "height": 0.4,
+      "note": "A late crop: sow in high summer after an early harvest. Shrugs off frost."
+    }
+  },
+  "food_kinds": {
+    "forage": {
+      "label": "fresh",
+      "spoil_per_day": 0.04
+    },
+    "potatoes": {
+      "label": "potatoes",
+      "spoil_per_day": 0.003
+    },
+    "beans": {
+      "label": "beans",
+      "spoil_per_day": 0.0005
+    },
+    "corn": {
+      "label": "corn",
+      "spoil_per_day": 0.001
+    },
+    "turnips": {
+      "label": "turnips",
+      "spoil_per_day": 0.004
+    }
+  }
+}

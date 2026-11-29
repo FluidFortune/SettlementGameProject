@@ -42,6 +42,12 @@ var _card_id := ""
 var _card_kind := "person"  # or "building"
 var _card_follow: Button
 var _card_skills_heading: Label
+var _card_garden_box: VBoxContainer
+var _card_garden_for := ""
+var _bed_labels: Array[Label] = []
+var _bed_options: Array[OptionButton] = []
+var _crop_ids: Array[String] = []
+var _garden_check: CheckBox
 var _card_name: Label
 var _card_info: Label
 var _card_bars := {}
@@ -198,6 +204,12 @@ func _build_panel() -> void:
 		row.add_child(l)
 		_priority_labels[r] = l
 		box.add_child(row)
+	_garden_check = CheckBox.new()
+	_garden_check.text = "Garden — plant, weed and harvest as planned"
+	_garden_check.focus_mode = Control.FOCUS_NONE
+	_garden_check.tooltip_text = "Let the household work the garden beds on its own (click a garden to plan its beds)"
+	_garden_check.toggled.connect(func(on: bool): sim.set_priority("garden", on, 0))
+	box.add_child(_garden_check)
 
 	# Work
 	box.add_child(_heading("Work"))
@@ -295,6 +307,9 @@ func _build_card() -> void:
 	_card_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_card_info.custom_minimum_size = Vector2(280, 0)
 	box.add_child(_card_info)
+	_card_garden_box = VBoxContainer.new()
+	_card_garden_box.visible = false
+	box.add_child(_card_garden_box)
 
 	for key in ["health", "hydration", "nourishment"]:
 		var l := Label.new()
@@ -416,9 +431,11 @@ func _refresh() -> void:
 		var days := sim.days_of_supply(r)
 		var days_text := "" if is_inf(days) else "  ·  %s days" % Simulation.fmt(days)
 		var warn := "  EMPTY" if sim.shortages.get(r, false) else ""
-		_stock_labels[r].text = "%s  %s / %s %s%s%s\n   uses %s %s/day" % [
-			r.capitalize(), Simulation.fmt(have), Simulation.fmt(cap), unit, days_text, warn,
-			Simulation.fmt(sim.daily_use(r)), unit]
+		var detail := "uses %s %s/day" % [Simulation.fmt(sim.daily_use(r)), unit]
+		if r == "food" and have > 0.5:
+			detail = "%s\n   %s · spoiling ~%s kg/day" % [detail, sim.food_breakdown(), Simulation.fmt(sim.spoilage_per_day())]
+		_stock_labels[r].text = "%s  %s / %s %s%s%s\n   %s" % [
+			r.capitalize(), Simulation.fmt(have), Simulation.fmt(cap), unit, days_text, warn, detail]
 		_stock_bars[r].value = 100.0 * have / cap if cap > 0.0 else 0.0
 
 	_labor_label.text = "Work hours left today  %s / %s h" % [
@@ -436,6 +453,7 @@ func _refresh() -> void:
 	_queue_label.text = _queue_text()
 	_refresh_construction()
 
+	_garden_check.set_pressed_no_signal(bool(sim.priorities.get("garden", {}).get("enabled", false)))
 	for r in Simulation.RESOURCES:
 		var p: Dictionary = sim.priorities.get(r, {})
 		var on := bool(p.get("enabled", false))
@@ -524,6 +542,7 @@ func _refresh_card() -> void:
 	if not _card.visible or _card_id == "":
 		return
 	_card_follow.visible = _card_kind == "person"
+	_card_garden_box.visible = false
 	_card_skills_heading.visible = _card_kind == "person"
 	_card_skills.visible = _card_kind == "person"
 	if _card_kind == "building":
@@ -602,6 +621,8 @@ func _refresh_building_card() -> void:
 	if not builders.is_empty():
 		lines.append("Builders: %s" % ", ".join(PackedStringArray(builders)))
 	_card_info.text = "\n".join(PackedStringArray(lines))
+	if b.has("garden"):
+		_refresh_garden_controls(b)
 	for key in _card_bars:
 		_card_bar_labels[key].visible = false
 		_card_bars[key].visible = false
@@ -614,3 +635,80 @@ func _refresh_building_card() -> void:
 		hist.append("%s — %s" % [when, str(e.get("event", "")).capitalize() if str(e.get("event", "")) == "constructed" else e.get("event", "")])
 	hist.reverse()
 	_card_history.text = "\n".join(PackedStringArray(hist))
+
+
+# --- Garden planning -----------------------------------------------------------
+
+func _build_garden_controls(b: Dictionary) -> void:
+	for child in _card_garden_box.get_children():
+		_card_garden_box.remove_child(child)
+		child.queue_free()
+	_bed_labels.clear()
+	_bed_options.clear()
+	_crop_ids = [""]
+	for id in sim.crops():
+		_crop_ids.append(str(id))
+	_card_garden_box.add_child(_heading("Beds  (choose what each bed grows)"))
+	var beds: Array = b["garden"]["beds"]
+	for i in beds.size():
+		var l := Label.new()
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(280, 0)
+		l.add_theme_font_size_override("font_size", 12)
+		_card_garden_box.add_child(l)
+		_bed_labels.append(l)
+		var opt := OptionButton.new()
+		opt.focus_mode = Control.FOCUS_NONE
+		for id in _crop_ids:
+			if id == "":
+				opt.add_item("Leave empty")
+			else:
+				var crop: Dictionary = sim.crops()[id]
+				var w: Array = crop.get("plant_window", [])
+				var when := ""
+				if w.size() == 2:
+					when = "  (sow %s–%s)" % [_short_date(w[0]), _short_date(w[1])]
+				opt.add_item("%s%s" % [crop.get("label", id), when])
+				opt.set_item_tooltip(opt.item_count - 1, str(crop.get("note", "")))
+		var bid := str(b["id"])
+		opt.item_selected.connect(func(idx: int): sim.set_bed_plan(bid, i, _crop_ids[idx]))
+		_card_garden_box.add_child(opt)
+		_bed_options.append(opt)
+	_card_garden_for = str(b["id"])
+
+
+func _short_date(pair: Array) -> String:
+	return "%d %s" % [int(pair[1]), Clock.MONTH_NAMES[int(pair[0]) - 1].substr(0, 3)]
+
+
+func _refresh_garden_controls(b: Dictionary) -> void:
+	if _card_garden_for != str(b["id"]) or _bed_labels.size() != (b["garden"]["beds"] as Array).size():
+		_build_garden_controls(b)
+	_card_garden_box.visible = true
+	var area := float(sim.garden_settings().get("bed_area_m2", 12))
+	var beds: Array = b["garden"]["beds"]
+	for i in beds.size():
+		var bed: Dictionary = beds[i]
+		var plan := str(bed.get("plan", ""))
+		var state := str(bed.get("state", "empty"))
+		var text := "Bed %d · %s m² · " % [i + 1, Simulation.fmt(area)]
+		if state == "empty":
+			if plan == "":
+				text += "empty"
+			elif sim.in_planting_window(plan):
+				text += "empty — planting %s soon" % str(sim.crops()[plan]["label"]).to_lower()
+			else:
+				text += "empty — %s waits for sowing time" % str(sim.crops()[plan]["label"]).to_lower()
+		else:
+			var crop: Dictionary = sim.crops().get(str(bed.get("crop", "")), {})
+			var label := str(crop.get("label", "crop"))
+			if state == "ready":
+				text += "%s ready to harvest" % label
+			else:
+				var days_left := ceili(float(int(bed["ready_at"]) - sim.clock.total_hours) / 24.0)
+				text += "%s growing %d%%, ready in ~%d days" % [label, roundi(100.0 * sim.bed_growth(bed)), days_left]
+			text += " · condition %d%%" % roundi(100.0 * float(bed.get("condition", 1.0)))
+		_bed_labels[i].text = text
+		var idx := _crop_ids.find(plan)
+		if idx >= 0 and _bed_options[i].selected != idx:
+			_bed_options[i].select(idx)

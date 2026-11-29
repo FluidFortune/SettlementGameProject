@@ -29,6 +29,7 @@ const WorldData = preload("res://scripts/persistence/world_data.gd")
 const FORMAT_VERSION := 2
 const RULES_PATH := "res://data/rules/survival.json"
 const STRUCTURES_PATH := "res://data/rules/structures.json"
+const CROPS_PATH := "res://data/rules/crops.json"
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const SAVE_FILE := "settlement_save.json"
@@ -58,6 +59,11 @@ var tasks: Array = []
 var priorities: Dictionary = {}
 ## Structure types the household can build (data/rules/structures.json).
 var structure_types: Dictionary = {}
+## Crops, frost dates, garden settings and food kinds (data/rules/crops.json).
+var crops_data: Dictionary = {}
+## Food on hand by kind (kg). stock["food"] is always their total.
+## Each kind spoils at its own rate; the household eats what spoils fastest first.
+var food_lots: Dictionary = {}
 ## Indices of trees cut down (saved: the land remembers).
 var felled_trees: Array = []
 ## Standing trees the world offers for timber: Array of {"i", "x", "z"}.
@@ -86,6 +92,8 @@ func _ensure_rules() -> void:
 		rules = WorldData.load_json(RULES_PATH)
 	if structure_types.is_empty():
 		structure_types = WorldData.load_json(STRUCTURES_PATH)
+	if crops_data.is_empty():
+		crops_data = WorldData.load_json(CROPS_PATH)
 
 
 func new_world() -> void:
@@ -99,6 +107,7 @@ func new_world() -> void:
 	stock = {}
 	for r in RESOURCES:
 		stock[r] = float(start_stock.get(r, 0))
+	food_lots = {"forage": float(stock["food"])}
 	buildings = []
 	for p in BUILDING_PATHS:
 		buildings.append(WorldData.load_json(p))
@@ -177,8 +186,10 @@ func step_hour() -> void:
 	_plan_work()
 	_assign_tasks()
 	_update_activities()
+	_garden_hour()
 	if crossed["day"]:
 		_check_birthdays()
+		_garden_day()
 	if crossed["season"]:
 		log_event("%s has begun." % clock.season().capitalize())
 	changed.emit()
@@ -242,11 +253,15 @@ func _consume_hour() -> void:
 	var shortage_pen: Dictionary = wb.get("shortage_penalty_per_hour", {})
 	var cold_pen: Dictionary = wb.get("cold_penalty_per_hour", {})
 	var penalty := 0.0
+	_sync_food_lots()
 	for r in RESOURCES:
 		var need := daily_use(r) / 24.0
 		var have := float(stock[r])
 		var is_short := need > 0.0 and have < need
-		stock[r] = maxf(have - need, 0.0)
+		if r == "food":
+			_take_food(minf(need, have))
+		else:
+			stock[r] = maxf(have - need, 0.0)
 		if is_short:
 			if r == "firewood":
 				penalty += float(cold_pen.get(season, 0))
@@ -256,6 +271,7 @@ func _consume_hour() -> void:
 				log_event(SHORTAGE_TEXT[r])
 		shortages[r] = is_short
 
+	_spoil_hour()
 	if penalty > 0.0:
 		household.wellbeing = maxf(household.wellbeing - penalty, 0.0)
 	else:
@@ -513,13 +529,23 @@ func _plan_work() -> void:
 		var per_trip := expected_amount(action_id) if action_id != "" else 0.0
 		if per_trip <= 0.0:
 			continue
-		var deficit := priority_target(r) - (float(stock[r]) + pending_amount(r))
+		var deficit := priority_target(r) - (_on_hand_for_planning(r) + pending_amount(r))
 		var free := _free_people_for(action_id) - _waiting_count()
 		while deficit > 0.0 and free > 0 and _routine_count() < max_routine:
 			_queue(action_id, true)
 			deficit -= per_trip
 			free -= 1
+	_plan_garden()
 	_plan_construction()
+
+
+## Outside winter the household keeps itself in fresh food and leaves the
+## long-keeping garden stores alone, so they're still there when winter comes.
+func _on_hand_for_planning(resource: String) -> float:
+	if resource == "food" and clock.season() != "winter" \
+			and bool(garden_settings().get("eat_fresh_outside_winter", true)):
+		return float(food_lots.get("forage", 0.0))
+	return float(stock[resource])
 
 
 func _free_people_for(action_id: String) -> int:
@@ -589,6 +615,9 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 		"build":
 			_complete_building_work(task, m)
 			return
+		"garden":
+			_complete_garden_work(task, m)
+			return
 	var r: String = action["resource"]
 	var amount := expected_amount(task["action"])
 	var variation := float(action.get("variation", 0.0))
@@ -597,8 +626,12 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 	if action.get("skill_affects", false):
 		amount *= 0.75 + 0.5 * Household.skill(m, task["action"])
 	amount = snappedf(amount, 0.1)
-	var gained := minf(amount, capacity(r) - float(stock[r]))
-	stock[r] = float(stock[r]) + gained
+	var gained := 0.0
+	if r == "food":
+		gained = add_food("forage", amount)
+	else:
+		gained = minf(amount, capacity(r) - float(stock[r]))
+		stock[r] = float(stock[r]) + gained
 	tasks.erase(task)
 	m["task"] = 0
 	log_event("%s brought back %s %s of %s." % [Household.first_name(m), fmt(gained), UNITS[r], r])
@@ -724,7 +757,7 @@ func _tasks_for(building_id: String, action_id: String) -> Array:
 
 
 func _construction_count() -> int:
-	return tasks.filter(func(t): return str(t.get("building", "")) != "").size()
+	return tasks.filter(func(t): return t["action"] == "build" or t["action"] == "fell_timber").size()
 
 
 ## Queues timber felling and building work for unfinished structures,
@@ -842,6 +875,8 @@ func _finish_structure(b: Dictionary) -> void:
 	elif names.size() > 1:
 		by = " by %s and %s" % [", ".join(PackedStringArray(names.slice(0, -1))), names[-1]]
 	b["history"].append({"date": clock.date_text(), "event": "Built%s" % by})
+	if str(b.get("type", "")) == "garden_plot":
+		_init_garden(b)
 	for m in household.living():
 		if names.has(Household.first_name(m)):
 			Household.add_history(m, clock.date_text(), "Helped build the %s" % str(b["name"]).to_lower())
@@ -849,6 +884,285 @@ func _finish_structure(b: Dictionary) -> void:
 		log_event("The %s is finished." % str(b["name"]).to_lower())
 	else:
 		log_event("%s finished the %s." % [by.trim_prefix(" by "), str(b["name"]).to_lower()])
+
+
+# --- Food stores and spoilage -----------------------------------------------------
+
+func food_kinds() -> Dictionary:
+	return crops_data.get("food_kinds", {})
+
+
+func _spoil_rate(kind: String) -> float:
+	return float(food_kinds().get(kind, {}).get("spoil_per_day", 0.04))
+
+
+## If something changed stock["food"] directly, treat the difference as fresh food.
+func _sync_food_lots() -> void:
+	var total := 0.0
+	for k in food_lots:
+		total += float(food_lots[k])
+	var diff := float(stock["food"]) - total
+	if diff > 0.001:
+		food_lots["forage"] = float(food_lots.get("forage", 0.0)) + diff
+	elif diff < -0.001:
+		_take_food(-diff)
+	_recount_food()
+
+
+func _recount_food() -> void:
+	var total := 0.0
+	for k in food_lots.keys():
+		if float(food_lots[k]) < 0.001:
+			food_lots.erase(k)
+		else:
+			total += float(food_lots[k])
+	stock["food"] = total
+
+
+## Adds food of a kind, up to what the stores can hold. Returns what fit.
+func add_food(kind: String, kg: float) -> float:
+	var room := maxf(capacity("food") - float(stock["food"]), 0.0)
+	var added := clampf(kg, 0.0, room)
+	food_lots[kind] = float(food_lots.get(kind, 0.0)) + added
+	_recount_food()
+	return added
+
+
+## Eats from whatever spoils fastest first.
+func _take_food(kg: float) -> void:
+	var kinds := food_lots.keys()
+	kinds.sort_custom(func(a, b): return _spoil_rate(a) > _spoil_rate(b))
+	var left := kg
+	for k in kinds:
+		if left <= 0.0:
+			break
+		var take := minf(float(food_lots[k]), left)
+		food_lots[k] = float(food_lots[k]) - take
+		left -= take
+	_recount_food()
+
+
+func _spoil_hour() -> void:
+	for k in food_lots.keys():
+		food_lots[k] = float(food_lots[k]) * (1.0 - _spoil_rate(k) / 24.0)
+	_recount_food()
+
+
+func spoilage_per_day() -> float:
+	var total := 0.0
+	for k in food_lots:
+		total += float(food_lots[k]) * _spoil_rate(k)
+	return total
+
+
+## e.g. "fresh 20 · potatoes 95 · beans 14"
+func food_breakdown() -> String:
+	var parts: Array[String] = []
+	for k in food_lots:
+		if float(food_lots[k]) >= 0.5:
+			parts.append("%s %s" % [food_kinds().get(k, {}).get("label", k), fmt(float(food_lots[k]))])
+	return " · ".join(PackedStringArray(parts))
+
+
+# --- Garden --------------------------------------------------------------------
+
+func crops() -> Dictionary:
+	return crops_data.get("crops", {})
+
+
+func garden_settings() -> Dictionary:
+	return crops_data.get("garden", {})
+
+
+func _init_garden(b: Dictionary) -> void:
+	var g := garden_settings()
+	var plan: Array = g.get("default_plan", [])
+	var beds: Array = []
+	for i in int(g.get("beds", 4)):
+		beds.append({"plan": str(plan[i]) if i < plan.size() else "", "crop": "", "state": "empty",
+			"planted_at": 0, "ready_at": 0, "last_tended": 0, "condition": 1.0})
+	b["garden"] = {"beds": beds}
+
+
+static func _md(m: int, d: int) -> int:
+	return m * 100 + d
+
+
+func _date_is(pair: Array) -> bool:
+	return clock.month == int(pair[0]) and clock.day == int(pair[1])
+
+
+func in_planting_window(crop_id: String) -> bool:
+	var w: Array = crops().get(crop_id, {}).get("plant_window", [])
+	if w.size() < 2:
+		return false
+	var today := _md(clock.month, clock.day)
+	return today >= _md(int(w[0][0]), int(w[0][1])) and today <= _md(int(w[1][0]), int(w[1][1]))
+
+
+func gardens() -> Array:
+	return buildings.filter(func(b): return b.has("garden") and str(b.get("status", "")) == "complete")
+
+
+func set_bed_plan(building_id: String, bed: int, crop_id: String) -> void:
+	var b := find_building(building_id)
+	if not b.has("garden"):
+		return
+	var beds: Array = b["garden"]["beds"]
+	if bed < 0 or bed >= beds.size():
+		return
+	beds[bed]["plan"] = crop_id
+	_plan_work()
+	_assign_tasks()
+	_update_activities()
+	changed.emit()
+	world_changed.emit()
+
+
+func days_since(hour_stamp: int) -> float:
+	return float(clock.total_hours - hour_stamp) / 24.0
+
+
+## 0..1 for a growing crop; 1 when ready.
+func bed_growth(bed: Dictionary) -> float:
+	if str(bed.get("state", "empty")) == "empty":
+		return 0.0
+	var span := maxf(float(int(bed["ready_at"]) - int(bed["planted_at"])), 1.0)
+	return clampf(float(clock.total_hours - int(bed["planted_at"])) / span, 0.0, 1.0)
+
+
+func _bed_has_task(bid: String, i: int) -> bool:
+	return tasks.any(func(t): return str(t.get("building", "")) == bid and int(t.get("bed", -1)) == i)
+
+
+func _garden_task_count() -> int:
+	return tasks.filter(func(t): return str(actions().get(t["action"], {}).get("kind", "")) == "garden").size()
+
+
+## Plants, tends and harvests the beds the player has planned.
+func _plan_garden() -> void:
+	if not bool(priorities.get("garden", {}).get("enabled", false)):
+		return
+	var max_g := int(rules.get("max_garden_tasks", 3))
+	var tend_every := float(garden_settings().get("tend_every_days", 7))
+	var wanted: Array = []  # [action_id, building id, bed index, site]
+	for b in gardens():
+		var bid := str(b["id"])
+		var pos := WorldData.vec3(b.get("position", {}))
+		var beds: Array = b["garden"]["beds"]
+		for i in beds.size():
+			var bed: Dictionary = beds[i]
+			if _bed_has_task(bid, i):
+				continue
+			var state := str(bed["state"])
+			if state == "ready":
+				wanted.push_front(["harvest_bed", bid, i, pos])
+			elif state == "empty" and str(bed["plan"]) != "" and in_planting_window(str(bed["plan"])):
+				wanted.append(["plant_bed", bid, i, pos])
+			elif state == "growing" and days_since(int(bed["last_tended"])) >= tend_every - 1.0:
+				wanted.append(["tend_bed", bid, i, pos])
+	for w in wanted:
+		if _garden_task_count() >= max_g:
+			break
+		if _free_people_for(w[0]) - _waiting_count() <= 0:
+			continue
+		var p: Vector3 = w[3]
+		_queue(w[0], true, {"building": w[1], "bed": w[2], "site": {"x": p.x, "z": p.z}})
+
+
+func _complete_garden_work(task: Dictionary, m: Dictionary) -> void:
+	tasks.erase(task)
+	m["task"] = 0
+	var b := find_building(str(task.get("building", "")))
+	if not b.has("garden"):
+		return
+	var beds: Array = b["garden"]["beds"]
+	var i := int(task.get("bed", -1))
+	if i < 0 or i >= beds.size():
+		return
+	var bed: Dictionary = beds[i]
+	var who := Household.first_name(m)
+	match str(task["action"]):
+		"plant_bed":
+			var crop_id := str(bed["plan"])
+			var crop: Dictionary = crops().get(crop_id, {})
+			if crop.is_empty() or str(bed["state"]) != "empty":
+				return
+			bed["crop"] = crop_id
+			bed["state"] = "growing"
+			bed["planted_at"] = clock.total_hours
+			bed["ready_at"] = clock.total_hours + int(float(crop["days_to_ready"]) * 24.0)
+			bed["last_tended"] = clock.total_hours
+			bed["condition"] = 1.0
+			log_event("%s planted %s in bed %d." % [who, str(crop["label"]).to_lower(), i + 1])
+		"tend_bed":
+			bed["last_tended"] = clock.total_hours
+		"harvest_bed":
+			if str(bed["state"]) != "ready":
+				return
+			var crop_id := str(bed["crop"])
+			var crop: Dictionary = crops().get(crop_id, {})
+			var area := float(garden_settings().get("bed_area_m2", 12))
+			var amount := snappedf(area * float(crop.get("yield_kg_per_m2", 0)) * float(bed["condition"]), 0.1)
+			var kept := add_food(crop_id, amount)
+			var text := "%s harvested %s kg of %s from bed %d" % [who, fmt(amount), str(crop.get("label", crop_id)).to_lower(), i + 1]
+			if kept < amount - 0.05:
+				text += " — no room for %s kg of it" % fmt(amount - kept)
+			log_event(text + ".")
+			b["history"].append({"date": clock.date_text(), "event": "Harvested %s kg of %s" % [fmt(amount), str(crop.get("label", crop_id)).to_lower()]})
+			bed["state"] = "empty"
+			bed["crop"] = ""
+			bed["condition"] = 1.0
+	world_changed.emit()
+
+
+func _garden_hour() -> void:
+	for b in gardens():
+		var beds: Array = b["garden"]["beds"]
+		for i in beds.size():
+			var bed: Dictionary = beds[i]
+			if str(bed["state"]) == "growing" and clock.total_hours >= int(bed["ready_at"]):
+				bed["state"] = "ready"
+				log_event("The %s in bed %d are ready to harvest." % [str(crops().get(bed["crop"], {}).get("label", "crop")).to_lower(), i + 1])
+				world_changed.emit()
+
+
+## Once a day: neglect, crops left too long, and frost.
+func _garden_day() -> void:
+	var g := garden_settings()
+	var frost: Dictionary = crops_data.get("frost", {})
+	var first_frost := _date_is(frost.get("first_autumn_frost", [10, 10]))
+	var freeze := _date_is(frost.get("ground_freezes", [12, 1]))
+	if first_frost and not gardens().is_empty():
+		log_event("First frost.")
+	for b in gardens():
+		var beds: Array = b["garden"]["beds"]
+		for i in beds.size():
+			var bed: Dictionary = beds[i]
+			var state := str(bed["state"])
+			if state == "empty":
+				continue
+			var crop: Dictionary = crops().get(bed["crop"], {})
+			var label := str(crop.get("label", "crop")).to_lower()
+			if (first_frost and bool(crop.get("frost_tender", false))) or freeze:
+				log_event("%s killed the %s in bed %d." % ["The frost" if first_frost else "The hard freeze", label, i + 1])
+				b["history"].append({"date": clock.date_text(), "event": "Lost the %s to %s" % [label, "frost" if first_frost else "the freeze"]})
+				bed["state"] = "empty"
+				bed["crop"] = ""
+				bed["condition"] = 1.0
+				continue
+			var cond := float(bed["condition"])
+			if state == "growing" and days_since(int(bed["last_tended"])) > float(g.get("tend_every_days", 7)):
+				cond -= float(g.get("neglect_loss_per_day", 0.03))
+			if state == "ready" and days_since(int(bed["ready_at"])) > float(g.get("overripe_after_days", 21)):
+				cond -= float(g.get("overripe_loss_per_day", 0.03))
+			bed["condition"] = clampf(cond, 0.0, 1.0)
+			if cond <= 0.05:
+				log_event("The %s in bed %d are lost to weeds and rot." % [label, i + 1])
+				bed["state"] = "empty"
+				bed["crop"] = ""
+				bed["condition"] = 1.0
+	world_changed.emit()
 
 
 # --- Activities ------------------------------------------------------------
@@ -939,6 +1253,7 @@ func to_dict() -> Dictionary:
 		"tasks": tasks.duplicate(true),
 		"priorities": priorities.duplicate(true),
 		"felled_trees": felled_trees.duplicate(),
+		"food_lots": food_lots.duplicate(),
 		"next_task_id": _next_task_id,
 		# Stored as strings: JSON numbers can't hold 64-bit integers exactly.
 		"rng": {"seed": str(rng.seed), "state": str(rng.state)},
@@ -968,6 +1283,14 @@ func from_dict(d: Dictionary) -> bool:
 	_next_task_id = int(d.get("next_task_id", 1))
 	priorities = (d.get("priorities", rules.get("priorities_default", {})) as Dictionary).duplicate(true)
 	felled_trees = (d.get("felled_trees", []) as Array).map(func(v): return int(v))
+	food_lots = (d.get("food_lots", {"forage": float(stock["food"])}) as Dictionary).duplicate()
+	var defaults: Dictionary = rules.get("priorities_default", {})
+	for k in defaults:
+		if not priorities.has(k):
+			priorities[k] = (defaults[k] as Dictionary).duplicate()
+	for b in buildings:
+		if str(b.get("type", "")) == "garden_plot" and str(b.get("status", "")) == "complete" and not b.has("garden"):
+			_init_garden(b)
 	var saved_rng: Dictionary = d.get("rng", {})
 	rng.seed = str(saved_rng.get("seed", "1824")).to_int()
 	rng.state = str(saved_rng.get("state", "0")).to_int()

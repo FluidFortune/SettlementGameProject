@@ -1,6 +1,6 @@
 # Settlement (the new game)
 
-Godot 4.7 project. Version 0.0.1 — one house, one household, one creek, persistent — checklist complete.
+Godot 4.7 project. 0.0.1 (one house, one household, one creek, persistent) is complete; 0.0.2 adds the garden and the farming year.
 
 ## Open it
 Godot Project Manager → Import → choose this folder's `project.godot` → Import & Edit. Press F5 (or ▶) to run.
@@ -32,9 +32,22 @@ they come back. At night, jobs wait for morning. Each person has daily work hour
 where it fits and red (with the reason) where it doesn't — in the creek, on a tree or rock, against another building, or more
 than 70 m from the house. Thumb wheel or Z / X rotates it, left-click places it, right-click or Esc cancels. The family then
 builds it alongside their routine work: adults fell trees for timber (the trees become stumps, for good), then build.
-- Garden plot (8 × 6 m): 40 h of work. Dug and fenced; planting comes with farming in 0.0.2.
+- Garden plot (8 × 6 m): 40 h of work. Dug and fenced, with four 12 m² beds.
 - Woodshed (4 × 3 m): 12 logs (2 trees) + 60 h of work. Raises firewood storage from 400 to 2,000 kg; the stack inside shows how full it is.
 Under Build you can follow progress or abandon an unfinished site. Click any building to see its record and history.
+
+**The garden and the farming year (0.0.2).** Click a garden to choose what each bed grows. With the Garden priority ticked,
+the household sows each bed when its sowing time comes, weeds and waters weekly, and harvests when the crop is ready.
+- Potatoes: sow 1 May–15 Jun, ~110 days, 2.5 kg/m². Frost-proof.
+- Beans: sow 15 May–30 Jun, ~90 days, 1.2 kg/m² (dried). Killed by the first frost (10 Oct) if still in the ground.
+- Corn: sow 15 May–15 Jun, ~110 days, 1.5 kg/m² (dried). Killed by the first frost.
+- Turnips: sow 15 Jul–25 Aug, ~60 days, 2.0 kg/m². A late crop after an early harvest; frost-hardy.
+Beds left untended lose condition; crops left too long after ripening rot; the ground freezes on 1 December.
+
+**Food spoils.** Foraged food (berries, greens, fish) loses about 4% a day; potatoes, turnips, corn and beans keep for months.
+The family eats whatever spoils fastest first, and outside winter it keeps itself in fresh food and leaves the garden stores
+for winter. Winter foraging is poor, so stores matter: with the same routine, winter takes about 10 h of work a day with no
+garden, 7 h with one, 5 h with two.
 
 Speeds (game day takes): 1 slow = 2 minutes · 2 normal = 24 seconds · 3 fast = 6 seconds · 4 fastest = about 1 second. Starts on normal.
 
@@ -47,7 +60,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (91 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (108 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, save/load).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
@@ -57,7 +70,7 @@ The family lives in `data/world/household_000001.json`. Change them and re-run �
 - `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load)
 - `scripts/ui/` — on-screen panel
 - `data/world/` — world records (JSON): the homestead and the Hale household
-- `data/rules/` — simulation rules and numbers (`survival.json`) and buildable structures (`structures.json`)
+- `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`)
 - `assets/`, `saves/`, `tests/`, `tools/`, `docs/`
 
 ## Principle

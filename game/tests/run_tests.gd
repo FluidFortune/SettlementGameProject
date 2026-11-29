@@ -22,6 +22,7 @@ func _initialize() -> void:
 	test_migration()
 	test_priorities()
 	test_construction()
+	test_garden()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -90,7 +91,8 @@ func test_consumption() -> void:
 	for i in 24:
 		sim.step_hour()
 	check(is_equal_approx(water0 - float(sim.stock["water"]), 8.0 * 3.2), "one day uses 25.6 L water")
-	check(is_equal_approx(food0 - float(sim.stock["food"]), 3.2), "one day uses 3.2 kg food")
+	var used := food0 - float(sim.stock["food"])
+	check(used > 3.2 and used < 3.2 + food0 * 0.04 + 0.1, "one day: 3.2 kg eaten + fresh food spoiling (%s kg gone)" % Simulation.fmt(used))
 	check(is_equal_approx(wood0 - float(sim.stock["firewood"]), 10.0), "one spring day uses 10 kg firewood")
 	check(is_equal_approx(sim.household.wellbeing, 100.0), "no shortage: wellbeing stays 100")
 	# Run dry: 60 L lasts ~2.3 days.
@@ -340,6 +342,97 @@ func test_construction() -> void:
 	check(is_equal_approx(c.capacity("firewood"), 2000.0), "shed still counts after loading")
 	sim.free()
 	c.free()
+
+
+func test_garden() -> void:
+	print("garden and food")
+	var sim := make_sim(true)
+	give_trees(sim)
+	var gid := sim.place_structure("garden_plot", 135.0, 100.0, 0.0)
+	var g := sim.find_building(gid)
+	while g["status"] != "complete":
+		sim.step_hour()
+	var beds: Array = g["garden"]["beds"]
+	check(beds.size() == 4 and beds[0]["plan"] == "potatoes", "a finished garden has 4 beds, planned potatoes/potatoes/beans/corn")
+	check(beds.all(func(b): return b["state"] == "empty"), "nothing planted in early April (too early)")
+	while not (sim.clock.month == 5 and sim.clock.day == 2):
+		sim.step_hour()
+	check(beds[0]["state"] == "growing" and beds[1]["state"] == "growing", "potatoes planted at the start of May")
+	check(beds[2]["state"] == "empty", "beans wait until mid-May")
+	while not (sim.clock.month == 6 and sim.clock.day == 1):
+		sim.step_hour()
+	check(beds.all(func(b): return b["state"] == "growing"), "all four beds growing by June")
+	check(beds.all(func(b): return float(b["condition"]) > 0.99), "tended regularly: no losses")
+	var food_before := float(sim.stock["food"])
+	while beds[0]["state"] != "empty" or sim.clock.month < 8:
+		sim.step_hour()
+	check(float(sim.food_lots.get("potatoes", 0.0)) > 25.0, "potatoes harvested into the stores (%s kg)" % Simulation.fmt(float(sim.food_lots.get("potatoes", 0.0))))
+	check(sim.food_breakdown().contains("potatoes"), "stores show potatoes: %s" % sim.food_breakdown())
+	# Saved for winter: through autumn the family keeps foraging and leaves the potatoes.
+	while not (sim.clock.month == 11 and sim.clock.day == 30):
+		sim.step_hour()
+	check(float(sim.food_lots.get("potatoes", 0.0)) > 40.0, "potatoes still in store at end of November (%s kg)" % Simulation.fmt(float(sim.food_lots.get("potatoes", 0.0))))
+	check(g["history"].any(func(e): return str(e["event"]).begins_with("Harvested")), "harvests recorded in the garden's history")
+	sim.free()
+
+	# Frost kills tender crops left in the ground.
+	sim = make_sim(true)
+	give_trees(sim)
+	gid = sim.place_structure("garden_plot", 135.0, 100.0, 0.0)
+	g = sim.find_building(gid)
+	while g["status"] != "complete":
+		sim.step_hour()
+	beds = g["garden"]["beds"]
+	beds[2]["state"] = "growing"
+	beds[2]["crop"] = "beans"
+	beds[2]["planted_at"] = sim.clock.total_hours
+	beds[2]["ready_at"] = sim.clock.total_hours + 24 * 400
+	beds[3]["state"] = "growing"
+	beds[3]["crop"] = "turnips"
+	beds[3]["planted_at"] = sim.clock.total_hours
+	beds[3]["ready_at"] = sim.clock.total_hours + 24 * 400
+	sim.clock.from_dict({"year": 1824, "month": 10, "day": 9, "hour": 23, "total_hours": sim.clock.total_hours})
+	sim.step_hour()
+	check(beds[2]["state"] == "empty", "first frost (10 Oct) kills the beans")
+	check(beds[3]["state"] == "growing", "turnips survive the frost")
+	sim.free()
+
+	# Neglect: with nobody tending, the crop declines.
+	sim = make_sim(true)
+	give_trees(sim)
+	gid = sim.place_structure("garden_plot", 135.0, 100.0, 0.0)
+	g = sim.find_building(gid)
+	while g["status"] != "complete":
+		sim.step_hour()
+	while not (sim.clock.month == 5 and sim.clock.day == 3):
+		sim.step_hour()
+	sim.set_priority("garden", false, 0)
+	for i in 24 * 30:
+		sim.step_hour()
+	var c0 := float(g["garden"]["beds"][0]["condition"])
+	check(c0 < 0.6, "a month without tending: potatoes at %d%%" % roundi(c0 * 100.0))
+	sim.set_bed_plan(gid, 1, "turnips")
+	check(g["garden"]["beds"][1]["plan"] == "turnips", "bed plan can be changed")
+	sim.free()
+
+	# Spoilage: fresh food goes off, stored crops keep.
+	sim = make_sim()
+	sim.food_lots = {"forage": 50.0, "beans": 50.0}
+	sim.stock["food"] = 100.0
+	sim.household.members = []
+	for i in 24 * 10:
+		sim.step_hour()
+	check(float(sim.food_lots.get("forage", 0.0)) < 35.0, "10 days: fresh food spoils (%s kg of 50 left)" % Simulation.fmt(float(sim.food_lots.get("forage", 0.0))))
+	check(float(sim.food_lots.get("beans", 0.0)) > 49.0, "dried beans keep")
+	sim.free()
+
+	sim = make_sim()
+	sim.food_lots = {"forage": 5.0, "potatoes": 50.0}
+	sim.stock["food"] = 55.0
+	for i in 48:
+		sim.step_hour()
+	check(float(sim.food_lots.get("forage", 0.0)) < 0.5 and float(sim.food_lots.get("potatoes", 0.0)) < 50.0, "fresh food is eaten first, then stores")
+	sim.free()
 
 
 func strip_time(d: Dictionary) -> Dictionary:

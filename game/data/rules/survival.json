@@ -25,13 +25,15 @@
   "priorities_default": {
     "water": {"enabled": true, "days": 2},
     "food": {"enabled": true, "days": 7},
-    "firewood": {"enabled": true, "days": 7}
+    "firewood": {"enabled": true, "days": 7},
+    "garden": {"enabled": true}
   },
   "priority_day_steps": [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90],
   "max_routine_tasks": 4,
 
   "storage_capacity": {"water": 200, "food": 300, "firewood": 400},
   "max_construction_tasks": 3,
+  "max_garden_tasks": 3,
   "max_queued_tasks": 8,
 
   "actions": {
@@ -51,10 +53,22 @@
       "label": "Construction", "doing": "Building", "kind": "build", "manual": false,
       "hours": 3, "min_age": 14, "resource": "construction", "amount": 0
     },
+    "plant_bed": {
+      "label": "Plant a bed", "doing": "Planting the garden", "kind": "garden", "manual": false,
+      "hours": 3, "min_age": 8, "resource": "garden", "amount": 0
+    },
+    "tend_bed": {
+      "label": "Tend a bed", "doing": "Weeding and watering the garden", "kind": "garden", "manual": false,
+      "hours": 1, "min_age": 8, "resource": "garden", "amount": 0
+    },
+    "harvest_bed": {
+      "label": "Harvest a bed", "doing": "Harvesting the garden", "kind": "garden", "manual": false,
+      "hours": 4, "min_age": 8, "resource": "garden", "amount": 0
+    },
     "forage": {
       "label": "Forage & fish", "doing": "Foraging and fishing",
       "hours": 4, "min_age": 8, "resource": "food",
-      "amount_by_season": {"winter": 3, "spring": 6, "summer": 10, "autumn": 12},
+      "amount_by_season": {"winter": 1.5, "spring": 6, "summer": 10, "autumn": 12},
       "variation": 0.3, "skill_affects": true
     }
   },

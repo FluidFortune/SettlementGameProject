@@ -10,7 +10,8 @@ and grows (or doesn't) from there: homestead, settlement, village, town, region.
 ## Status
 0.0.1 checklist complete: valley, creek, trees, rocks, the original homestead, the Hale household simulated as
 individuals (needs, health, work, skills, life histories), household priorities, day/night, save/load, and
-placement/construction (garden plot, woodshed; timber from real trees). Next: 0.0.2 — the garden and the farming year.
+placement/construction (garden plot, woodshed; timber from real trees).
+0.0.2 in progress: the garden and the farming year (crops, sowing windows, frost, harvest), food spoilage by kind.
 
 ## Run
 Open `game/project.godot` in Godot 4.7 and press ⌘B / F5.

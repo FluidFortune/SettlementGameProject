@@ -10,11 +10,18 @@ var _key := ""
 var _materials := {}
 
 
-## Redraws if anything visible changed. firewood_fraction fills the woodshed.
-func refresh(record: Dictionary, firewood_fraction: float) -> void:
+## Redraws if anything visible changed. firewood_fraction fills the woodshed;
+## extra carries garden growth ("growth": [0..1 per bed]) and crop data ("crops").
+func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 	var c: Dictionary = record.get("construction", {})
 	var key := "%s|%s|%s|%s|%d" % [record.get("status", "complete"), c.get("labor_done", 0),
 		c.get("timber_delivered", 0), record.get("rotation_y_degrees", 0), roundi(firewood_fraction * 20.0)]
+	if record.has("garden"):
+		var growth: Array = extra.get("growth", [])
+		var beds: Array = record["garden"]["beds"]
+		for i in beds.size():
+			var g := float(growth[i]) if i < growth.size() else 0.0
+			key += "|%s:%s:%d:%d" % [beds[i]["state"], beds[i]["crop"], roundi(g * 12.0), roundi(float(beds[i]["condition"]) * 5.0)]
 	if key == _key:
 		return
 	_key = key
@@ -37,7 +44,11 @@ func refresh(record: Dictionary, firewood_fraction: float) -> void:
 		"woodshed":
 			_woodshed(w, d, built, firewood_fraction if complete else 0.0)
 		"garden_plot":
-			_garden(w, d, built, complete)
+			if record.has("garden"):
+				_garden_beds(w, d, record["garden"]["beds"], extra.get("growth", []), extra.get("crops", {}))
+				_garden_fence(w, d)
+			else:
+				_garden(w, d, built, complete)
 		_:
 			_house(record, w, d)
 	if not complete:
@@ -122,24 +133,77 @@ func _garden(w: float, d: float, built: float, complete: bool) -> void:
 		for r in rows:
 			_box(Vector3(w - 0.6, 0.12, 0.35), Vector3(0, 0.08, -d / 2.0 + 0.5 + r * 1.0), _mat("ridge", Color(0.28, 0.2, 0.13)))
 	if complete:
-		# A simple post-and-rail fence keeps the animals out.
-		var wood := _mat("fence", Color(0.48, 0.36, 0.24))
-		var x := -w / 2.0 - 0.3
-		while x <= w / 2.0 + 0.31:
-			for z in [-d / 2.0 - 0.3, d / 2.0 + 0.3]:
-				_box(Vector3(0.12, 1.1, 0.12), Vector3(x, 0.55, z), wood)
-			x += 2.0
-		var z2 := -d / 2.0 - 0.3
-		while z2 <= d / 2.0 + 0.31:
-			for x2 in [-w / 2.0 - 0.3, w / 2.0 + 0.3]:
-				_box(Vector3(0.12, 1.1, 0.12), Vector3(x2, 0.55, z2), wood)
-			z2 += 2.0
-		for rail_y in [0.5, 0.95]:
-			_box(Vector3(w + 0.6, 0.07, 0.07), Vector3(0, rail_y, -d / 2.0 - 0.3), wood)
-			_box(Vector3(w + 0.6, 0.07, 0.07), Vector3(0, rail_y, d / 2.0 + 0.3), wood)
-			_box(Vector3(0.07, 0.07, d + 0.6), Vector3(-w / 2.0 - 0.3, rail_y, 0), wood)
-			# Leave a gap on the right side for a gate.
-			_box(Vector3(0.07, 0.07, d / 2.0), Vector3(w / 2.0 + 0.3, rail_y, -d / 4.0 - 0.15), wood)
+		_garden_fence(w, d)
+
+
+## Four beds with paths between; plants grow, ripen and are lifted.
+func _garden_beds(w: float, d: float, beds: Array, growth: Array, crops: Dictionary) -> void:
+	_box(Vector3(w, 0.04, d), Vector3(0, 0.02, 0), _mat("path", Color(0.42, 0.36, 0.26)))
+	var bw := w / 2.0 - 0.6
+	var bd := d / 2.0 - 0.6
+	for i in beds.size():
+		var cx := (-1.0 if i % 2 == 0 else 1.0) * w / 4.0
+		var cz := (-1.0 if i < 2 else 1.0) * d / 4.0
+		var bed: Dictionary = beds[i]
+		var state := str(bed.get("state", "empty"))
+		_box(Vector3(bw, 0.1, bd), Vector3(cx, 0.05, cz), _mat("soil", Color(0.33, 0.24, 0.16)))
+		if state == "empty":
+			for r in 3:
+				_box(Vector3(bw - 0.3, 0.08, 0.25), Vector3(cx, 0.12, cz - bd / 2.0 + 0.4 + r * (bd - 0.8) / 2.0),
+					_mat("ridge", Color(0.28, 0.2, 0.13)))
+			continue
+		var crop: Dictionary = crops.get(str(bed.get("crop", "")), {})
+		var col: Array = crop.get("color", [0.35, 0.55, 0.28])
+		var g := float(growth[i]) if i < growth.size() else 0.5
+		var color := Color(float(col[0]), float(col[1]), float(col[2]))
+		if state == "ready":
+			color = color.lerp(Color(0.72, 0.62, 0.3), 0.5)
+		var cond := float(bed.get("condition", 1.0))
+		if cond < 0.7:
+			color = color.lerp(Color(0.45, 0.38, 0.22), 0.7 - cond)
+		var mat := _mat("crop_%s_%s_%d" % [bed.get("crop", ""), state, roundi(cond * 5.0)], color)
+		var h := maxf(float(crop.get("height", 0.6)) * g, 0.06)
+		var tall := float(crop.get("height", 0.6)) > 1.0
+		for px in 4:
+			for pz in 3:
+				var pos := Vector3(cx - bw / 2.0 + bw * (px + 0.5) / 4.0, 0.1, cz - bd / 2.0 + bd * (pz + 0.5) / 3.0)
+				var mi := MeshInstance3D.new()
+				if tall:
+					var cyl := CylinderMesh.new()
+					cyl.top_radius = 0.06
+					cyl.bottom_radius = 0.14
+					cyl.height = h
+					mi.mesh = cyl
+					mi.position = pos + Vector3(0, h / 2.0, 0)
+				else:
+					var sph := SphereMesh.new()
+					sph.radius = maxf(0.3 * g, 0.05)
+					sph.height = maxf(h, 0.06)
+					mi.mesh = sph
+					mi.position = pos + Vector3(0, h / 2.0, 0)
+				mi.material_override = mat
+				add_child(mi)
+
+
+## A simple post-and-rail fence keeps the animals out.
+func _garden_fence(w: float, d: float) -> void:
+	var wood := _mat("fence", Color(0.48, 0.36, 0.24))
+	var x := -w / 2.0 - 0.3
+	while x <= w / 2.0 + 0.31:
+		for z in [-d / 2.0 - 0.3, d / 2.0 + 0.3]:
+			_box(Vector3(0.12, 1.1, 0.12), Vector3(x, 0.55, z), wood)
+		x += 2.0
+	var z2 := -d / 2.0 - 0.3
+	while z2 <= d / 2.0 + 0.31:
+		for x2 in [-w / 2.0 - 0.3, w / 2.0 + 0.3]:
+			_box(Vector3(0.12, 1.1, 0.12), Vector3(x2, 0.55, z2), wood)
+		z2 += 2.0
+	for rail_y in [0.5, 0.95]:
+		_box(Vector3(w + 0.6, 0.07, 0.07), Vector3(0, rail_y, -d / 2.0 - 0.3), wood)
+		_box(Vector3(w + 0.6, 0.07, 0.07), Vector3(0, rail_y, d / 2.0 + 0.3), wood)
+		_box(Vector3(0.07, 0.07, d + 0.6), Vector3(-w / 2.0 - 0.3, rail_y, 0), wood)
+		# Leave a gap on the right side for a gate.
+		_box(Vector3(0.07, 0.07, d / 2.0), Vector3(w / 2.0 + 0.3, rail_y, -d / 4.0 - 0.15), wood)
 
 
 ## Corner stakes and string mark out a site.
