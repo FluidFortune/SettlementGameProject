@@ -113,6 +113,13 @@ impact. At the same time the level of impact should be somewhat random."
 
 ## Considering (not built yet — shape later steps around these)
 
+**Improving and expanding houses (owner, 29 Nov: "an option to expand/improve the cabin after building … probably only
+when others start to show up").** Houses as things you add to, not replace: a lean-to or second room, a loft, a plank
+floor, a stone chimney in place of stick-and-mud, chinking, glass windows, later clapboard. Many depend on neighbours and
+trade (a mason, a sawmill for planks, glass). Ties to house quality: warmth and firewood use, health in hard cold,
+storage, morale, chimney-fire risk. The original homestead can be improved rather than made worse. Comes with
+neighbours (0.0.3) and early trades.
+
 **Co-ops and shared animals (owner, 29 Nov).** As settlers arrive with their own animals: borrowing a boar or a bull,
 a shared bull, butter and cheese co-ops, butchering days with neighbours swapping labour, and salt (which a homestead
 can't make) as an early trade good. Grows out of individual favours into organised institutions, like water.
