@@ -19,6 +19,8 @@ signal world_loaded
 signal day_started
 signal person_died(person_id: String)
 signal tree_felled(tree_index: int)
+## A rock was quarried (remaining: 0..1 of its stone left).
+signal rock_quarried(rock_index: int, remaining: float)
 ## Buildings were added, removed or progressed (the world redraws them).
 signal world_changed
 ## Footpaths changed (worn in, or grown over a little): the world redraws them.
@@ -33,14 +35,16 @@ const RULES_PATH := "res://data/rules/survival.json"
 const STRUCTURES_PATH := "res://data/rules/structures.json"
 const CROPS_PATH := "res://data/rules/crops.json"
 const WEATHER_PATH := "res://data/rules/weather.json"
+const CREEK_PATH := "res://data/rules/creek.json"
+const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
 const SAVE_FILE := "settlement_save.json"
-const RESOURCES := ["water", "food", "firewood"]
+const RESOURCES := ["water", "food", "firewood", "stone"]
 ## Unit of each store (metric). Text the simulation writes carries quantities
 ## as tokens (see tok()) so the display can show metric or US units.
-const UNITS := {"water": "L", "food": "kg", "firewood": "kg"}
+const UNITS := {"water": "L", "food": "kg", "firewood": "kg", "stone": "kg"}
 const SHORTAGE_TEXT := {
 	"water": "The water barrel is empty.",
 	"food": "The food store is empty. The family goes hungry.",
@@ -74,6 +78,16 @@ var felled_elsewhere: Dictionary = {}
 var structure_types: Dictionary = {}
 ## Crops, frost dates, garden settings and food kinds (data/rules/crops.json).
 var crops_data: Dictionary = {}
+## The shape of the land in the active zone (shared with the world).
+var terrain: Terrain
+## Creek rules (data/rules/creek.json) and today's state:
+## {"flow", "stage", "quick_mm", "frozen", "cold_days", "warm_days", "flooding", "peak"}
+var creek_rules: Dictionary = {}
+var creek: Dictionary = {}
+## Where the family shelters while the house is flooded ({} when it isn't).
+var refuge: Dictionary = {}
+## Floods remembered: [{"date", "stage"}] — the valley's flood marks.
+var flood_history: Array = []
 ## Climate and weather rules (data/rules/weather.json).
 var weather_rules: Dictionary = {}
 ## Today's weather: {"type", "temp_c", "precip_mm", "snow_cm", "anomaly"}.
@@ -99,6 +113,12 @@ var walk_saved_today := 0.0
 var food_lots: Dictionary = {}
 ## Indices of trees cut down (saved: the land remembers).
 var felled_trees: Array = []
+## Field rocks the world offers for stone: Array of {"i", "x", "z", "kg"}.
+## Set by the world; not saved. What's been taken is saved (quarried).
+var rocks: Array = []
+## Stone taken from each rock in the active zone (index -> kg).
+var quarried: Dictionary = {}
+var quarried_elsewhere: Dictionary = {}
 ## Standing trees the world offers for timber: Array of {"i", "x", "z"}.
 ## Set by the world; not saved.
 var trees: Array = []
@@ -134,6 +154,11 @@ func _ensure_rules() -> void:
 		var zones: Array = region.get("zones", [])
 		if not zones.is_empty():
 			active_zone = str(zones[0]["id"])
+	if creek_rules.is_empty():
+		creek_rules = WorldData.load_json(CREEK_PATH)
+	if terrain == null:
+		terrain = Terrain.new()
+		terrain.setup(zone())
 
 
 func new_world() -> void:
@@ -153,6 +178,7 @@ func new_world() -> void:
 		buildings.append(WorldData.load_json(p))
 	tasks = []
 	felled_trees = []
+	quarried = {}
 	path_wear = {}
 	named_routes = {}
 	habit_sites = {}
@@ -162,6 +188,10 @@ func new_world() -> void:
 	weather_rng.seed = int(weather_rules.get("random_seed", 4242))
 	weather = {}
 	_new_weather_day(true)
+	creek = {}
+	flood_history = []
+	_creek_day(true)
+	_settle_buildings()
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
@@ -234,6 +264,7 @@ func step_hour() -> void:
 		rain_caught_today = 0.0
 	if crossed["day"]:
 		_new_weather_day(false)
+		_creek_day(false)
 	_consume_hour()
 	_catch_rain()
 	_update_health()
@@ -496,6 +527,8 @@ func why_not(action_id: String) -> String:
 	if not anyone:
 		return "No one in the household can do this."
 	var r: String = action["resource"]
+	if r == "stone" and _nearest_rock_with_stone().is_empty():
+		return "No stone left in the rocks nearby."
 	if float(stock[r]) + pending_amount(r) >= capacity(r):
 		return "The %s store will be full." % r
 	return ""
@@ -637,6 +670,9 @@ func _routine_count() -> int:
 ## Mostly the usual spot for this kind of work (that's how paths form),
 ## sometimes somewhere new. The first usual spot is the nearest one.
 func _pick_site(resource: String) -> Dictionary:
+	if resource == "stone":
+		var rock := _nearest_rock_with_stone()
+		return {} if rock.is_empty() else {"x": float(rock["x"]), "z": float(rock["z"]), "rock": int(rock["i"])}
 	var list: Array = sites.get(resource, [])
 	if list.is_empty():
 		return {}
@@ -682,9 +718,12 @@ func _work_hour() -> void:
 	var gain := float(rules.get("skill_gain_per_hour", 0.005))
 	for m in household.living():
 		var task := task_of(m)
-		if task.is_empty():
+		if task.is_empty() or site_flooded(task):
 			continue
-		task["done"] = float(task["done"]) + work_rate(m) * weather_work_rate()
+		var rate := work_rate(m) * weather_work_rate()
+		if task["action"] == "fetch_water" and bool(creek.get("frozen", false)):
+			rate *= float(creek_rules.get("ice_work_rate", 0.7))
+		task["done"] = float(task["done"]) + rate
 		m["labor_used_today"] = float(m["labor_used_today"]) + 1.0
 		var skills: Dictionary = m["skills"]
 		skills[task["action"]] = minf(float(skills.get(task["action"], 0.0)) + gain, 1.0)
@@ -704,6 +743,9 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 			return
 		"garden":
 			_complete_garden_work(task, m)
+			return
+		"quarry":
+			_complete_quarrying(task, m)
 			return
 	var r: String = action["resource"]
 	var amount := expected_amount(task["action"])
@@ -730,6 +772,8 @@ func _assign_tasks() -> void:
 		return
 	for task in tasks:
 		if task["person"] != "":
+			continue
+		if site_flooded(task):
 			continue
 		var best: Dictionary = {}
 		for m in household.living():
@@ -792,11 +836,14 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 			"labor_done": 0.0,
 			"timber_needed": float(t.get("timber_logs", 0)),
 			"timber_delivered": 0.0,
+			"stone_needed": float(t.get("stone_kg", 0)),
+			"stone_delivered": 0.0,
 			"builders": [],
 			"started": clock.date_text(),
 		},
 		"history": [{"date": clock.date_text(), "event": "Staked out"}],
 	}
+	_settle(record)
 	buildings.append(record)
 	log_event("%s staked out. Work begins when hands are free." % t["label"])
 	_plan_work()
@@ -839,9 +886,15 @@ func construction_progress(b: Dictionary) -> float:
 	var labor_needed := maxf(float(c.get("labor_needed", 1)), 1.0)
 	var timber_needed := float(c.get("timber_needed", 0))
 	var build_part := float(c.get("labor_done", 0)) / labor_needed
-	if timber_needed <= 0.0:
+	if timber_needed <= 0.0 and float(c.get("stone_needed", 0)) <= 0.0:
 		return clampf(build_part, 0.0, 1.0)
+	if timber_needed <= 0.0:
+		timber_needed = 1.0
 	var timber_part := float(c.get("timber_delivered", 0)) / timber_needed
+	var stone_needed := float(c.get("stone_needed", 0))
+	if stone_needed > 0.0:
+		var stone_part := float(c.get("stone_delivered", 0)) / stone_needed
+		return clampf(0.2 * timber_part + 0.2 * stone_part + 0.6 * build_part, 0.0, 1.0)
 	return clampf(0.3 * timber_part + 0.7 * build_part, 0.0, 1.0)
 
 
@@ -849,6 +902,8 @@ func construction_phase(b: Dictionary) -> String:
 	var c: Dictionary = b.get("construction", {})
 	if float(c.get("timber_delivered", 0)) < float(c.get("timber_needed", 0)):
 		return "gathering timber"
+	if float(c.get("stone_delivered", 0)) < float(c.get("stone_needed", 0)):
+		return "gathering stone"
 	return "building"
 
 
@@ -857,7 +912,13 @@ func _tasks_for(building_id: String, action_id: String) -> Array:
 
 
 func _construction_count() -> int:
-	return tasks.filter(func(t): return t["action"] == "build" or t["action"] == "fell_timber").size()
+	return tasks.filter(func(t): return _is_construction_task(t)).size()
+
+
+func _is_construction_task(t: Dictionary) -> bool:
+	if t["action"] == "build" or t["action"] == "fell_timber":
+		return true
+	return t["action"] == "quarry_stone" and str(t.get("building", "")) != ""
 
 
 ## Queues timber felling and building work for unfinished structures,
@@ -875,10 +936,26 @@ func _plan_construction() -> void:
 		var logs_per_tree := expected_amount("fell_timber")
 		var timber_short := float(c["timber_needed"]) - float(c["timber_delivered"]) \
 			- _tasks_for(bid, "fell_timber").size() * logs_per_tree
+		var stone_needed := float(c.get("stone_needed", 0.0))
+		var stone_have := float(c.get("stone_delivered", 0.0))
 		if float(c["timber_delivered"]) < float(c["timber_needed"]):
 			action_id = "fell_timber"
 			short = timber_short
 			per = logs_per_tree
+		elif stone_have < stone_needed:
+			# Stone from the heap first; quarry what's still missing.
+			var from_heap := minf(float(stock["stone"]), stone_needed - stone_have)
+			if from_heap > 0.0:
+				stock["stone"] = float(stock["stone"]) - from_heap
+				c["stone_delivered"] = stone_have + from_heap
+				stone_have += from_heap
+				if stone_have >= stone_needed:
+					b["history"].append({"date": clock.date_text(), "event": "Stone gathered"})
+					world_changed.emit()
+					continue
+			action_id = "quarry_stone"
+			per = expected_amount("quarry_stone")
+			short = stone_needed - stone_have - _tasks_for(bid, "quarry_stone").size() * per
 		else:
 			short = float(c["labor_needed"]) - float(c["labor_done"]) \
 				- _tasks_for(bid, "build").size() * float(actions()["build"]["hours"])
@@ -895,6 +972,11 @@ func _plan_construction() -> void:
 					break
 				extra["tree"] = int(tree["i"])
 				extra["site"] = {"x": float(tree["x"]), "z": float(tree["z"])}
+			elif action_id == "quarry_stone":
+				var rock := _nearest_rock_with_stone()
+				if rock.is_empty():
+					break
+				extra["site"] = {"x": float(rock["x"]), "z": float(rock["z"]), "rock": int(rock["i"])}
 			else:
 				extra["site"] = {"x": pos.x, "z": pos.z}
 			_queue(action_id, true, extra)
@@ -1005,10 +1087,227 @@ func zone_size() -> float:
 	return float(zone().get("size_m", 256))
 
 
+func _quarried_by_zone() -> Dictionary:
+	var out := quarried_elsewhere.duplicate(true)
+	out[active_zone] = quarried.duplicate()
+	return out
+
+
 func _felled_by_zone() -> Dictionary:
 	var out := felled_elsewhere.duplicate(true)
 	out[active_zone] = felled_trees.duplicate()
 	return out
+
+
+# --- The creek -------------------------------------------------------------------
+
+## Sets each building's foundation height from the ground under it.
+func _settle_buildings() -> void:
+	for b in buildings:
+		_settle(b)
+
+
+func _settle(b: Dictionary) -> void:
+	if terrain == null:
+		return
+	var p := WorldData.vec3(b.get("position", {}))
+	var fp: Dictionary = b.get("footprint", {})
+	var g := terrain.ground_under(p, float(fp.get("width", 4)), float(fp.get("depth", 4)), float(b.get("rotation_y_degrees", 0)))
+	var pos: Dictionary = b.get("position", {})
+	pos["y"] = snappedf(float(g["mean"]), 0.01)
+	b["position"] = pos
+
+
+## Height of the creek's water surface at a given z.
+func water_level(z: float) -> float:
+	return terrain.bed(z) + float(creek.get("stage", 0.3))
+
+
+## Is there water over the house floor right now?
+func is_home_flooded() -> bool:
+	var home := find_building(household.home) if household else {}
+	if home.is_empty() or terrain == null or not bool(creek.get("flooding", false)):
+		return false
+	var p := WorldData.vec3(home.get("position", {}))
+	var floors: Dictionary = creek_rules.get("floor_above_ground_m", {})
+	return water_level(p.z) > p.y + float(floors.get("residential", 0.3))
+
+
+## Is a task's work site under water? (Water can still be fetched at the edge.)
+func site_flooded(task: Dictionary) -> bool:
+	if terrain == null or not bool(creek.get("flooding", false)) or task["action"] == "fetch_water":
+		return false
+	var site: Dictionary = task.get("site", {})
+	if site.is_empty():
+		return false
+	var x := float(site["x"])
+	var z := float(site["z"])
+	return terrain.height(x, z) < water_level(z)
+
+
+## The nearest dry ground well above the flood, near the house.
+func _find_refuge() -> Dictionary:
+	var home := WorldData.vec3(find_building(household.home).get("position", {}))
+	for r in range(10, 120, 5):
+		for k in 16:
+			var a := TAU * k / 16.0
+			var x := home.x + cos(a) * r
+			var z := home.z + sin(a) * r
+			if terrain.height(x, z) > water_level(z) + 1.5:
+				return {"x": x, "z": z}
+	return {"x": home.x, "z": home.z}
+
+
+## How high a building's floor sits above the creek banks (negative: below).
+func floor_above_banks(b: Dictionary) -> float:
+	var p := WorldData.vec3(b.get("position", {}))
+	var floors: Dictionary = creek_rules.get("floor_above_ground_m", {})
+	var floor := p.y + float(floors.get(str(b.get("type", "residential")), 0.2))
+	return floor - terrain.bank_top(p.z)
+
+
+static func flood_risk_label(margin: float) -> String:
+	if margin < 0.0:
+		return "very high — below the top of the banks"
+	if margin < 0.5:
+		return "high — the first big flood reaches it"
+	if margin < 1.2:
+		return "moderate — only big floods"
+	if margin < 2.5:
+		return "low"
+	return "very low"
+
+
+## A day of creek: rain on the catchment and snowmelt upstream become flow;
+## flow sets the water level; hard cold freezes it over.
+func _creek_day(first: bool) -> void:
+	var r := creek_rules
+	var w := weather if weather_enabled else {}
+	var temp := float(w.get("temp_c", 10.0))
+	var prev_stage := float(creek.get("stage", 0.25))
+	var quick := float(creek.get("quick_mm", 0.0))
+	var rain := float(w.get("precip_mm", 0.0)) if str(w.get("type", "")).ends_with("rain") else 0.0
+	var melt := float(w.get("melt_cm", 0.0)) * float(r.get("snow_water_mm_per_cm", 2.5)) * float(r.get("upstream_snow_factor", 1.5))
+	var rc: Dictionary = r.get("runoff_coefficient", {})
+	var wet := temp < 0.0 or float(w.get("snow_cm", 0.0)) > 1.0 or quick > 8.0
+	var coef := float(rc.get("wet_or_frozen_ground", 0.55)) if wet else float(rc.get("normal", 0.25))
+	quick += rain * coef + melt * 0.8
+	var release := quick * float(r.get("quick_release_per_day", 0.4))
+	quick -= release
+	var base := float((r.get("baseflow_m3s_by_month", []) as Array)[clock.month - 1])
+	var flow := base + release * float(r.get("catchment_km2", 18.0)) * 1000.0 / 86400.0
+	var stage := pow(flow / float(r.get("channel_width_m", 3.5)), float(r.get("rating_exponent", 0.6)))
+	# Ice.
+	var cold_days := int(creek.get("cold_days", 0))
+	var warm_days := int(creek.get("warm_days", 0))
+	var frozen := bool(creek.get("frozen", false))
+	cold_days = cold_days + 1 if temp < float(r.get("freeze_below_c", -6.0)) else 0
+	warm_days = warm_days + 1 if temp > float(r.get("thaw_above_c", 1.5)) else 0
+	var froze := false
+	var thawed := false
+	if not frozen and cold_days >= int(r.get("freeze_after_days", 4)):
+		frozen = true
+		froze = true
+	elif frozen and warm_days >= int(r.get("thaw_after_days", 2)):
+		frozen = false
+		thawed = true
+	var flooding := stage > terrain.bank_height if terrain else false
+	creek = {"flow": snappedf(flow, 0.001), "stage": snappedf(stage, 0.01), "quick_mm": quick,
+		"frozen": frozen, "cold_days": cold_days, "warm_days": warm_days, "flooding": flooding,
+		"peak": maxf(float(creek.get("peak", 0.0)), stage) if flooding else 0.0}
+	if first:
+		return
+	if froze:
+		log_event("The creek has frozen over. Water means cutting through the ice.")
+	if thawed:
+		log_event("The ice on the creek is breaking up.")
+	if stage - prev_stage >= float(r.get("rising_fast_m_per_day", 0.3)) and stage > 0.8:
+		log_event("The creek is rising fast (%s deep)." % tok("ft", stage))
+	if flooding and prev_stage <= terrain.bank_height:
+		log_event("The creek has burst its banks.")
+		flood_history.append({"date": clock.date_text(), "stage": snappedf(stage, 0.01)})
+	elif flooding and flood_history.size() > 0:
+		flood_history[-1]["stage"] = maxf(float(flood_history[-1]["stage"]), snappedf(stage, 0.01))
+	if not flooding and prev_stage > terrain.bank_height:
+		log_event("The flood is going down.")
+	if stage <= float(r.get("low_water_stage_m", 0.12)) and prev_stage > float(r.get("low_water_stage_m", 0.12)):
+		log_event("The creek is running low.")
+	if flooding:
+		_flood_damage()
+
+
+## Water over a building's floor does damage once per flood.
+func _flood_damage() -> void:
+	var losses: Dictionary = creek_rules.get("flood_losses", {})
+	var event := flood_history.size()
+	for b in buildings:
+		if str(b.get("status", "complete")) != "complete" or int(b.get("flooded_in_event", 0)) == event:
+			continue
+		var p := WorldData.vec3(b.get("position", {}))
+		var depth := water_level(p.z) - (p.y + float((creek_rules.get("floor_above_ground_m", {}) as Dictionary).get(str(b.get("type", "")), 0.2)))
+		if depth <= 0.0:
+			continue
+		b["flooded_in_event"] = event
+		var what := ""
+		match str(b.get("type", "")):
+			"residential":
+				var lost := 0.0
+				var cellar_kg := food_in_cellar()
+				var outside := maxf(float(stock["food"]) - cellar_kg, 0.0)
+				lost = outside * float(losses.get("house_food_outside_cellar", 0.35))
+				_take_food(lost)
+				household.wellbeing = maxf(household.wellbeing - float(losses.get("morale", 15)), 0.0)
+				what = "food spoiled: %s" % tok("kg", lost)
+			"woodshed":
+				var wet := float(stock["firewood"]) * float(losses.get("woodshed_firewood", 0.3))
+				stock["firewood"] = float(stock["firewood"]) - wet
+				what = "firewood soaked: %s" % tok("kg", wet)
+			"root_cellar":
+				var cellar_loss := food_in_cellar() * float(losses.get("cellar_food", 0.5))
+				_take_stored_food(cellar_loss)
+				what = "stored food ruined: %s" % tok("kg", cellar_loss)
+			"garden_plot":
+				if b.has("garden"):
+					for bed in b["garden"]["beds"]:
+						if str(bed["state"]) != "empty":
+							bed["condition"] = maxf(float(bed["condition"]) - float(losses.get("garden_condition", 0.45)), 0.0)
+				what = "crops drowned"
+			_:
+				what = "water inside"
+		var text := "Flood: water %s deep in the %s — %s." % [tok("cm", depth * 100.0), str(b.get("name", "building")).to_lower(), what]
+		log_event(text)
+		var h: Array = b.get("history", [])
+		h.append({"date": clock.date_text(), "event": "Flooded, water %s deep (%s)" % [tok("cm", depth * 100.0), what]})
+		b["history"] = h
+	world_changed.emit()
+
+
+## Takes from long-keeping stores first (what a cellar holds).
+func _take_stored_food(kg: float) -> void:
+	var left := kg
+	for k in food_lots.keys():
+		if k == "forage" or left <= 0.0:
+			continue
+		var take := minf(float(food_lots[k]), left)
+		food_lots[k] = float(food_lots[k]) - take
+		left -= take
+	_recount_food()
+
+
+func creek_text() -> String:
+	if creek.is_empty():
+		return ""
+	var stage := float(creek.get("stage", 0.0))
+	var state := "normal"
+	if bool(creek.get("frozen", false)):
+		state = "frozen over"
+	elif bool(creek.get("flooding", false)):
+		state = "FLOODING"
+	elif stage > terrain.bank_height * 0.75:
+		state = "high"
+	elif stage <= float(creek_rules.get("low_water_stage_m", 0.12)):
+		state = "low"
+	return "Creek: %s · %s deep · flow %s m³/s" % [state, tok("ft", stage), str(snappedf(float(creek.get("flow", 0.0)), 0.01))]
 
 
 # --- Weather -------------------------------------------------------------------
@@ -1056,7 +1355,11 @@ func _new_weather_day(first: bool) -> void:
 	var heavy := false
 	if weather_rng.randf() < p:
 		heavy = weather_rng.randf() < float(w.get("heavy_chance_on_wet_day", 0.15))
-		if heavy:
+		var extreme := heavy and weather_rng.randf() < float(w.get("extreme_chance_on_wet_day", 0.025)) / maxf(float(w.get("heavy_chance_on_wet_day", 0.15)), 0.01)
+		if extreme:
+			# A great storm: a nor'easter, or the tail of a hurricane.
+			mm = float(w.get("extreme_mm", 65.0)) * weather_rng.randf_range(0.8, 1.5)
+		elif heavy:
 			mm = float(w.get("heavy_mm", 25.0)) * weather_rng.randf_range(0.7, 1.4)
 		else:
 			mm = float(w.get("wet_day_mean_mm", 7.0)) * weather_rng.randf_range(0.3, 1.7)
@@ -1072,18 +1375,22 @@ func _new_weather_day(first: bool) -> void:
 	var snow := snow_before
 	if kind.ends_with("snow"):
 		snow += mm * float(w.get("snow_cm_per_mm", 1.0))
+	var melt := 0.0
 	if temp > 0.0:
-		snow -= temp * float(w.get("snow_melt_cm_per_degree_day", 0.6))
+		melt = minf(snow, temp * float(w.get("snow_melt_cm_per_degree_day", 0.6)))
+		snow -= melt
 	if kind.ends_with("rain"):
 		snow -= mm * 0.5
 	# Lying snow settles and compacts.
 	snow *= 1.0 - float(w.get("snow_settle_per_day", 0.08))
 	snow = maxf(snow, 0.0)
 	weather = {"type": kind, "temp_c": snappedf(temp, 0.1), "precip_mm": snappedf(mm, 0.1),
-		"snow_cm": snappedf(snow, 0.1), "anomaly": anomaly}
+		"snow_cm": snappedf(snow, 0.1), "melt_cm": snappedf(melt, 0.1), "anomaly": anomaly}
 	if first:
 		return
-	if heavy:
+	if heavy and mm > float(w.get("extreme_mm", 65.0)) * 0.75:
+		log_event("A great storm: %s of %s in a day." % [tok("mm", mm), "snow" if kind.ends_with("snow") else "rain"])
+	elif heavy:
 		log_event("%s all day (%s)." % [weather_type()["label"], tok("mm", mm)])
 	if kind.ends_with("snow") and snow_before < 0.5 and clock.month >= 9:
 		log_event("First snow of the winter.")
@@ -1561,11 +1868,70 @@ func _garden_day() -> void:
 	world_changed.emit()
 
 
+# --- Stone -----------------------------------------------------------------------
+
+func rock_stone_left(i: int) -> float:
+	for r in rocks:
+		if int(r["i"]) == i:
+			return maxf(float(r["kg"]) - float(quarried.get(str(i), 0.0)), 0.0)
+	return 0.0
+
+
+func rock_fraction_left(i: int) -> float:
+	for r in rocks:
+		if int(r["i"]) == i:
+			return clampf(rock_stone_left(i) / maxf(float(r["kg"]), 1.0), 0.0, 1.0)
+	return 1.0
+
+
+## The rock nearest the house that still has stone in it.
+func _nearest_rock_with_stone() -> Dictionary:
+	var home := WorldData.vec3(find_building(household.home).get("position", {})) if household else Vector3.ZERO
+	var best := {}
+	var best_d := INF
+	for r in rocks:
+		if rock_stone_left(int(r["i"])) < 1.0:
+			continue
+		var d := Vector2(float(r["x"]) - home.x, float(r["z"]) - home.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = r
+	return best
+
+
+func _complete_quarrying(task: Dictionary, m: Dictionary) -> void:
+	tasks.erase(task)
+	m["task"] = 0
+	var site: Dictionary = task.get("site", {})
+	var i := int(site.get("rock", -1))
+	var want := expected_amount("quarry_stone") * (0.75 + 0.5 * Household.skill(m, "quarry_stone"))
+	var got := minf(want, rock_stone_left(i)) if i >= 0 else 0.0
+	got = minf(got, maxf(capacity("stone") - float(stock["stone"]), 0.0))
+	if i >= 0:
+		quarried[str(i)] = float(quarried.get(str(i), 0.0)) + got
+		rock_quarried.emit(i, rock_fraction_left(i))
+	stock["stone"] = float(stock["stone"]) + got
+	var text := "%s broke %s of stone from a rock" % [Household.first_name(m), tok("kg", got)]
+	if i >= 0 and rock_stone_left(i) < 1.0:
+		text += " — the rock is gone"
+	log_event(text + ".")
+
+
 # --- Activities ------------------------------------------------------------
 
 func _update_activities() -> void:
 	var child_under := int(rules.get("child_age_under", 14))
 	var meals: Array = schedule().get("meal_hours", [])
+	var home_flooded := is_home_flooded()
+	var flooding := bool(creek.get("flooding", false))
+	var storm := weather_enabled and str(weather.get("type", "")).begins_with("heavy_")
+	if home_flooded:
+		if refuge.is_empty():
+			refuge = _find_refuge()
+			log_event("Water in the house. The %s family has gone up to high ground." % household.family_name)
+	elif not refuge.is_empty():
+		refuge = {}
+		log_event("The water has gone down. The %s family is back in the house." % household.family_name)
 	for m in household.members:
 		var activity := "Tending the homestead"
 		var place := "home"
@@ -1573,6 +1939,21 @@ func _update_activities() -> void:
 		if not Household.is_alive(m):
 			activity = "Buried in the family plot"
 			place = "grave"
+		elif home_flooded:
+			# Nobody stays in a flooded house.
+			place = "refuge"
+			if not task.is_empty() and is_work_hour(clock.hour) and not site_flooded(task):
+				activity = str(actions()[task["action"]].get("doing", "Working"))
+				place = "site"
+			elif is_sleep_hour(clock.hour):
+				activity = "Camped on high ground, out of the flood"
+			elif meals.has(clock.hour) or meals.has(float(clock.hour)):
+				activity = "Eating what they carried up the hill"
+			else:
+				activity = "Sheltering on high ground from the flood"
+		elif not task.is_empty() and is_work_hour(clock.hour) and site_flooded(task):
+			activity = "Waiting for the water to go down"
+			place = "asleep"
 		elif not task.is_empty() and is_work_hour(clock.hour):
 			activity = str(actions()[task["action"]].get("doing", "Working"))
 			if task["action"] == "build":
@@ -1589,6 +1970,12 @@ func _update_activities() -> void:
 		elif meals.has(clock.hour) or meals.has(float(clock.hour)):
 			activity = "Eating"
 			place = "home"
+		elif flooding:
+			activity = "Indoors, watching the floodwater"
+			place = "asleep"
+		elif storm:
+			activity = "Sheltering indoors from the storm"
+			place = "asleep"
 		elif Household.age_of(m, clock) < child_under:
 			activity = "Playing near the house"
 			place = "play"
@@ -1657,6 +2044,7 @@ func to_dict() -> Dictionary:
 		"region": str(region.get("id", "")),
 		"active_zone": active_zone,
 		"felled_trees": _felled_by_zone(),
+		"quarried": _quarried_by_zone(),
 		"food_lots": food_lots.duplicate(),
 		"path_wear": path_wear.duplicate(),
 		"named_routes": named_routes.duplicate(),
@@ -1664,6 +2052,9 @@ func to_dict() -> Dictionary:
 		"weather": weather.duplicate(),
 		"weather_enabled": weather_enabled,
 		"weather_rng": {"seed": str(weather_rng.seed), "state": str(weather_rng.state)},
+		"creek": creek.duplicate(),
+		"flood_history": flood_history.duplicate(true),
+		"refuge": refuge.duplicate(),
 		"next_task_id": _next_task_id,
 		# Stored as strings: JSON numbers can't hold 64-bit integers exactly.
 		"rng": {"seed": str(rng.seed), "state": str(rng.state)},
@@ -1706,6 +2097,19 @@ func from_dict(d: Dictionary) -> bool:
 			else:
 				felled_elsewhere[str(z)] = list
 	household.zone = str(d.get("household", {}).get("zone", active_zone))
+	quarried = {}
+	quarried_elsewhere = {}
+	var q: Dictionary = d.get("quarried", {})
+	for z in q:
+		if str(z) == active_zone:
+			quarried = (q[z] as Dictionary).duplicate()
+		else:
+			quarried_elsewhere[str(z)] = (q[z] as Dictionary).duplicate()
+	for b in buildings:
+		var c: Dictionary = b.get("construction", {})
+		if not c.is_empty() and not c.has("stone_needed"):
+			c["stone_needed"] = 0.0
+			c["stone_delivered"] = 0.0
 	for b in buildings:
 		if not b.has("zone"):
 			b["zone"] = active_zone
@@ -1722,6 +2126,15 @@ func from_dict(d: Dictionary) -> bool:
 		weather_rng.seed = int(weather_rules.get("random_seed", 4242)) + clock.total_hours
 	if weather.is_empty():
 		_new_weather_day(true)
+	creek = (d.get("creek", {}) as Dictionary).duplicate()
+	for k in ["cold_days", "warm_days"]:
+		if creek.has(k):
+			creek[k] = int(creek[k])
+	flood_history = (d.get("flood_history", []) as Array).duplicate(true)
+	refuge = (d.get("refuge", {}) as Dictionary).duplicate()
+	if creek.is_empty():
+		_creek_day(true)
+	_settle_buildings()
 	var defaults: Dictionary = rules.get("priorities_default", {})
 	for k in defaults:
 		if not priorities.has(k):

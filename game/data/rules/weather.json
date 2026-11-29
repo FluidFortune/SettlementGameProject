@@ -91,5 +91,7 @@
     "below_c": 10.0,
     "health_loss_per_degree_hour": 0.04
   },
-  "snow_settle_per_day": 0.08
+  "snow_settle_per_day": 0.08,
+  "extreme_chance_on_wet_day": 0.025,
+  "extreme_mm": 65.0
 }

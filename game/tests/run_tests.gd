@@ -29,6 +29,8 @@ func _initialize() -> void:
 	test_weather()
 	test_units()
 	test_region()
+	test_stone()
+	test_creek()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -295,6 +297,14 @@ func give_trees(sim: Simulation) -> void:
 		sim.trees.append({"i": i, "x": 125.0 + cos(a) * (20.0 + i), "z": 87.0 + sin(a) * (20.0 + i)})
 
 
+## Some field rocks to quarry, 600–1,500 kg each.
+func give_rocks(sim: Simulation) -> void:
+	sim.rocks = []
+	for i in 8:
+		var a := TAU * i / 8.0 + 0.3
+		sim.rocks.append({"i": i, "x": 125.0 + cos(a) * (15.0 + 3.0 * i), "z": 87.0 + sin(a) * (15.0 + 3.0 * i), "kg": 600.0 + 120.0 * i})
+
+
 func test_construction() -> void:
 	print("construction")
 	var sim := make_sim(true)
@@ -458,6 +468,7 @@ func test_cellar() -> void:
 
 	sim = make_sim(true)
 	give_trees(sim)
+	give_rocks(sim)
 	var cid := sim.place_structure("root_cellar", 135.0, 75.0, 0.0)
 	var c := sim.find_building(cid)
 	var hours := 0
@@ -662,6 +673,106 @@ func test_region() -> void:
 	b.from_dict(d)
 	check(b.felled_trees == [3, 7] and b.buildings.all(func(x): return x["zone"] == "zone_0_0") and b.household.zone == "zone_0_0",
 		"older save: everything placed in the first zone")
+	sim.free()
+	b.free()
+
+
+func test_stone() -> void:
+	print("stone")
+	var sim := make_sim(true)
+	give_rocks(sim)
+	check(sim.why_not("quarry_stone") == "", "stone can be quarried")
+	check(sim.perform("quarry_stone"), "ask for stone")
+	var abel := sim.household.find("person_000001")
+	var t := sim.task_of(abel)
+	if t.is_empty():
+		t = sim.task_of(sim.household.find("person_000002"))
+	check(not t.is_empty() and int(t["site"]["rock"]) >= 0, "an adult goes to a rock")
+	var thomas := sim.household.find("person_000003")
+	check(sim.task_of(thomas).is_empty(), "Thomas (8) is too young to quarry")
+	for i in 5:
+		sim.step_hour()
+	check(float(sim.stock["stone"]) > 100.0, "about 150 kg of stone in the heap (%s kg)" % Simulation.fmt(float(sim.stock["stone"])))
+	var i := int(t["site"]["rock"])
+	check(sim.rock_stone_left(i) < 600.0, "the rock is smaller")
+	# Work a rock to nothing.
+	sim.quarried[str(i)] = float(sim.rocks[i]["kg"]) - 20.0
+	sim.perform("quarry_stone")
+	for h in 6:
+		sim.step_hour()
+	check(sim.rock_stone_left(i) < 1.0, "a rock can be quarried away entirely")
+	check(sim.log_lines.any(func(l): return "the rock is gone" in l), "journal notes the rock is gone")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var b := Simulation.new()
+	b.from_dict(d)
+	b.rocks = sim.rocks
+	check(b.rock_stone_left(i) < 1.0 and float(b.stock["stone"]) == float(sim.stock["stone"]), "quarried rocks and the stone heap are saved")
+	sim.free()
+	b.free()
+	# Without rocks there's no stone to be had.
+	sim = make_sim(true)
+	check(sim.why_not("quarry_stone") != "", "no rocks: no stone")
+	sim.free()
+
+
+func test_creek() -> void:
+	print("the creek")
+	var sim := make_sim(true)
+	sim.weather_enabled = true
+	var t := sim.terrain
+	var home := sim.find_building("building_000001")
+	var y := float(home["position"]["y"])
+	check(absf(y - t.height(125.0, 87.0)) < 0.3, "the homestead sits on the ground (%.2f m)" % y)
+	check(sim.floor_above_banks(home) > 0.3 and sim.floor_above_banks(home) < 1.0, "its floor is %.2f m above the creek banks: flood risk %s" % [sim.floor_above_banks(home), Simulation.flood_risk_label(sim.floor_above_banks(home))])
+	check(t.height(t.creek_x(87.0), 87.0) < t.height(125.0, 87.0) - 1.0, "the creek bed is well below the floodplain")
+	check(t.height(125.0 + 80.0, 87.0) > t.height(125.0, 87.0) + 3.0, "the valley rises away from the creek")
+	var calm := float(sim.creek["stage"])
+	check(calm > 0.1 and calm < 0.8, "normal creek: %.2f m deep" % calm)
+	# A great storm on wet ground.
+	sim.weather = {"type": "heavy_rain", "temp_c": 6.0, "precip_mm": 90.0, "snow_cm": 0.0, "melt_cm": 0.0, "anomaly": 0.0}
+	sim.creek["quick_mm"] = 20.0
+	sim._creek_day(false)
+	check(float(sim.creek["stage"]) > calm + 0.5, "after a great storm it rises to %.2f m" % float(sim.creek["stage"]))
+	# Force a big flood and check the damage.
+	sim.creek["stage"] = 2.4
+	sim.creek["flooding"] = true
+	sim.flood_history.append({"date": sim.clock.date_text(), "stage": 2.4})
+	var food := float(sim.stock["food"])
+	sim._flood_damage()
+	check(int(home.get("flooded_in_event", 0)) >= 1, "a 2.4 m flood reaches the homestead")
+	check(float(sim.stock["food"]) < food, "food in the house is spoiled by the flood")
+	check(str(home["history"].back()["event"]).begins_with("Flooded"), "the flood is in the house's history")
+	food = float(sim.stock["food"])
+	sim._flood_damage()
+	check(is_equal_approx(float(sim.stock["food"]), food), "one flood does its damage once")
+	sim._update_activities()
+	check(sim.is_home_flooded() and not sim.refuge.is_empty(), "water in the house: the family finds high ground")
+	var rx := float(sim.refuge["x"])
+	var rz := float(sim.refuge["z"])
+	check(t.height(rx, rz) > sim.water_level(rz) + 1.0, "the refuge is well above the flood")
+	var abel2 := sim.household.find("person_000001")
+	check(abel2["place"] == "refuge" or abel2["place"] == "site", "Abel is on high ground (%s)" % abel2["activity"])
+	check(not str(abel2["activity"]).begins_with("Eating") or "carried" in str(abel2["activity"]), "no lunch in the floodwater")
+	sim.perform("forage")
+	var garden_site := {"action": "chop_firewood", "site": {"x": t.creek_x(87.0) + 6.0, "z": 87.0}}
+	check(sim.site_flooded(garden_site), "work on the flooded floodplain has to wait")
+	# Hard cold freezes it.
+	sim.creek["stage"] = 0.3
+	sim.creek["flooding"] = false
+	sim._update_activities()
+	check(sim.refuge.is_empty() and sim.log_lines.any(func(l): return "back in the house" in l), "when the water goes down they move back in")
+	for dd in 5:
+		sim.weather = {"type": "clear", "temp_c": -12.0, "precip_mm": 0.0, "snow_cm": 10.0, "melt_cm": 0.0, "anomaly": 0.0}
+		sim._creek_day(false)
+	check(bool(sim.creek["frozen"]), "after days of hard frost the creek freezes over")
+	for dd in 3:
+		sim.weather = {"type": "clear", "temp_c": 6.0, "precip_mm": 0.0, "snow_cm": 0.0, "melt_cm": 0.0, "anomaly": 0.0}
+		sim._creek_day(false)
+	check(not bool(sim.creek["frozen"]), "a thaw breaks the ice")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var b := Simulation.new()
+	b.from_dict(d)
+	check(b.flood_history.size() == sim.flood_history.size() and b.flood_history.size() >= 1 and JSON.stringify(b.creek) == JSON.stringify(sim.creek), "creek and flood history saved")
 	sim.free()
 	b.free()
 

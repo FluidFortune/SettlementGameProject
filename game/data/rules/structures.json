@@ -32,7 +32,7 @@
   "root_cellar": {
     "label": "Root cellar",
     "type": "storage",
-    "description": "Dug into the ground and covered with earth: cool, dark, frost-free. Holds [[kg:600]] (food storage [[kg:300]] → [[kg:900]]); food kept in it spoils at a third of the rate, and roots don't freeze in winter.",
+    "description": "Dug into the ground, faced with stone and covered with earth: cool, dark, frost-free. Holds [[kg:600]] (food storage [[kg:300]] → [[kg:900]]); food kept in it spoils at a third of the rate, and roots don't freeze in winter.",
     "footprint": {
       "width": 3,
       "depth": 4
@@ -46,7 +46,8 @@
       },
       "cellar_kg": 600,
       "cellar_spoilage_multiplier": 0.3
-    }
+    },
+    "stone_kg": 600
   },
   "rain_barrel": {
     "label": "Rain barrel",

@@ -27,6 +27,8 @@ func _ready() -> void:
 
 
 var _last_cells: Array = []
+## Height of the ground at (x, z); paths lie on it.
+var ground: Callable
 var _snow := 0.0
 const TRODDEN_SNOW := Color(0.76, 0.77, 0.8)
 
@@ -47,6 +49,7 @@ func redraw(cells: Array) -> void:
 		var c: Array = cells[i]
 		var level := clampi(int(c[2]), 1, LEVEL_COLORS.size() - 1)
 		var r: float = LEVEL_RADIUS[level]
-		var t := Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(float(c[0]), 0.008 + 0.001 * level, float(c[1])))
+		var gy: float = ground.call(float(c[0]), float(c[1])) if ground.is_valid() else 0.0
+		var t := Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(float(c[0]), gy + 0.03 + 0.002 * level, float(c[1])))
 		multimesh.set_instance_transform(i, t)
 		multimesh.set_instance_color(i, (LEVEL_COLORS[level] as Color).lerp(TRODDEN_SNOW, _snow))

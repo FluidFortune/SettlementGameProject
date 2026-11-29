@@ -1,0 +1,48 @@
+{
+  "note": "A small creek fed by a catchment larger than the zone: rain and snowmelt on the hills upstream arrive as flow here.",
+  "catchment_km2": 32,
+  "baseflow_m3s_by_month": [
+    0.22,
+    0.22,
+    0.35,
+    0.45,
+    0.35,
+    0.22,
+    0.13,
+    0.09,
+    0.09,
+    0.13,
+    0.2,
+    0.24
+  ],
+  "runoff_coefficient": {
+    "normal": 0.25,
+    "wet_or_frozen_ground": 0.6
+  },
+  "quick_release_per_day": 0.45,
+  "snow_water_mm_per_cm": 2.5,
+  "upstream_snow_factor": 2.0,
+  "channel_width_m": 3.5,
+  "rating_exponent": 0.6,
+  "freeze_below_c": -6.0,
+  "freeze_after_days": 4,
+  "thaw_above_c": 1.5,
+  "thaw_after_days": 2,
+  "ice_work_rate": 0.7,
+  "rising_fast_m_per_day": 0.3,
+  "low_water_stage_m": 0.12,
+  "floor_above_ground_m": {
+    "residential": 0.3,
+    "woodshed": 0.1,
+    "root_cellar": 0.05,
+    "garden_plot": 0.0,
+    "rain_barrel": 0.3
+  },
+  "flood_losses": {
+    "house_food_outside_cellar": 0.35,
+    "woodshed_firewood": 0.3,
+    "cellar_food": 0.5,
+    "garden_condition": 0.45,
+    "morale": 15
+  }
+}

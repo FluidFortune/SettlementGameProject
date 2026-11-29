@@ -13,6 +13,9 @@ const BuildingView = preload("res://scripts/world/building_view.gd")
 const PathView = preload("res://scripts/world/path_view.gd")
 const Units = preload("res://scripts/ui/units.gd")
 const WeatherView = preload("res://scripts/world/weather_view.gd")
+const TerrainView = preload("res://scripts/world/terrain_view.gd")
+const WaterView = preload("res://scripts/world/water_view.gd")
+const Terrain = preload("res://scripts/simulation/terrain.gd")
 const GRASS := Color(0.36, 0.5, 0.26)
 const SNOW := Color(0.92, 0.93, 0.96)
 
@@ -43,6 +46,8 @@ var _views := {}  # person id -> PersonView
 var _tree_positions: Array[Vector3] = []
 var _tree_nodes: Array[Node3D] = []
 var _rock_spots: Array = []  # [{"pos": Vector3, "r": float}]
+var _rock_nodes: Array[MeshInstance3D] = []
+var _rock_scales: Array[Vector3] = []
 var _building_views := {}  # building id -> BuildingView
 var _paths: PathView
 var _weather_view: WeatherView
@@ -51,6 +56,9 @@ var _sky_top: Color
 var _sky_horizon: Color
 var _ground_mat: StandardMaterial3D
 var _shown_weather := ""
+var terrain: Terrain
+var _terrain_view: TerrainView
+var _water_view: WaterView
 var _needles_mat: StandardMaterial3D
 const NEEDLES := Color(0.16, 0.34, 0.18)
 
@@ -74,8 +82,6 @@ func _ready() -> void:
 		origin = Vector3(float(o.get("x", 0)), 0.0, float(o.get("z", 0)))
 		zone_size = float(zones[0].get("size_m", WORLD_SIZE))
 	_build_environment()
-	_build_terrain()
-	_build_creek()
 
 	_paths = PathView.new()
 	_paths.name = "Paths"
@@ -104,6 +110,12 @@ func _ready() -> void:
 		sim.new_world()
 		sim.save_game(true)
 
+	# The land comes from the simulation's terrain model, so floods, heights
+	# and what you see all agree.
+	terrain = sim.terrain
+	_paths.ground = terrain.height
+	_build_terrain()
+	_build_creek()
 	_scatter_trees(TREE_COUNT)
 	_scatter_rocks(ROCK_COUNT)
 	_apply_felled()
@@ -113,6 +125,17 @@ func _ready() -> void:
 	for i in _tree_positions.size():
 		tree_list.append({"i": i, "x": _tree_positions[i].x, "z": _tree_positions[i].z})
 	sim.trees = tree_list
+	# Each field rock holds stone in proportion to its size (about half of
+	# it usable once broken up).
+	var rock_list: Array = []
+	for i in _rock_nodes.size():
+		var sc := _rock_scales[i]
+		var kg := 4.0 / 3.0 * PI * sc.x * sc.y * sc.z * 2600.0 * 0.5
+		rock_list.append({"i": i, "x": _rock_nodes[i].position.x, "z": _rock_nodes[i].position.z, "kg": snappedf(kg, 10.0)})
+	sim.rocks = rock_list
+	sim.rock_quarried.connect(_set_rock_size)
+	sim.world_loaded.connect(_apply_quarried)
+	_apply_quarried()
 
 	_hud = Hud.new()
 	_hud.sim = sim
@@ -125,6 +148,7 @@ func _ready() -> void:
 		_rig.position = homestead_position
 		_rig.world_min = Vector2(origin.x, origin.z)
 		_rig.world_max = Vector2(origin.x + zone_size, origin.z + zone_size)
+		_rig.ground = terrain.height
 	_weather_view = WeatherView.new()
 	_weather_view.name = "Weather"
 	_weather_view.follow = _rig
@@ -197,7 +221,8 @@ func _sync_buildings() -> void:
 			_building_views[id] = v
 		var extra := {}
 		if id == sim.household.home or str(record.get("type", "")) == "rain_barrel":
-			extra = {"water_fill": float(sim.stock.get("water", 0.0)) / maxf(sim.capacity("water"), 1.0)}
+			extra = {"water_fill": float(sim.stock.get("water", 0.0)) / maxf(sim.capacity("water"), 1.0),
+				"stone_kg": float(sim.stock.get("stone", 0.0)) if id == sim.household.home else 0.0}
 		if str(record.get("type", "")) == "root_cellar":
 			extra = {"cellar_fill": sim.food_in_cellar() / maxf(sim.cellar_capacity(), 1.0),
 				"snow": clampf(sim.snow_cm() / 15.0, 0.0, 1.0)}
@@ -219,6 +244,23 @@ func _sync_buildings() -> void:
 func _redraw_paths() -> void:
 	if _paths and _paths.multimesh:
 		_paths.redraw(sim.visible_path_cells())
+
+
+# --- Rocks -------------------------------------------------------------------
+
+## Quarried rocks shrink; a rock with nothing left is gone.
+func _set_rock_size(i: int, remaining: float) -> void:
+	if i < 0 or i >= _rock_nodes.size():
+		return
+	var node := _rock_nodes[i]
+	node.visible = remaining > 0.02
+	node.scale = _rock_scales[i] * pow(maxf(remaining, 0.02), 1.0 / 3.0)
+	_rock_spots[i]["r"] = maxf(node.scale.x, node.scale.z) if node.visible else 0.0
+
+
+func _apply_quarried() -> void:
+	for i in _rock_nodes.size():
+		_set_rock_size(i, sim.rock_fraction_left(i))
 
 
 # --- Trees -------------------------------------------------------------------
@@ -336,15 +378,23 @@ func _update_ghost() -> void:
 		_ghost.visible = false
 		return
 	var p: Vector3 = hit
-	p = Vector3(snappedf(p.x, 0.5), 0.5, snappedf(p.z, 0.5))
-	_ghost.visible = true
-	_ghost.position = p
-	_ghost.rotation_degrees = Vector3(0.0, _ghost_rot, 0.0)
 	var t: Dictionary = sim.structure_types.get(_placing_type, {})
 	var fp: Dictionary = t.get("footprint", {})
-	_ghost_reason = placement_problem(Vector3(p.x, 0.0, p.z), float(fp.get("width", 4)), float(fp.get("depth", 4)), _ghost_rot)
+	var w := float(fp.get("width", 4))
+	var d := float(fp.get("depth", 4))
+	p = Vector3(snappedf(p.x, 0.5), 0.0, snappedf(p.z, 0.5))
+	var g := terrain.ground_under(p, w, d, _ghost_rot)
+	_ghost.visible = true
+	_ghost.position = Vector3(p.x, float(g["mean"]) + 0.5, p.z)
+	_ghost.rotation_degrees = Vector3(0.0, _ghost_rot, 0.0)
+	_ghost_reason = placement_problem(Vector3(p.x, 0.0, p.z), w, d, _ghost_rot)
 	_ghost.material_override = _ghost_mat_ok if _ghost_reason == "" else _ghost_mat_bad
-	_hud.set_placing(str(t.get("label", "")), _ghost_reason)
+	var risk := ""
+	if _ghost_reason == "":
+		var floors: Dictionary = sim.creek_rules.get("floor_above_ground_m", {})
+		var margin := float(g["mean"]) + float(floors.get(_placing_type, 0.2)) - terrain.bank_top(p.z)
+		risk = "Flood risk: %s" % Simulation.flood_risk_label(margin)
+	_hud.set_placing(str(t.get("label", "")), _ghost_reason, risk)
 
 
 ## Where the mouse ray meets the ground (y = 0), or null.
@@ -352,14 +402,28 @@ func _mouse_ground(screen_pos: Vector2) -> Variant:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return null
-	var origin := cam.project_ray_origin(screen_pos)
+	var from := cam.project_ray_origin(screen_pos)
 	var dir := cam.project_ray_normal(screen_pos)
-	if dir.y >= -0.001:
-		return null
-	var hit := origin + dir * (-origin.y / dir.y)
-	if not _in_zone(hit, 0.0):
-		return null
-	return hit
+	# March along the ray until it goes below the ground, then refine.
+	var t := 0.0
+	var prev := 0.0
+	while t < 800.0:
+		var p := from + dir * t
+		if p.y <= terrain.height(p.x, p.z):
+			var lo := prev
+			var hi := t
+			for i in 12:
+				var mid := (lo + hi) / 2.0
+				var q := from + dir * mid
+				if q.y <= terrain.height(q.x, q.z):
+					hi = mid
+				else:
+					lo = mid
+			var hit := from + dir * hi
+			return hit if _in_zone(hit, 0.0) else null
+		prev = t
+		t += 1.0 if t < 200.0 else 3.0
+	return null
 
 
 static func _rect_points(center: Vector3, w: float, d: float, rot_deg: float) -> Array[Vector3]:
@@ -387,13 +451,16 @@ func placement_problem(center: Vector3, w: float, d: float, rot_deg: float) -> S
 	for p in pts:
 		if not _in_zone(p, 3.0):
 			return "Too close to the edge of the valley"
-		if absf(p.x - creek_x(p.z)) < CREEK_WIDTH / 2.0 + 1.5:
+		if terrain.distance_to_creek(p.x, p.z) < terrain.channel_half_width + 2.5:
 			return "Too close to the creek"
+	var ground := terrain.ground_under(center, w, d, rot_deg)
+	if float(ground["range"]) > 1.0:
+		return "Too steep here (the ground falls %s across it)" % Units.q("ft", float(ground["range"]))
 	for i in _tree_positions.size():
 		if _tree_standing(i) and _in_rect(_tree_positions[i], center, w, d, rot_deg, 1.0):
 			return "A tree is in the way"
 	for rock in _rock_spots:
-		if _in_rect(rock["pos"], center, w, d, rot_deg, float(rock["r"]) * 0.8):
+		if float(rock["r"]) > 0.0 and _in_rect(rock["pos"], center, w, d, rot_deg, float(rock["r"]) * 0.8):
 			return "A rock is in the way"
 	for b in sim.buildings:
 		var fp: Dictionary = b.get("footprint", {})
@@ -421,6 +488,7 @@ func _rebuild_people() -> void:
 	for m in sim.household.members:
 		var v := PersonView.new()
 		_people_root.add_child(v)
+		v.ground = sim.terrain.height
 		v.setup(m, PERSON_COLORS[i % PERSON_COLORS.size()], _body_size(m))
 		_views[str(m["id"])] = v
 		i += 1
@@ -460,6 +528,11 @@ func _sync_people() -> void:
 				target = _house_point(house, Vector3(0.0, 0.0, 3.2))
 			"play":
 				target = _near_house(house, i, 6.0, 12.0)
+			"refuge":
+				# Gathered together on high ground, a little apart from each other.
+				var r: Dictionary = sim.refuge
+				target = Vector3(float(r.get("x", homestead_position.x)) + (i % 3) * 1.2, 0.0,
+					float(r.get("z", homestead_position.z)) + int(i / 3) * 1.2)
 			"grave":
 				target = _house_point(house, Vector3(-5.0 - 1.4 * graves, 0.0, -9.0))
 				graves += 1
@@ -578,7 +651,10 @@ func _update_daylight() -> void:
 			fog = 0.014
 	_env.fog_density = fog
 	var snow_cover := clampf(float(sim.weather.get("snow_cm", 0.0)) / 15.0, 0.0, 1.0) if sim.weather_enabled else 0.0
-	_ground_mat.albedo_color = GRASS.lerp(SNOW, snow_cover)
+	if _terrain_view:
+		_terrain_view.set_snow(snow_cover)
+	if _water_view:
+		_water_view.show_level(float(sim.creek.get("stage", 0.3)), bool(sim.creek.get("frozen", false)))
 	if _paths:
 		_paths.set_snow(snow_cover)
 	if _needles_mat:
@@ -591,7 +667,7 @@ func _update_daylight() -> void:
 
 ## X position of the creek's centre line at a given z.
 func creek_x(z: float) -> float:
-	return origin.x + CREEK_BASE_X + CREEK_AMPLITUDE * sin((z - origin.z) / CREEK_WAVELENGTH)
+	return terrain.creek_x(z)
 
 
 ## Inside the active zone, at least margin metres from its edge.
@@ -634,45 +710,22 @@ func _build_environment() -> void:
 
 
 func _build_terrain() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(zone_size, zone_size)
-	var ground := MeshInstance3D.new()
-	ground.name = "Terrain"
-	ground.mesh = plane
-	_ground_mat = _material(GRASS)
-	ground.material_override = _ground_mat
-	ground.position = origin + Vector3(zone_size / 2.0, 0.0, zone_size / 2.0)
-	add_child(ground)
+	_terrain_view = TerrainView.new()
+	_terrain_view.name = "Terrain"
+	add_child(_terrain_view)
+	_terrain_view.build(terrain)
 
 
 func _build_creek() -> void:
-	var creek := Node3D.new()
-	creek.name = "Creek"
-	add_child(creek)
-	var water := _material(Color(0.22, 0.45, 0.65), 0.15)
-	var bank := _material(Color(0.45, 0.4, 0.3))
-	var step := 4.0
-	var z := origin.z
-	while z < origin.z + zone_size:
-		var a := Vector3(creek_x(z), 0.0, z)
-		var b := Vector3(creek_x(z + step), 0.0, z + step)
-		var dir := b - a
-		var angle := atan2(dir.x, dir.z)
-		var mid := (a + b) / 2.0
-		for layer in [[CREEK_WIDTH + 2.0, 0.02, bank], [CREEK_WIDTH, 0.05, water]]:
-			var box := BoxMesh.new()
-			box.size = Vector3(layer[0], 0.04, dir.length() + 0.6)
-			var seg := MeshInstance3D.new()
-			seg.mesh = box
-			seg.material_override = layer[2]
-			seg.position = Vector3(mid.x, layer[1], mid.z)
-			seg.rotation.y = angle
-			creek.add_child(seg)
-		z += step
+	_water_view = WaterView.new()
+	_water_view.name = "Creek"
+	add_child(_water_view)
+	_water_view.setup(terrain)
+	_water_view.show_level(float(sim.creek.get("stage", 0.3)), bool(sim.creek.get("frozen", false)))
 
 
 func _is_clear(pos: Vector3, creek_margin: float, house_margin: float) -> bool:
-	if absf(pos.x - creek_x(pos.z)) < CREEK_WIDTH / 2.0 + creek_margin:
+	if terrain.distance_to_creek(pos.x, pos.z) < terrain.channel_half_width + creek_margin:
 		return false
 	return Vector2(pos.x, pos.z).distance_to(Vector2(homestead_position.x, homestead_position.z)) > house_margin
 
@@ -705,6 +758,7 @@ func _scatter_trees(count: int) -> void:
 		if not _is_clear(pos, 4.0, 14.0):
 			continue
 		var tree := Node3D.new()
+		pos.y = terrain.height(pos.x, pos.z)
 		tree.position = pos
 		_tree_positions.append(pos)
 		_tree_nodes.append(tree)
@@ -746,9 +800,11 @@ func _scatter_rocks(count: int) -> void:
 		var rock := MeshInstance3D.new()
 		rock.mesh = rock_mesh
 		rock.material_override = stone
-		rock.position = pos + Vector3(0.0, 0.15, 0.0)
+		rock.position = Vector3(pos.x, terrain.height(pos.x, pos.z) + 0.15, pos.z)
 		rock.rotation.y = rng.randf_range(0.0, TAU)
 		rock.scale = Vector3(rng.randf_range(0.4, 1.6), rng.randf_range(0.3, 0.8), rng.randf_range(0.4, 1.6))
 		rocks.add_child(rock)
 		_rock_spots.append({"pos": rock.position, "r": maxf(rock.scale.x, rock.scale.z)})
+		_rock_nodes.append(rock)
+		_rock_scales.append(rock.scale)
 		placed += 1

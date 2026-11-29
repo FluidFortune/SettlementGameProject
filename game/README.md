@@ -36,7 +36,7 @@ builds it alongside their routine work: adults fell trees for timber (the trees 
 - Woodshed (4 × 3 m): 12 logs (2 trees) + 60 h of work. Raises firewood storage from 400 to 2,000 kg; the stack inside shows how full it is.
 - Rain barrel (at the house, no placing): 8 h. Catches rain off the ~38 m² roof (10 mm of rain ≈ 300 L) and adds 200 L of
   water storage (200 → 400 L). The household water barrel by the door shows how full the water store is.
-- Root cellar (3 × 4 m): 6 logs (1 tree) + 50 h of digging and roofing. Food storage 300 → 900 kg; the cellar holds 600 kg
+- Root cellar (3 × 4 m): 6 logs (1 tree) + 600 kg of stone + 50 h of digging and roofing. Food storage 300 → 900 kg; the cellar holds 600 kg
   of garden produce, which spoils at a third of the rate there, and roots in it don't freeze in winter.
 Under Build you can follow progress or abandon an unfinished site. Click any building to see its record and history.
 
@@ -68,6 +68,18 @@ heavy rain and snow slow outdoor work, cold nights without a fire hurt, and rain
 (heavy rain or snow, first snow, cold snaps) goes in the journal. Over a year of real weather, winter work is about 12 h/day
 with no garden and about 8 h/day with a garden and root cellar. Frost dates for crops are still fixed calendar dates.
 
+**The valley and the creek.** The land has shape now: the creek runs along the valley floor between banks about 1.3 m
+high, a gently rising floodplain (where the homestead stands), a terrace step about 35 m out, then hillsides. The creek is
+alive: rain on its catchment and snowmelt upstream raise it, dry summers lower it, hard cold freezes it over (fetching water
+through ice is slower). When it tops its banks it spreads across the floodplain. Over ten weather years it topped its banks
+in 8 and reached the Hales' floor in 2. Water over a floor does damage once per flood (food in the house, firewood in the
+woodshed, food in the cellar, crops), recorded in the building's history. When the house floods the family goes up to high
+ground until the water drops; work at flooded spots waits; in storms people shelter indoors. Building shows each spot's
+flood risk; ground that's too steep is refused. Numbers in `data/rules/creek.json` and the zone's `terrain` in `region.json`.
+
+**Stone.** Adults quarry the field rocks (about 150 kg per 4-hour trip). Rocks shrink as they're worked and are gone for good
+when used up; the stone heap by the house shows what's on hand. The root cellar needs 600 kg of stone for its facing.
+
 **Units.** Everything can be shown in US customary units (°F, lb, gal, yd, ft, in) or metric (°C, kg, L, m) — the toggle
 is at the bottom of the panel and the choice is remembered. The simulation itself works in metric; journal entries store
 their quantities neutrally, so switching units changes old entries too.
@@ -83,17 +95,18 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (160 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (189 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, save/load).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
-- `scripts/world/` — world construction, build mode, and how people (person_view.gd), buildings (building_view.gd) footpaths (path_view.gd) and rain and snow (weather_view.gd) appear
+- `scripts/simulation/terrain.gd` — the shape of the land (shared by simulation and world)
+- `scripts/world/` — world construction (terrain_view.gd, water_view.gd), build mode, and how people (person_view.gd), buildings (building_view.gd) footpaths (path_view.gd) and rain and snow (weather_view.gd) appear
 - `scripts/camera/` — camera rig
 - `scripts/persistence/` — loading/saving world records
 - `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load)
 - `scripts/ui/` — on-screen panel, and display units (units.gd)
 - `data/world/` — world records (JSON): the region and its zones (`region.json`), the homestead and the Hale household
-- `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`), climate and weather (`weather.json`)
+- `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`), climate and weather (`weather.json`), the creek (`creek.json`)
 - `assets/`, `saves/`, `tests/`, `tools/`, `docs/`
 
 ## Principle

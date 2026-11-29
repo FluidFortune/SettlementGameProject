@@ -31,7 +31,7 @@
   "priority_day_steps": [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90],
   "max_routine_tasks": 4,
 
-  "storage_capacity": {"water": 200, "food": 300, "firewood": 400},
+  "storage_capacity": {"water": 200, "food": 300, "firewood": 400, "stone": 3000},
   "max_construction_tasks": 3,
   "max_garden_tasks": 3,
   "max_queued_tasks": 8,
@@ -48,6 +48,10 @@
     "fell_timber": {
       "label": "Fell a tree", "doing": "Felling a tree for timber", "kind": "fell", "manual": false,
       "hours": 6, "min_age": 16, "resource": "timber", "amount": 6, "trips": 1
+    },
+    "quarry_stone": {
+      "label": "Quarry stone", "doing": "Breaking stone from a rock", "kind": "quarry",
+      "hours": 4, "min_age": 16, "resource": "stone", "amount": 150, "trips": 2
     },
     "build": {
       "label": "Construction", "doing": "Building", "kind": "build", "manual": false,

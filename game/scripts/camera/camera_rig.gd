@@ -21,6 +21,8 @@ extends Node3D
 var follow_target: Node3D = null
 ## Build mode borrows the thumb wheel to rotate what you're placing.
 var thumb_wheel_rotates := true
+## Height of the ground at (x, z): the camera orbits a point on the ground.
+var ground: Callable
 var _camera: Camera3D
 var _orbiting := false
 var _panning := false
@@ -102,6 +104,8 @@ func _process(delta: float) -> void:
 	if move != Vector2.ZERO:
 		var speed := move_speed * (distance / 45.0)
 		_move_ground(move.normalized() * speed * delta)
+	if ground.is_valid():
+		position.y = lerpf(position.y, float(ground.call(position.x, position.z)), minf(1.0, delta * 6.0))
 	_apply()
 
 

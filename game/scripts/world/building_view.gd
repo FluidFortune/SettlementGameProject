@@ -22,7 +22,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		for i in beds.size():
 			var g := float(growth[i]) if i < growth.size() else 0.0
 			key += "|%s:%s:%d:%d" % [beds[i]["state"], beds[i]["crop"], roundi(g * 12.0), roundi(float(beds[i]["condition"]) * 5.0)]
-	key += "|w%d|s%d" % [roundi(float(extra.get("water_fill", 0.0)) * 10.0), roundi(float(extra.get("snow", 0.0)) * 4.0)]
+	key += "|w%d|s%d|st%d" % [roundi(float(extra.get("water_fill", 0.0)) * 10.0), roundi(float(extra.get("snow", 0.0)) * 4.0),
+		roundi(float(extra.get("stone_kg", 0.0)) / 100.0)]
 	if key == _key:
 		return
 	_key = key
@@ -57,6 +58,7 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		_:
 			_house(record, w, d)
 			_barrel(Vector3(-1.8, 0.0, d / 2.0 + 0.7), float(extra.get("water_fill", 0.0)), false)
+			_stone_heap(Vector3(-w / 2.0 - 1.6, 0.0, -0.5), float(extra.get("stone_kg", 0.0)))
 	if not complete and str(record.get("type", "")) != "rain_barrel":
 		_stakes(w, d)
 		_log_pile(w, d, float(c.get("timber_delivered", 0)) - (float(c.get("timber_needed", 0)) * built))
@@ -171,6 +173,23 @@ func _root_cellar(w: float, d: float, built: float, _fill: float, snow := 0.0) -
 	_box(Vector3(1.6, 1.7, 0.5), Vector3(0, 0.85, d / 2.0 + 0.35), _mat("stone", Color(0.5, 0.5, 0.48)))
 	_box(Vector3(0.9, 1.4, 0.08), Vector3(0, 0.7, d / 2.0 + 0.62), _mat("door", Color(0.2, 0.13, 0.08)))
 	_box(Vector3(0.15, 0.6, 0.15), Vector3(0.0, 1.9, -0.3), _mat("vent", Color(0.35, 0.27, 0.18)))
+
+
+## Broken stone piled beside the house: more stone, a bigger heap.
+func _stone_heap(pos: Vector3, kg: float) -> void:
+	if kg < 20.0:
+		return
+	var stone := _mat("stoneheap", Color(0.55, 0.55, 0.52))
+	var n := clampi(int(kg / 60.0), 1, 30)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	for i in n:
+		var a := rng.randf_range(0.0, TAU)
+		var r := rng.randf_range(0.0, 0.25 + 0.05 * sqrt(float(n)))
+		var size := rng.randf_range(0.25, 0.45)
+		var layer := int(i / 8)
+		_box(Vector3(size, size * 0.7, size * 0.9), pos + Vector3(cos(a) * r, size * 0.35 + layer * 0.22, sin(a) * r),
+			stone, Vector3(rng.randf_range(-15, 15), rng.randf_range(0, 90), rng.randf_range(-15, 15)))
 
 
 ## An open-topped barrel with iron hoops; the water inside shows how full it is.

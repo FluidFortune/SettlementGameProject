@@ -86,13 +86,15 @@ func show_building(building_id: String) -> void:
 
 
 ## Build mode hint across the top of the screen. Empty label hides it.
-func set_placing(label: String, problem: String) -> void:
+func set_placing(label: String, problem: String, info := "") -> void:
 	if _placing_label == null:
 		return
 	_placing_label.visible = label != ""
-	var text := "Placing: %s   ·   left-click to place   ·   thumb wheel or Z / X to rotate   ·   right-click or Esc to cancel" % label
+	var text := "Placing: %s  ·  left-click to place  ·  thumb wheel or Z / X to rotate  ·  right-click or Esc to cancel" % label
 	if problem != "":
 		text += "\n%s" % problem
+	elif info != "":
+		text += "\n%s" % info
 	_placing_label.text = text
 	_placing_label.add_theme_color_override("font_color", Color(1, 0.6, 0.55) if problem != "" else Color(0.75, 1, 0.75))
 
@@ -101,10 +103,10 @@ func set_placing(label: String, problem: String) -> void:
 
 func _build_placing_label() -> void:
 	_placing_label = Label.new()
-	_placing_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_placing_label.position = Vector2(-430, 108)
-	_placing_label.custom_minimum_size = Vector2(860, 0)
-	_placing_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_placing_label.position = Vector2(16, 108)
+	_placing_label.custom_minimum_size = Vector2(820, 0)
+	_placing_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_placing_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_placing_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_placing_label.add_theme_constant_override("outline_size", 6)
 	_placing_label.add_theme_font_size_override("font_size", 16)
@@ -184,6 +186,8 @@ func _build_panel() -> void:
 	# Priorities
 	box.add_child(_heading("Household priorities"))
 	for r in Simulation.RESOURCES:
+		if r == "stone":
+			continue
 		var row := HBoxContainer.new()
 		var check := CheckBox.new()
 		check.text = r.capitalize()
@@ -242,6 +246,8 @@ func _build_panel() -> void:
 		if logs > 0.0:
 			var trees := ceili(logs / maxf(sim.expected_amount("fell_timber"), 1.0))
 			cost += " + %s logs (%d tree%s)" % [Simulation.fmt(logs), trees, "" if trees == 1 else "s"]
+		if float(t.get("stone_kg", 0)) > 0.0:
+			cost += " + %s stone" % Units.q("kg", float(t["stone_kg"]))
 		b.text = "%s   %s" % [t["label"], cost]
 		var where := "It goes at the house." if str(t.get("attach", "")) == "home" else "Click, then choose where it goes."
 		b.tooltip_text = "%s\n%s" % [Units.render(str(t.get("description", ""))), where]
@@ -448,6 +454,9 @@ func _refresh() -> void:
 	_date_label.text = "%s  ·  %s\n%s%s" % [c.time_text(), c.date_text(), c.season().capitalize(), ("  ·  " + wx) if wx != "" else ""]
 	if sim.snow_cm() >= 1.0:
 		_date_label.text += "\nSnow on the ground: %s" % Units.q("cm", sim.snow_cm())
+	var ck := Units.render(sim.creek_text())
+	if ck != "":
+		_date_label.text += "\n" + ck
 	for i in _speed_buttons.size():
 		_speed_buttons[i].button_pressed = sim.speed == i
 
@@ -470,6 +479,8 @@ func _refresh() -> void:
 		var days_text := "" if is_inf(days) else "  ·  %s days" % Simulation.fmt(days)
 		var warn := "  EMPTY" if sim.shortages.get(r, false) else ""
 		var detail := "uses %s/day" % Units.q(unit, sim.daily_use(r))
+		if r == "stone":
+			detail = "a heap by the house, for building"
 		if r == "water" and sim.rain_caught_today >= 1.0:
 			detail += " · rain barrel caught %s today" % Units.q("L", sim.rain_caught_today)
 		if r == "food" and have > 0.5:
@@ -506,6 +517,8 @@ func _refresh() -> void:
 
 	_garden_check.set_pressed_no_signal(bool(sim.priorities.get("garden", {}).get("enabled", false)))
 	for r in Simulation.RESOURCES:
+		if not _priority_checks.has(r):
+			continue
 		var p: Dictionary = sim.priorities.get(r, {})
 		var on := bool(p.get("enabled", false))
 		_priority_checks[r].set_pressed_no_signal(on)
@@ -581,6 +594,8 @@ func _refresh_construction() -> void:
 		var detail := ""
 		if sim.construction_phase(b) == "gathering timber":
 			detail = "gathering timber, %s of %s logs" % [Simulation.fmt(float(c["timber_delivered"])), Simulation.fmt(float(c["timber_needed"]))]
+		elif sim.construction_phase(b) == "gathering stone":
+			detail = "gathering stone, %s of %s" % [Units.num(Units.to_display("kg", float(c.get("stone_delivered", 0)))), Units.q("kg", float(c.get("stone_needed", 0)))]
 		else:
 			detail = "building, %s of %s h" % [Simulation.fmt(float(c["labor_done"])), Simulation.fmt(float(c["labor_needed"]))]
 		_construction_rows[id]["label"].text = "%s: %s" % [b["name"], detail]
@@ -668,6 +683,10 @@ func _refresh_building_card() -> void:
 		lines.append("Under construction: %s (%d%%)" % [sim.construction_phase(b), roundi(100.0 * sim.construction_progress(b))])
 	if t.has("description"):
 		lines.append(Units.render(str(t["description"])))
+	if complete and sim.terrain:
+		var margin := sim.floor_above_banks(b)
+		lines.append("Floor %s the creek banks · flood risk %s" % [
+			(Units.q("ft", absf(margin)) + (" above" if margin >= 0.0 else " below")), Simulation.flood_risk_label(margin)])
 	var builders: Array = b.get("construction", {}).get("builders", [])
 	if not builders.is_empty():
 		lines.append("Builders: %s" % ", ".join(PackedStringArray(builders)))

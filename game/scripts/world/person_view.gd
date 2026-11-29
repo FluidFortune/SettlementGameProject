@@ -9,6 +9,8 @@ var person_id := ""
 var target := Vector3.ZERO
 var walk_speed := 6.0  # metres per real second; set each frame by the world
 var working := false
+## Height of the ground at (x, z); people walk on it.
+var ground: Callable
 
 var _body: Node3D
 var _grave: Node3D
@@ -104,6 +106,8 @@ func set_state(place: String, target_pos: Vector3, is_working: bool, alive: bool
 		if _alive:
 			_alive = false
 			position = target
+			if ground.is_valid():
+				position.y = ground.call(target.x, target.z)
 			rotation = Vector3.ZERO
 		_body.visible = false
 		_grave.visible = true
@@ -121,6 +125,8 @@ func set_body_size(size: float) -> void:
 func _process(delta: float) -> void:
 	if not _alive:
 		return
+	if ground.is_valid():
+		position.y = ground.call(position.x, position.z)
 	_t += delta
 	var to := target - position
 	to.y = 0.0
