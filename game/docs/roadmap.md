@@ -77,6 +77,9 @@ rain barrel; construction by the household with real timber; skills; life histor
    first enterprise) come after the first neighbours have settled.
 
 ## Next set of features (after the first neighbours) — owner's list, 29 Nov
+- **Order suggested by the design handoff (29 Nov, guidance):** exchange with careful bookkeeping → ownership records
+  and labour accounting → a reusable decision engine → the farmland question (when its conditions hold). See the site's
+  Design docs and design-notes.md.
 - **Exchange between households** — the rest of 0.0.3. The Pratts come out of their first winter with ~50 kg of food.
 - **Meat salting and preserving** (owner: "something we were going to add after adding neighbors"). What exists now is
   only the basics: salt pork from a 25 kg sack that runs out by design, and fresh meat that keeps while it freezes. Still

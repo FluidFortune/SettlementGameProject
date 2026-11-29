@@ -266,8 +266,35 @@ save; terms paid on a schedule; the tenant's own story (they may buy land and le
 
 **Meat preserving (owner, 29 Nov: next set of features).** See the roadmap's "Next set of features".
 
-**A design document is coming from the owner and Peter (ChatGPT, "O.G. Pete").** It goes deeper into game concepts.
-When it arrives: read it against the roadmap and these notes, and fold it in. (If the owner mentions Peter, that's who.)
+**Design documents from the owner and Peter (ChatGPT, "O.G. Pete"), arrived 29 Nov.** Two documents, now on the site
+under Design docs: the *design handoff* (36 sections, six parts: lessons from SimCity 2000/3000/4, Societies and
+Cities: Skylines; politics before government; the farmland question; community character; Godot implementation; the
+next milestone) and Peter's response to *the first community agreement*. (If the owner mentions Peter, that's who.)
+They guide, not dictate (owner: "concepts accepted, modified, or rejected depending on what works best for the flow
+of the game"). What we take from them so far:
+- **Benchmarks:** SimCity 3000 for accessibility (understandable, few clicks, humour); Societies for social character,
+  but character must come from behaviour, never from buildings as currencies; SimCity 4 for regions; avoid Skylines-style
+  micromanagement. A bigger settlement should mean more important decisions, not more clicks: institutions take over
+  work the player did by hand (water: fetch → reserves → communal well → water authority → regional rights).
+- **Event types** (Peter): foundational event (the first agreement), player decision (the farmland question), emergent
+  event (e.g. a dispute over founders' privileges), historical consequence. Useful for labelling decisions.
+- **The farmland question** (cooperative / private / mixed / postpone), triggered by conditions, not dates: two
+  established households, a real need for more food, farmland identified in a second zone, resources to start, no
+  existing owner. Ownership and distribution are separate systems (a co-op can distribute unequally; a private farm can
+  pay well). Not yet: it needs exchange with careful bookkeeping, then ownership records and labour accounting.
+- **Bookkeeping rules** for exchange: nothing duplicated in a transfer; ownership separate from inventory; labour
+  attributed to people and households; every change in wealth traceable; shortfalls become recorded obligations.
+- **Decision engine:** reusable decision definitions (conditions, participants, options, effects, history), never
+  re-presented once resolved. The first agreement (now fired on a date in settlers.json) should become its first entry.
+- **Saves:** never invent political history in an upgrade. So record founding households now, while it's true
+  (Peter: the Hales and Pratts grandfathered their own claims — a founders/newcomers distinction for later).
+- **Pushback (Claude, waiting for the owner):** in the sample farmland card Abel argues for private ownership. To keep
+  his motives open, each household's position should come from its circumstances or from what the player has had the
+  Hales do, not from a scripted line.
+- **Humour** is asked for and currently missing (plain journal and pop-ups): petitioners, a livelier journal, "the
+  suspiciously wealthy relative" (a Call Cousin Vinnie successor).
+- **Not yet, by design:** parties, elections, a full money economy, police, surveillance, thousands of agents.
+- Schemas in the handoff are guides; keep the game's existing ids and records, extend rather than duplicate.
 
 **The first political question: who owns the farmland? (owner, 29 Nov)** When claims fill up and a second zone (the
 agricultural land) opens: is it a community co-op, owned in common, or does a dominant landowner take it? An early

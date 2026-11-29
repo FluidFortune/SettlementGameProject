@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Design handoff: history, playability, politics and emerging institutions. Part VI: Immediate development handoff."><title>Settlement — Design handoff, Part VI: Immediate development handoff</title><link rel="stylesheet" href="../style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="../index.html"><span class="mark">◈</span> SETTLEMENT <small>DESIGN JOURNAL</small></a><button id="menu" aria-expanded="false" aria-controls="nav">Contents ☰</button><nav id="nav" aria-label="Contents"><a href="../index.html">Home</a><a href="../vision.html">Vision</a><a href="../systems.html">Systems</a><a href="../technical.html">Technical</a><a href="../roadmap.html">Roadmap</a><a href="../design.html" aria-current="true">Design docs</a><a href="../decisions.html">Decisions</a><a href="../buildlog.html">Build log</a><a href="../fieldnotes.html">Field notes</a></nav></header><main id="main"><section class="section narrow dhandoff"><p class="eyebrow"><a href="../design.html">Design docs</a> / <a href="handoff.html">Design handoff</a> / Part VI</p><nav class="pager" aria-label="Parts"><a href="handoff-5.html">← Part V</a><a href="handoff.html#references">References →</a></nav><h2>Part VI<br><span class="dpart-title">Immediate development handoff</span></h2><p class="dcredit">Written by the project owner with Peter (ChatGPT) · 29 November 2026</p><p class="dsections"><a href="#s32">32. Recommended next implementation milestone</a> · <a href="#s33">33. Acceptance criteria</a> · <a href="#s34">34. Features that should not be implemented prematurely</a> · <a href="#s35">35. Standing design instructions for Claude and other development agents</a> · <a href="#s36">36. Final design philosophy</a></p><article class="dsection" id="s32"><h3>32. Recommended next implementation milestone</h3><p>The immediate goal is not to construct an extensive municipal political simulator.</p>
+<p>The next goal is to establish the first meaningful relationship between multiple households, productive property and political decision-making.</p>
+<h4>Proposed development checklist</h4>
+<ul class="dcheck">
+<li>Review existing Godot household, zone, resource and persistence systems.</li>
+<li>Implement or extend ownership records for agricultural property.</li>
+<li>Establish a second household with an independent resource inventory.</li>
+<li>Track labor contributions by household.</li>
+<li>Define the second agricultural zone as a productive asset.</li>
+<li>Implement cooperative and private ownership arrangements.</li>
+<li>Implement basic production and surplus accounting.</li>
+<li>Implement a contextual farmland ownership decision.</li>
+<li>Allow selection of an initial distribution or compensation agreement.</li>
+<li>Record the decision in the historical journal.</li>
+<li>Preserve existing Hale household data through save migration.</li>
+<li>Test resource conservation, ownership and economic differentiation.</li>
+<li>Document implementation and gameplay findings on the Settlement website.</li>
+</ul>
+<p>The mixed ownership arrangement can be introduced immediately if the underlying architecture supports it without substantial additional complexity.</p>
+<p>Otherwise, the first playable implementation may concentrate on cooperative and private ownership while retaining the architectural flexibility for mixed arrangements.</p></article><article class="dsection" id="s33"><h3>33. Acceptance criteria</h3><p>The next development milestone should be considered successful when:</p>
+<div class="table-wrap"><table><thead><tr><th>Requirement</th><th>Expected result</th></tr></thead><tbody><tr><td>Multiple households</td><td>Independent household identities, needs and inventories</td></tr><tr><td>Agricultural zone</td><td>Productive property exists independently of its visual representation</td></tr><tr><td>Cooperative ownership</td><td>Participating households can jointly benefit from agricultural production</td></tr><tr><td>Private ownership</td><td>An individual household can accumulate wealth from agricultural production</td></tr><tr><td>Labor accounting</td><td>Contributions and compensation are recorded</td></tr><tr><td>Resource conservation</td><td>Production and transfers do not duplicate resources</td></tr><tr><td>Political decision</td><td>The player can make a meaningful ownership choice</td></tr><tr><td>Economic differentiation</td><td>Different arrangements can produce different household wealth outcomes</td></tr><tr><td>Historical persistence</td><td>Ownership decisions appear in the community&#x27;s history</td></tr><tr><td>Save compatibility</td><td>The original Hale world remains playable</td></tr><tr><td>Playability</td><td>The mechanic is understandable without extensive administration</td></tr><tr><td>Documentation</td><td>The website records the decision and its development rationale</td></tr></tbody></table></div>
+<h4>Suggested tests</h4>
+<ol>
+<li>Identical production under different ownership arrangements distributes resources correctly.</li>
+<li>Cooperative ownership does not automatically imply equal distribution.</li>
+<li>Private ownership does not automatically imply unfair labor compensation.</li>
+<li>A household with limited labor capacity remains eligible for participation under appropriate rules.</li>
+<li>Production shortfalls do not generate negative physical inventories or duplicate resources.</li>
+<li>Ownership records remain consistent after saving and loading.</li>
+<li>The political decision cannot be accidentally applied multiple times.</li>
+<li>An older save migrates without losing existing household or historical information.</li>
+<li>Different ownership arrangements can be reversed or modified through future decisions.</li>
+<li>Graphical frame rate does not affect economic outcomes.</li>
+</ol></article><article class="dsection" id="s34"><h3>34. Features that should not be implemented prematurely</h3><p>The first political decision does not require the simultaneous implementation of:</p>
+<ul>
+<li>Modern political parties.</li>
+<li>Full municipal elections.</li>
+<li>A comprehensive monetary economy.</li>
+<li>Complex financial markets.</li>
+<li>National governments.</li>
+<li>Large-scale police systems.</li>
+<li>Modern surveillance infrastructure.</li>
+<li>Detailed political ideology classification.</li>
+<li>Thousands of independently simulated citizens.</li>
+<li>AI-generated decisions for every resident.</li>
+</ul>
+<p>These systems should emerge when the community develops a meaningful need for them.</p>
+<p>The political framework must be expandable, but its initial implementation should remain small.</p></article><article class="dsection" id="s35"><h3>35. Standing design instructions for Claude and other development agents</h3><p>The following principles should guide all future work on Settlement.</p>
+<ul class="dprinciples"><li><strong>Do not implement complexity merely because a previous city-building game included it.</strong> Introduce mechanics when they create meaningful gameplay.</li><li><strong>Preserve playability.</strong> SimCity 3000 is the primary benchmark for accessibility and intuitive management.</li><li><strong>Model consequences rather than political stereotypes.</strong> Economic and political arrangements should produce outcomes through their actual rules and circumstances.</li><li><strong>Do not impose a predetermined political victory condition.</strong> Players should be free to experiment with different social arrangements.</li><li><strong>Keep graphical sophistication independent from simulation quality.</strong> A visually impressive world should not require sacrificing economic or social depth.</li><li><strong>Preserve historical continuity.</strong> The original world and founding household should survive future software updates.</li><li><strong>Avoid unnecessary micromanagement.</strong> As the community develops, institutions should assume responsibilities that the player previously performed manually.</li><li><strong>Introduce competing interests.</strong> Political decisions become compelling when multiple households possess legitimate but conflicting objectives.</li><li><strong>Explain mechanics through gameplay.</strong> The player should understand why problems occur and what options exist.</li><li><strong>Preserve humor.</strong> Settlement is an entertainment product, not a municipal administration examination.</li><li><strong>Document the development process.</strong> Continue updating <a href="https://settlementproject.fluidfortune.com/">The Settlement Project website</a> as the simulation evolves.</li></ul></article><article class="dsection" id="s36"><h3>36. Final design philosophy</h3><p>Settlement should ultimately combine:</p>
+<ul>
+<li>The experimental spirit of Will Wright&#x27;s original SimCity.</li>
+<li>The accessibility and personality of SimCity 3000.</li>
+<li>The regional architecture of SimCity 4.</li>
+<li>The societal experimentation of SimCity Societies.</li>
+<li>The spatial sophistication of Cities: Skylines.</li>
+<li>The graphical capabilities of modern 3D game engines.</li>
+<li>A historically persistent model of human communities and institutions.</li>
+</ul>
+<p>But its most distinctive characteristic should remain its starting point.</p>
+<p>The player does not inherit a city. The player witnesses a society coming into existence.</p>
+<p>The decision to establish a cooperative farm or recognize private agricultural ownership may appear relatively minor when the settlement consists of only a handful of households.</p>
+<p>A century later, however, that decision may still influence patterns of land ownership, economic opportunity, family wealth, political representation and community identity.</p>
+<p>Perhaps the descendants of the founding family become wealthy landowners.</p>
+<p>Perhaps the agricultural cooperative becomes the region&#x27;s largest commercial institution.</p>
+<p>Perhaps the original ownership arrangement collapses and is replaced by something entirely different.</p>
+<p>Perhaps a community develops traditions of shared responsibility that remain evident centuries later.</p>
+<p>The game should allow these possibilities to emerge through the simulation rather than through predetermined narratives.</p>
+<p class="dcallout">Settlement is not merely a simulation of how cities are constructed. It is a simulation of how</strong> <strong>societies are formed.</p>
+<p>The player should be able to build a city, shape its culture, influence its politics, experience its history and observe the consequences of decisions made generations earlier.</p>
+<p>All without losing the enjoyment of playing the game.</p></article><aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3><p>The handoff's checklist, against the game as of step 18 (29 November 2026).</p><div class="table-wrap"><table><thead><tr><th>Checklist item</th><th>Status</th></tr></thead><tbody><tr><td>Review existing Godot household, zone, resource and persistence systems.</td><td><span class="badge done">Done</span> <small>Read on 29 November 2026 against the roadmap and design notes.</small></td></tr><tr><td>Implement or extend ownership records for agricultural property.</td><td><span class="badge todo">Not started</span></td></tr><tr><td>Establish a second household with an independent resource inventory.</td><td><span class="badge done">Done</span> <small>The Pratts, with their own stores of water, food and firewood (<a href="../log/step-18.html">step 18</a>).</small></td></tr><tr><td>Track labor contributions by household.</td><td><span class="badge todo">Not started</span> <small>Comes with exchange.</small></td></tr><tr><td>Define the second agricultural zone as a productive asset.</td><td><span class="badge todo">Not started</span> <small>The owner wants to discuss the second zone once some claims are taken.</small></td></tr><tr><td>Implement cooperative and private ownership arrangements.</td><td><span class="badge todo">Not started</span></td></tr><tr><td>Implement basic production and surplus accounting.</td><td><span class="badge todo">Not started</span></td></tr><tr><td>Implement a contextual farmland ownership decision.</td><td><span class="badge todo">Not started</span></td></tr><tr><td>Allow selection of an initial distribution or compensation agreement.</td><td><span class="badge todo">Not started</span></td></tr><tr><td>Record the decision in the historical journal.</td><td><span class="badge part">Ready</span> <small>The journal and life histories already record events.</small></td></tr><tr><td>Preserve existing Hale household data through save migration.</td><td><span class="badge done">Every step</span> <small>The original Hale world has upgraded through every build so far.</small></td></tr><tr><td>Test resource conservation, ownership and economic differentiation.</td><td><span class="badge todo">Not started</span></td></tr><tr><td>Document implementation and gameplay findings on the Settlement website.</td><td><span class="badge part">Ongoing</span> <small>This section of the site, and the build log.</small></td></tr></tbody></table></div><p>Before the farmland decision can work, exchange between households has to exist with careful bookkeeping. That is next on the <a href="../roadmap.html">roadmap</a>.</p></aside><nav class="pager" aria-label="Parts"><a href="handoff-5.html">← Part V</a><a href="handoff.html#references">References →</a></nav></section></main><footer><span>SETTLEMENT / Design documents</span><span>Design documents are plans and thinking, kept as written. What was actually built is in the <a href="../buildlog.html" style="color:#e6eadf">build log</a>.</span></footer><script src="../script.js" defer></script></body></html>
