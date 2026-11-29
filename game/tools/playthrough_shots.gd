@@ -6,10 +6,12 @@ extends SceneTree
 ##
 ## Run (needs a display; on a server use Xvfb):
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 \
-##       --path game -s res://tools/playthrough_shots.gd
-## Shots are written to user://shots/.
+##       --path game -s res://tools/playthrough_shots.gd [-- cabin]
+## With no argument: the livestock year (build-log step 13). With "cabin": the
+## log cabin and moonlit nights (step 14). Shots are written to user://shots/.
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
+const Clock = preload("res://scripts/simulation/clock.gd")
 
 var main: Node3D
 var sim: Simulation
@@ -37,6 +39,9 @@ func _run() -> void:
 	sim.new_world()  # the default world and weather, as a new player gets them
 	sim.set_speed(0)
 	await _frames(2)
+	if OS.get_cmdline_user_args().has("cabin"):
+		await _run_cabin()
+		return
 	var home: Vector3 = main.homestead_position
 
 	# The player's only actions: a barn and a chicken coop in the first spring.
@@ -152,3 +157,76 @@ func _shot(name: String) -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
+
+
+# --- Step 14: the log cabin and the moon ------------------------------------------
+
+## The player's only action: stake out a cabin on the highest open ground nearby
+## (away from the floodplain), then move in when it's done.
+func _run_cabin() -> void:
+	var home: Vector3 = main.homestead_position
+	var spot := home
+	var best := -INF
+	for r in range(25, 66, 4):
+		for k in 36:
+			var a := TAU * k / 36.0
+			var p := home + Vector3(cos(a) * r, 0, sin(a) * r)
+			if main.placement_problem(p, 6.0, 5.0, -20.0) != "":
+				continue
+			var margin := sim.floor_above_banks({"type": "log_cabin", "position": {"x": p.x, "y": sim.terrain.height(p.x, p.z), "z": p.z}})
+			if margin > best:
+				best = margin
+				spot = p
+	print("cabin spot ", spot, " floor above banks ", best)
+	_advance_to(4, 3, 9)
+	var id := sim.place_structure("log_cabin", spot.x, spot.z, -20.0)
+	var cab := sim.find_building(id)
+	var wanted := [["walls", 0.3], ["raising", 0.6], ["roof", 0.8]]
+	var guard := 0
+	while str(cab["status"]) != "complete" and guard < 24 * 300:
+		sim.step_hour()
+		guard += 1
+		if wanted.is_empty() or sim.clock.hour != 11:
+			continue
+		var c: Dictionary = cab["construction"]
+		var done := float(c["labor_done"]) / float(c["labor_needed"])
+		if float(c["timber_delivered"]) >= float(c["timber_needed"]) and done >= float(wanted[0][1]):
+			await _settle()
+			_look(spot + Vector3(0, 1, 0), 18.0, -24.0, 160.0)
+			await _shot("23_cabin_%s" % wanted[0][0])
+			print(wanted[0][0], ": ", sim.clock.date_text(), " · ", sim.construction_phase(cab))
+			wanted.pop_front()
+	print("cabin finished: ", cab.get("completed", "?"))
+	# Move in on the next working morning.
+	while sim.clock.hour != 10:
+		sim.step_hour()
+	sim.move_home(id)
+	sim.step_hour()
+	await _settle()
+	_look(spot + Vector3(-3, 0, 4), 26.0, -24.0, 175.0)
+	await _shot("24_moved_in")
+	main._hud.show_building(id)
+	_look(spot, 20.0, -26.0, 160.0)
+	await _shot("25_cabin_card")
+	main._hud._card.visible = false
+	# Nights: the first clear full moon and the first clear new moon after moving in.
+	var need := {"full": true, "new": true}
+	guard = 0
+	while not need.is_empty() and guard < 24 * 400:
+		sim.step_hour()
+		guard += 1
+		if sim.clock.hour != 23 or float(sim.weather.get("precip_mm", 0.0)) > 0.0 or str(sim.weather.get("type", "clear")) != "clear":
+			continue
+		var ill := Clock.moon_illumination(sim.clock.moon_phase())
+		var which := "full" if ill > 0.97 else ("new" if ill < 0.03 else "")
+		if which == "" or not need.has(which):
+			continue
+		need.erase(which)
+		await _settle()
+		_look(spot, 38.0, -28.0, 160.0)
+		await _shot("26_night_%s_moon" % which)
+		print(which, " moon: ", sim.clock.date_text())
+	var f := FileAccess.open(out_dir + "/journal_cabin.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
+	quit()

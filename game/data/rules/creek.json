@@ -36,7 +36,8 @@
     "woodshed": 0.1,
     "root_cellar": 0.05,
     "garden_plot": 0.0,
-    "rain_barrel": 0.3
+    "rain_barrel": 0.3,
+    "log_cabin": 0.3
   },
   "flood_losses": {
     "house_food_outside_cellar": 0.35,

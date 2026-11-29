@@ -40,10 +40,13 @@ var zone_size := WORLD_SIZE
 var sim: Simulation
 
 var _sun: DirectionalLight3D
+var _moon: DirectionalLight3D
+const Clock = preload("res://scripts/simulation/clock.gd")
 var _env: Environment
 var _buildings_root: Node3D
 var _people_root: Node3D
 var _views := {}  # person id -> PersonView
+var _shown_home := ""
 var _animals_root: Node3D
 var _animal_views := {}  # animal id -> AnimalView
 var _tree_positions: Array[Vector3] = []
@@ -238,9 +241,11 @@ func _sync_buildings() -> void:
 			_building_views[id] = v
 		var extra := {}
 		if id == sim.household.home or str(record.get("type", "")) == "rain_barrel":
+			# (the water barrel, stone heap and haystack stand by whichever house is home)
 			extra = {"water_fill": float(sim.stock.get("water", 0.0)) / maxf(sim.capacity("water"), 1.0),
 				"stone_kg": float(sim.stock.get("stone", 0.0)) if id == sim.household.home else 0.0,
-				"hay_kg": float(sim.stock.get("hay", 0.0)) if id == sim.household.home and sim.building_effect("hay_under_roof") <= 0.0 else 0.0}
+				"hay_kg": float(sim.stock.get("hay", 0.0)) if id == sim.household.home and sim.building_effect("hay_under_roof") <= 0.0 else 0.0,
+				"is_home": id == sim.household.home}
 		if str(record.get("type", "")) == "root_cellar":
 			extra = {"cellar_fill": sim.food_in_cellar() / maxf(sim.cellar_capacity(), 1.0),
 				"snow": clampf(sim.snow_cm() / 15.0, 0.0, 1.0)}
@@ -249,6 +254,12 @@ func _sync_buildings() -> void:
 				"crops": sim.crops()}
 		v.refresh(record, fill, extra)
 		if id == sim.household.home:
+			if _shown_home != id and _shown_home != "":
+				# The family moved: their water, food and wood spots are now near the new house.
+				homestead_position = v.position
+				sim.sites = _work_sites()
+				_woods_cache = Vector3.INF
+			_shown_home = id
 			homestead_position = v.position
 			var door := v.to_global(Vector3(0.0, 0.0, 3.2)) if v.is_inside_tree() else v.position
 			sim.home_door = {"x": door.x, "z": door.z}
@@ -754,8 +765,21 @@ func _update_daylight() -> void:
 	var light := float(wtype.get("light", 1.0))
 	var kind := str(sim.weather.get("type", "clear")) if sim.weather_enabled else "clear"
 	_sun.light_energy = daylight * light
-	_env.background_energy_multiplier = lerpf(0.06, 1.0, daylight) * lerpf(0.55, 1.0, light)
-	_env.ambient_light_energy = lerpf(0.12, 1.0, daylight) * lerpf(0.75, 1.0, light)
+	# The moon rises about 50 minutes later each day: new moon with the sun,
+	# full moon at sunset. Its light depends on how much of it is lit, how
+	# high it is, and the cloud.
+	var phase := sim.clock.moon_phase(sim.hour_fraction())
+	var moon_angle := fposmod(angle - phase * 360.0, 360.0)
+	var moon_up := clampf(sin(deg_to_rad(moon_angle)) * 3.0, 0.0, 1.0)
+	var night := 1.0 - daylight
+	var moonlight := Clock.moon_illumination(phase) * moon_up * night * light
+	_moon.visible = moonlight > 0.01
+	_moon.light_energy = 0.45 * moonlight
+	_moon.rotation_degrees = Vector3(-clampf(moon_angle, 6.0, 174.0), 150.0, 0.0)
+	_moon.shadow_opacity = clampf(moonlight * 1.2, 0.0, 0.8)
+	var snow_glow := clampf(float(sim.weather.get("snow_cm", 0.0)) / 15.0, 0.0, 1.0) if sim.weather_enabled else 0.0
+	_env.background_energy_multiplier = lerpf(0.09 + 0.22 * moonlight, 1.0, daylight) * lerpf(0.55, 1.0, light)
+	_env.ambient_light_energy = lerpf(0.2 + 0.4 * moonlight + snow_glow * (0.06 + 0.2 * moonlight), 1.0, daylight) * lerpf(0.75, 1.0, light)
 	var grey := Color(0.55, 0.57, 0.6)
 	_sky_mat.sky_top_color = _sky_top.lerp(grey, 1.0 - light)
 	_sky_mat.sky_horizon_color = _sky_horizon.lerp(grey.lightened(0.1), 1.0 - light)
@@ -825,6 +849,16 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 250.0
 	add_child(sun)
 	_sun = sun
+	# The moon: a faint, cool light that follows its phase across the night sky.
+	var moon := DirectionalLight3D.new()
+	moon.name = "Moon"
+	moon.light_color = Color(0.72, 0.8, 1.0)
+	moon.light_energy = 0.0
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 150.0
+	moon.light_angular_distance = 0.6
+	add_child(moon)
+	_moon = moon
 
 
 func _build_terrain() -> void:

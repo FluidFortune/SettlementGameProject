@@ -27,7 +27,13 @@
       "cold_health_loss": 1.5,
       "hungry_health_loss": 3.0,
       "thirsty_health_loss": 4.0,
-      "recover_per_day": 2.0
+      "recover_per_day": 2.0,
+      "lactation": {
+        "full_days": 200,
+        "dry_days": 330,
+        "gestation_days": 283,
+        "note": "Milk holds up for ~7 months after calving, then tapers; dry by ~11 months. Calving again needs a bull."
+      }
     },
     "pig": {
       "label": "Pig",
@@ -71,7 +77,14 @@
       "max_kg": {
         "breeding": 170,
         "other": 150
-      }
+      },
+      "breeding": {
+        "month": 12,
+        "day": 27,
+        "boar_min_age_days": 240,
+        "note": "A sow bred around 27 Dec farrows about 114 days later (20 Apr)."
+      },
+      "castrate_at_days": 42
     },
     "chickens": {
       "label": "Chickens",
@@ -118,7 +131,12 @@
           "month": 4,
           "day": 2
         },
-        "role": "milk"
+        "role": "milk",
+        "calved": {
+          "year": 1824,
+          "month": 3,
+          "day": 20
+        }
       },
       {
         "id": "animal_000002",
@@ -131,7 +149,8 @@
           "day": 1
         },
         "role": "breeding",
-        "weight_kg": 120
+        "weight_kg": 120,
+        "in_pig": true
       },
       {
         "id": "animal_000003",
@@ -144,7 +163,8 @@
           "day": 10
         },
         "role": "fattening",
-        "weight_kg": 35
+        "weight_kg": 35,
+        "castrated": true
       },
       {
         "id": "animal_000004",
@@ -157,7 +177,22 @@
           "day": 10
         },
         "role": "fattening",
-        "weight_kg": 32
+        "weight_kg": 32,
+        "castrated": true
+      },
+      {
+        "id": "animal_000006",
+        "species": "pig",
+        "name": "Duke",
+        "sex": "male",
+        "born": {
+          "year": 1823,
+          "month": 6,
+          "day": 2
+        },
+        "role": "breeding",
+        "weight_kg": 70,
+        "castrated": false
       },
       {
         "id": "animal_000005",

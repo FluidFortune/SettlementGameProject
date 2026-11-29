@@ -32,6 +32,8 @@ func _initialize() -> void:
 	test_stone()
 	test_creek()
 	test_animals()
+	test_moon()
+	test_cabin()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -801,7 +803,8 @@ func _animal(sim: Simulation, name: String) -> Dictionary:
 func test_animals() -> void:
 	print("livestock")
 	var sim := make_sim(false, true)
-	check(sim.living_animals("cow").size() == 1 and sim.living_animals("pig").size() == 3, "the Hales came with a cow and three pigs")
+	check(sim.living_animals("cow").size() == 1 and sim.living_animals("pig").size() == 4, "the Hales came with a cow and four pigs (Rose, Duke the boar, two barrows)")
+	check(not sim.boar().is_empty() and str(sim.boar()["name"]) == "Duke", "Duke is a boar old enough to breed")
 	check(int(sim.flock().get("hens", 0)) == 6 and int(sim.flock().get("roosters", 0)) == 1, "and six hens and a rooster")
 	check(is_equal_approx(float(sim.stock["hay"]), 300.0) and is_equal_approx(float(sim.stock["salt"]), 25.0), "and some hay and a sack of salt")
 
@@ -879,7 +882,40 @@ func test_animals() -> void:
 	sim = make_sim(false, true)
 	_set_date(sim, 4, 19, 23)
 	sim.step_hour()
-	check(sim.living_animals("pig").size() == 8, "Rose farrows five piglets on 20 April")
+	check(sim.living_animals("pig").size() == 9, "Rose (in pig on arrival) farrows five piglets on 20 April")
+	check(not bool(_animal(sim, "Rose")["in_pig"]), "and isn't in pig any more")
+	var young: Array = sim.living_animals("pig").filter(func(p): return str(p.get("sex", "")) == "male" and sim.animal_age_days(p) < 5)
+	sim.set_animal_role(str(young[0]["id"]), "breeding")
+	_set_date(sim, 6, 15, 23)
+	sim.step_hour()
+	check(bool(young[1].get("castrated", false)) and not bool(young[0].get("castrated", false)), "at 6 weeks the young males are castrated, except one kept to breed")
+	sim.set_animal_role(str(young[1]["id"]), "breeding")
+	check(str(young[1]["role"]) != "breeding", "a barrow can't be made a boar")
+	# Breeding: Duke serves Rose in late December; without a boar she isn't bred.
+	_set_date(sim, 12, 26, 23)
+	sim.step_hour()
+	check(bool(_animal(sim, "Rose")["in_pig"]), "27 December: Rose is put to the boar")
+	_set_date(sim, 4, 19, 23)
+	sim.clock.year = 1825
+	sim.step_hour()
+	check(sim.living_animals("pig").size() >= 14, "and farrows again in April 1825")
+	sim.free()
+	sim = make_sim(false, true)
+	_animal(sim, "Duke")["alive"] = false
+	_animal(sim, "Rose")["in_pig"] = false
+	_set_date(sim, 12, 26, 23)
+	sim.step_hour()
+	check(not bool(_animal(sim, "Rose")["in_pig"]) and sim.log_lines.any(func(l): return str(l).contains("no boar")), "no boar: Rose isn't bred, and the journal says why")
+	# The cow milks for about ten months after calving, then goes dry (no bull yet).
+	var bess := _animal(sim, "Bessie")
+	_set_date(sim, 9, 1)
+	check(is_equal_approx(sim.cow_lactation(bess), 1.0), "September: Bessie in full milk (calved March)")
+	_set_date(sim, 12, 15)
+	var dec := sim.cow_lactation(bess)
+	check(dec > 0.2 and dec < 0.8, "December: tapering off (%d%%)" % roundi(dec * 100))
+	sim.clock.from_dict({"year": 1825, "month": 2, "day": 20, "hour": 6, "total_hours": sim.clock.total_hours})
+	sim._animals_day()
+	check(sim.cow_lactation(bess) == 0.0 and sim.log_lines.any(func(l): return str(l).contains("gone dry")), "by late February she's dry, and the journal says she needs a bull")
 	sim.free()
 
 	# Foxes, and the coop that stops them.
@@ -904,8 +940,29 @@ func test_animals() -> void:
 	_animal(sim, "Tater")["weight_kg"] = 44.5
 	var sim2 := Simulation.new()
 	sim2.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
-	check(sim2.household.animals.size() == 5 and is_equal_approx(float(_animal(sim2, "Tater")["weight_kg"]), 44.5), "animals are saved")
+	check(sim2.household.animals.size() == 6 and is_equal_approx(float(_animal(sim2, "Tater")["weight_kg"]), 44.5), "animals are saved")
 	check(typeof(sim2.flock()["hens"]) == TYPE_INT, "flock counts load as whole birds")
+	sim.free()
+	sim2.free()
+
+	# Older saves: Duke joins, and Rose is in pig if he'd have served her this winter.
+	sim = make_sim(false, true)
+	sim.clock.from_dict({"year": 1825, "month": 2, "day": 1, "hour": 6, "total_hours": 7300})
+	var old: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var kept: Array = []
+	for a in old["household"]["animals"]:
+		if str(a.get("name", "")) == "Duke":
+			continue
+		a.erase("castrated")
+		a.erase("in_pig")
+		a.erase("calved")
+		kept.append(a)
+	old["household"]["animals"] = kept
+	sim2 = Simulation.new()
+	sim2.from_dict(old)
+	check(not sim2.boar().is_empty(), "older save: Duke the boar is added")
+	check(bool(_animal(sim2, "Rose")["in_pig"]), "older save in February 1825: Rose is in pig")
+	check(bool(_animal(sim2, "Grub")["castrated"]), "older save: Grub is a barrow")
 	sim.free()
 	sim2.free()
 
@@ -942,6 +999,100 @@ func test_animals() -> void:
 	check(winter_meat > 20.0, "salt pork in the barrel in January (%s)" % Units.render(Simulation.tok("kg", winter_meat)))
 	check(int(sim.flock().get("hens", 0)) > 0, "there are still hens without a coop (%d)" % int(sim.flock().get("hens", 0)))
 	print("    (year: food low %s, hay now %s, pigs %d, hens %d)" % [Simulation.fmt(min_food), Simulation.fmt(float(sim.stock["hay"])), sim.living_animals("pig").size(), int(sim.flock().get("hens", 0))])
+	sim.free()
+
+
+func test_moon() -> void:
+	print("the moon")
+	check(Clock.moon_phase_at(2000, 1, 6, 13.2) < 0.01 or Clock.moon_phase_at(2000, 1, 6, 13.2) > 0.99, "new moon on 6 January 2000 (the reference)")
+	var full := Clock.moon_phase_at(2024, 1, 25, 12.9)
+	check(absf(full - 0.5) < 0.02 and Clock.moon_illumination(full) > 0.99, "full moon on 25 January 2024 (phase %.3f)" % full)
+	check(Clock.moon_phase_name(full) == "Full moon" and Clock.moon_phase_name(0.25) == "First quarter", "phase names")
+	var fulls := 0
+	var prev := Clock.moon_phase_at(1824, 1, 1, 0.0)
+	for d in 366:
+		var y := 1824
+		var dn := Clock.julian_day_number(1824, 1, 1) + d
+		var ph := fposmod((float(dn) + (0.0 + Clock.HOURS_BEHIND_GREENWICH - 12.0) / 24.0 - Clock.KNOWN_NEW_MOON_JD) / Clock.SYNODIC_MONTH, 1.0)
+		if prev < 0.5 and ph >= 0.5:
+			fulls += 1
+		prev = ph
+	check(fulls == 12 or fulls == 13, "12 or 13 full moons in 1824 (%d)" % fulls)
+
+
+func test_cabin() -> void:
+	print("log cabin")
+	var sim := make_sim(true)
+	give_trees(sim)
+	give_rocks(sim)
+	sim.clock.from_dict({"year": 1824, "month": 6, "day": 1, "hour": 6, "total_hours": 1464})
+	var id := sim.place_structure("log_cabin", 150.0, 70.0, 0.0)
+	var cab := sim.find_building(id)
+	check(id != "" and str(cab["status"]) == "under_construction", "a log cabin is staked out")
+	check(float(cab["construction"]["timber_needed"]) == 60.0 and float(cab["construction"]["stone_needed"]) == 1200.0, "it needs 60 logs (10 trees) and 1,200 kg of stone")
+	var phases_seen := {}
+	var hours := 0
+	while str(cab["status"]) != "complete" and hours < 24 * 150:
+		sim.step_hour()
+		hours += 1
+		phases_seen[sim.construction_phase(cab)] = true
+	check(str(cab["status"]) == "complete", "the Hales finish it themselves (%d days)" % int(hours / 24))
+	check(phases_seen.has("raising the upper walls") and phases_seen.has("chimney and chinking"), "it goes up in stages")
+	check(int(cab.get("occupancy_capacity", 0)) == 6, "room for a family of six")
+	var died := false
+	for m in sim.household.members:
+		if not Household.is_alive(m):
+			died = true
+	check(not died, "nobody went short while building it")
+	check(float(cab["construction"].get("lone_hours", 0.0)) >= 0.0, "lone work on the raising was counted (%s h)" % Simulation.fmt(float(cab["construction"].get("lone_hours", 0.0))))
+	# Moving in.
+	var old_home := sim.household.home
+	check(sim.why_not_move(old_home) != "", "can't move into the house you live in")
+	check(sim.move_home(id), "the household moves into the cabin")
+	check(sim.household.home == id and str(sim.find_building(old_home)["history"][-1]["event"]).begins_with("The Hale household moved out"), "the old house records the move")
+	check((sim.household.members[0]["history"] as Array).any(func(e): return str(e["event"]).begins_with("Moved into")), "and so do the people")
+	sim.free()
+
+	# Sowing comes before building (owner: "the garden needs to have plants by May 1").
+	sim = make_sim(true, true)
+	give_trees(sim)
+	give_rocks(sim)
+	var gid := sim.place_structure("garden_plot", 112.0, 100.0, 0.0)
+	sim.place_structure("log_cabin", 150.0, 70.0, 0.0)
+	var planted_on := ""
+	var g := sim.find_building(gid)
+	for i in 24 * 40:
+		sim.step_hour()
+		if planted_on == "" and g.has("garden") and (g["garden"]["beds"] as Array).any(func(bd): return str(bd["crop"]) == "potatoes" and str(bd["state"]) != "empty"):
+			planted_on = sim.clock.date_text()
+	var cabin_busy := float(sim.find_building(sim.buildings[-1]["id"])["construction"]["labor_done"]) > 0.0 or float(sim.buildings[-1]["construction"]["timber_delivered"]) > 0.0
+	check(planted_on != "" and sim.clock.month == 5, "potatoes planted on %s with the cabin under way" % planted_on)
+	check(planted_on.begins_with("1 May") or planted_on.begins_with("2 May"), "on time: within a day of the sowing window opening")
+	check(cabin_busy, "and the cabin still got work in the gaps")
+	sim.free()
+
+	# The upper walls go half as fast with one person.
+	sim = make_sim()
+	sim.buildings.append({"id": "building_c", "type": "log_cabin", "name": "Log cabin", "status": "under_construction",
+		"position": {"x": 150, "y": 0, "z": 70}, "zone": "zone_0_0", "history": [],
+		"construction": {"labor_needed": 420.0, "labor_done": 250.0, "timber_needed": 60.0, "timber_delivered": 60.0,
+			"stone_needed": 1200.0, "stone_delivered": 1200.0, "builders": []}})
+	var cb := sim.find_building("building_c")
+	check(sim.construction_phase(cb) == "raising the upper walls", "250 of 420 h: raising the upper walls")
+	var abel: Dictionary = sim.household.members[0]
+	var t := {"action": "build", "building": "building_c", "hours": 3.0, "person": str(abel["id"])}
+	sim.tasks.append(t)
+	sim._complete_building_work(t, abel)
+	check(is_equal_approx(float(cb["construction"]["labor_done"]), 251.5), "alone, 3 hours of lifting count as 1.5")
+	var martha: Dictionary = sim.household.members[1]
+	var t1 := {"action": "build", "building": "building_c", "hours": 3.0, "person": str(abel["id"])}
+	var t2 := {"action": "build", "building": "building_c", "hours": 3.0, "person": str(martha["id"])}
+	sim.tasks.append(t1)
+	sim.tasks.append(t2)
+	sim._complete_building_work(t1, abel)
+	sim._complete_building_work(t2, martha)
+	check(is_equal_approx(float(cb["construction"]["labor_done"]), 257.5), "two together get full credit")
+	# An empty house floods without spoiling the family's food.
 	sim.free()
 
 

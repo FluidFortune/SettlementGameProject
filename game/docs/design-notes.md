@@ -56,7 +56,49 @@ Running log of design decisions for Settlement ("the new game"). Newest at the b
 - **Not yet:** oxen or a horse (draft and transport), breeding the cow (calving, a bull from a neighbour), fencing and
   pasture as land, manure to the garden, animal disease. Animals don't walk the paths yet.
 
+## 2026-11-29
+
+- **Breeding needs a male (owner: "how is Rose having more litters without a male pig?").** Rose arrived in pig (bred
+  around Christmas 1823), so the first litter stands. After that a sow is bred on 27 December only if there's a boar.
+  The owner chose to start with **a boar and no bull**: Duke (born June 1823) came with the wagon. Males kept for meat
+  are castrated at six weeks; mark one Breed before then to raise him as a boar. Older saves get Duke, and Rose is
+  in pig if he'd already have served her.
+- **Cows go dry without a bull.** Milk holds for ~200 days after calving, tapers, and stops at ~330. Bessie calved
+  20 March 1824, so she's dry by mid-February 1825. A bull, calving, heifer calves to raise as the next milk cow, and
+  oxen are for when neighbours arrive (sharing a bull is a classic early co-op).
+- **Animal aging (owner's worry: what if Bessie gets too old to breed?).** Not modelled yet; animals don't age out or
+  die of old age. A cow calved yearly to ~10–12 and could live to 15+, so Bessie (b. 1819) has ~6–8 breeding years.
+  Add aging, declining fertility and death together with calving, so the herd can renew itself.
+- **The log cabin (step 4 of the pre-neighbours list).** 60 logs, 1,200 kg of stone, 420 h, in six stages. The
+  "raising the upper walls" stage needs two people (one alone gets half credit): historically the upper courses
+  needed several hands with skids and ropes, which is why cabin raisings were community events — the first thing
+  neighbours will change. Finished cabins have room for six and a Move-in button: the household's barrel, stone heap,
+  haystack and work spots follow; the old house stays, empty. Rebuilding above the flood line is now a real choice.
+- **Measured:** with two adults and no animals, from 1 June: finished in 33 days (only 6 h of the raising done alone).
+  The full playthrough (animals, haying, from 3 April) is in the build log.
+- **Food first (owner: "establishing food supply seems more important … it'll be up to the person playing").** The
+  cabin can be started any time; that's the player's call. But when hands are short the household now works in order:
+  what you asked for and water/food/firewood → the animals → the season's farm work (sowing, weeding, harvest, haying,
+  butchering) → building. Building gets the gaps. (Tested: with the old first-come order the potatoes also went in on
+  1 May in our run, so this is a safeguard, not a fix for an observed bug.) Later: a way for the player to say
+  "rush this" for one building.
+- **Moonlight (owner: nights too dark, no moon phases).** Phase from the date (days since the 6 Jan 2000 new moon,
+  modulo 29.53); moon rises ~50 min later a day (new with the sun, full at sunset); moonlight = lit share × height ×
+  cloud; snow brightens moonlit nights; the base night is a little brighter than before. Shown in the panel at night.
+  Farmers planted and butchered by the moon; that could matter later, but it's light only for now.
+- **The panel folds by section** (owner: "this scroll on the right is getting pretty long"). Headings fold their
+  sections, remembered in settings. When neighbours arrive the panel will need to be about one household at a time
+  (pick a household), with settlement-wide sections separate.
+- **Version numbers follow the original roadmap (owner: "wouldn't it be 0.0.2 by now?").** 0.0.1 and 0.0.2 are done, so
+  the game is 0.0.2; it becomes 0.0.3 when neighbours arrive. Work done early from later milestones (paths, the garden,
+  livestock) doesn't bump the number. The version lives in project.godot and the panel reads it.
+
 ## Considering (not built yet — shape later steps around these)
+
+**Co-ops and shared animals (owner, 29 Nov).** As settlers arrive with their own animals: borrowing a boar or a bull,
+a shared bull, butter and cheese co-ops, butchering days with neighbours swapping labour, and salt (which a homestead
+can't make) as an early trade good. Grows out of individual favours into organised institutions, like water.
+
 
 **Water and waste are one system, with the creek in the middle.**
 - Water storage grows by steps: barrel → rain barrel → cistern → well → pipes. Wells matter when the creek is far, dries up, or is fouled.

@@ -109,5 +109,49 @@
         "chickens"
       ]
     }
+  },
+  "log_cabin": {
+    "label": "Log cabin",
+    "type": "residential",
+    "description": "A proper home: a 20 × 16 ft cabin of notched logs on a stone footing, with a stone chimney, a shake roof and a plank floor. A huge job for one family: 10 trees, [[kg:1200]] of stone and about 420 hours of work. The upper walls go slowly without two adults lifting together — at a cabin raising, neighbours make it a matter of days. Room for a family of six; when it's done you can move the household in.",
+    "footprint": {
+      "width": 6,
+      "depth": 5,
+      "wall_height": 2.6
+    },
+    "labor_hours": 420,
+    "timber_logs": 60,
+    "stone_kg": 1200,
+    "doing": "Building the log cabin",
+    "occupancy_capacity": 6,
+    "phases": [
+      {
+        "until": 0.1,
+        "label": "Laying the stone footing"
+      },
+      {
+        "until": 0.5,
+        "label": "Notching and laying the walls"
+      },
+      {
+        "until": 0.68,
+        "label": "Raising the upper walls",
+        "needs_crew": 2
+      },
+      {
+        "until": 0.84,
+        "label": "Rafters and roof shakes"
+      },
+      {
+        "until": 0.95,
+        "label": "Chimney and chinking"
+      },
+      {
+        "until": 1.0,
+        "label": "Door, window and floor"
+      }
+    ],
+    "lone_worker_rate": 0.5,
+    "effects": {}
   }
 }

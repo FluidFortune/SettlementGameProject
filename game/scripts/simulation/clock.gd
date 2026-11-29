@@ -70,6 +70,45 @@ func time_text() -> String:
 	return "%02d:00" % hour
 
 
+# --- The moon ------------------------------------------------------------------
+# Phase from the date, the way almanacs did it: days since a known new moon
+# (6 Jan 2000, 18:14 UT) modulo the synodic month. The valley keeps local time
+# about five hours behind Greenwich (New England longitude).
+
+const SYNODIC_MONTH := 29.530588853
+const KNOWN_NEW_MOON_JD := 2451550.26
+const HOURS_BEHIND_GREENWICH := 5.0
+
+
+## Julian day number at noon of a calendar date (proleptic Gregorian).
+static func julian_day_number(y: int, m: int, d: int) -> int:
+	var a := int((14 - m) / 12)
+	var yy := y + 4800 - a
+	var mm := m + 12 * a - 3
+	return d + int((153 * mm + 2) / 5) + 365 * yy + int(yy / 4) - int(yy / 100) + int(yy / 400) - 32045
+
+
+## 0 = new moon, 0.25 first quarter, 0.5 full, 0.75 last quarter.
+static func moon_phase_at(y: int, m: int, d: int, h: float) -> float:
+	var jd := float(julian_day_number(y, m, d)) + (h + HOURS_BEHIND_GREENWICH - 12.0) / 24.0
+	return fposmod((jd - KNOWN_NEW_MOON_JD) / SYNODIC_MONTH, 1.0)
+
+
+func moon_phase(hour_fraction := 0.0) -> float:
+	return moon_phase_at(year, month, day, float(hour) + hour_fraction)
+
+
+## Share of the moon's face that's lit (0 new, 1 full).
+static func moon_illumination(phase: float) -> float:
+	return (1.0 - cos(phase * TAU)) / 2.0
+
+
+static func moon_phase_name(phase: float) -> String:
+	var names := ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous",
+		"Full moon", "Waning gibbous", "Last quarter", "Waning crescent"]
+	return names[int(fposmod(phase * 8.0 + 0.5, 8.0))]
+
+
 func to_dict() -> Dictionary:
 	return {"year": year, "month": month, "day": day, "hour": hour, "total_hours": total_hours}
 

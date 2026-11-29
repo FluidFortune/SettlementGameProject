@@ -22,6 +22,7 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		for i in beds.size():
 			var g := float(growth[i]) if i < growth.size() else 0.0
 			key += "|%s:%s:%d:%d" % [beds[i]["state"], beds[i]["crop"], roundi(g * 12.0), roundi(float(beds[i]["condition"]) * 5.0)]
+	key += "|home%s" % str(extra.get("is_home", false))
 	key += "|w%d|s%d|st%d|h%d" % [roundi(float(extra.get("water_fill", 0.0)) * 10.0), roundi(float(extra.get("snow", 0.0)) * 4.0),
 		roundi(float(extra.get("stone_kg", 0.0)) / 100.0), roundi(float(extra.get("hay_kg", 0.0)) / 150.0)]
 	if key == _key:
@@ -53,6 +54,9 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 			_barn(w, d, built)
 		"chicken_coop":
 			_coop(w, d, built)
+		"log_cabin":
+			var fp2: Dictionary = record.get("footprint", {})
+			_log_cabin(w, d, float(fp2.get("wall_height", 2.6)), built)
 		"garden_plot":
 			if record.has("garden"):
 				_garden_beds(w, d, record["garden"]["beds"], extra.get("growth", []), extra.get("crops", {}))
@@ -61,9 +65,10 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 				_garden(w, d, built, complete)
 		_:
 			_house(record, w, d)
-			_barrel(Vector3(-1.8, 0.0, d / 2.0 + 0.7), float(extra.get("water_fill", 0.0)), false)
-			_stone_heap(Vector3(-w / 2.0 - 1.6, 0.0, -0.5), float(extra.get("stone_kg", 0.0)))
-			_haystack(Vector3(w / 2.0 + 3.5, 0.0, -3.0), float(extra.get("hay_kg", 0.0)))
+	if bool(extra.get("is_home", false)):
+		_barrel(Vector3(-1.8, 0.0, d / 2.0 + 0.7), float(extra.get("water_fill", 0.0)), false)
+		_stone_heap(Vector3(-w / 2.0 - 1.6, 0.0, -0.5), float(extra.get("stone_kg", 0.0)))
+		_haystack(Vector3(w / 2.0 + 3.5, 0.0, -3.0), float(extra.get("hay_kg", 0.0)))
 	if not complete and str(record.get("type", "")) != "rain_barrel":
 		_stakes(w, d)
 		_log_pile(w, d, float(c.get("timber_delivered", 0)) - (float(c.get("timber_needed", 0)) * built))
@@ -96,7 +101,8 @@ func _box(size: Vector3, pos: Vector3, mat: StandardMaterial3D, rot := Vector3.Z
 func _house(record: Dictionary, w: float, d: float) -> void:
 	var fp: Dictionary = record.get("footprint", {})
 	var wall_h := float(fp.get("wall_height", 3))
-	_box(Vector3(w, wall_h, d), Vector3(0, wall_h / 2.0, 0), _mat("logwall", Color(0.55, 0.38, 0.22)))
+	_box(Vector3(w - 0.3, wall_h, d - 0.3), Vector3(0, wall_h / 2.0, 0), _mat("chink", Color(0.62, 0.55, 0.45)))
+	_log_courses(w, d, wall_h, wall_h, 0.0)
 	var roof_mesh := PrismMesh.new()
 	roof_mesh.size = Vector3(w + 0.8, 2.2, d + 0.6)
 	var roof := MeshInstance3D.new()
@@ -211,6 +217,83 @@ func _barn(w: float, d: float, built: float) -> void:
 		for side in [-1.0, 1.0]:
 			_box(Vector3(1.55, 3.0, 0.1), Vector3(side * 0.8, 0.5 + 1.5, d / 2.0 + 0.02), door)
 		_box(Vector3(1.0, 0.8, 0.1), Vector3(0, 0.5 + wall_h + 0.6, d / 2.0 + 0.3), _mat("loft", Color(0.15, 0.1, 0.06)))
+
+
+## Round logs laid in courses, notched at the corners (ends sticking out),
+## up to the given height.
+func _log_courses(w: float, d: float, wall_h: float, up_to: float, base: float) -> void:
+	var log_mat := _mat("logwall", Color(0.55, 0.38, 0.22))
+	var r := 0.16
+	var courses := int(wall_h / (r * 2.0))
+	for k in courses:
+		var y := base + r + k * r * 2.0
+		if y - r > base + up_to:
+			break
+		for side in [-1.0, 1.0]:
+			# Front and back walls run along x; side walls along z, offset half a log (notching).
+			var along_x := CylinderMesh.new()
+			along_x.top_radius = r
+			along_x.bottom_radius = r
+			along_x.height = w + 0.5
+			along_x.radial_segments = 8
+			var mx := MeshInstance3D.new()
+			mx.mesh = along_x
+			mx.material_override = log_mat
+			mx.rotation_degrees = Vector3(0, 0, 90)
+			mx.position = Vector3(0, y + (r if k % 2 == 1 else 0.0) * 0.0, side * (d / 2.0 - r))
+			add_child(mx)
+			var along_z := CylinderMesh.new()
+			along_z.top_radius = r
+			along_z.bottom_radius = r
+			along_z.height = d + 0.5
+			along_z.radial_segments = 8
+			var mz := MeshInstance3D.new()
+			mz.mesh = along_z
+			mz.material_override = log_mat
+			mz.rotation_degrees = Vector3(90, 0, 0)
+			mz.position = Vector3(side * (w / 2.0 - r), y + r, 0)
+			add_child(mz)
+
+
+## The log cabin goes up in stages: stone footing, wall courses rising,
+## rafters and shakes, the stone chimney, then the door and window.
+func _log_cabin(w: float, d: float, wall_h: float, built: float) -> void:
+	var stone := _mat("stone", Color(0.5, 0.5, 0.48))
+	var foot := clampf(built / 0.1, 0.0, 1.0)
+	var base := 0.35 * foot
+	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(0, -1), Vector2(0, 1)]:
+		_box(Vector3(0.5, base, 0.5), Vector3(c.x * (w / 2.0 - 0.25), base / 2.0, c.y * (d / 2.0 - 0.25)), stone)
+	if built <= 0.1:
+		return
+	# Walls: courses rise through "notching and laying" and "raising the upper walls".
+	var walls := clampf((built - 0.1) / 0.58, 0.0, 1.0)
+	if built >= 0.95:
+		_box(Vector3(w - 0.3, wall_h, d - 0.3), Vector3(0, base + wall_h / 2.0, 0), _mat("chink", Color(0.62, 0.55, 0.45)))
+	_log_courses(w, d, wall_h, wall_h * walls, base)
+	if built >= 0.68:
+		# Rafters, then shakes.
+		var roof_t := clampf((built - 0.68) / 0.16, 0.0, 1.0)
+		var timber := _mat("timber", Color(0.5, 0.36, 0.22))
+		for k in (5 if roof_t < 0.5 else 0):
+			var x := -w / 2.0 + 0.3 + k * (w - 0.6) / 4.0
+			for side in [-1.0, 1.0]:
+				_box(Vector3(0.12, 0.12, d / 2.0 + 0.6), Vector3(x, base + wall_h + 0.8, side * d / 4.0), timber, Vector3(side * -32.0, 0, 0))
+		if roof_t >= 0.5:
+			var roof_mesh := PrismMesh.new()
+			roof_mesh.size = Vector3(w + 0.8, 2.0, d + 0.9)
+			var roof := MeshInstance3D.new()
+			roof.mesh = roof_mesh
+			roof.material_override = _mat("shakes", Color(0.36, 0.27, 0.19))
+			roof.position.y = base + wall_h + 1.0
+			roof.scale = Vector3(1.0, 1.0, 1.0) if roof_t >= 1.0 else Vector3(1.0, 1.0, 0.5 + roof_t * 0.5)
+			add_child(roof)
+	if built >= 0.84:
+		var chim := clampf((built - 0.84) / 0.11, 0.0, 1.0)
+		var ch_h := (base + wall_h + 2.6) * chim
+		_box(Vector3(1.0, ch_h, 0.9), Vector3(w / 2.0 + 0.3, ch_h / 2.0, 0), stone)
+	if built >= 0.97:
+		_box(Vector3(0.95, 1.9, 0.08), Vector3(-0.6, base + 0.95, d / 2.0 + 0.02), _mat("door", Color(0.2, 0.13, 0.08)))
+		_box(Vector3(0.7, 0.6, 0.06), Vector3(1.4, base + 1.4, d / 2.0 + 0.02), _mat("window", Color(0.25, 0.3, 0.32)))
 
 
 ## A little plank house on legs with a ramp.

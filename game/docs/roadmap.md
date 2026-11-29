@@ -4,7 +4,10 @@ The design site (`website/`, section 06) has the original roadmap. This file tra
 what we've added, and gaps found when checking it. Check here before each build; update after. Milestones are flexible —
 "add mechanics when the community needs them" — so the point is to not miss things, not to follow the list blindly.
 
-## Original milestones and status (as of 2026-11-28)
+Current version: **0.0.2** (0.0.1 and 0.0.2 done; 0.0.3 when neighbours arrive). Bump `config/version` in project.godot
+when a milestone is reached.
+
+## Original milestones and status (as of 2026-11-29)
 
 | Version | Original objective | Status |
 |---|---|---|
@@ -59,7 +62,7 @@ rain barrel; construction by the household with real timber; skills; life histor
 1. ~~Real terrain~~ — done.
 2. ~~A living creek, floods, flood risk~~ — done.
 3. ~~Stone~~ — done.
-4. **Building a house** — a log cabin as a big construction job, so a new family has a home to build.
+4. ~~Building a house~~ — **done** 29 Nov (log cabin in six stages; the raising needs two people; move in).
 5. **Land** — claims and boundaries (0.0.4), so "whose land is this?" has an answer before a second family wants some.
 6. **Shared water** — the creek as something people draw from upstream and downstream; a privy; first signs of strain.
 7. **Neighbours arrive (0.0.3)** — a settler family arrives, chooses a site, builds; exchange between households.

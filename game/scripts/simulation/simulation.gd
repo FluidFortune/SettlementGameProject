@@ -661,7 +661,7 @@ func _plan_work() -> void:
 		if per_trip <= 0.0 or not action_available(action_id):
 			continue
 		var deficit := priority_target(r) - (_on_hand_for_planning(r) + pending_amount(r))
-		var free := _free_people_for(action_id) - _waiting_count()
+		var free := _free_people_for(action_id) - _waiting_count(2 if action_id == "make_hay" else 0)
 		while deficit > 0.0 and free > 0 and _routine_count() < max_routine:
 			_queue(action_id, true)
 			deficit -= per_trip
@@ -690,8 +690,10 @@ func _free_people_for(action_id: String) -> int:
 	return n
 
 
-func _waiting_count() -> int:
-	return tasks.filter(func(t): return t["person"] == "").size()
+## Jobs nobody has taken yet; with max_rank, only those that come before (or with) a
+## job of that rank (so waiting building work doesn't stop sowing being planned).
+func _waiting_count(max_rank := 99) -> int:
+	return tasks.filter(func(t): return t["person"] == "" and task_rank(t) <= max_rank).size()
 
 
 func _routine_count() -> int:
@@ -810,10 +812,32 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 
 
 ## Hands waiting work to people who are free, able and awake.
+## Which work comes first when hands are short: what you asked for and keeping
+## everyone fed, watered and warm; then the animals; then the season's farm
+## work (sowing, weeding, harvest, haying, butchering), which won't wait;
+## then building, which can.
+func task_rank(task: Dictionary) -> int:
+	if not bool(task.get("routine", false)):
+		return 0
+	if _is_construction_task(task):
+		return 3
+	var kind := str(actions().get(str(task["action"]), {}).get("kind", ""))
+	match kind:
+		"animals":
+			return 1
+		"garden", "butcher", "salting":
+			return 2
+	if str(task["action"]) == "make_hay":
+		return 2
+	return 0
+
+
 func _assign_tasks() -> void:
 	if not is_work_hour(clock.hour):
 		return
-	for task in tasks:
+	var order := tasks.filter(func(t): return t["person"] == "")
+	order.sort_custom(func(a, b): return task_rank(a) < task_rank(b) or (task_rank(a) == task_rank(b) and int(a["id"]) < int(b["id"])))
+	for task in order:
 		if task["person"] != "":
 			continue
 		if site_flooded(task) or not action_available(str(task["action"])):
@@ -897,6 +921,49 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 	return id
 
 
+## Is this a finished house nobody lives in?
+func is_house(b: Dictionary) -> bool:
+	var t := str(b.get("type", ""))
+	return t == "residential" or str(structure_types.get(t, {}).get("type", "")) == "residential"
+
+
+func why_not_move(building_id: String) -> String:
+	var b := find_building(building_id)
+	if b.is_empty() or not is_house(b):
+		return "Not a house."
+	if building_id == household.home:
+		return "The %s already live here." % household.family_name
+	if str(b.get("status", "complete")) != "complete":
+		return "It isn't finished yet."
+	if household.living().size() > int(b.get("occupancy_capacity", 4)):
+		return "Not enough room."
+	if bool(creek.get("flooding", false)) and site_flooded({"action": "", "site": b.get("position", {})}):
+		return "It's under water."
+	return ""
+
+
+## The household moves into another house. The old one stays, empty.
+func move_home(building_id: String) -> bool:
+	if why_not_move(building_id) != "":
+		return false
+	var old := find_building(household.home)
+	var b := find_building(building_id)
+	household.home = building_id
+	var when := clock.date_text()
+	b["history"].append({"date": when, "event": "The %s household moved in" % household.family_name})
+	if not old.is_empty():
+		old["history"].append({"date": when, "event": "The %s household moved out (to the %s)" % [household.family_name, str(b["name"]).to_lower()]})
+	for m in household.living():
+		Household.add_history(m, when, "Moved into the %s" % str(b["name"]).to_lower())
+	var margin := floor_above_banks(b)
+	log_event("The %s have moved into the %s (flood risk %s)." % [household.family_name, str(b["name"]).to_lower(), flood_risk_label(margin)])
+	refuge = {}
+	_update_activities()
+	world_changed.emit()
+	changed.emit()
+	return true
+
+
 ## Abandons a structure that isn't finished yet.
 func cancel_structure(building_id: String) -> bool:
 	var b := find_building(building_id)
@@ -947,7 +1014,24 @@ func construction_phase(b: Dictionary) -> String:
 		return "gathering timber"
 	if float(c.get("stone_delivered", 0)) < float(c.get("stone_needed", 0)):
 		return "gathering stone"
+	var ph := build_phase(b)
+	if not ph.is_empty():
+		return str(ph["label"]).to_lower()
 	return "building"
+
+
+## For buildings built in stages (the log cabin): the stage the work is in now.
+func build_phase(b: Dictionary) -> Dictionary:
+	var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
+	var phases: Array = t.get("phases", [])
+	if phases.is_empty():
+		return {}
+	var c: Dictionary = b.get("construction", {})
+	var done := float(c.get("labor_done", 0)) / maxf(float(c.get("labor_needed", 1)), 1.0)
+	for ph in phases:
+		if done < float(ph["until"]):
+			return ph
+	return phases[-1]
 
 
 func _tasks_for(building_id: String, action_id: String) -> Array:
@@ -1005,7 +1089,7 @@ func _plan_construction() -> void:
 			per = float(actions()["build"]["hours"])
 		if per <= 0.0:
 			continue
-		var free := _free_people_for(action_id) - _waiting_count()
+		var free := _free_people_for(action_id) - _waiting_count(2 if action_id == "make_hay" else 0)
 		while short > 0.0 and free > 0 and _construction_count() < max_c:
 			var extra := {"building": bid}
 			var pos := WorldData.vec3(b.get("position", {}))
@@ -1073,8 +1157,32 @@ func _complete_building_work(task: Dictionary, m: Dictionary) -> void:
 	if b.is_empty():
 		return
 	var c: Dictionary = b["construction"]
-	c["labor_done"] = float(c["labor_done"]) + float(task["hours"])
+	var hours := float(task["hours"])
+	# Some stages need more than one pair of hands (raising the upper wall logs).
+	var ph := build_phase(b)
+	var crew_seen: Dictionary = c.get("crew_seen", {})
+	var me := Household.first_name(m)
+	crew_seen[me] = clock.total_hours
+	c["crew_seen"] = crew_seen
+	if int(ph.get("needs_crew", 1)) > 1:
+		var crew := {me: true}
+		for other in tasks:
+			if str(other.get("building", "")) == str(b["id"]) and other["action"] == "build" and str(other.get("person", "")) != "":
+				crew[str(other["person"])] = true
+		for name in crew_seen:
+			if clock.total_hours - int(crew_seen[name]) <= 3:
+				crew[name] = true
+		if crew.size() < int(ph["needs_crew"]):
+			var rate := float(structure_types.get(str(b.get("type", "")), {}).get("lone_worker_rate", 0.5))
+			hours *= rate
+			c["lone_hours"] = float(c.get("lone_hours", 0.0)) + float(task["hours"])
+	c["labor_done"] = float(c["labor_done"]) + hours
+	var before := str(ph.get("label", ""))
 	_add_builder(c, m)
+	var after := str(build_phase(b).get("label", ""))
+	if before != after and after != "" and float(c["labor_done"]) < float(c["labor_needed"]):
+		b["history"].append({"date": clock.date_text(), "event": "%s done; now %s" % [before, after.to_lower()]})
+		log_event("The %s: %s done. Next: %s." % [str(b["name"]).to_lower(), before.to_lower(), after.to_lower()])
 	if float(c["labor_done"]) >= float(c["labor_needed"]):
 		_finish_structure(b)
 	world_changed.emit()
@@ -1102,6 +1210,12 @@ func _finish_structure(b: Dictionary) -> void:
 	b["history"].append({"date": clock.date_text(), "event": "Built%s" % by})
 	if str(b.get("type", "")) == "garden_plot":
 		_init_garden(b)
+	var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
+	if str(t.get("type", "")) == "residential":
+		b["occupancy_capacity"] = int(t.get("occupancy_capacity", 4))
+		b["condition"] = 100
+		b["materials"] = ["timber", "stone"]
+		b["utilities"] = {"water": "creek", "electricity": false, "sewage": false}
 	for m in household.living():
 		if names.has(Household.first_name(m)):
 			Household.add_history(m, clock.date_text(), "Helped build the %s" % str(b["name"]).to_lower())
@@ -1173,7 +1287,7 @@ func is_home_flooded() -> bool:
 		return false
 	var p := WorldData.vec3(home.get("position", {}))
 	var floors: Dictionary = creek_rules.get("floor_above_ground_m", {})
-	return water_level(p.z) > p.y + float(floors.get("residential", 0.3))
+	return water_level(p.z) > p.y + float(floors.get(str(home.get("type", "residential")), 0.3))
 
 
 ## Is a task's work site under water? (Water can still be fetched at the edge.)
@@ -1292,8 +1406,13 @@ func _flood_damage() -> void:
 			continue
 		b["flooded_in_event"] = event
 		var what := ""
-		match str(b.get("type", "")):
-			"residential":
+		var btype := str(b.get("type", ""))
+		if btype == "log_cabin" or btype == "residential":
+			btype = "home" if str(b["id"]) == household.home else "empty_house"
+		match btype:
+			"empty_house":
+				what = "water inside (nobody living there)"
+			"home":
 				var lost := 0.0
 				var cellar_kg := food_in_cellar()
 				var outside := maxf(float(stock["food"]) - cellar_kg, 0.0)
@@ -1814,7 +1933,7 @@ func _plan_garden() -> void:
 	for w in wanted:
 		if _garden_task_count() >= max_g:
 			break
-		if _free_people_for(w[0]) - _waiting_count() <= 0:
+		if _free_people_for(w[0]) - _waiting_count(2) <= 0:
 			continue
 		var p: Vector3 = w[3]
 		_queue(w[0], true, {"building": w[1], "bed": w[2], "site": {"x": p.x, "z": p.z}})
@@ -2141,7 +2260,8 @@ func _complete_tending(task: Dictionary, m: Dictionary) -> void:
 	var season := clock.season()
 	for cow in living_animals("cow"):
 		var r := species_rules("cow")
-		var milk := float(r.get("milk_food_kg_per_day", {}).get(season, 0.0)) * float(cow.get("milk_factor", 1.0)) * float(cow.get("health", 100.0)) / 100.0
+		var milk := float(r.get("milk_food_kg_per_day", {}).get(season, 0.0)) * float(cow.get("milk_factor", 1.0)) \
+			* cow_lactation(cow) * float(cow.get("health", 100.0)) / 100.0
 		cow["milk_today"] = snappedf(milk, 0.1)
 		if milk > 0.0:
 			add_food("milk", milk)
@@ -2227,6 +2347,10 @@ func _animals_day() -> void:
 				else:
 					mf = maxf(mf - float(r.get("missed_milking_drop", 0.15)), 0.2)
 				a["milk_factor"] = mf
+				if cow_lactation(a) <= 0.0 and not bool(a.get("dry_logged", false)):
+					a["dry_logged"] = true
+					a["history"].append({"date": clock.date_text(), "event": "Gone dry"})
+					log_event("%s has gone dry. With no bull to put her in calf, there'll be no milk until she calves again." % a.get("name", "The cow"))
 			"pig":
 				var w := float(a.get("weight_kg", 30))
 				if housed:
@@ -2244,9 +2368,19 @@ func _animals_day() -> void:
 					w = maxf(old, cap)  # full grown: no more gain (but no loss either)
 				a["weight_kg"] = snappedf(maxf(w, 1.0), 0.1)
 				var fr: Dictionary = r.get("farrow", {})
-				if str(a.get("role", "")) == "breeding" and str(a.get("sex", "")) == "female" \
+				if str(a.get("role", "")) == "breeding" and str(a.get("sex", "")) == "female" and bool(a.get("in_pig", false)) \
 						and clock.month == int(fr.get("month", 4)) and clock.day == int(fr.get("day", 20)):
+					a["in_pig"] = false
 					_farrow(a, fr)
+				var br: Dictionary = r.get("breeding", {})
+				if str(a.get("role", "")) == "breeding" and str(a.get("sex", "")) == "female" and not bool(a.get("in_pig", false)) \
+						and clock.month == int(br.get("month", 12)) and clock.day == int(br.get("day", 27)):
+					_breed_sow(a, br)
+				# Young males kept for meat are castrated (barrows grow calmer and the meat isn't tainted).
+				if str(a.get("sex", "")) == "male" and not bool(a.get("castrated", false)) and str(a.get("role", "")) != "breeding" \
+						and animal_age_days(a) >= float(r.get("castrate_at_days", 42)):
+					a["castrated"] = true
+					a["history"].append({"date": clock.date_text(), "event": "Castrated (kept for meat)"})
 			"chickens":
 				if housed and shortages.get("food", false):
 					loss += 2.0
@@ -2294,6 +2428,60 @@ func _was_yesterday(date_text: String) -> bool:
 	return date_text != "" and date_text != clock.date_text()
 
 
+## Days since the animal was born (0 if unknown).
+func animal_age_days(a: Dictionary) -> float:
+	var born: Dictionary = a.get("born", {})
+	if born.is_empty():
+		return 9999.0
+	return float(_days_between(int(born["year"]), int(born["month"]), int(born["day"]), clock.year, clock.month, clock.day))
+
+
+static func _days_between(y1: int, m1: int, d1: int, y2: int, m2: int, d2: int) -> int:
+	return _day_number(y2, m2, d2) - _day_number(y1, m1, d1)
+
+
+## Days since a fixed epoch (proleptic Gregorian), for date arithmetic.
+static func _day_number(y: int, m: int, d: int) -> int:
+	var a := int((14 - m) / 12)
+	var yy := y + 4800 - a
+	var mm := m + 12 * a - 3
+	return d + int((153 * mm + 2) / 5) + 365 * yy + int(yy / 4) - int(yy / 100) + int(yy / 400) - 32045
+
+
+## An intact male pig old enough to breed.
+func boar() -> Dictionary:
+	var min_age := float(species_rules("pig").get("breeding", {}).get("boar_min_age_days", 240))
+	for p in living_animals("pig"):
+		if str(p.get("sex", "")) == "male" and not bool(p.get("castrated", false)) and animal_age_days(p) >= min_age:
+			return p
+	return {}
+
+
+func _breed_sow(sow: Dictionary, _br: Dictionary) -> void:
+	var b := boar()
+	if b.is_empty():
+		sow["history"].append({"date": clock.date_text(), "event": "Not bred: no boar"})
+		log_event("%s wasn't bred this winter: there's no boar, so there'll be no litter in the spring." % sow.get("name", "The sow"))
+		return
+	sow["in_pig"] = true
+	sow["history"].append({"date": clock.date_text(), "event": "Bred to %s" % b.get("name", "the boar")})
+	log_event("%s has been put to %s. Piglets due in April." % [sow.get("name", "The sow"), b.get("name", "the boar")])
+
+
+## How far into her milk the cow is: 1 for the first months after calving, tapering to 0 (dry).
+func cow_lactation(cow: Dictionary) -> float:
+	var calved: Dictionary = cow.get("calved", {})
+	if calved.is_empty():
+		return 1.0
+	var lr: Dictionary = species_rules("cow").get("lactation", {})
+	var days := float(_days_between(int(calved["year"]), int(calved["month"]), int(calved["day"]), clock.year, clock.month, clock.day))
+	var full := float(lr.get("full_days", 200))
+	var dry := float(lr.get("dry_days", 330))
+	if days <= full:
+		return 1.0
+	return clampf(1.0 - (days - full) / maxf(dry - full, 1.0), 0.0, 1.0)
+
+
 func _farrow(sow: Dictionary, fr: Dictionary) -> void:
 	var names: Array = species_rules("pig").get("names", [])
 	var used := household.animals.map(func(a): return str(a.get("name", "")))
@@ -2308,7 +2496,7 @@ func _farrow(sow: Dictionary, fr: Dictionary) -> void:
 				break
 		var rec := {"id": "animal_%06d" % (next_id + i), "species": "pig", "name": name,
 			"sex": "male" if i % 2 == 0 else "female", "born": {"year": clock.year, "month": clock.month, "day": clock.day},
-			"role": "fattening", "weight_kg": float(fr.get("piglet_kg", 2.0))}
+			"role": "fattening", "weight_kg": float(fr.get("piglet_kg", 2.0)), "castrated": false}
 		ensure_animal_defaults(rec)
 		rec["history"].append({"date": clock.date_text(), "event": "Born to %s" % sow.get("name", "the sow")})
 		household.animals.append(rec)
@@ -2336,6 +2524,8 @@ func _chicks_grow_up(f: Dictionary, r: Dictionary) -> void:
 func set_animal_role(animal_id: String, role: String) -> void:
 	for a in household.animals:
 		if str(a["id"]) == animal_id:
+			if role == "breeding" and bool(a.get("castrated", false)):
+				return  # a barrow can't be a boar
 			a["role"] = role
 	changed.emit()
 
@@ -2345,9 +2535,13 @@ func animal_summary(a: Dictionary) -> String:
 	match sp:
 		"cow":
 			var state := "out at pasture" if not is_housed("cow") else ("in the barn" if has_shelter("cow") else "kept by the house")
-			return "%s, cow, %s · %s · milk %d%%" % [a["name"], animal_age_text(a), state, roundi(100.0 * float(a.get("milk_factor", 1.0)))]
+			var milk_txt := "dry" if cow_lactation(a) <= 0.0 else "milk %d%%" % roundi(100.0 * float(a.get("milk_factor", 1.0)) * cow_lactation(a))
+			return "%s, cow, %s · %s · %s" % [a["name"], animal_age_text(a), state, milk_txt]
 		"pig":
-			var role := "sow" if str(a.get("role", "")) == "breeding" else ("kept" if str(a.get("role", "")) == "keep" else "fattening")
+			var role := ("boar" if str(a.get("sex", "")) == "male" else "sow") if str(a.get("role", "")) == "breeding" \
+				else ("kept" if str(a.get("role", "")) == "keep" else "fattening")
+			if str(a.get("role", "")) == "breeding" and bool(a.get("in_pig", false)):
+				role += ", in pig"
 			return "%s, pig (%s), %s" % [a["name"], role, tok("kg", float(a.get("weight_kg", 0)))]
 		"chickens":
 			var t := "%d hens, %d rooster%s" % [int(a.get("hens", 0)), int(a.get("roosters", 0)), "" if int(a.get("roosters", 0)) == 1 else "s"]
@@ -2577,12 +2771,41 @@ func from_dict(d: Dictionary) -> bool:
 	refuge = (d.get("refuge", {}) as Dictionary).duplicate()
 	tended_on = str(d.get("tended_on", ""))
 	butchered_on = str(d.get("butchered_on", ""))
+	var pigs_before_breeding := household.animals.any(func(x): return str(x.get("species", "")) == "pig") \
+		and not household.animals.any(func(x): return x.has("castrated"))
 	for a in household.animals:
 		ensure_animal_defaults(a)
 		a["task"] = int(a.get("task", 0))
 		for k in ["hens", "roosters", "chicks", "eggs_today", "chicks_hatched"]:
 			if a.has(k):
 				a[k] = int(a[k])
+		# Saves from before breeding mattered (owner: "how is Rose having litters without a male pig?").
+		if str(a.get("species", "")) == "pig":
+			if str(a.get("sex", "")) == "male" and not a.has("castrated"):
+				a["castrated"] = str(a.get("role", "")) != "breeding" and animal_age_days(a) >= float(species_rules("pig").get("castrate_at_days", 42))
+			if str(a.get("sex", "")) == "female" and str(a.get("role", "")) == "breeding" and not a.has("in_pig"):
+				# She came in pig in spring 1824; any later litter needs a boar.
+				a["in_pig"] = _day_number(clock.year, clock.month, clock.day) < _day_number(1824, 4, 20)
+		if str(a.get("species", "")) == "cow" and not a.has("calved"):
+			a["calved"] = {"year": 1824, "month": 3, "day": 20}
+	# Saves from before the boar: Duke came with the wagon (owner's choice: a boar, no bull).
+	if pigs_before_breeding and boar().is_empty():
+		for start_a in animal_rules.get("start", {}).get("animals", []):
+			if str(start_a.get("name", "")) == "Duke":
+				var duke: Dictionary = (start_a as Dictionary).duplicate(true)
+				duke["id"] = "animal_%06d" % (household.animals.size() + 1)
+				ensure_animal_defaults(duke)
+				duke["history"].append({"date": "1 April 1824", "event": "Came to the valley with the Hales"})
+				household.animals.append(duke)
+				log_event("(Save upgraded: Duke the boar came with the wagon, and breeding now needs him.)")
+		# If Duke would already have served Rose this winter, she's in pig.
+		var today := _day_number(clock.year, clock.month, clock.day)
+		for sow in household.animals:
+			if str(sow.get("species", "")) == "pig" and str(sow.get("sex", "")) == "female" and str(sow.get("role", "")) == "breeding":
+				var due := _day_number(clock.year, 4, 20)
+				sow["in_pig"] = today < due and today >= _day_number(clock.year - 1, 12, 27)
+				if today < _day_number(1824, 4, 20):
+					sow["in_pig"] = true
 	if not (d.get("household", {}) as Dictionary).has("animals"):
 		_bring_animals()
 		log_event("(Save upgraded: the animals that came with the wagon — a cow, pigs and hens — and some hay and salt.)")

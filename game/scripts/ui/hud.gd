@@ -48,6 +48,7 @@ var _card_skills_heading: Label
 var _card_garden_box: VBoxContainer
 var _card_garden_for := ""
 var _card_animal_box: HBoxContainer
+var _card_move: Button
 var _animals_box: VBoxContainer
 var _animal_buttons := {}
 var _animal_list_key := ""
@@ -129,7 +130,7 @@ func _build_placing_label() -> void:
 func _build_hint() -> void:
 	var hint := Label.new()
 	hint.position = Vector2(16, 12)
-	hint.text = "SETTLEMENT 0.0.1\n" \
+	hint.text = "SETTLEMENT %s\n" % str(ProjectSettings.get_setting("application/config/version", "")) \
 		+ "Scroll: zoom · Thumb wheel: rotate · Right-drag: orbit · Wheel-click drag: pan · WASD: move\n" \
 		+ "Click a person or animal to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest"
 	hint.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -293,7 +294,8 @@ func _build_panel() -> void:
 	_log_label.add_theme_font_size_override("font_size", 12)
 	box.add_child(_log_label)
 
-	# Units
+	# Game settings
+	box.add_child(_heading("Game"))
 	var units_row := HBoxContainer.new()
 	var units_label := Label.new()
 	units_label.text = "Units"
@@ -328,6 +330,54 @@ func _build_panel() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		save_row.add_child(b)
 	box.add_child(save_row)
+	_make_collapsible(box)
+
+
+## Turns each panel heading into a header you can click to fold its section
+## away. Which sections are folded is remembered between games.
+func _make_collapsible(box: VBoxContainer) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(Units.SETTINGS_PATH)
+	var children := box.get_children()
+	var i := 0
+	while i < children.size():
+		var node: Node = children[i]
+		if not (node is Label and node.has_meta("section")):
+			i += 1
+			continue
+		var title := str(node.get_meta("section"))
+		var body := VBoxContainer.new()
+		body.add_theme_constant_override("separation", 4)
+		var header := Button.new()
+		header.flat = true
+		header.focus_mode = Control.FOCUS_NONE
+		header.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		header.add_theme_color_override("font_color", Color(0.75, 0.82, 0.6))
+		header.add_theme_color_override("font_hover_color", Color(0.9, 0.95, 0.75))
+		header.add_theme_font_size_override("font_size", 12)
+		header.tooltip_text = "Click to fold or unfold this section"
+		var idx := node.get_index()
+		box.remove_child(node)
+		node.queue_free()
+		box.add_child(header)
+		box.move_child(header, idx)
+		box.add_child(body)
+		box.move_child(body, idx + 1)
+		var j := i + 1
+		while j < children.size() and not (children[j] is Label and children[j].has_meta("section")):
+			children[j].reparent(body, false)
+			j += 1
+		var open := not bool(cfg.get_value("panel", title, false))
+		body.visible = open
+		header.text = ("▾ " if open else "▸ ") + title.to_upper()
+		header.pressed.connect(func():
+			body.visible = not body.visible
+			header.text = ("▾ " if body.visible else "▸ ") + title.to_upper()
+			var c := ConfigFile.new()
+			c.load(Units.SETTINGS_PATH)
+			c.set_value("panel", title, not body.visible)
+			c.save(Units.SETTINGS_PATH))
+		i = j
 
 
 func _build_card() -> void:
@@ -382,6 +432,12 @@ func _build_card() -> void:
 		rb.pressed.connect(func(): sim.set_animal_role(_card_id, role[0]))
 		_card_animal_box.add_child(rb)
 	box.add_child(_card_animal_box)
+	_card_move = _button("Move the household here")
+	_card_move.visible = false
+	_card_move.pressed.connect(func():
+		if sim.move_home(_card_id):
+			_refresh())
+	box.add_child(_card_move)
 
 	for key in ["health", "hydration", "nourishment"]:
 		var l := Label.new()
@@ -464,6 +520,7 @@ func _bar() -> ProgressBar:
 
 func _heading(text: String) -> Label:
 	var l := Label.new()
+	l.set_meta("section", text)
 	l.text = text.to_upper()
 	l.add_theme_color_override("font_color", Color(0.75, 0.82, 0.6))
 	l.add_theme_font_size_override("font_size", 12)
@@ -492,6 +549,8 @@ func _refresh() -> void:
 	var c := sim.clock
 	var wx := Units.render(sim.weather_text())
 	_date_label.text = "%s  ·  %s\n%s%s" % [c.time_text(), c.date_text(), c.season().capitalize(), ("  ·  " + wx) if wx != "" else ""]
+	if c.hour < 6 or c.hour >= 20:
+		_date_label.text += "  ·  " + Clock.moon_phase_name(c.moon_phase())
 	if sim.snow_cm() >= 1.0:
 		_date_label.text += "\nSnow on the ground: %s" % Units.q("cm", sim.snow_cm())
 	var ck := Units.render(sim.creek_text())
@@ -662,6 +721,7 @@ func _refresh_card() -> void:
 	_card_skills_heading.visible = _card_kind == "person"
 	_card_skills.visible = _card_kind == "person"
 	_card_animal_box.visible = false
+	_card_move.visible = false
 	if _card_kind == "building":
 		_refresh_building_card()
 		return
@@ -872,9 +932,15 @@ func _refresh_building_card() -> void:
 		if b.has("condition"):
 			lines.append("Condition %d / 100" % roundi(float(b["condition"])))
 		if b.has("occupancy_capacity"):
-			lines.append("Home of the %s household (room for %d)" % [sim.household.family_name, int(b["occupancy_capacity"])])
+			if str(b["id"]) == sim.household.home:
+				lines.append("Home of the %s household (room for %d)" % [sim.household.family_name, int(b["occupancy_capacity"])])
+			else:
+				lines.append("Empty: room for a family of %d" % int(b["occupancy_capacity"]))
 	else:
 		lines.append("Under construction: %s (%d%%)" % [sim.construction_phase(b), roundi(100.0 * sim.construction_progress(b))])
+		var ph := sim.build_phase(b)
+		if int(ph.get("needs_crew", 1)) > 1 and sim.construction_phase(b) == str(ph["label"]).to_lower():
+			lines.append("Heavy lifting: goes at half pace with only one adult on it.")
 	if t.has("description"):
 		lines.append(Units.render(str(t["description"])))
 	if complete and sim.terrain:
@@ -885,6 +951,11 @@ func _refresh_building_card() -> void:
 	if not builders.is_empty():
 		lines.append("Builders: %s" % ", ".join(PackedStringArray(builders)))
 	_card_info.text = "\n".join(PackedStringArray(lines))
+	if sim.is_house(b) and str(b["id"]) != sim.household.home and complete:
+		var why := sim.why_not_move(str(b["id"]))
+		_card_move.visible = true
+		_card_move.disabled = why != ""
+		_card_move.tooltip_text = why if why != "" else "The family moves in; the old house stays, empty."
 	if b.has("garden"):
 		_refresh_garden_controls(b)
 	elif _card_garden_box.visible:
