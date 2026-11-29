@@ -34,6 +34,7 @@ func _initialize() -> void:
 	test_animals()
 	test_moon()
 	test_cabin()
+	test_land()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -1094,6 +1095,63 @@ func test_cabin() -> void:
 	check(is_equal_approx(float(cb["construction"]["labor_done"]), 257.5), "two together get full credit")
 	# An empty house floods without spoiling the family's food.
 	sim.free()
+
+
+func test_land() -> void:
+	print("land claims")
+	var sim := make_sim()
+	var c := sim.my_claim()
+	check(not c.is_empty() and str(c["status"]) == "claimed", "the Hales start with a claim, stepped out but not marked")
+	var a := sim.acres(sim.claim_area_m2(c))
+	check(a > 4.0 and a <= 6.0, "a home lot of %.1f acres (at most 6)" % a)
+	var home := WorldData.vec3(sim.find_building(sim.household.home)["position"])
+	check(Simulation.in_claim(c, home.x, home.z), "the house is on it")
+	check(sim.claim_frontage_m(c) > 50.0, "with creek frontage (%d m)" % roundi(sim.claim_frontage_m(c)))
+	check(not Simulation.in_claim(c, 5.0, 250.0), "the far corner of the valley isn't")
+	check(Units.q("land", 4046.86) == "1.0 acres" or Units.is_metric(), "area shown in acres (US)")
+	# Limits.
+	check(sim.why_not_claim({"x": 128.0, "z": 128.0, "width": 250.0, "depth": 250.0, "rotation_y_degrees": 0.0}).begins_with("Too big"), "no claiming the whole valley")
+	check(sim.why_not_claim({"x": 215.0, "z": 215.0, "width": 70.0, "depth": 70.0, "rotation_y_degrees": 0.0}).contains("house"), "your house has to be on your claim")
+	check(sim.why_not_claim({"x": home.x, "z": home.z, "width": 100.0, "depth": 100.0, "rotation_y_degrees": 30.0}) == "", "a turned claim of 2.5 acres around the house is fine")
+	check(sim.set_claim(home.x, home.z, 100.0, 100.0, 30.0) == "" and is_equal_approx(sim.claim_area_m2(sim.my_claim()), 10000.0), "the claim can be redrawn")
+	# Another family's claim can't overlap.
+	sim.claims.append({"id": "claim_x", "holder": "household_x", "x": 220.0, "z": 220.0, "width": 60.0, "depth": 60.0, "rotation_y_degrees": 0.0, "status": "claimed", "history": []})
+	check(sim.why_not_claim({"x": home.x + 40.0, "z": home.z + 40.0, "width": 160.0, "depth": 140.0, "rotation_y_degrees": 0.0}) != "", "claims can't overlap")
+	check(not Simulation.claims_overlap(sim.my_claim(), sim.claims[-1]), "the Hales' redrawn claim and the other one don't touch")
+	sim.claims.pop_back()
+	# Marking the bounds is a day's work and uses corner stones from the heap.
+	sim.stock["stone"] = 400.0
+	var hours := sim.marking_hours(sim.my_claim())
+	check(hours >= 5.0 and hours <= 10.0, "marking 400 m of bounds takes %s h" % Simulation.fmt(hours))
+	check(sim.request_marking(), "ask for the bounds to be marked")
+	check(sim.why_not_mark() != "", "only once")
+	var n := 0
+	while str(sim.my_claim()["status"]) != "marked" and n < 72:
+		sim.step_hour()
+		n += 1
+	check(str(sim.my_claim()["status"]) == "marked" and str(sim.my_claim()["corners"]) == "stones", "the bounds are marked, with corner stones")
+	check(is_equal_approx(float(sim.stock["stone"]), 240.0), "160 kg of stone from the heap")
+	check(sim.log_lines.any(func(l): return str(l).contains("walked the bounds")), "the journal records who walked the bounds")
+	# Moving the bounds means marking them again.
+	sim.set_claim(home.x, home.z, 110.0, 100.0, 30.0)
+	check(str(sim.my_claim()["status"]) == "claimed", "redrawn bounds need marking again")
+	# Saved and loaded.
+	var sim2 := Simulation.new()
+	sim2.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check(is_equal_approx(sim2.claim_area_m2(sim2.my_claim()), 11000.0), "claims are saved")
+	# Older saves: a claim fitted around the family's buildings.
+	var old: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	old.erase("claims")
+	old["buildings"].append({"id": "building_far", "type": "log_cabin", "name": "Log cabin", "status": "complete",
+		"position": {"x": home.x + 60.0, "y": 0, "z": home.z + 40.0}, "zone": "zone_0_0", "history": []})
+	var sim3 := Simulation.new()
+	sim3.from_dict(old)
+	var oc := sim3.my_claim()
+	check(not oc.is_empty() and Simulation.in_claim(oc, home.x, home.z) and Simulation.in_claim(oc, home.x + 60.0, home.z + 40.0), "older save: the claim covers the old house and the new cabin")
+	check(sim3.acres(sim3.claim_area_m2(oc)) <= 6.01, "within the 6-acre limit")
+	sim.free()
+	sim2.free()
+	sim3.free()
 
 
 func test_save_roundtrip() -> void:

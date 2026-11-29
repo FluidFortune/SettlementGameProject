@@ -120,6 +120,19 @@ finished its card has **Move the household here**: the family's barrel, stone he
 work spots follow, and the old house stays, empty, with room for another family. Building on higher ground is how you
 get out of the flood risk.
 
+**Land claims (step 15).** Each family has a claim: its home lot, a rectangle of up to 6 acres (2.4 ha) around the
+house. Real 1820s farms were 40–160 acres, but this valley is only about 16, so for now a claim is the home lot and
+outlying fields come with the regional map. The Hales start with about 4.5 acres around the original homestead, across
+the creek (older saves get a claim fitted around all their buildings). The Land section of the panel shows its size,
+creek frontage, trees, rocks and buildings, and how much of the valley is still unclaimed.
+- **Mark the bounds:** the claim starts out stepped out with stakes. Marking it means walking each side, blazing trees on
+  the line and setting a stone at each corner (160 kg from the stone heap, or oak posts if there isn't enough). The four
+  sides are separate jobs (about 1.5 h per 100 m), so several people can share them.
+- **Redraw the claim:** click one corner, then the opposite corner; the thumb wheel or Z / X turns it. It must hold your
+  house, stay within 1–6 acres and the valley, and not overlap another family's claim. Redrawn bounds need marking again.
+- **Building:** you can build up to 100 m from the house; outside your claim the preview warns you, but it's allowed.
+- **Show the bounds** draws the claim on the ground as a dashed line (yellow while stepped out, white once marked).
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -141,10 +154,10 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (258 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (280 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run.
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims.
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)

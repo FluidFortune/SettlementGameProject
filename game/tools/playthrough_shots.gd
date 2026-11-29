@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ## Run (needs a display; on a server use Xvfb):
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 \
-##       --path game -s res://tools/playthrough_shots.gd [-- cabin]
+##       --path game -s res://tools/playthrough_shots.gd [-- cabin | -- land]
 ## With no argument: the livestock year (build-log step 13). With "cabin": the
 ## log cabin and moonlit nights (step 14). Shots are written to user://shots/.
 
@@ -41,6 +41,9 @@ func _run() -> void:
 	await _frames(2)
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
+		return
+	if OS.get_cmdline_user_args().has("land"):
+		await _run_land()
 		return
 	var home: Vector3 = main.homestead_position
 
@@ -227,6 +230,75 @@ func _run_cabin() -> void:
 		await _shot("26_night_%s_moon" % which)
 		print(which, " moon: ", sim.clock.date_text())
 	var f := FileAccess.open(out_dir + "/journal_cabin.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
+	quit()
+
+
+# --- Step 15: land claims ----------------------------------------------------------
+
+## The player's actions: ask for the bounds to be marked on the third morning, and
+## (for the pictures) open the redraw tool and a build preview. Nothing is redrawn.
+func _run_land() -> void:
+	var home: Vector3 = main.homestead_position
+	var c: Dictionary = sim.my_claim()
+	var centre := Vector3(float(c["x"]), 0, float(c["z"]))
+	print("claim: ", sim.claim_area_m2(c), " m2 at ", centre, " stone on hand ", sim.stock["stone"])
+	_advance_to(4, 2, 11)
+	await _settle()
+	_look(centre, 115.0, -48.0, 200.0)
+	await _shot("27_claim_from_above")
+	_advance_to(4, 3, 7)
+	sim.request_marking()
+	var guard := 0
+	var walker: Dictionary = {}
+	while walker.is_empty() and guard < 30:
+		sim.step_hour()
+		guard += 1
+		for m in sim.household.members:
+			if str(sim.task_of(m).get("action", "")) == "mark_bounds" and str(m.get("place", "")) == "site":
+				walker = m
+	await _settle()
+	var wv: Node3D = main._views.get(str(walker.get("id", "")))
+	if wv:
+		_look(wv.position, 14.0, -20.0, 230.0)
+	await _shot("28_walking_the_bounds")
+	print("walking: ", walker.get("name", "?"), " ", sim.clock.date_text(), " ", sim.clock.hour)
+	while str(sim.my_claim()["status"]) != "marked" and guard < 72:
+		sim.step_hour()
+		guard += 1
+	print("marked: ", sim.my_claim().get("marked", "?"), " corners ", sim.my_claim().get("corners", "?"))
+	_advance_to(4, 6, 11)
+	await _settle()
+	var k: Vector3 = Simulation.claim_corners(sim.my_claim())[2]
+	_look(k, 14.0, -20.0, 200.0)
+	await _shot("29_corner_marked")
+	_look(centre, 115.0, -48.0, 200.0)
+	await _shot("30_claim_marked")
+	# The redraw tool: a corner set, the mouse at the opposite corner.
+	_look(centre, 115.0, -48.0, 200.0)
+	await _frames(3)
+	main._start_claim_edit()
+	main._claim_anchor = Vector3(centre.x - 70.0, 0, centre.z - 55.0)
+	var cam := root.get_viewport().get_camera_3d()
+	var target := Vector3(centre.x + 60.0, sim.terrain.height(centre.x + 60.0, centre.z + 70.0), centre.z + 70.0)
+	Input.warp_mouse(cam.unproject_position(target))
+	await _frames(6)
+	await _shot("31_redraw_claim")
+	main._end_claim_edit()
+	# A build preview just outside the claim.
+	var pts: Array = Simulation.claim_corners(sim.my_claim())
+	var mid: Vector3 = (pts[1] + pts[2]) / 2.0
+	var outward: Vector3 = (mid - centre).normalized()
+	var out: Vector3 = mid + outward * 9.0
+	_look(out, 40.0, -35.0, 200.0)
+	await _frames(3)
+	main._start_placing("woodshed")
+	Input.warp_mouse(root.get_viewport().get_camera_3d().unproject_position(Vector3(out.x, sim.terrain.height(out.x, out.z), out.z)))
+	await _frames(6)
+	await _shot("32_build_outside_claim")
+	main._cancel_placing()
+	var f := FileAccess.open(out_dir + "/journal_land.txt", FileAccess.WRITE)
 	f.store_string("\n".join(PackedStringArray(journal)))
 	f.close()
 	quit()

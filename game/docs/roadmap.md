@@ -14,7 +14,7 @@ when a milestone is reached.
 | 0.0.1 | Terrain, creek, first house, persistent world | **Done** — real terrain and a living creek added 28 Nov; checklist 13/13 |
 | 0.0.2 | Survival and resource management | **Done**: individual needs, health, death; priorities; spoilage; storage |
 | 0.0.3 | Second household and exchange | Not started |
-| 0.0.4 | Paths, movement, land ownership | Paths **done** early; land ownership not started |
+| 0.0.4 | Paths, movement, land ownership | Paths and informal land claims **done** early; deeds and registration later |
 | 0.0.5 | Agriculture and occupations | Garden **done** early (crops, seasons, frost); livestock **done** early (cow, pigs, chickens, hay, butchering, hunting); fields, occupations not started |
 | 0.1.0 | Functioning settlement | — |
 | 0.2.0 | Commerce and communal buildings | — |
@@ -63,7 +63,8 @@ rain barrel; construction by the household with real timber; skills; life histor
 2. ~~A living creek, floods, flood risk~~ — done.
 3. ~~Stone~~ — done.
 4. ~~Building a house~~ — **done** 29 Nov (log cabin in six stages; the raising needs two people; move in).
-5. **Land** — claims and boundaries (0.0.4), so "whose land is this?" has an answer before a second family wants some.
+5. ~~Land~~ — **done** 29 Nov: claims as home lots (≤ 6 acres), marked bounds, redrawing, no overlaps; building outside
+   your claim is allowed with a warning. Deeds and a land office come with governance.
 6. **Shared water** — the creek as something people draw from upstream and downstream; a privy; first signs of strain.
 7. **Neighbours arrive (0.0.3)** — a settler family arrives, chooses a site, builds; exchange between households.
 Fire can come either side of neighbours. Livestock was pulled forward and built 28 Nov (the owner noticed there was no meat, and

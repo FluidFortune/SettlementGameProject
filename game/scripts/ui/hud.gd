@@ -6,6 +6,8 @@ extends CanvasLayer
 signal follow_requested(person_id: String)
 signal build_requested(structure_type: String)
 signal units_changed
+signal claim_edit_requested
+signal bounds_toggled(on: bool)
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -53,6 +55,11 @@ var _animals_box: VBoxContainer
 var _animal_buttons := {}
 var _animal_list_key := ""
 var _animal_checks := {}
+var _land_label: Label
+var _mark_button: Button
+var _redraw_button: Button
+var _bounds_check: CheckBox
+var _claim_editing := false
 var _bed_labels: Array[Label] = []
 var _bed_buttons: Array = []  # per bed: Array of Buttons, one per choice in _crop_ids
 var _crop_ids: Array[String] = []
@@ -96,6 +103,23 @@ func show_building(building_id: String) -> void:
 	_card_kind = "building"
 	_card.visible = true
 	_refresh()
+
+
+## Hint across the top while redrawing the claim.
+func set_claim_editing(on: bool, instruction: String, problem: String, info: String) -> void:
+	_claim_editing = on
+	if _placing_label == null:
+		return
+	_placing_label.visible = on
+	if not on:
+		return
+	var text := "Redrawing your claim  ·  %s  ·  thumb wheel or Z / X to turn  ·  right-click or Esc to cancel" % instruction
+	if problem != "":
+		text += "\n%s" % problem
+	elif info != "":
+		text += "\n%s" % info
+	_placing_label.text = text
+	_placing_label.add_theme_color_override("font_color", Color(1, 0.6, 0.55) if problem != "" else Color(0.75, 1, 0.75))
 
 
 ## Build mode hint across the top of the screen. Empty label hides it.
@@ -191,6 +215,28 @@ func _build_panel() -> void:
 	_animals_box = VBoxContainer.new()
 	_animals_box.add_theme_constant_override("separation", 0)
 	box.add_child(_animals_box)
+
+	# Land
+	box.add_child(_heading("Land"))
+	_land_label = _wrapping_label(13)
+	box.add_child(_land_label)
+	var land_row := HBoxContainer.new()
+	_mark_button = _button("Mark the bounds")
+	_mark_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mark_button.pressed.connect(func(): sim.request_marking())
+	land_row.add_child(_mark_button)
+	_redraw_button = _button("Redraw the claim")
+	_redraw_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_redraw_button.tooltip_text = "Click one corner, then the opposite corner. Thumb wheel or Z / X turns it. Right-click or Esc cancels."
+	_redraw_button.pressed.connect(func(): claim_edit_requested.emit())
+	land_row.add_child(_redraw_button)
+	box.add_child(land_row)
+	_bounds_check = CheckBox.new()
+	_bounds_check.text = "Show the bounds on the ground"
+	_bounds_check.focus_mode = Control.FOCUS_NONE
+	_bounds_check.button_pressed = true
+	_bounds_check.toggled.connect(func(on: bool): bounds_toggled.emit(on))
+	box.add_child(_bounds_check)
 
 	# Stores
 	box.add_child(_heading("Stores"))
@@ -626,6 +672,7 @@ func _refresh() -> void:
 	for key in _animal_checks:
 		_animal_checks[key].set_pressed_no_signal(bool(sim.priorities.get(key, {}).get("enabled", false)))
 	_refresh_animals()
+	_refresh_land()
 	for r in Simulation.RESOURCES:
 		if not _priority_checks.has(r):
 			continue
@@ -773,6 +820,35 @@ func _refresh_card() -> void:
 		hist.append("%s — %s" % [e.get("date", ""), e.get("event", "")])
 	hist.reverse()
 	_card_history.text = Units.render("\n".join(PackedStringArray(hist)))
+
+
+func _refresh_land() -> void:
+	var c := sim.my_claim()
+	if c.is_empty():
+		_land_label.text = "No claim."
+		_mark_button.disabled = true
+		return
+	var lines: Array[String] = []
+	lines.append("Home lot: %s  (%s × %s)" % [Units.q("land", sim.claim_area_m2(c)), Units.q("m", float(c["width"])), Units.q("m", float(c["depth"]))])
+	if str(c.get("status", "")) == "marked":
+		lines.append("Bounds marked %s (corner %s)" % [str(c.get("marked", "")), str(c.get("corners", "stones"))])
+	else:
+		lines.append("Claimed since %s; not yet marked on the ground" % str(c.get("since", "")))
+	var inside := sim.claim_contents(c)
+	lines.append("%s of creek bank · %d trees · %d rocks · %d buildings" % [Units.q("m", sim.claim_frontage_m(c)),
+		int(inside["trees"]), int(inside["rocks"]), int(inside["buildings"])])
+	var zone_m2 := pow(float(sim.zone().get("size_m", 256)), 2.0)
+	var claimed := 0.0
+	for other in sim.claims:
+		claimed += sim.claim_area_m2(other)
+	lines.append("Unclaimed land in the valley: %s" % Units.q("land", maxf(zone_m2 - claimed, 0.0)))
+	_land_label.text = "\n".join(PackedStringArray(lines))
+	var why := sim.why_not_mark()
+	_mark_button.disabled = why != ""
+	var marking := sim.tasks.any(func(t): return t["action"] == "mark_bounds")
+	_mark_button.text = "Being marked…" if marking else ("Bounds marked" if str(c.get("status", "")) == "marked" else "Mark the bounds (%s h)" % Simulation.fmt(sim.marking_hours(c)))
+	_mark_button.tooltip_text = why if why != "" else "Walk the bounds, blaze trees on the line and set a stone at each corner (%s of stone from the heap, or oak posts)." % Units.q("kg", 4.0 * float(sim.land_rules.get("marking", {}).get("corner_stone_kg", 40)))
+	_redraw_button.disabled = _claim_editing
 
 
 ## The animals list: one line each, click to see the animal.

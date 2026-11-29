@@ -37,6 +37,7 @@ const CROPS_PATH := "res://data/rules/crops.json"
 const WEATHER_PATH := "res://data/rules/weather.json"
 const CREEK_PATH := "res://data/rules/creek.json"
 const ANIMALS_PATH := "res://data/rules/animals.json"
+const LAND_PATH := "res://data/rules/land.json"
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -91,6 +92,9 @@ var creek: Dictionary = {}
 var refuge: Dictionary = {}
 ## Floods remembered: [{"date", "stage"}] — the valley's flood marks.
 var flood_history: Array = []
+## Land claims: one per household, a rectangle in region coordinates.
+var claims: Array = []
+var land_rules: Dictionary = {}
 ## Livestock rules (data/rules/animals.json).
 var animal_rules: Dictionary = {}
 ## The day the animals were last tended ("" if not yet).
@@ -167,6 +171,8 @@ func _ensure_rules() -> void:
 		creek_rules = WorldData.load_json(CREEK_PATH)
 	if animal_rules.is_empty():
 		animal_rules = WorldData.load_json(ANIMALS_PATH)
+	if land_rules.is_empty():
+		land_rules = WorldData.load_json(LAND_PATH)
 	if terrain == null:
 		terrain = Terrain.new()
 		terrain.setup(zone())
@@ -204,6 +210,8 @@ func new_world() -> void:
 	flood_history = []
 	_creek_day(true)
 	_settle_buildings()
+	claims = []
+	_ensure_claims(false)
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
@@ -779,6 +787,9 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 			return
 		"quarry":
 			_complete_quarrying(task, m)
+			return
+		"survey":
+			_complete_marking(task, m)
 			return
 		"animals":
 			_complete_tending(task, m)
@@ -2552,6 +2563,288 @@ func animal_summary(a: Dictionary) -> String:
 	return str(a.get("name", "?"))
 
 
+# --- Land claims ----------------------------------------------------------------
+# A claim is a rectangle (centre, width, depth, rotation) in region coordinates,
+# the same shape as a building footprint. Status: "claimed" (stepped out, not yet
+# marked on the ground) → "marked" (bounds walked, trees blazed, corners set).
+# Registering a deed needs a land office, which comes later.
+
+func acres(m2: float) -> float:
+	return m2 / float(land_rules.get("acre_m2", 4046.86))
+
+
+func claim_of(household_id: String) -> Dictionary:
+	for c in claims:
+		if str(c.get("holder", "")) == household_id:
+			return c
+	return {}
+
+
+func my_claim() -> Dictionary:
+	return claim_of(household.id) if household else {}
+
+
+func claim_area_m2(c: Dictionary) -> float:
+	return float(c.get("width", 0)) * float(c.get("depth", 0))
+
+
+## The four corners, in order around the edge.
+static func claim_corners(c: Dictionary) -> Array:
+	var center := Vector3(float(c["x"]), 0.0, float(c["z"]))
+	var basis := Basis(Vector3.UP, deg_to_rad(float(c.get("rotation_y_degrees", 0.0))))
+	var hw := float(c["width"]) / 2.0
+	var hd := float(c["depth"]) / 2.0
+	var pts: Array = []
+	for local in [Vector3(-hw, 0, -hd), Vector3(hw, 0, -hd), Vector3(hw, 0, hd), Vector3(-hw, 0, hd)]:
+		pts.append(center + basis * local)
+	return pts
+
+
+static func in_claim(c: Dictionary, x: float, z: float) -> bool:
+	if c.is_empty():
+		return false
+	var basis := Basis(Vector3.UP, deg_to_rad(float(c.get("rotation_y_degrees", 0.0))))
+	var local: Vector3 = basis.inverse() * Vector3(x - float(c["x"]), 0.0, z - float(c["z"]))
+	return absf(local.x) <= float(c["width"]) / 2.0 and absf(local.z) <= float(c["depth"]) / 2.0
+
+
+func claim_perimeter_m(c: Dictionary) -> float:
+	return 2.0 * (float(c.get("width", 0)) + float(c.get("depth", 0)))
+
+
+## Metres of creek bank inside the claim.
+func claim_frontage_m(c: Dictionary) -> float:
+	if terrain == null or c.is_empty():
+		return 0.0
+	var z0 := float(zone().get("origin", {}).get("z", 0))
+	var size := float(zone().get("size_m", 256))
+	var total := 0.0
+	var z := z0
+	while z < z0 + size:
+		if in_claim(c, terrain.creek_x(z), z):
+			total += 2.0
+		z += 2.0
+	return total
+
+
+## What's on the claim: standing trees, rocks with stone, buildings.
+func claim_contents(c: Dictionary) -> Dictionary:
+	var trees_n := 0
+	for t in trees:
+		if not felled_trees.has(int(t["i"])) and in_claim(c, float(t["x"]), float(t["z"])):
+			trees_n += 1
+	var rocks_n := 0
+	for r in rocks:
+		if rock_stone_left(int(r["i"])) > 0.0 and in_claim(c, float(r["x"]), float(r["z"])):
+			rocks_n += 1
+	var b_n := 0
+	for b in buildings:
+		var p := WorldData.vec3(b.get("position", {}))
+		if in_claim(c, p.x, p.z):
+			b_n += 1
+	return {"trees": trees_n, "rocks": rocks_n, "buildings": b_n}
+
+
+## Empty if this would be an acceptable claim for the household, otherwise why not.
+func why_not_claim(c: Dictionary, holder := "") -> String:
+	var a := acres(claim_area_m2(c))
+	var acre := float(land_rules.get("acre_m2", 4046.86))
+	if a > float(land_rules.get("max_acres", 6.0)) + 0.01:
+		return "Too big: at most %s for one family's home lot." % tok("land", float(land_rules.get("max_acres", 6.0)) * acre)
+	if a < float(land_rules.get("min_acres", 1.0)) - 0.01:
+		return "Too small: at least %s." % tok("land", float(land_rules.get("min_acres", 1.0)) * acre)
+	var o: Dictionary = zone().get("origin", {})
+	var size := float(zone().get("size_m", 256))
+	for p in claim_corners(c):
+		if p.x < float(o.get("x", 0)) or p.z < float(o.get("z", 0)) or p.x > float(o.get("x", 0)) + size or p.z > float(o.get("z", 0)) + size:
+			return "It runs off the edge of the valley."
+	var who := holder if holder != "" else household.id
+	if who == household.id:
+		var home := WorldData.vec3(find_building(household.home).get("position", {}))
+		if not in_claim(c, home.x, home.z):
+			return "Your house has to be on your claim."
+	for other in claims:
+		if str(other.get("holder", "")) != who and claims_overlap(c, other):
+			return "It overlaps another family's claim."
+	return ""
+
+
+static func claims_overlap(a: Dictionary, b: Dictionary) -> bool:
+	# Separating-axis test for two rotated rectangles.
+	var pa := claim_corners(a)
+	var pb := claim_corners(b)
+	for poly in [pa, pb]:
+		for i in 4:
+			var e: Vector3 = poly[(i + 1) % 4] - poly[i]
+			var axis := Vector2(-e.z, e.x).normalized()
+			var mina := INF
+			var maxa := -INF
+			var minb := INF
+			var maxb := -INF
+			for p in pa:
+				var v := axis.dot(Vector2(p.x, p.z))
+				mina = minf(mina, v)
+				maxa = maxf(maxa, v)
+			for p in pb:
+				var v2 := axis.dot(Vector2(p.x, p.z))
+				minb = minf(minb, v2)
+				maxb = maxf(maxb, v2)
+			if maxa <= minb or maxb <= mina:
+				return false
+	return true
+
+
+## The household (re)draws its claim. Moving the bounds means marking them again.
+func set_claim(x: float, z: float, width: float, depth: float, rotation_deg: float) -> String:
+	var c := {"x": snappedf(x, 0.1), "z": snappedf(z, 0.1), "width": snappedf(width, 0.5), "depth": snappedf(depth, 0.5),
+		"rotation_y_degrees": snappedf(rotation_deg, 0.1)}
+	var why := why_not_claim(c)
+	if why != "":
+		return why
+	var old := my_claim()
+	if old.is_empty():
+		old = _new_claim_record()
+		claims.append(old)
+	for k in c:
+		old[k] = c[k]
+	var was_marked := str(old.get("status", "")) == "marked"
+	old["status"] = "claimed"
+	old.erase("marked")
+	old.erase("corners")
+	(old["history"] as Array).append({"date": clock.date_text(), "event": "Bounds redrawn: %s%s" % [tok("land", claim_area_m2(old)),
+		" (to be marked again)" if was_marked else ""]})
+	log_event("The %s claim is redrawn: %s." % [household.family_name, tok("land", claim_area_m2(old))])
+	tasks = tasks.filter(func(t): return not (t["action"] == "mark_bounds" and str(t.get("person", "")) == ""))
+	old.erase("sides_done")
+	old.erase("walkers")
+	world_changed.emit()
+	changed.emit()
+	return ""
+
+
+func _new_claim_record() -> Dictionary:
+	return {"id": "claim_%06d" % (claims.size() + 1), "zone": active_zone, "holder": household.id,
+		"holder_name": household.family_name, "status": "claimed", "since": clock.date_text(), "history": []}
+
+
+## Makes sure the household has a claim: on a new world, the default home lot
+## around the house; on an older save, one fitted around its buildings.
+func _ensure_claims(upgrading: bool) -> void:
+	if household == null or not my_claim().is_empty():
+		return
+	var home := WorldData.vec3(find_building(household.home).get("position", {}))
+	var dc: Dictionary = land_rules.get("default_claim", {})
+	var w := float(dc.get("width", 130))
+	var d := float(dc.get("depth", 140))
+	var cx := home.x
+	var cz := home.z
+	if upgrading:
+		# Fit around everything the family has built, with a margin.
+		var margin := float(land_rules.get("fit_margin_m", 20))
+		var lo := Vector2(home.x, home.z)
+		var hi := lo
+		for b in buildings:
+			var p := WorldData.vec3(b.get("position", {}))
+			lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.z))
+			hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.z))
+		w = maxf(w, hi.x - lo.x + 2.0 * margin)
+		d = maxf(d, hi.y - lo.y + 2.0 * margin)
+		cx = (lo.x + hi.x) / 2.0
+		cz = (lo.y + hi.y) / 2.0
+	# Within the law's limit and the valley's edges.
+	var max_m2 := float(land_rules.get("max_acres", 6.0)) * float(land_rules.get("acre_m2", 4046.86))
+	if w * d > max_m2:
+		var k := sqrt(max_m2 / (w * d))
+		w *= k
+		d *= k
+	var o: Dictionary = zone().get("origin", {})
+	var size := float(zone().get("size_m", 256))
+	var ox := float(o.get("x", 0))
+	var oz := float(o.get("z", 0))
+	w = minf(w, size)
+	d = minf(d, size)
+	cx = clampf(cx, ox + w / 2.0, ox + size - w / 2.0)
+	cz = clampf(cz, oz + d / 2.0, oz + size - d / 2.0)
+	var c := _new_claim_record()
+	c.merge({"x": snappedf(cx, 0.1), "z": snappedf(cz, 0.1), "width": snappedf(w, 0.5), "depth": snappedf(d, 0.5), "rotation_y_degrees": 0.0})
+	if upgrading:
+		c["since"] = "1 April 1824"
+	(c["history"] as Array).append({"date": str(c["since"]), "event": "Home lot claimed: %s" % tok("land", claim_area_m2(c))})
+	claims.append(c)
+	if upgrading:
+		log_event("(Save upgraded: the %s home lot is now a claim of %s around their buildings. It isn't marked on the ground yet.)" % [
+			household.family_name, tok("land", claim_area_m2(c))])
+
+
+func marking_hours(c: Dictionary) -> float:
+	return snappedf(claim_perimeter_m(c) / 100.0 * float(land_rules.get("marking", {}).get("hours_per_100m", 1.5)), 0.5)
+
+
+## Empty if the household can walk and mark its bounds now, otherwise why not.
+func why_not_mark() -> String:
+	var c := my_claim()
+	if c.is_empty():
+		return "No claim."
+	if str(c.get("status", "")) == "marked":
+		return "Already marked."
+	if tasks.any(func(t): return t["action"] == "mark_bounds"):
+		return "Already on the list."
+	return ""
+
+
+## The bounds are walked one side at a time (whoever is free takes a side).
+func request_marking() -> bool:
+	if why_not_mark() != "":
+		return false
+	var c := my_claim()
+	var pts := claim_corners(c)
+	c["sides_done"] = 0
+	var per_m := float(land_rules.get("marking", {}).get("hours_per_100m", 1.5)) / 100.0
+	for i in 4:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[(i + 1) % 4]
+		var mid := (a + b) / 2.0
+		_queue("mark_bounds", false, {"hours": maxf(snappedf(a.distance_to(b) * per_m, 0.5), 0.5), "side": i,
+			"site": {"x": mid.x, "z": mid.z}})
+	_assign_tasks()
+	_update_activities()
+	changed.emit()
+	return true
+
+
+func _complete_marking(task: Dictionary, m: Dictionary) -> void:
+	tasks.erase(task)
+	m["task"] = 0
+	var c := my_claim()
+	if c.is_empty():
+		return
+	c["sides_done"] = int(c.get("sides_done", 0)) + 1
+	var walkers: Array = c.get("walkers", [])
+	if not walkers.has(Household.first_name(m)):
+		walkers.append(Household.first_name(m))
+	c["walkers"] = walkers
+	if int(c["sides_done"]) < 4:
+		world_changed.emit()
+		return
+	# Corner stones from the heap if there's enough; otherwise oak posts.
+	var need := 4.0 * float(land_rules.get("marking", {}).get("corner_stone_kg", 40))
+	var corners := "posts"
+	if float(stock.get("stone", 0.0)) >= need:
+		stock["stone"] = float(stock["stone"]) - need
+		corners = "stones"
+	c["status"] = "marked"
+	c["marked"] = clock.date_text()
+	c["corners"] = corners
+	var who := " and ".join(PackedStringArray(walkers))
+	(c["history"] as Array).append({"date": clock.date_text(), "event": "Bounds walked and marked by %s: trees blazed, corner %s set" % [who, corners]})
+	for p in household.living():
+		if walkers.has(Household.first_name(p)):
+			Household.add_history(p, clock.date_text(), "Walked and marked the bounds of the %s claim" % household.family_name)
+	c.erase("walkers")
+	log_event("%s walked the bounds of the claim, blazing trees and setting corner %s." % [who, corners])
+	world_changed.emit()
+
+
 # --- Activities ------------------------------------------------------------
 
 func _update_activities() -> void:
@@ -2691,6 +2984,7 @@ func to_dict() -> Dictionary:
 		"flood_history": flood_history.duplicate(true),
 		"refuge": refuge.duplicate(),
 		"tended_on": tended_on,
+		"claims": claims.duplicate(true),
 		"butchered_on": butchered_on,
 		"next_task_id": _next_task_id,
 		# Stored as strings: JSON numbers can't hold 64-bit integers exactly.
@@ -2770,6 +3064,7 @@ func from_dict(d: Dictionary) -> bool:
 	flood_history = (d.get("flood_history", []) as Array).duplicate(true)
 	refuge = (d.get("refuge", {}) as Dictionary).duplicate()
 	tended_on = str(d.get("tended_on", ""))
+	claims = (d.get("claims", []) as Array).duplicate(true)
 	butchered_on = str(d.get("butchered_on", ""))
 	var pigs_before_breeding := household.animals.any(func(x): return str(x.get("species", "")) == "pig") \
 		and not household.animals.any(func(x): return x.has("castrated"))
@@ -2812,6 +3107,7 @@ func from_dict(d: Dictionary) -> bool:
 	if creek.is_empty():
 		_creek_day(true)
 	_settle_buildings()
+	_ensure_claims(true)
 	var defaults: Dictionary = rules.get("priorities_default", {})
 	for k in defaults:
 		if not priorities.has(k):

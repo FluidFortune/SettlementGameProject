@@ -9,6 +9,7 @@ extends RefCounted
 ##   kg  mass            L  volume          C  temperature
 ##   m   distance (yd)   ft building size (m shown as ft)
 ##   m2  area            cm snow depth      mm rain or snow fall
+##   land  land area in m² (shown as acres or hectares)
 
 const SETTINGS_PATH := "user://settings.cfg"
 
@@ -53,6 +54,8 @@ static func num(x: float) -> String:
 
 ## The value converted to the display system (metric input).
 static func to_display(unit: String, value: float) -> float:
+	if unit == "land":
+		return value / (10000.0 if is_metric() else 4046.86)
 	if is_metric():
 		return value
 	match unit:
@@ -77,8 +80,8 @@ static func to_display(unit: String, value: float) -> float:
 
 ## The unit's name in the display system.
 static func label(unit: String) -> String:
-	var metric := {"kg": "kg", "L": "L", "C": "°C", "m": "m", "ft": "m", "m2": "m²", "cm": "cm", "mm": "mm"}
-	var us := {"kg": "lb", "L": "gal", "C": "°F", "m": "yd", "ft": "ft", "m2": "sq ft", "cm": "in", "mm": "in"}
+	var metric := {"kg": "kg", "L": "L", "C": "°C", "m": "m", "ft": "m", "m2": "m²", "cm": "cm", "mm": "mm", "land": "ha"}
+	var us := {"kg": "lb", "L": "gal", "C": "°F", "m": "yd", "ft": "ft", "m2": "sq ft", "cm": "in", "mm": "in", "land": "acres"}
 	return str((metric if is_metric() else us).get(unit, unit))
 
 
@@ -89,6 +92,8 @@ static func q(unit: String, value: float) -> String:
 		return "%d%s" % [roundi(v), label(unit)]
 	if unit == "mm" and not is_metric():
 		return "%.1f in" % v
+	if unit == "land":
+		return "%.1f %s" % [v, label(unit)]
 	return "%s %s" % [num(v), label(unit)]
 
 

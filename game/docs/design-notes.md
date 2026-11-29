@@ -111,6 +111,25 @@ impact. At the same time the level of impact should be somewhat random."
   card says "no coop: foxes may take a hen"), so a bad outcome reads as a gamble that didn't pay, not as unfair.
 - **Record it.** Histories and the journal show what was chosen and what came of it.
 
+## Land claims (29 Nov)
+
+- **Informal claims first, deeds later.** The design site has "property boundaries" at the second-home stage and formal
+  "property ownership" at the town stage, with property disputes as one road to governance. So: a claim is what a family
+  stepped out and marked on the ground; recording it (a land office, a surveyor, a deed) comes with government.
+- **Scale.** 1820s farms were 40–160 acres; our valley (one 256 m zone) is ~16 acres. A claim is a home lot of up to
+  6 acres (the Hales start with ~4.5), leaving room for one or two more families; fields and woodlots beyond it come
+  with the regional map. Settings in `data/rules/land.json`.
+- **A rectangle, like a footprint** (centre, width, depth, rotation) in region coordinates with its zone. Rectangles are
+  easy to mark, test and overlap-check; irregular metes-and-bounds lines can come later.
+- **Marking the bounds** is real work: four sides, ~1.5 h per 100 m, corner stones from the heap or oak posts. Marked
+  bounds will matter in disputes when neighbours arrive.
+- **Free will:** building outside your claim is allowed with a warning. The build reach went from 70 m to 100 m from the
+  house, because a claim fills most of a 70 m circle and the rule would have made the claim meaningless.
+- **Found in playtesting renders:** the first version made marking one 8-hour job, which nobody could start once the day
+  had begun, so it waited until the next morning. Now each side is its own job.
+- **Water and land meet:** the Hales' default claim straddles the creek, so they hold both banks. For the shared-water
+  step: what does that mean for a family downstream, or one with no frontage at all? Water rights start here.
+
 ## Considering (not built yet — shape later steps around these)
 
 **Improving and expanding houses (owner, 29 Nov: "an option to expand/improve the cabin after building … probably only

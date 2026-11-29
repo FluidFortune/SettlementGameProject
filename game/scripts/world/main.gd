@@ -17,6 +17,7 @@ const TerrainView = preload("res://scripts/world/terrain_view.gd")
 const WaterView = preload("res://scripts/world/water_view.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const AnimalView = preload("res://scripts/world/animal_view.gd")
+const ClaimView = preload("res://scripts/world/claim_view.gd")
 const GRASS := Color(0.36, 0.5, 0.26)
 const SNOW := Color(0.92, 0.93, 0.96)
 
@@ -47,6 +48,16 @@ var _buildings_root: Node3D
 var _people_root: Node3D
 var _views := {}  # person id -> PersonView
 var _shown_home := ""
+var _claims_root: Node3D
+var _claim_views := {}  # claim id -> ClaimView
+var show_bounds := true
+# Redrawing the claim: first click sets a corner, second click the opposite one.
+var _claim_edit := false
+var _claim_anchor: Variant = null
+var _claim_rot := 0.0
+var _claim_preview: ClaimView
+var _claim_rect := {}
+var _claim_reason := ""
 var _animals_root: Node3D
 var _animal_views := {}  # animal id -> AnimalView
 var _tree_positions: Array[Vector3] = []
@@ -101,6 +112,9 @@ func _ready() -> void:
 	_animals_root = Node3D.new()
 	_animals_root.name = "Animals"
 	add_child(_animals_root)
+	_claims_root = Node3D.new()
+	_claims_root.name = "Claims"
+	add_child(_claims_root)
 
 	sim = Simulation.new()
 	sim.name = "Simulation"
@@ -114,6 +128,8 @@ func _ready() -> void:
 	sim.changed.connect(_sync_animals)
 	sim.world_loaded.connect(_rebuild_animals)
 	sim.world_changed.connect(_sync_animals)
+	sim.world_changed.connect(_sync_claims)
+	sim.world_loaded.connect(_sync_claims)
 	sim.tree_felled.connect(func(i: int): _set_stump(i, true))
 	sim.paths_changed.connect(_redraw_paths)
 	sim.world_loaded.connect(_redraw_paths)
@@ -154,6 +170,10 @@ func _ready() -> void:
 	add_child(_hud)
 	_hud.follow_requested.connect(_follow)
 	_hud.build_requested.connect(_start_placing)
+	_hud.claim_edit_requested.connect(_start_claim_edit)
+	_hud.bounds_toggled.connect(func(on: bool):
+		show_bounds = on
+		_sync_claims())
 
 	_rig = get_node_or_null("CameraRig") as CameraRig
 	if _rig:
@@ -170,11 +190,13 @@ func _ready() -> void:
 	for v in _views.values():
 		v.position = v.target
 	_rebuild_animals()
+	_sync_claims()
 
 
 func _process(_delta: float) -> void:
 	_update_daylight()
 	_update_ghost()
+	_update_claim_preview()
 	# Walking pace scales with game speed so trips keep up with the clock.
 	var walk := 0.0
 	if sim.speed > 0:
@@ -187,6 +209,9 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _placing_type != "" and _placement_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if _claim_edit and _claim_input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -319,6 +344,7 @@ func _tree_standing(i: int) -> bool:
 
 func _start_placing(type_id: String) -> void:
 	_cancel_placing()
+	_end_claim_edit()
 	var t: Dictionary = sim.structure_types.get(type_id, {})
 	if t.is_empty():
 		return
@@ -423,6 +449,9 @@ func _update_ghost() -> void:
 		var floors: Dictionary = sim.creek_rules.get("floor_above_ground_m", {})
 		var margin := float(g["mean"]) + float(floors.get(_placing_type, 0.2)) - terrain.bank_top(p.z)
 		risk = "Flood risk: %s" % Simulation.flood_risk_label(margin)
+		var mine := sim.my_claim()
+		if not mine.is_empty():
+			risk += "  ·  " + ("On your claim" if Simulation.in_claim(mine, p.x, p.z) else "Outside your claim: you can, but the land isn't yours")
 	_hud.set_placing(str(t.get("label", "")), _ghost_reason, risk)
 
 
@@ -474,8 +503,9 @@ static func _in_rect(p: Vector3, center: Vector3, w: float, d: float, rot_deg: f
 
 ## Empty if a structure fits here, otherwise what's in the way.
 func placement_problem(center: Vector3, w: float, d: float, rot_deg: float) -> String:
-	if Vector2(center.x - homestead_position.x, center.z - homestead_position.z).length() > 70.0:
-		return "Too far from the house (keep within %s)" % Units.q("m", 70.0)
+	var reach := float(sim.land_rules.get("build_within_m_of_home", 100))
+	if Vector2(center.x - homestead_position.x, center.z - homestead_position.z).length() > reach:
+		return "Too far from the house (keep within %s)" % Units.q("m", reach)
 	var pts := _rect_points(center, w, d, rot_deg)
 	for p in pts:
 		if not _in_zone(p, 3.0):
@@ -674,6 +704,116 @@ func _pig_woods() -> Vector3:
 			best = p
 	_woods_cache = best + Vector3(2.0, 0, 2.0)
 	return _woods_cache
+
+
+# --- Land claims ----------------------------------------------------------------
+
+func _sync_claims() -> void:
+	if sim.clock == null or _claims_root == null or terrain == null:
+		return
+	var seen := {}
+	for c in sim.claims:
+		var id := str(c.get("id", ""))
+		seen[id] = true
+		var v: ClaimView = _claim_views.get(id)
+		if v == null:
+			v = ClaimView.new()
+			v.ground = terrain.height
+			_claims_root.add_child(v)
+			_claim_views[id] = v
+		v.visible = not _claim_edit or str(c.get("holder", "")) != sim.household.id
+		v.show_claim(Simulation.claim_corners(c), str(c.get("status", "claimed")), str(c.get("corners", "")), show_bounds)
+	for id in _claim_views.keys():
+		if not seen.has(id):
+			_claim_views[id].queue_free()
+			_claim_views.erase(id)
+
+
+func _start_claim_edit() -> void:
+	_cancel_placing()
+	_claim_edit = true
+	_claim_anchor = null
+	_claim_rot = float(sim.my_claim().get("rotation_y_degrees", 0.0))
+	if _claim_preview == null:
+		_claim_preview = ClaimView.new()
+		_claim_preview.ground = terrain.height
+		add_child(_claim_preview)
+	_claim_preview.visible = false
+	if _rig:
+		_rig.thumb_wheel_rotates = false
+	_sync_claims()
+	_hud.set_claim_editing(true, "Click one corner of the claim.", "", "")
+
+
+func _end_claim_edit() -> void:
+	if not _claim_edit:
+		return
+	_claim_edit = false
+	_claim_anchor = null
+	if _claim_preview:
+		_claim_preview.visible = false
+	if _rig:
+		_rig.thumb_wheel_rotates = true
+	_hud.set_claim_editing(false, "", "", "")
+	_sync_claims()
+
+
+func _claim_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		match mb.button_index:
+			MOUSE_BUTTON_LEFT:
+				var hit = _mouse_ground(mb.position)
+				if hit == null:
+					return true
+				if _claim_anchor == null:
+					_claim_anchor = hit
+				elif _claim_reason == "" and not _claim_rect.is_empty():
+					var r := _claim_rect
+					_end_claim_edit()
+					sim.set_claim(float(r["x"]), float(r["z"]), float(r["width"]), float(r["depth"]), float(r["rotation_y_degrees"]))
+				return true
+			MOUSE_BUTTON_RIGHT:
+				_end_claim_edit()
+				return true
+			MOUSE_BUTTON_WHEEL_LEFT:
+				_claim_rot = fposmod(_claim_rot + 5.0, 360.0)
+				return true
+			MOUSE_BUTTON_WHEEL_RIGHT:
+				_claim_rot = fposmod(_claim_rot - 5.0, 360.0)
+				return true
+	if event is InputEventKey and event.pressed and not event.echo:
+		match (event as InputEventKey).physical_keycode:
+			KEY_ESCAPE:
+				_end_claim_edit()
+				return true
+			KEY_Z:
+				_claim_rot = fposmod(_claim_rot + 5.0, 360.0)
+				return true
+			KEY_X:
+				_claim_rot = fposmod(_claim_rot - 5.0, 360.0)
+				return true
+	return false
+
+
+func _update_claim_preview() -> void:
+	if not _claim_edit or _claim_anchor == null:
+		return
+	var hit = _mouse_ground(get_viewport().get_mouse_position())
+	if hit == null:
+		return
+	var a: Vector3 = _claim_anchor
+	var b: Vector3 = hit
+	var basis := Basis(Vector3.UP, deg_to_rad(_claim_rot))
+	var local: Vector3 = basis.inverse() * Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var center: Vector3 = a + basis * (local / 2.0)
+	_claim_rect = {"x": center.x, "z": center.z, "width": absf(local.x), "depth": absf(local.z), "rotation_y_degrees": _claim_rot}
+	_claim_reason = sim.why_not_claim(_claim_rect)
+	_claim_preview.visible = true
+	_claim_preview.show_claim(Simulation.claim_corners(_claim_rect), "ok" if _claim_reason == "" else "bad", "", true)
+	var info := "%s  ·  %s of creek bank  ·  %s × %s" % [Units.q("land", sim.claim_area_m2(_claim_rect)),
+		Units.q("m", sim.claim_frontage_m(_claim_rect)), Units.q("m", absf(local.x)), Units.q("m", absf(local.z))]
+	_hud.set_claim_editing(true, "Click the opposite corner.", Units.render(_claim_reason), info)
 
 
 ## A point in the house's own frame (x right, z out of the front door).

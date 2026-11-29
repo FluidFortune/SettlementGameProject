@@ -1,0 +1,17 @@
+{
+  "notes": "Land claims. In 1824 a farm was 40-160 acres; this valley (one 256 m zone) is about 16 acres, so for now a claim is a family's home lot and outlying fields come with the regional map. Bounds are marked by walking them, blazing trees and setting corner stones; recording a deed needs a land office (later).",
+  "acre_m2": 4046.86,
+  "max_acres": 6.0,
+  "min_acres": 1.0,
+  "default_claim": {
+    "width": 130,
+    "depth": 140
+  },
+  "fit_margin_m": 20,
+  "marking": {
+    "hours_per_100m": 1.5,
+    "corner_stone_kg": 40,
+    "min_age": 14
+  },
+  "build_within_m_of_home": 100
+}
