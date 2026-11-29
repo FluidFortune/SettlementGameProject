@@ -80,6 +80,32 @@ flood risk; ground that's too steep is refused. Numbers in `data/rules/creek.jso
 **Stone.** Adults quarry the field rocks (about 150 kg per 4-hour trip). Rocks shrink as they're worked and are gone for good
 when used up; the stone heap by the house shows what's on hand. The root cellar needs 600 kg of stone for its facing.
 
+**Livestock (added 28 Nov — "these people are vegans").** The Hales came with Bessie the milk cow, Rose the sow and two
+young barrows (Grub and Tater), six hens and a rooster, 300 kg of hay and a 25 kg sack of salt. Click an animal (in the
+world or in the Animals list) to see its card.
+- **Daily tending** (the Animals priority): milking, eggs, feeding and watering — an hour a day, two when the animals are
+  kept in. Bessie gives about 4 kg of milk a day in spring and summer, less in autumn and little in winter; miss milkings and
+  she gives less until she's milked regularly again. Milk beyond a couple of kilos a day is made into cheese, which keeps.
+  Hens lay well in spring and summer and hardly at all in winter.
+- **The cow** grazes from late April to early November; the rest of the year she's kept in on about 12 kg of hay and 30 L
+  of water a day, carried to her. Without hay she sickens and dies in about a month.
+- **Hay** (the Hay priority, "keep 190 days at the winter rate"): adults cut and stack it between mid-June and mid-September,
+  on dry days only. It's stacked by the house (you'll see the stack grow) and loses a little each day; in a barn it keeps.
+- **Pigs** root in the woods from mid-April to mid-November (growing fast), then are kept in and fed from the food store.
+  Rose farrows about five piglets each 20 April. From mid-November, on a cold day, the household butchers pigs being
+  fattened (the Butchering priority) — one a day, and only when there's room to keep the meat — then salts the pork into the
+  barrel (1 kg of salt per 10 kg of meat). Salt pork keeps for months. When the salt runs out, fresh meat keeps only while
+  it's freezing. On a pig's card: Fatten, Keep or Breed.
+- **Chickens** peck round the yard; chicks hatch in mid-May, and by September the young cockerels go to the pot and the
+  pullets join the hens. Without a coop a fox may take a hen at night.
+- **Hunt** (Work): six hours in the woods for a chance at a deer (about 25 kg of venison), best in autumn.
+- **Barn** (8 × 6 m): 24 logs + 300 kg of stone + 90 h. Shelters the cow and pigs, and holds 3,000 kg more hay under a roof.
+  **Chicken coop** (2.5 × 2 m): 3 logs + 12 h. Keeps the foxes off.
+Over a year of real weather with the default priorities: haying is about three weeks of two adults' work in late June; the
+cow comes through the winter healthy on the hay; and there's salt pork in the barrel in January (the main winter food
+without a garden). The salt runs out in early December — salt has to come from somewhere, which is a reason to trade.
+Numbers in `data/rules/animals.json`.
+
 **Units.** Everything can be shown in US customary units (°F, lb, gal, yd, ft, in) or metric (°C, kg, L, m) — the toggle
 is at the bottom of the panel and the choice is remembered. The simulation itself works in metric; journal entries store
 their quantities neutrally, so switching units changes old entries too.
@@ -95,7 +121,10 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (189 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (225 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, save/load).
+
+Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
+(new default world; the only player actions are the ones listed in the script).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)

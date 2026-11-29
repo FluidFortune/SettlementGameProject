@@ -69,5 +69,45 @@
       "rain_catch_m2": 38,
       "rain_catch_efficiency": 0.8
     }
+  },
+  "barn": {
+    "label": "Barn",
+    "type": "farm",
+    "description": "A timber barn on a stone footing: shelter for the cow and pigs in winter, and a dry loft for hay (hay storage [[kg:2500]] → [[kg:5500]]; hay keeps far better under a roof).",
+    "footprint": {
+      "width": 8,
+      "depth": 6
+    },
+    "labor_hours": 90,
+    "timber_logs": 24,
+    "stone_kg": 300,
+    "doing": "Raising the barn",
+    "effects": {
+      "storage_capacity": {
+        "hay": 3000
+      },
+      "shelters": [
+        "cow",
+        "pig"
+      ],
+      "hay_under_roof": 1
+    }
+  },
+  "chicken_coop": {
+    "label": "Chicken coop",
+    "type": "farm",
+    "description": "A small shut-up coop: keeps foxes from the hens at night and gives them a warm roost in winter.",
+    "footprint": {
+      "width": 2.5,
+      "depth": 2
+    },
+    "labor_hours": 12,
+    "timber_logs": 3,
+    "doing": "Building the chicken coop",
+    "effects": {
+      "shelters": [
+        "chickens"
+      ]
+    }
   }
 }

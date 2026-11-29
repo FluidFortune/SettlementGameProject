@@ -16,6 +16,7 @@ const WeatherView = preload("res://scripts/world/weather_view.gd")
 const TerrainView = preload("res://scripts/world/terrain_view.gd")
 const WaterView = preload("res://scripts/world/water_view.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
+const AnimalView = preload("res://scripts/world/animal_view.gd")
 const GRASS := Color(0.36, 0.5, 0.26)
 const SNOW := Color(0.92, 0.93, 0.96)
 
@@ -43,6 +44,8 @@ var _env: Environment
 var _buildings_root: Node3D
 var _people_root: Node3D
 var _views := {}  # person id -> PersonView
+var _animals_root: Node3D
+var _animal_views := {}  # animal id -> AnimalView
 var _tree_positions: Array[Vector3] = []
 var _tree_nodes: Array[Node3D] = []
 var _rock_spots: Array = []  # [{"pos": Vector3, "r": float}]
@@ -92,6 +95,9 @@ func _ready() -> void:
 	_people_root = Node3D.new()
 	_people_root.name = "People"
 	add_child(_people_root)
+	_animals_root = Node3D.new()
+	_animals_root.name = "Animals"
+	add_child(_animals_root)
 
 	sim = Simulation.new()
 	sim.name = "Simulation"
@@ -102,6 +108,9 @@ func _ready() -> void:
 	sim.world_changed.connect(_sync_buildings)
 	sim.changed.connect(_sync_buildings)
 	sim.changed.connect(_sync_people)
+	sim.changed.connect(_sync_animals)
+	sim.world_loaded.connect(_rebuild_animals)
+	sim.world_changed.connect(_sync_animals)
 	sim.tree_felled.connect(func(i: int): _set_stump(i, true))
 	sim.paths_changed.connect(_redraw_paths)
 	sim.world_loaded.connect(_redraw_paths)
@@ -157,6 +166,7 @@ func _ready() -> void:
 	_sync_people()
 	for v in _views.values():
 		v.position = v.target
+	_rebuild_animals()
 
 
 func _process(_delta: float) -> void:
@@ -168,6 +178,8 @@ func _process(_delta: float) -> void:
 		walk = clampf(8.0 / float(Simulation.SECONDS_PER_HOUR[sim.speed]), 5.0, 60.0)
 	for v in _views.values():
 		v.walk_speed = walk
+	for v in _animal_views.values():
+		v.walk_speed = walk * 0.5
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -179,6 +191,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		var id := _pick(pos, PersonView.PICK_LAYER, "person_id")
 		if id != "":
 			_hud.show_person(id)
+			get_viewport().set_input_as_handled()
+			return
+		var aid := _pick(pos, AnimalView.PICK_LAYER, "animal_id")
+		if aid != "":
+			_hud.show_animal(aid)
 			get_viewport().set_input_as_handled()
 			return
 		var bid := _pick(pos, BuildingView.PICK_LAYER, "building_id")
@@ -222,7 +239,8 @@ func _sync_buildings() -> void:
 		var extra := {}
 		if id == sim.household.home or str(record.get("type", "")) == "rain_barrel":
 			extra = {"water_fill": float(sim.stock.get("water", 0.0)) / maxf(sim.capacity("water"), 1.0),
-				"stone_kg": float(sim.stock.get("stone", 0.0)) if id == sim.household.home else 0.0}
+				"stone_kg": float(sim.stock.get("stone", 0.0)) if id == sim.household.home else 0.0,
+				"hay_kg": float(sim.stock.get("hay", 0.0)) if id == sim.household.home and sim.building_effect("hay_under_roof") <= 0.0 else 0.0}
 		if str(record.get("type", "")) == "root_cellar":
 			extra = {"cellar_fill": sim.food_in_cellar() / maxf(sim.cellar_capacity(), 1.0),
 				"snow": clampf(sim.snow_cm() / 15.0, 0.0, 1.0)}
@@ -545,6 +563,106 @@ func _sync_people() -> void:
 		if alive:
 			v.set_body_size(_body_size(m))
 		i += 1
+
+
+# --- Animals -----------------------------------------------------------------
+
+func _rebuild_animals() -> void:
+	for child in _animals_root.get_children():
+		_animals_root.remove_child(child)
+		child.queue_free()
+	_animal_views.clear()
+	_sync_animals()
+	for v in _animal_views.values():
+		v.position = v.target
+
+
+## Where each animal should be this hour: out at pasture, rooting in the
+## woods, pecking round the yard, or in by the barn, coop or house.
+func _sync_animals() -> void:
+	if sim.clock == null or _animals_root == null or terrain == null:
+		return
+	var house: Node3D = _building_views.get(sim.household.home)
+	var barn := _building_of("barn")
+	var coop := _building_of("chicken_coop")
+	var night := sim.clock.hour < 6 or sim.clock.hour >= 20
+	var in_refuge := sim.household.members.any(func(m): return str(m.get("place", "")) == "refuge")
+	var side := signf(homestead_position.x - creek_x(homestead_position.z))
+	var slot := int(sim.clock.total_hours / 2)
+	var seen := {}
+	var pig_i := 0
+	for a in sim.living_animals():
+		var id := str(a["id"])
+		seen[id] = true
+		var v: AnimalView = _animal_views.get(id)
+		if v == null:
+			v = AnimalView.new()
+			_animals_root.add_child(v)
+			v.ground = sim.terrain.height
+			v.setup(a)
+			_animal_views[id] = v
+			v.position = Vector3(homestead_position.x + 4.0, 0.0, homestead_position.z + 4.0)
+		v.refresh(a)
+		var sp := str(a["species"])
+		var housed := sim.is_housed(sp) or night
+		var t := homestead_position
+		var h := hash("%s:%d" % [id, slot])
+		var jitter := Vector3(float(h % 100) / 100.0 - 0.5, 0.0, float((h >> 8) % 100) / 100.0 - 0.5)
+		match sp:
+			"cow":
+				if housed:
+					t = barn.to_global(Vector3(0, 0, 4.5)) if barn else _house_point(house, Vector3(5.5, 0, -2.0))
+				else:
+					# The pasture: open ground away from the creek.
+					t = homestead_position + Vector3(side * 34.0, 0.0, 12.0) + jitter * 16.0
+			"pig":
+				if housed:
+					t = (barn.to_global(Vector3(-5.5 + pig_i * 0.9, 0, 1.0)) if barn else _house_point(house, Vector3(-6.0 - (pig_i % 3) * 1.1, 0, -4.0 - int(pig_i / 3) * 1.1)))
+				else:
+					# Rooting for mast and roots under the trees.
+					var woods := _pig_woods()
+					t = woods + Vector3((pig_i % 4) * 2.0, 0.0, int(pig_i / 4) * 2.0) + jitter * 10.0
+				pig_i += 1
+			"chickens":
+				if housed and coop:
+					t = coop.to_global(Vector3(0, 0, 2.2) + jitter * (0.0 if night else 1.5))
+				elif housed:
+					t = _house_point(house, Vector3(-4.0, 0, -5.0))
+				else:
+					t = _house_point(house, Vector3(-3.0, 0, 6.5)) + jitter * 6.0
+		if in_refuge:
+			var r: Dictionary = sim.refuge
+			t = Vector3(float(r.get("x", t.x)) + 4.0 + pig_i, 0.0, float(r.get("z", t.z)) - 3.0)
+		v.target = t
+	for id in _animal_views.keys():
+		if not seen.has(id):
+			var gone: AnimalView = _animal_views[id]
+			_animal_views.erase(id)
+			gone.queue_free()
+
+
+func _building_of(type_id: String) -> Node3D:
+	for b in sim.buildings:
+		if str(b.get("type", "")) == type_id and str(b.get("status", "")) == "complete":
+			return _building_views.get(str(b["id"]))
+	return null
+
+
+var _woods_cache := Vector3.INF
+
+## A patch of standing trees a little way from the house, for the pigs.
+func _pig_woods() -> Vector3:
+	if _woods_cache != Vector3.INF:
+		return _woods_cache
+	var best := homestead_position + Vector3(0, 0, -30)
+	var best_d := INF
+	for p in _tree_positions:
+		var d := p.distance_to(homestead_position)
+		if d > 25.0 and d < best_d and absf(p.x - creek_x(p.z)) > 8.0:
+			best_d = d
+			best = p
+	_woods_cache = best + Vector3(2.0, 0, 2.0)
+	return _woods_cache
 
 
 ## A point in the house's own frame (x right, z out of the front door).

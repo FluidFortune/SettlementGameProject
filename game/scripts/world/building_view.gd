@@ -22,8 +22,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		for i in beds.size():
 			var g := float(growth[i]) if i < growth.size() else 0.0
 			key += "|%s:%s:%d:%d" % [beds[i]["state"], beds[i]["crop"], roundi(g * 12.0), roundi(float(beds[i]["condition"]) * 5.0)]
-	key += "|w%d|s%d|st%d" % [roundi(float(extra.get("water_fill", 0.0)) * 10.0), roundi(float(extra.get("snow", 0.0)) * 4.0),
-		roundi(float(extra.get("stone_kg", 0.0)) / 100.0)]
+	key += "|w%d|s%d|st%d|h%d" % [roundi(float(extra.get("water_fill", 0.0)) * 10.0), roundi(float(extra.get("snow", 0.0)) * 4.0),
+		roundi(float(extra.get("stone_kg", 0.0)) / 100.0), roundi(float(extra.get("hay_kg", 0.0)) / 150.0)]
 	if key == _key:
 		return
 	_key = key
@@ -49,6 +49,10 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 			_root_cellar(w, d, built, float(extra.get("cellar_fill", 0.0)), float(extra.get("snow", 0.0)))
 		"rain_barrel":
 			_rain_barrel(built, complete, float(extra.get("water_fill", 0.0)))
+		"barn":
+			_barn(w, d, built)
+		"chicken_coop":
+			_coop(w, d, built)
 		"garden_plot":
 			if record.has("garden"):
 				_garden_beds(w, d, record["garden"]["beds"], extra.get("growth", []), extra.get("crops", {}))
@@ -59,6 +63,7 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 			_house(record, w, d)
 			_barrel(Vector3(-1.8, 0.0, d / 2.0 + 0.7), float(extra.get("water_fill", 0.0)), false)
 			_stone_heap(Vector3(-w / 2.0 - 1.6, 0.0, -0.5), float(extra.get("stone_kg", 0.0)))
+			_haystack(Vector3(w / 2.0 + 3.5, 0.0, -3.0), float(extra.get("hay_kg", 0.0)))
 	if not complete and str(record.get("type", "")) != "rain_barrel":
 		_stakes(w, d)
 		_log_pile(w, d, float(c.get("timber_delivered", 0)) - (float(c.get("timber_needed", 0)) * built))
@@ -173,6 +178,71 @@ func _root_cellar(w: float, d: float, built: float, _fill: float, snow := 0.0) -
 	_box(Vector3(1.6, 1.7, 0.5), Vector3(0, 0.85, d / 2.0 + 0.35), _mat("stone", Color(0.5, 0.5, 0.48)))
 	_box(Vector3(0.9, 1.4, 0.08), Vector3(0, 0.7, d / 2.0 + 0.62), _mat("door", Color(0.2, 0.13, 0.08)))
 	_box(Vector3(0.15, 0.6, 0.15), Vector3(0.0, 1.9, -0.3), _mat("vent", Color(0.35, 0.27, 0.18)))
+
+
+## Stone footing first, then log walls course by course, then the roof and
+## the big double doors.
+func _barn(w: float, d: float, built: float) -> void:
+	var stone := _mat("stone", Color(0.5, 0.5, 0.48))
+	var foot := clampf(built / 0.15, 0.0, 1.0)
+	_box(Vector3(w, 0.5 * foot, d), Vector3(0, 0.25 * foot, 0), stone)
+	if built <= 0.15:
+		return
+	var wall_h := 3.6
+	var walls := clampf((built - 0.15) / 0.6, 0.0, 1.0)
+	var h := wall_h * walls
+	var logs := _mat("barnwall", Color(0.5, 0.35, 0.21))
+	# Four walls (leaving the doorway in the front).
+	_box(Vector3(w, h, 0.3), Vector3(0, 0.5 + h / 2.0, -d / 2.0 + 0.15), logs)
+	for side in [-1.0, 1.0]:
+		_box(Vector3(0.3, h, d), Vector3(side * (w / 2.0 - 0.15), 0.5 + h / 2.0, 0), logs)
+		_box(Vector3(w / 2.0 - 1.6, h, 0.3), Vector3(side * (w / 4.0 + 0.8), 0.5 + h / 2.0, d / 2.0 - 0.15), logs)
+	if built < 0.8:
+		return
+	var roof_mesh := PrismMesh.new()
+	roof_mesh.size = Vector3(w + 0.9, 2.8, d + 0.8)
+	var roof := MeshInstance3D.new()
+	roof.mesh = roof_mesh
+	roof.material_override = _mat("roof", Color(0.3, 0.22, 0.16))
+	roof.position.y = 0.5 + wall_h + 1.4
+	add_child(roof)
+	if built >= 1.0:
+		var door := _mat("barndoor", Color(0.42, 0.24, 0.14))
+		for side in [-1.0, 1.0]:
+			_box(Vector3(1.55, 3.0, 0.1), Vector3(side * 0.8, 0.5 + 1.5, d / 2.0 + 0.02), door)
+		_box(Vector3(1.0, 0.8, 0.1), Vector3(0, 0.5 + wall_h + 0.6, d / 2.0 + 0.3), _mat("loft", Color(0.15, 0.1, 0.06)))
+
+
+## A little plank house on legs with a ramp.
+func _coop(w: float, d: float, built: float) -> void:
+	var plank := _mat("plank", Color(0.58, 0.42, 0.27))
+	var timber := _mat("timber", Color(0.5, 0.36, 0.22))
+	var legs := clampf(built / 0.3, 0.0, 1.0)
+	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_box(Vector3(0.12, 0.6 * legs, 0.12), Vector3(c.x * (w / 2.0 - 0.1), 0.3 * legs, c.y * (d / 2.0 - 0.1)), timber)
+	if built <= 0.3:
+		return
+	var box_h := 1.2 * clampf((built - 0.3) / 0.5, 0.0, 1.0)
+	_box(Vector3(w, box_h, d), Vector3(0, 0.6 + box_h / 2.0, 0), plank)
+	if built >= 0.8:
+		_box(Vector3(w + 0.3, 0.08, d + 0.4), Vector3(0, 1.9, 0), _mat("shingle", Color(0.33, 0.25, 0.18)), Vector3(12, 0, 0))
+		_box(Vector3(0.4, 0.06, 1.2), Vector3(0.4, 0.3, d / 2.0 + 0.5), timber, Vector3(-30, 0, 0))
+		_box(Vector3(0.35, 0.4, 0.06), Vector3(0.4, 0.85, d / 2.0 + 0.01), _mat("door", Color(0.2, 0.13, 0.08)))
+
+
+## Hay stacked by the house (before there's a barn to put it in).
+func _haystack(pos: Vector3, kg: float) -> void:
+	if kg < 30.0:
+		return
+	var stack := SphereMesh.new()
+	var r := clampf(pow(kg / 400.0, 1.0 / 3.0) * 1.4, 0.5, 3.0)
+	stack.radius = r
+	stack.height = r * 2.6
+	var mi := MeshInstance3D.new()
+	mi.mesh = stack
+	mi.material_override = _mat("hay", Color(0.72, 0.62, 0.32))
+	mi.position = pos + Vector3(0, r * 0.9, 0)
+	add_child(mi)
 
 
 ## Broken stone piled beside the house: more stone, a bigger heap.

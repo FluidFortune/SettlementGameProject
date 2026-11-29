@@ -26,12 +26,15 @@
     "water": {"enabled": true, "days": 2},
     "food": {"enabled": true, "days": 7},
     "firewood": {"enabled": true, "days": 7},
-    "garden": {"enabled": true}
+    "garden": {"enabled": true},
+    "hay": {"enabled": true, "days": 190},
+    "animals": {"enabled": true},
+    "butchering": {"enabled": true}
   },
   "priority_day_steps": [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90],
   "max_routine_tasks": 4,
 
-  "storage_capacity": {"water": 200, "food": 300, "firewood": 400, "stone": 3000},
+  "storage_capacity": {"water": 200, "food": 300, "firewood": 400, "stone": 3000, "hay": 2500, "salt": 100},
   "max_construction_tasks": 3,
   "max_garden_tasks": 3,
   "max_queued_tasks": 8,
@@ -68,6 +71,27 @@
     "harvest_bed": {
       "label": "Harvest a bed", "doing": "Harvesting the garden", "kind": "garden", "manual": false,
       "hours": 4, "min_age": 8, "resource": "garden", "amount": 0, "trips": 1, "route": "the garden"
+    },
+    "tend_animals": {
+      "label": "Tend the animals", "doing": "Milking and tending the animals", "kind": "animals", "manual": false,
+      "hours": 1, "hours_housed": 2, "min_age": 8, "resource": "animals", "amount": 0, "trips": 1
+    },
+    "make_hay": {
+      "label": "Make hay", "doing": "Cutting and stacking hay", "kind": "gather",
+      "hours": 6, "min_age": 14, "resource": "hay", "amount": 150, "trips": 2,
+      "window": [[6, 15], [9, 15]], "dry_weather_only": true, "skill_affects": true
+    },
+    "butcher": {
+      "label": "Butcher a pig", "doing": "Butchering", "kind": "butcher", "manual": false,
+      "hours": 6, "min_age": 16, "resource": "meat", "amount": 0, "trips": 1
+    },
+    "salt_meat": {
+      "label": "Salt meat", "doing": "Salting meat", "kind": "salting", "manual": false,
+      "hours": 3, "min_age": 14, "resource": "meat", "amount": 0, "trips": 1
+    },
+    "hunt": {
+      "label": "Hunt", "doing": "Hunting in the woods", "kind": "hunt",
+      "hours": 6, "min_age": 14, "resource": "game", "amount": 25, "trips": 1
     },
     "forage": {
       "label": "Forage & fish", "doing": "Foraging and fishing",

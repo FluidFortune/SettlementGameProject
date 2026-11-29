@@ -1,0 +1,154 @@
+extends SceneTree
+## Renders screenshots for the build log from a real playthrough: a new world
+## is started and the simulation runs hour by hour on its own priorities (the
+## only player actions are the ones listed below, as a player would click them).
+## Nothing is posed: figures stand where the simulation put them at that hour.
+##
+## Run (needs a display; on a server use Xvfb):
+##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 \
+##       --path game -s res://tools/playthrough_shots.gd
+## Shots are written to user://shots/.
+
+const Simulation = preload("res://scripts/simulation/simulation.gd")
+
+var main: Node3D
+var sim: Simulation
+var rig: Node3D
+var out_dir := "user://shots"
+var journal: Array[String] = []
+
+
+func _initialize() -> void:
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _frames(3)
+	if main.get("sim") == null:
+		push_error("The main scene failed to start.")
+		quit(1)
+		return
+	sim = main.sim
+	rig = main.get_node("CameraRig")
+	sim.logged.connect(func(line: String): journal.append(line))
+	sim.new_world()  # the default world and weather, as a new player gets them
+	sim.set_speed(0)
+	await _frames(2)
+	var home: Vector3 = main.homestead_position
+
+	# The player's only actions: a barn and a chicken coop in the first spring.
+	var barn_at := _find_spot("barn", home, 14.0, 30.0)
+	var coop_at := _find_spot("chicken_coop", home, 8.0, 14.0)
+	_advance_to(4, 10, 9)
+	sim.place_structure("barn", barn_at.x, barn_at.z, 0.0)
+	sim.place_structure("chicken_coop", coop_at.x, coop_at.z, 0.0)
+	print("barn at ", barn_at, " coop at ", coop_at)
+
+	# Early summer, mid-morning: haying, the cow at pasture, pigs in the woods.
+	_advance_to(7, 2, 10)
+	await _settle()
+	_look(home + Vector3(14, 0, 8), 62.0, -32.0, 200.0)
+	await _shot("16_summer_animals")
+	var cow: Node3D = main._animal_views.values()[0]
+	_look(cow.position, 13.0, -20.0, 215.0)
+	await _shot("17_bessie_at_pasture")
+	_look(home + Vector3(-6, 0, 6), 16.0, -28.0, 160.0)
+	await _shot("18_hens_in_the_yard")
+	# The animal card, from clicking Bessie.
+	main._hud.show_animal(str(sim.living_animals("cow")[0]["id"]))
+	_look(cow.position, 20.0, -25.0, 215.0)
+	await _shot("19_bessie_card")
+	main._hud._card.visible = false
+
+	# Butchering when the cold comes.
+	var day := _advance_until_butchering()
+	await _settle()
+	print("butchering day: ", sim.clock.date_text())
+	_look(home + Vector3(5, 0, 6), 24.0, -26.0, 200.0)
+	await _shot("20_butchering")
+
+	# Deep winter: the cow and pigs in by the barn, hay in the loft, snow.
+	_advance_to(1, 20, 11)
+	await _settle()
+	_look((barn_at + home) / 2.0 + Vector3(0, 0, 4), 34.0, -28.0, 20.0)
+	await _shot("21_winter_barn")
+	print("winter: hay %d kg, food %s" % [roundi(float(sim.stock["hay"])), sim.food_breakdown()])
+
+	# Spring: Rose's litter.
+	_advance_to(4, 28, 10)
+	await _settle()
+	var piglets: Array = sim.living_animals("pig")
+	var near: Vector3 = main._animal_views[str(piglets[0]["id"])].position
+	_look(near, 14.0, -24.0, 200.0)
+	await _shot("22_piglets")
+	print("pigs now: ", piglets.size())
+	var f := FileAccess.open(out_dir + "/journal.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
+	quit()
+
+
+func _find_spot(type_id: String, home: Vector3, rmin: float, rmax: float) -> Vector3:
+	var t: Dictionary = sim.structure_types[type_id]
+	var fp: Dictionary = t.get("footprint", {})
+	for r in range(int(rmin), int(rmax) + 1, 2):
+		for k in 24:
+			var a := TAU * k / 24.0
+			var p := home + Vector3(cos(a) * r, 0, sin(a) * r)
+			if main.placement_problem(p, float(fp.get("width", 4)), float(fp.get("depth", 4)), 0.0) == "":
+				return p
+	return home + Vector3(rmin, 0, 0)
+
+
+## Runs the simulation hour by hour until the given date and hour (this year or next).
+func _advance_to(month: int, d: int, hour: int) -> void:
+	var guard := 0
+	while not (sim.clock.month == month and sim.clock.day == d and sim.clock.hour == hour) and guard < 24 * 400:
+		sim.step_hour()
+		guard += 1
+
+
+func _advance_until_butchering() -> int:
+	var guard := 0
+	while guard < 24 * 200:
+		sim.step_hour()
+		guard += 1
+		for m in sim.household.members:
+			if str(sim.task_of(m).get("action", "")) == "butcher" and str(m.get("place", "")) == "site":
+				return guard
+	return guard
+
+
+## Lets figures reach their places (as if the player had been watching).
+func _settle() -> void:
+	main._sync_people()
+	main._sync_animals()
+	for v in main._views.values():
+		v.position = v.target
+	for v in main._animal_views.values():
+		v.position = v.target
+	await _frames(4)
+
+
+func _look(at: Vector3, dist: float, pitch: float, yaw: float) -> void:
+	rig.follow_target = null
+	rig.position = at
+	rig.distance = dist
+	rig.pitch_deg = pitch
+	rig.yaw_deg = yaw
+	rig._apply()
+
+
+func _shot(name: String) -> void:
+	await _frames(6)
+	var img := root.get_viewport().get_texture().get_image()
+	img.save_png("%s/%s.png" % [out_dir, name])
+	print("shot ", name)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame

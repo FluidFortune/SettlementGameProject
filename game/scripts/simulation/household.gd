@@ -11,6 +11,9 @@ var zone := ""
 var family_name := ""
 var home := ""
 var members: Array = []
+## The household's animals: a cow, pigs (individual records) and the
+## chickens (one record for the flock: hens, roosters, chicks).
+var animals: Array = []
 var wellbeing := 100.0
 
 
@@ -133,6 +136,7 @@ func to_dict() -> Dictionary:
 		"family_name": family_name,
 		"home": home,
 		"members": members.duplicate(true),
+		"animals": animals.duplicate(true),
 		"wellbeing": wellbeing,
 	}
 
@@ -146,4 +150,5 @@ func from_dict(d: Dictionary) -> void:
 	for m in members:
 		ensure_defaults(m)
 		m["task"] = int(m.get("task", 0))
+	animals = (d.get("animals", []) as Array).duplicate(true)
 	wellbeing = float(d.get("wellbeing", 100.0))

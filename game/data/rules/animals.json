@@ -1,0 +1,206 @@
+{
+  "note": "Livestock an 1820s homestead family would have brought with them. Food amounts are in food-kg equivalents (the same units as the food store).",
+  "species": {
+    "cow": {
+      "label": "Cow",
+      "grazing_window": [
+        [
+          4,
+          20
+        ],
+        [
+          11,
+          5
+        ]
+      ],
+      "hay_kg_per_day_housed": 12,
+      "water_l_per_day_housed": 30,
+      "milk_food_kg_per_day": {
+        "spring": 4.0,
+        "summer": 4.0,
+        "autumn": 2.5,
+        "winter": 1.0
+      },
+      "missed_milking_drop": 0.15,
+      "milk_recovery_per_day": 0.05,
+      "cold_below_c": -12.0,
+      "cold_health_loss": 1.5,
+      "hungry_health_loss": 3.0,
+      "thirsty_health_loss": 4.0,
+      "recover_per_day": 2.0
+    },
+    "pig": {
+      "label": "Pig",
+      "foraging_window": [
+        [
+          4,
+          15
+        ],
+        [
+          11,
+          15
+        ]
+      ],
+      "growth_kg_per_day_foraging": 0.35,
+      "growth_kg_per_day_housed": 0.2,
+      "feed_food_kg_per_day_housed": 1.5,
+      "water_l_per_day_housed": 6,
+      "carcass_share": 0.6,
+      "farrow": {
+        "month": 4,
+        "day": 20,
+        "litter": 5,
+        "piglet_kg": 2.0
+      },
+      "hungry_health_loss": 3.0,
+      "recover_per_day": 2.0,
+      "names": [
+        "Acorn",
+        "Bramble",
+        "Clover",
+        "Dumpling",
+        "Fern",
+        "Hazel",
+        "Mud",
+        "Pip",
+        "Rook",
+        "Thistle",
+        "Bean",
+        "Sorrel"
+      ],
+      "max_kg": {
+        "breeding": 170,
+        "other": 150
+      }
+    },
+    "chickens": {
+      "label": "Chickens",
+      "eggs_per_hen_per_day": {
+        "spring": 0.6,
+        "summer": 0.55,
+        "autumn": 0.3,
+        "winter": 0.1
+      },
+      "egg_food_kg": 0.05,
+      "feed_food_kg_per_bird_housed": 0.1,
+      "housed_window": [
+        [
+          11,
+          15
+        ],
+        [
+          3,
+          31
+        ]
+      ],
+      "water_l_per_bird_housed": 0.3,
+      "fox_chance_per_night_without_coop": 0.006,
+      "hatch": {
+        "month": 5,
+        "day": 15,
+        "chicks": 5
+      },
+      "chicks_grow_up_days": 120,
+      "cockerel_share": 0.5,
+      "max_hens": 12,
+      "bird_carcass_food_kg": 1.0
+    }
+  },
+  "start": {
+    "animals": [
+      {
+        "id": "animal_000001",
+        "species": "cow",
+        "name": "Bessie",
+        "sex": "female",
+        "born": {
+          "year": 1819,
+          "month": 4,
+          "day": 2
+        },
+        "role": "milk"
+      },
+      {
+        "id": "animal_000002",
+        "species": "pig",
+        "name": "Rose",
+        "sex": "female",
+        "born": {
+          "year": 1822,
+          "month": 5,
+          "day": 1
+        },
+        "role": "breeding",
+        "weight_kg": 120
+      },
+      {
+        "id": "animal_000003",
+        "species": "pig",
+        "name": "Grub",
+        "sex": "male",
+        "born": {
+          "year": 1823,
+          "month": 9,
+          "day": 10
+        },
+        "role": "fattening",
+        "weight_kg": 35
+      },
+      {
+        "id": "animal_000004",
+        "species": "pig",
+        "name": "Tater",
+        "sex": "male",
+        "born": {
+          "year": 1823,
+          "month": 9,
+          "day": 10
+        },
+        "role": "fattening",
+        "weight_kg": 32
+      },
+      {
+        "id": "animal_000005",
+        "species": "chickens",
+        "name": "The hens",
+        "hens": 6,
+        "roosters": 1,
+        "chicks": 0
+      }
+    ],
+    "stores": {
+      "hay": 300,
+      "salt": 25
+    }
+  },
+  "butchering": {
+    "not_before": [
+      11,
+      15
+    ],
+    "below_c": 5.0,
+    "hours_per_pig": 6
+  },
+  "salting": {
+    "salt_kg_per_10kg_meat": 1.0,
+    "kg_per_task": 40,
+    "hours_per_task": 3
+  },
+  "cheese": {
+    "keep_fresh_milk_kg": 2.0,
+    "cheese_yield": 0.5
+  },
+  "hay": {
+    "spoil_per_day_outside": 0.0015,
+    "spoil_per_day_in_barn": 0.0005
+  },
+  "hunting": {
+    "chance_by_season": {
+      "spring": 0.2,
+      "summer": 0.2,
+      "autumn": 0.4,
+      "winter": 0.35
+    },
+    "deer_meat_kg": 25
+  }
+}

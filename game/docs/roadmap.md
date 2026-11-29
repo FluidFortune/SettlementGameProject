@@ -12,7 +12,7 @@ what we've added, and gaps found when checking it. Check here before each build;
 | 0.0.2 | Survival and resource management | **Done**: individual needs, health, death; priorities; spoilage; storage |
 | 0.0.3 | Second household and exchange | Not started |
 | 0.0.4 | Paths, movement, land ownership | Paths **done** early; land ownership not started |
-| 0.0.5 | Agriculture and occupations | Garden **done** early (crops, seasons, frost); fields, livestock, occupations not started |
+| 0.0.5 | Agriculture and occupations | Garden **done** early (crops, seasons, frost); livestock **done** early (cow, pigs, chickens, hay, butchering, hunting); fields, occupations not started |
 | 0.1.0 | Functioning settlement | — |
 | 0.2.0 | Commerce and communal buildings | — |
 | 0.3.0 | Village and organized infrastructure | — |
@@ -46,7 +46,9 @@ rain barrel; construction by the household with real timber; skills; life histor
 - Region and climate choice as scenarios (owner's idea; LA basin example).
 - Watersheds, water rights and agreements between settlements; flood plains; drought.
 - Fire: wooden buildings, chimney fires, wildfire. A classic early-settlement disaster and an early reason for cooperation.
-- Livestock (a cow, chickens, oxen or a horse) — central to an 1820s farm, and the start of animal transport.
+- ~~Livestock~~ — **done** 28 Nov (cow, pigs, chickens; hay, butchering and salting, hunting; barn and coop). Still to come:
+  oxen or a horse (draft and transport), breeding the cow, pasture as fenced land, manure.
+- Salt and other things a homestead can't make (salt, iron, glass, powder and shot) — the first goods to trade.
 - Where people come from: births, children growing up and marrying, settlers arriving. The second household has to come from somewhere.
 - ~~Stone as a resource~~ — **done** 28 Nov (quarrying field rocks; root cellar needs stone).
 - Save history / "time machine" (versioned snapshots, not just a versioned file format).
@@ -61,7 +63,8 @@ rain barrel; construction by the household with real timber; skills; life histor
 5. **Land** — claims and boundaries (0.0.4), so "whose land is this?" has an answer before a second family wants some.
 6. **Shared water** — the creek as something people draw from upstream and downstream; a privy; first signs of strain.
 7. **Neighbours arrive (0.0.3)** — a settler family arrives, chooses a site, builds; exchange between households.
-Fire and livestock can come either side of neighbours.
+Fire can come either side of neighbours. Livestock was pulled forward and built 28 Nov (the owner noticed there was no meat, and
+cited Pink Floyd's "Another Brick in the Wall, Part 2" as the science).
 
 **Possible conflict to resolve:** the site says settlements in a region "grow at different rates" (SimCity 4). With one shared
 clock (decided for now), they still can — growth rate isn't time — but no settlement's calendar runs ahead of another's.

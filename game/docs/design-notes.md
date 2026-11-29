@@ -38,6 +38,24 @@ Running log of design decisions for Settlement ("the new game"). Newest at the b
 - **People respond to floods (owner's catch: the family was eating lunch standing in floodwater).** Water in the house → the family goes to the nearest high ground and camps there until it drops; work at flooded sites waits; with the creek over its banks they stay indoors; in storms, people not working shelter indoors.
 - **Stone (0.0.1 checklist item).** Field rocks hold stone in proportion to their size; adults quarry ~150 kg per 4 h trip; rocks shrink and disappear (saved by zone); a stone heap by the house; construction takes stone from the heap first, then quarries the rest. Root cellar needs 600 kg.
 
+- **Livestock (owner: "We have no meat. These people are fucking vegans." — backed up with the schoolmaster's famous line
+  from Pink Floyd's "Another Brick in the Wall, Part 2").** A fair catch: an 1820s farm family brought animals. Pulled forward
+  from 0.0.5 to before neighbours. A cow (milk → cheese; hay all winter), a sow and two barrows (forage in the woods,
+  farrow in spring, butchered when the cold comes, salted down), six hens and a rooster (eggs; foxes without a coop), and
+  hunting as a chancy extra. Animals are records in the household (`animals`), rules in `data/rules/animals.json`.
+- **Why these numbers.** Milk 4 kg/day food-equivalent in season (a family cow, not a dairy cow); hay 12 kg/day housed
+  (~2 t for a winter, historically 1.5–3 t); pigs gain ~0.35 kg/day foraging, 0.2 kg/day kept in, capped (sow 170 kg,
+  others 150 kg); carcass 60% of live weight; salt 1 kg per 10 kg of pork. These make haying a real summer job and pork the
+  backbone of winter food — which is what they were.
+- **Butchering is paced** (one pig a day, only with room to store the meat). The first version butchered all seven pigs in
+  four days and threw ~170 kg of pork away for lack of room, and the water ran out while everyone butchered — found in the
+  playthrough journal, not the tests.
+- **Fresh meat keeps while it's freezing** (spoilage ×0.1 below 0 °C): the old way to keep a winter pig without salt.
+- **Salt runs out by design** (25 kg cures 250 kg). Salt is the classic thing a homestead can't make — a ready-made reason
+  for exchange when neighbours arrive.
+- **Not yet:** oxen or a horse (draft and transport), breeding the cow (calving, a bull from a neighbour), fencing and
+  pasture as land, manure to the garden, animal disease. Animals don't walk the paths yet.
+
 ## Considering (not built yet — shape later steps around these)
 
 **Water and waste are one system, with the creek in the middle.**

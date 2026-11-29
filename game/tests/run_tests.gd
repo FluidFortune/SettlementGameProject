@@ -31,6 +31,7 @@ func _initialize() -> void:
 	test_region()
 	test_stone()
 	test_creek()
+	test_animals()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -47,12 +48,15 @@ func check(cond: bool, msg: String) -> void:
 
 
 ## A new world with household priorities switched off, so tests control
-## the work by hand (test_priorities switches them on), and with weather
-## off so every day is the same (test_weather switches it on).
-func make_sim(with_priorities := false) -> Simulation:
+## the work by hand (test_priorities switches them on), with weather off so
+## every day is the same (test_weather switches it on), and without the
+## animals unless asked for (test_animals).
+func make_sim(with_priorities := false, with_animals := false) -> Simulation:
 	var sim := Simulation.new()
 	sim.new_world()
 	sim.weather_enabled = false
+	if not with_animals:
+		sim.household.animals = []
 	if not with_priorities:
 		for r in sim.priorities:
 			sim.priorities[r]["enabled"] = false
@@ -781,6 +785,164 @@ func strip_time(d: Dictionary) -> Dictionary:
 	var copy := d.duplicate(true)
 	copy.erase("saved_at")
 	return copy
+
+
+func _set_date(sim: Simulation, month: int, day: int, hour := 6) -> void:
+	sim.clock.from_dict({"year": 1824, "month": month, "day": day, "hour": hour, "total_hours": sim.clock.total_hours})
+
+
+func _animal(sim: Simulation, name: String) -> Dictionary:
+	for a in sim.household.animals:
+		if str(a.get("name", "")) == name:
+			return a
+	return {}
+
+
+func test_animals() -> void:
+	print("livestock")
+	var sim := make_sim(false, true)
+	check(sim.living_animals("cow").size() == 1 and sim.living_animals("pig").size() == 3, "the Hales came with a cow and three pigs")
+	check(int(sim.flock().get("hens", 0)) == 6 and int(sim.flock().get("roosters", 0)) == 1, "and six hens and a rooster")
+	check(is_equal_approx(float(sim.stock["hay"]), 300.0) and is_equal_approx(float(sim.stock["salt"]), 25.0), "and some hay and a sack of salt")
+
+	# Summer: out at pasture, no hay; milk and eggs every day.
+	_set_date(sim, 6, 10)
+	check(not sim.is_housed("cow") and sim.animal_hay_need() == 0.0, "June: the cow grazes, no hay needed")
+	var people_water := sim.daily_use("water")
+	sim.priorities["animals"]["enabled"] = true
+	var food_before := float(sim.stock["food"])
+	for i in 12:
+		sim.step_hour()
+	check(sim.tended_on == sim.clock.date_text(), "the animals were tended this morning")
+	check(float(_animal(sim, "Bessie").get("milk_today", 0.0)) > 3.5, "Bessie gave %s of milk" % Units.render(Simulation.tok("kg", float(_animal(sim, "Bessie").get("milk_today", 0.0)))))
+	check(int(sim.flock().get("eggs_today", 0)) >= 3, "the hens laid %d eggs" % int(sim.flock().get("eggs_today", 0)))
+	check(float(sim.stock["food"]) > food_before - 2.0, "milk and eggs cover most of a summer day's food")
+
+	# Winter: housed, fed hay, water carried to them.
+	_set_date(sim, 1, 10)
+	check(sim.is_housed("cow") and is_equal_approx(sim.animal_hay_need(), 12.0), "January: the cow is kept in on 12 kg of hay a day")
+	check(sim.daily_use("water") > people_water + 30.0, "and her water is carried to her (%s a day for the household)" % Units.render(Simulation.tok("L", sim.daily_use("water"))))
+	check(sim.planning_use("hay") > 0.0, "hay is planned at the winter rate")
+
+	# Missed milking dries her off.
+	var bessie := _animal(sim, "Bessie")
+	bessie["milk_factor"] = 1.0
+	sim.tended_on = ""
+	sim._animals_day()
+	check(float(bessie["milk_factor"]) < 1.0, "an unmilked cow gives less (milk %d%%)" % roundi(100 * float(bessie["milk_factor"])))
+
+	# No hay in winter: she sickens and dies.
+	sim.stock["hay"] = 0.0
+	sim.shortages["hay"] = true
+	var days := 0
+	while bool(bessie["alive"]) and days < 60:
+		sim._animals_day()
+		days += 1
+	check(not bool(bessie["alive"]), "without hay the cow dies (%d days)" % days)
+	sim.free()
+
+	# Butchering when it turns cold, then salting.
+	sim = make_sim(false, true)
+	sim.priorities["butchering"]["enabled"] = true
+	_set_date(sim, 11, 20)
+	var grub := _animal(sim, "Grub")
+	grub["weight_kg"] = 90.0
+	var hours := 0
+	while bool(grub["alive"]) and hours < 48:
+		sim.step_hour()
+		hours += 1
+	check(not bool(grub["alive"]), "Grub is butchered on a cold November day")
+	var meat := float(sim.food_lots.get("fresh_meat", 0.0)) + float(sim.food_lots.get("salt_pork", 0.0))
+	check(meat > 45.0, "about 54 kg of pork (%s)" % Units.render(Simulation.tok("kg", meat)))
+	var salt_before := float(sim.stock["salt"])
+	hours = 0
+	while float(sim.food_lots.get("fresh_meat", 0.0)) > 5.0 and hours < 72:
+		sim.step_hour()
+		hours += 1
+	check(float(sim.food_lots.get("salt_pork", 0.0)) > 40.0, "the pork is salted down (%s)" % Units.render(Simulation.tok("kg", float(sim.food_lots.get("salt_pork", 0.0)))))
+	check(float(sim.stock["salt"]) < salt_before, "using salt")
+	check(sim.effective_spoil_rate("salt_pork") < sim.effective_spoil_rate("fresh_meat") / 20.0, "salt pork keeps; fresh meat doesn't")
+	_set_date(sim, 1, 10)
+	check(sim.effective_spoil_rate("fresh_meat") < 0.02, "but fresh meat keeps while it's freezing")
+	_set_date(sim, 11, 22)
+	check(_animal(sim, "Rose")["alive"], "the breeding sow is kept")
+	check(bool(_animal(sim, "Tater")["alive"]) or sim.food_lots.get("fresh_meat", 0.0) + sim.food_lots.get("salt_pork", 0.0) > 90.0, "one pig a day, not all at once")
+	sim.stock["food"] = sim.capacity("food") - 10.0
+	sim.butchered_on = ""
+	_animal(sim, "Tater")["weight_kg"] = 80.0
+	for i in 48:
+		sim.step_hour()
+	check(bool(_animal(sim, "Tater")["alive"]), "no pig is butchered without room to keep the meat")
+	sim.free()
+
+	# The sow farrows in spring.
+	sim = make_sim(false, true)
+	_set_date(sim, 4, 19, 23)
+	sim.step_hour()
+	check(sim.living_animals("pig").size() == 8, "Rose farrows five piglets on 20 April")
+	sim.free()
+
+	# Foxes, and the coop that stops them.
+	sim = make_sim(false, true)
+	_set_date(sim, 6, 1)
+	for i in 120:
+		sim._animals_day()
+	var no_coop := int(sim.flock()["hens"])
+	check(no_coop < 6, "without a coop foxes take hens (%d of 6 left after 120 nights)" % no_coop)
+	sim.flock()["hens"] = 6
+	sim.buildings.append({"id": "building_coop", "type": "chicken_coop", "status": "complete", "position": {"x": 130, "y": 0, "z": 70}, "zone": "zone_0_0"})
+	check(sim.has_shelter("chickens") and not sim.has_shelter("cow"), "a coop shelters the hens, not the cow")
+	for i in 120:
+		sim._animals_day()
+	check(int(sim.flock()["hens"]) == 6, "with a coop the hens are safe")
+	sim.buildings.append({"id": "building_barn", "type": "barn", "status": "complete", "position": {"x": 150, "y": 0, "z": 70}, "zone": "zone_0_0"})
+	check(sim.capacity("hay") == 5500.0 and sim.has_shelter("cow"), "a barn holds 5,500 kg of hay and the cow")
+	sim.free()
+
+	# Saved and loaded.
+	sim = make_sim(false, true)
+	_animal(sim, "Tater")["weight_kg"] = 44.5
+	var sim2 := Simulation.new()
+	sim2.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check(sim2.household.animals.size() == 5 and is_equal_approx(float(_animal(sim2, "Tater")["weight_kg"]), 44.5), "animals are saved")
+	check(typeof(sim2.flock()["hens"]) == TYPE_INT, "flock counts load as whole birds")
+	sim.free()
+	sim2.free()
+
+	# A year of routine work with the animals and the weather.
+	sim = make_sim(true, true)
+	sim.weather_enabled = true
+	var died := false
+	var hay_made := 0.0
+	var min_food := INF
+	var winter_meat := 0.0
+	var hay_short_days := 0
+	var cow_low := 100.0
+	for i in 24 * 365:
+		var hay0 := float(sim.stock["hay"])
+		sim.step_hour()
+		if float(sim.stock["hay"]) > hay0 + 1.0:
+			hay_made += float(sim.stock["hay"]) - hay0
+		min_food = minf(min_food, float(sim.stock["food"]))
+		if sim.clock.hour == 0:
+			if sim.shortages.get("hay", false):
+				hay_short_days += 1
+			for c in sim.household.animals:
+				if c["species"] == "cow":
+					cow_low = minf(cow_low, float(c["health"]))
+		if sim.clock.month == 1 and sim.clock.day == 15 and sim.clock.hour == 12:
+			winter_meat = float(sim.food_lots.get("salt_pork", 0.0)) + float(sim.food_lots.get("fresh_meat", 0.0))
+		for m in sim.household.members:
+			if not Household.is_alive(m):
+				died = true
+	check(not died, "everyone survives a year with the animals")
+	check(sim.living_animals("cow").size() == 1, "Bessie survives the winter")
+	check(hay_short_days == 0, "the hay lasts until spring grass (%d days short; cow health low %d)" % [hay_short_days, roundi(cow_low)])
+	check(hay_made > 1500.0, "hay made in summer (%s)" % Units.render(Simulation.tok("kg", hay_made)))
+	check(winter_meat > 20.0, "salt pork in the barrel in January (%s)" % Units.render(Simulation.tok("kg", winter_meat)))
+	check(int(sim.flock().get("hens", 0)) > 0, "there are still hens without a coop (%d)" % int(sim.flock().get("hens", 0)))
+	print("    (year: food low %s, hay now %s, pigs %d, hens %d)" % [Simulation.fmt(min_food), Simulation.fmt(float(sim.stock["hay"])), sim.living_animals("pig").size(), int(sim.flock().get("hens", 0))])
+	sim.free()
 
 
 func test_save_roundtrip() -> void:

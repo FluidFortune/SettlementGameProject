@@ -145,6 +145,27 @@
       "label": "turnips",
       "spoil_per_day": 0.004,
       "freezes": true
+    },
+    "milk": {
+      "label": "milk",
+      "spoil_per_day": 0.6
+    },
+    "eggs": {
+      "label": "eggs",
+      "spoil_per_day": 0.03
+    },
+    "cheese": {
+      "label": "cheese",
+      "spoil_per_day": 0.004
+    },
+    "fresh_meat": {
+      "label": "fresh meat",
+      "spoil_per_day": 0.15,
+      "keeps_frozen_multiplier": 0.1
+    },
+    "salt_pork": {
+      "label": "salt pork",
+      "spoil_per_day": 0.002
     }
   }
 }

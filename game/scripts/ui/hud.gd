@@ -47,6 +47,11 @@ var _card_follow: Button
 var _card_skills_heading: Label
 var _card_garden_box: VBoxContainer
 var _card_garden_for := ""
+var _card_animal_box: HBoxContainer
+var _animals_box: VBoxContainer
+var _animal_buttons := {}
+var _animal_list_key := ""
+var _animal_checks := {}
 var _bed_labels: Array[Label] = []
 var _bed_buttons: Array = []  # per bed: Array of Buttons, one per choice in _crop_ids
 var _crop_ids: Array[String] = []
@@ -74,6 +79,13 @@ func _ready() -> void:
 func show_person(person_id: String) -> void:
 	_card_id = person_id
 	_card_kind = "person"
+	_card.visible = true
+	_refresh()
+
+
+func show_animal(animal_id: String) -> void:
+	_card_id = animal_id
+	_card_kind = "animal"
 	_card.visible = true
 	_refresh()
 
@@ -119,7 +131,7 @@ func _build_hint() -> void:
 	hint.position = Vector2(16, 12)
 	hint.text = "SETTLEMENT 0.0.1\n" \
 		+ "Scroll: zoom · Thumb wheel: rotate · Right-drag: orbit · Wheel-click drag: pan · WASD: move\n" \
-		+ "Click a person to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest"
+		+ "Click a person or animal to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest"
 	hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	hint.add_theme_constant_override("outline_size", 4)
 	add_child(hint)
@@ -173,6 +185,12 @@ func _build_panel() -> void:
 	_wellbeing_bar = _bar()
 	box.add_child(_wellbeing_bar)
 
+	# Animals
+	box.add_child(_heading("Animals"))
+	_animals_box = VBoxContainer.new()
+	_animals_box.add_theme_constant_override("separation", 0)
+	box.add_child(_animals_box)
+
 	# Stores
 	box.add_child(_heading("Stores"))
 	for r in Simulation.RESOURCES:
@@ -186,7 +204,7 @@ func _build_panel() -> void:
 	# Priorities
 	box.add_child(_heading("Household priorities"))
 	for r in Simulation.RESOURCES:
-		if r == "stone":
+		if r == "stone" or r == "salt":
 			continue
 		var row := HBoxContainer.new()
 		var check := CheckBox.new()
@@ -219,6 +237,16 @@ func _build_panel() -> void:
 	_garden_check.tooltip_text = "Let the household work the garden beds on its own (click a garden to plan its beds)"
 	_garden_check.toggled.connect(func(on: bool): sim.set_priority("garden", on, 0))
 	box.add_child(_garden_check)
+	for pr in [["animals", "Animals (milk, feed, eggs)", "Let the household milk and tend the animals every day"],
+			["butchering", "Butcher fattened pigs when cold", "From mid-November, on a cold day, butcher pigs being fattened and salt the pork"]]:
+		var key: String = pr[0]
+		var cb := CheckBox.new()
+		cb.text = pr[1]
+		cb.focus_mode = Control.FOCUS_NONE
+		cb.tooltip_text = pr[2]
+		cb.toggled.connect(func(on: bool): sim.set_priority(key, on, 0))
+		box.add_child(cb)
+		_animal_checks[key] = cb
 
 	# Work
 	box.add_child(_heading("Work"))
@@ -342,6 +370,18 @@ func _build_card() -> void:
 	_card_garden_box = VBoxContainer.new()
 	_card_garden_box.visible = false
 	box.add_child(_card_garden_box)
+	_card_animal_box = HBoxContainer.new()
+	_card_animal_box.visible = false
+	for role in [["fattening", "Fatten"], ["keep", "Keep"], ["breeding", "Breed"]]:
+		var rb := _button(role[1])
+		rb.toggle_mode = true
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rb.set_meta("role", role[0])
+		rb.tooltip_text = {"fattening": "Fatten for the winter: butchered when the cold comes",
+			"keep": "Keep: not butchered", "breeding": "Keep for breeding (a sow farrows each spring)"}[role[0]]
+		rb.pressed.connect(func(): sim.set_animal_role(_card_id, role[0]))
+		_card_animal_box.add_child(rb)
+	box.add_child(_card_animal_box)
 
 	for key in ["health", "hydration", "nourishment"]:
 		var l := Label.new()
@@ -481,6 +521,11 @@ func _refresh() -> void:
 		var detail := "uses %s/day" % Units.q(unit, sim.daily_use(r))
 		if r == "stone":
 			detail = "a heap by the house, for building"
+		if r == "hay":
+			var where := "in the barn loft" if sim.building_effect("hay_under_roof") > 0.0 else "stacked by the house"
+			detail = ("%s · %s" % [detail, where]) if sim.daily_use("hay") > 0.0 else "%s · the cow is out at pasture" % where
+		if r == "salt":
+			detail = "for curing meat (%s per %s)" % [Units.q("kg", 1.0), Units.q("kg", 10.0)]
 		if r == "water" and sim.rain_caught_today >= 1.0:
 			detail += " · rain barrel caught %s today" % Units.q("L", sim.rain_caught_today)
 		if r == "food" and have > 0.5:
@@ -504,8 +549,11 @@ func _refresh() -> void:
 		var r: String = action["resource"]
 		var b: Button = _action_buttons[id]
 		var approx := "~" if action.has("variation") or action.get("skill_affects", false) else ""
+		var unit: String = Simulation.UNITS.get(r, "kg")
 		b.text = "%s   %s h  →  %s+%s %s" % [action["label"], Simulation.fmt(float(action["hours"])),
-			approx, Units.num(Units.to_display(Simulation.UNITS[r], sim.expected_amount(id))), Units.label(Simulation.UNITS[r])]
+			approx, Units.num(Units.to_display(unit, sim.expected_amount(id))), Units.label(unit)]
+		if str(action.get("kind", "")) == "hunt":
+			b.text = "%s   %s h  →  maybe a deer (%s)" % [action["label"], Simulation.fmt(float(action["hours"])), Units.q("kg", float(action.get("amount", 25)))]
 		var reason := sim.why_not(id)
 		b.disabled = reason != ""
 		b.tooltip_text = reason if reason != "" else "Ask for an extra trip: %s" % str(action["label"]).to_lower()
@@ -516,6 +564,9 @@ func _refresh() -> void:
 		_build_buttons[type_id].disabled = why != ""
 
 	_garden_check.set_pressed_no_signal(bool(sim.priorities.get("garden", {}).get("enabled", false)))
+	for key in _animal_checks:
+		_animal_checks[key].set_pressed_no_signal(bool(sim.priorities.get(key, {}).get("enabled", false)))
+	_refresh_animals()
 	for r in Simulation.RESOURCES:
 		if not _priority_checks.has(r):
 			continue
@@ -524,7 +575,7 @@ func _refresh() -> void:
 		_priority_checks[r].set_pressed_no_signal(on)
 		var text := "keep %s days" % Simulation.fmt(float(p.get("days", 0)))
 		if on:
-			var winter := ", winter" if r == "firewood" and c.season() == "autumn" else ""
+			var winter := ", winter" if (r == "firewood" and c.season() == "autumn") or r == "hay" else ""
 			text += " (%s%s)" % [Units.q(Simulation.UNITS[r], sim.priority_target(r)), winter]
 		else:
 			text = "off — you decide"
@@ -610,8 +661,12 @@ func _refresh_card() -> void:
 		_card_garden_box.visible = false
 	_card_skills_heading.visible = _card_kind == "person"
 	_card_skills.visible = _card_kind == "person"
+	_card_animal_box.visible = false
 	if _card_kind == "building":
 		_refresh_building_card()
+		return
+	if _card_kind == "animal":
+		_refresh_animal_card()
 		return
 	var m := sim.household.find(_card_id)
 	if m.is_empty():
@@ -655,6 +710,145 @@ func _refresh_card() -> void:
 
 	var hist: Array[String] = []
 	for e in m.get("history", []):
+		hist.append("%s — %s" % [e.get("date", ""), e.get("event", "")])
+	hist.reverse()
+	_card_history.text = Units.render("\n".join(PackedStringArray(hist)))
+
+
+## The animals list: one line each, click to see the animal.
+func _refresh_animals() -> void:
+	var living := _animal_lines()
+	var key := ",".join(PackedStringArray(living.map(func(a): return str(a["id"]))))
+	if key != _animal_list_key:
+		_animal_list_key = key
+		for child in _animals_box.get_children():
+			_animals_box.remove_child(child)
+			child.queue_free()
+		_animal_buttons.clear()
+		for a in living:
+			var b := _button("")
+			b.flat = true
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.clip_text = true
+			b.pressed.connect(show_animal.bind(str(a["id"])))
+			_animals_box.add_child(b)
+			_animal_buttons[str(a["id"])] = b
+		if living.is_empty():
+			var none := Label.new()
+			none.text = "None"
+			_animals_box.add_child(none)
+	for a in living:
+		var b: Button = _animal_buttons.get(str(a["id"]))
+		if b:
+			var flag := "" if float(a.get("health", 100)) >= 70.0 else "  [poorly]"
+			var group: Array = a.get("_group", [])
+			if group.size() > 1:
+				var total := 0.0
+				for g in group:
+					total += float(g.get("weight_kg", 0))
+				b.text = Units.render("%s's litter: %d young pigs, ~%s each (%s)" % [_mother_name(a), group.size(),
+					Simulation.tok("kg", total / group.size()), str(a.get("role", ""))]) + flag
+			else:
+				b.text = Units.render(sim.animal_summary(a)) + flag
+			b.tooltip_text = b.text
+
+
+## One line per animal, except a litter of young pigs with the same job, which shares a line.
+func _animal_lines() -> Array:
+	var lines: Array = []
+	var litters := {}
+	for a in sim.living_animals():
+		var born: Dictionary = a.get("born", {})
+		var key := "%s|%s|%d-%d-%d" % [a["species"], a.get("role", ""), int(born.get("year", 0)), int(born.get("month", 0)), int(born.get("day", 0))]
+		if str(a["species"]) == "pig" and sim.animal_age_text(a).ends_with("months") and str(a.get("role", "")) != "breeding" \
+				and _mother_name(a) != "The sow":
+			if litters.has(key):
+				(litters[key]["_group"] as Array).append(a)
+				continue
+			var head: Dictionary = a.duplicate()
+			head["_group"] = [a]
+			litters[key] = head
+			lines.append(head)
+		else:
+			lines.append(a)
+	return lines
+
+
+func _mother_name(a: Dictionary) -> String:
+	for e in a.get("history", []):
+		var ev := str(e.get("event", ""))
+		if ev.begins_with("Born to "):
+			return ev.trim_prefix("Born to ")
+	return "The sow"
+
+
+func _refresh_animal_card() -> void:
+	var a := {}
+	for x in sim.household.animals:
+		if str(x["id"]) == _card_id:
+			a = x
+	if a.is_empty():
+		_card.visible = false
+		return
+	var sp := str(a["species"])
+	var alive := bool(a.get("alive", true))
+	_card_name.text = ("✝ " if not alive else "") + str(a.get("name", "?"))
+	var lines: Array[String] = []
+	var age := sim.animal_age_text(a)
+	var sex := str(a.get("sex", ""))
+	match sp:
+		"cow":
+			lines.append("Milk cow%s" % ((", " + age) if age != "" else ""))
+		"pig":
+			lines.append("%s%s" % ["Sow" if sex == "female" and str(a.get("role", "")) == "breeding" else ("Gilt" if sex == "female" else "Barrow"), (", " + age) if age != "" else ""])
+		"chickens":
+			lines.append("The flock: %d hens, %d rooster%s%s" % [int(a.get("hens", 0)), int(a.get("roosters", 0)),
+				"" if int(a.get("roosters", 0)) == 1 else "s", (", %d chicks" % int(a["chicks"])) if int(a.get("chicks", 0)) > 0 else ""])
+	if alive:
+		var housed := sim.is_housed(sp)
+		var shelter := sim.has_shelter(sp)
+		match sp:
+			"cow":
+				lines.append("Now: " + ("in the barn" if housed and shelter else ("kept in by the house, fed hay" if housed else "out at pasture")))
+				lines.append("Milk: %s today (%d%% of her best)" % [Units.q("kg", float(a.get("milk_today", 0.0))), roundi(100.0 * float(a.get("milk_factor", 1.0)))])
+				if housed:
+					lines.append("Eats %s of hay a day" % Units.q("kg", sim.animal_hay_need() ))
+				if not shelter:
+					lines.append("No barn: she suffers in hard cold.")
+			"pig":
+				lines.append("Weight: %s" % Units.q("kg", float(a.get("weight_kg", 0))))
+				lines.append("Now: " + ("kept in and fed scraps and grain" if housed else "rooting in the woods"))
+				match str(a.get("role", "")):
+					"fattening":
+						lines.append("Being fattened: butchered when it turns cold (from mid-November)")
+					"breeding":
+						lines.append("Kept for breeding: farrows each spring")
+					_:
+						lines.append("Kept")
+				_card_animal_box.visible = true
+				for rb in _card_animal_box.get_children():
+					(rb as Button).set_pressed_no_signal(str(rb.get_meta("role")) == str(a.get("role", "")))
+			"chickens":
+				lines.append("Eggs today: %d" % int(a.get("eggs_today", 0)))
+				lines.append("Now: " + ("shut in the coop" if shelter and (sim.clock.hour < 6 or sim.clock.hour >= 20) else ("kept in and fed" if housed else "pecking round the yard")))
+				if not shelter:
+					lines.append("No coop: foxes may take a hen at night.")
+	else:
+		var died: Dictionary = a.get("died", {})
+		lines.append("%s %s" % ["Butchered" if str(died.get("cause", "")) == "butchered" else "Died",
+			Clock.format_date(int(died.get("year", 0)), int(died.get("month", 1)), int(died.get("day", 1)))])
+	_card_info.text = Units.render("\n".join(PackedStringArray(lines)))
+	if _card_garden_box.visible:
+		_card_garden_box.visible = false
+	for key in _card_bars:
+		var show: bool = key == "health" and alive and sp != "chickens"
+		_card_bar_labels[key].visible = show
+		_card_bars[key].visible = show
+	_card_bar_labels["health"].text = "Health  %d / 100" % roundi(float(a.get("health", 100)))
+	_card_bars["health"].value = float(a.get("health", 100))
+	_card_skills.text = ""
+	var hist: Array[String] = []
+	for e in a.get("history", []):
 		hist.append("%s — %s" % [e.get("date", ""), e.get("event", "")])
 	hist.reverse()
 	_card_history.text = Units.render("\n".join(PackedStringArray(hist)))
