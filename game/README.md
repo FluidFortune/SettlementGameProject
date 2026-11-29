@@ -68,6 +68,10 @@ heavy rain and snow slow outdoor work, cold nights without a fire hurt, and rain
 (heavy rain or snow, first snow, cold snaps) goes in the journal. Over a year of real weather, winter work is about 12 h/day
 with no garden and about 8 h/day with a garden and root cellar. Frost dates for crops are still fixed calendar dates.
 
+**Units.** Everything can be shown in US customary units (°F, lb, gal, yd, ft, in) or metric (°C, kg, L, m) — the toggle
+is at the bottom of the panel and the choice is remembered. The simulation itself works in metric; journal entries store
+their quantities neutrally, so switching units changes old entries too.
+
 Speeds (game day takes): 1 slow = 2 minutes · 2 normal = 24 seconds · 3 fast = 6 seconds · 4 fastest = about 1 second. Starts on normal.
 
 ## Saving
@@ -79,7 +83,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (141 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (153 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, save/load).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
@@ -87,7 +91,7 @@ The family lives in `data/world/household_000001.json`. Change them and re-run �
 - `scripts/camera/` — camera rig
 - `scripts/persistence/` — loading/saving world records
 - `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load)
-- `scripts/ui/` — on-screen panel
+- `scripts/ui/` — on-screen panel, and display units (units.gd)
 - `data/world/` — world records (JSON): the homestead and the Hale household
 - `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`), climate and weather (`weather.json`)
 - `assets/`, `saves/`, `tests/`, `tools/`, `docs/`

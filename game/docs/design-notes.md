@@ -29,6 +29,9 @@ Running log of design decisions for Settlement ("the new game"). Newest at the b
 - **Water you can see:** the household's water barrel by the door shows the water store; the rain barrel (attached to the house, one per house) catches roof rain: 38 m² × mm × 0.8.
 - **Screenshots for checking:** the game can be rendered off-screen (Xvfb + OpenGL) to check visuals, which caught the panel running off the screen and paths showing green on snow.
 
+- **Units (owner prefers Fahrenheit).** Display toggle between US customary (°F, lb, gal, yd for distance, ft for building sizes, in for snow and rain) and metric; default US; remembered in `user://settings.cfg`. The simulation stays metric; text it writes carries quantities as tokens (`[[kg:60]]`) rendered at display time, so old journal entries follow the toggle.
+- **Rain water offsets creek trips (owner's question).** Rain caught by the barrel goes into the same water store, and the water priority only sends someone to the creek when the store is low. Measured over three weather years: creek trips 156/yr → 19–34/yr with a rain barrel (78–88% fewer); the barrel catches ~7,500–8,500 L a year. Snow isn't caught, so winter still means the creek. This is strong; historically roof water was mostly for washing. If it feels too easy, split water into drinking and washing water (rain for washing; creek, spring or well for drinking) — which also sets up water quality and the privy question.
+
 ## Considering (not built yet — shape later steps around these)
 
 **Water and waste are one system, with the creek in the middle.**

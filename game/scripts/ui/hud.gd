@@ -5,10 +5,12 @@ extends CanvasLayer
 
 signal follow_requested(person_id: String)
 signal build_requested(structure_type: String)
+signal units_changed
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Household = preload("res://scripts/simulation/household.gd")
 const Clock = preload("res://scripts/simulation/clock.gd")
+const Units = preload("res://scripts/ui/units.gd")
 const LOG_SHOWN := 7
 const SPEED_LABELS := ["⏸", "Slow", "▶", "▶▶", "▶▶▶"]
 const CONDITION_TEXT := {"well": "Well", "thirsty": "Thirsty", "hungry": "Hungry",
@@ -58,6 +60,7 @@ var _card_history: Label
 
 
 func _ready() -> void:
+	Units.load_preference()
 	_build_hint()
 	_build_placing_label()
 	_build_panel()
@@ -241,7 +244,7 @@ func _build_panel() -> void:
 			cost += " + %s logs (%d tree%s)" % [Simulation.fmt(logs), trees, "" if trees == 1 else "s"]
 		b.text = "%s   %s" % [t["label"], cost]
 		var where := "It goes at the house." if str(t.get("attach", "")) == "home" else "Click, then choose where it goes."
-		b.tooltip_text = "%s\n%s" % [t.get("description", ""), where]
+		b.tooltip_text = "%s\n%s" % [Units.render(str(t.get("description", ""))), where]
 		b.pressed.connect(func(): build_requested.emit(type_id))
 		box.add_child(b)
 		_build_buttons[type_id] = b
@@ -255,6 +258,26 @@ func _build_panel() -> void:
 	_log_label.custom_minimum_size = Vector2(290, 0)
 	_log_label.add_theme_font_size_override("font_size", 12)
 	box.add_child(_log_label)
+
+	# Units
+	var units_row := HBoxContainer.new()
+	var units_label := Label.new()
+	units_label.text = "Units"
+	units_row.add_child(units_label)
+	var units_group := ButtonGroup.new()
+	for choice in [["us", "°F · lb · gal · yd"], ["metric", "°C · kg · L · m"]]:
+		var ub := _button(choice[1])
+		ub.toggle_mode = true
+		ub.button_group = units_group
+		ub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ub.add_theme_font_size_override("font_size", 12)
+		ub.set_pressed_no_signal(Units.system == choice[0])
+		ub.pressed.connect(func():
+			Units.set_system(choice[0])
+			_refresh()
+			units_changed.emit())
+		units_row.add_child(ub)
+	box.add_child(units_row)
 
 	# Save / load
 	var save_row := HBoxContainer.new()
@@ -421,10 +444,10 @@ func _refresh() -> void:
 	if sim.clock == null:
 		return
 	var c := sim.clock
-	var wx := sim.weather_text()
+	var wx := Units.render(sim.weather_text())
 	_date_label.text = "%s  ·  %s\n%s%s" % [c.time_text(), c.date_text(), c.season().capitalize(), ("  ·  " + wx) if wx != "" else ""]
 	if sim.snow_cm() >= 1.0:
-		_date_label.text += "\nSnow on the ground: %d cm" % roundi(sim.snow_cm())
+		_date_label.text += "\nSnow on the ground: %s" % Units.q("cm", sim.snow_cm())
 	for i in _speed_buttons.size():
 		_speed_buttons[i].button_pressed = sim.speed == i
 
@@ -446,17 +469,17 @@ func _refresh() -> void:
 		var days := sim.days_of_supply(r)
 		var days_text := "" if is_inf(days) else "  ·  %s days" % Simulation.fmt(days)
 		var warn := "  EMPTY" if sim.shortages.get(r, false) else ""
-		var detail := "uses %s %s/day" % [Simulation.fmt(sim.daily_use(r)), unit]
+		var detail := "uses %s/day" % Units.q(unit, sim.daily_use(r))
 		if r == "water" and sim.rain_caught_today >= 1.0:
-			detail += " · rain barrel caught %s L today" % Simulation.fmt(sim.rain_caught_today)
+			detail += " · rain barrel caught %s today" % Units.q("L", sim.rain_caught_today)
 		if r == "food" and have > 0.5:
-			detail = "%s\n   %s · spoiling ~%s kg/day" % [detail, sim.food_breakdown(), Simulation.fmt(sim.spoilage_per_day())]
+			detail = "%s\n   %s · spoiling ~%s/day" % [detail, Units.render(sim.food_breakdown()), Units.q("kg", sim.spoilage_per_day())]
 			if sim.cellar_capacity() > 0.0:
-				detail += "\n   in the root cellar: %s of %s kg" % [Simulation.fmt(sim.food_in_cellar()), Simulation.fmt(sim.cellar_capacity())]
+				detail += "\n   in the root cellar: %s of %s" % [Units.num(Units.to_display("kg", sim.food_in_cellar())), Units.q("kg", sim.cellar_capacity())]
 			elif sim.clock.season() == "winter" and (sim.food_lots.has("potatoes") or sim.food_lots.has("turnips")):
 				detail += "\n   roots freezing in the house (no cellar)"
 		_stock_labels[r].text = "%s  %s / %s %s%s%s\n   %s" % [
-			r.capitalize(), Simulation.fmt(have), Simulation.fmt(cap), unit, days_text, warn, detail]
+			r.capitalize(), Units.num(Units.to_display(unit, have)), Units.num(Units.to_display(unit, cap)), Units.label(unit), days_text, warn, detail]
 		_stock_bars[r].value = 100.0 * have / cap if cap > 0.0 else 0.0
 
 	_labor_label.text = "Work hours left today  %s / %s h" % [
@@ -471,7 +494,7 @@ func _refresh() -> void:
 		var b: Button = _action_buttons[id]
 		var approx := "~" if action.has("variation") or action.get("skill_affects", false) else ""
 		b.text = "%s   %s h  →  %s+%s %s" % [action["label"], Simulation.fmt(float(action["hours"])),
-			approx, Simulation.fmt(sim.expected_amount(id)), Simulation.UNITS[r]]
+			approx, Units.num(Units.to_display(Simulation.UNITS[r], sim.expected_amount(id))), Units.label(Simulation.UNITS[r])]
 		var reason := sim.why_not(id)
 		b.disabled = reason != ""
 		b.tooltip_text = reason if reason != "" else "Ask for an extra trip: %s" % str(action["label"]).to_lower()
@@ -488,9 +511,8 @@ func _refresh() -> void:
 		_priority_checks[r].set_pressed_no_signal(on)
 		var text := "keep %s days" % Simulation.fmt(float(p.get("days", 0)))
 		if on:
-			text += " (%s %s)" % [Simulation.fmt(sim.priority_target(r)), Simulation.UNITS[r]]
-			if r == "firewood" and c.season() == "autumn":
-				text += ", for winter"
+			var winter := ", winter" if r == "firewood" and c.season() == "autumn" else ""
+			text += " (%s%s)" % [Units.q(Simulation.UNITS[r], sim.priority_target(r)), winter]
 		else:
 			text = "off — you decide"
 		_priority_labels[r].text = text
@@ -498,7 +520,7 @@ func _refresh() -> void:
 
 	var shown := sim.log_lines.slice(maxi(sim.log_lines.size() - LOG_SHOWN, 0))
 	shown.reverse()
-	_log_label.text = "\n".join(PackedStringArray(shown))
+	_log_label.text = Units.render("\n".join(PackedStringArray(shown)))
 
 	_refresh_card()
 
@@ -620,7 +642,7 @@ func _refresh_card() -> void:
 	for e in m.get("history", []):
 		hist.append("%s — %s" % [e.get("date", ""), e.get("event", "")])
 	hist.reverse()
-	_card_history.text = "\n".join(PackedStringArray(hist))
+	_card_history.text = Units.render("\n".join(PackedStringArray(hist)))
 
 
 func _refresh_building_card() -> void:
@@ -633,7 +655,8 @@ func _refresh_building_card() -> void:
 	var complete := str(b.get("status", "complete")) == "complete"
 	_card_name.text = str(b.get("name", "Building"))
 	var lines: Array[String] = []
-	lines.append("%s · %s × %s m" % [str(b.get("type", "")).capitalize(), Simulation.fmt(float(fp.get("width", 0))), Simulation.fmt(float(fp.get("depth", 0)))])
+	lines.append("%s · %s × %s %s" % [str(b.get("type", "")).capitalize(), Units.num(Units.to_display("ft", float(fp.get("width", 0)))),
+		Units.num(Units.to_display("ft", float(fp.get("depth", 0)))), Units.label("ft")])
 	if complete:
 		if b.has("construction_year"):
 			lines.append("Built %s" % str(b.get("completed", int(b["construction_year"]))))
@@ -644,7 +667,7 @@ func _refresh_building_card() -> void:
 	else:
 		lines.append("Under construction: %s (%d%%)" % [sim.construction_phase(b), roundi(100.0 * sim.construction_progress(b))])
 	if t.has("description"):
-		lines.append(str(t["description"]))
+		lines.append(Units.render(str(t["description"])))
 	var builders: Array = b.get("construction", {}).get("builders", [])
 	if not builders.is_empty():
 		lines.append("Builders: %s" % ", ".join(PackedStringArray(builders)))
@@ -664,7 +687,7 @@ func _refresh_building_card() -> void:
 			when = when.trim_suffix(".0")
 		hist.append("%s — %s" % [when, str(e.get("event", "")).capitalize() if str(e.get("event", "")) == "constructed" else e.get("event", "")])
 	hist.reverse()
-	_card_history.text = "\n".join(PackedStringArray(hist))
+	_card_history.text = Units.render("\n".join(PackedStringArray(hist)))
 
 
 # --- Garden planning -----------------------------------------------------------
@@ -737,7 +760,7 @@ func _refresh_garden_controls(b: Dictionary) -> void:
 		var bed: Dictionary = beds[i]
 		var plan := str(bed.get("plan", ""))
 		var state := str(bed.get("state", "empty"))
-		var text := "Bed %d · %s m² · " % [i + 1, Simulation.fmt(area)]
+		var text := "Bed %d · %s · " % [i + 1, Units.q("m2", area)]
 		if state == "empty":
 			if plan == "":
 				text += "empty"

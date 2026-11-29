@@ -37,6 +37,8 @@ const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const SAVE_FILE := "settlement_save.json"
 const RESOURCES := ["water", "food", "firewood"]
+## Unit of each store (metric). Text the simulation writes carries quantities
+## as tokens (see tok()) so the display can show metric or US units.
 const UNITS := {"water": "L", "food": "kg", "firewood": "kg"}
 const SHORTAGE_TEXT := {
 	"water": "The water barrel is empty.",
@@ -706,7 +708,7 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 		stock[r] = float(stock[r]) + gained
 	tasks.erase(task)
 	m["task"] = 0
-	log_event("%s brought back %s %s of %s." % [Household.first_name(m), fmt(gained), UNITS[r], r])
+	log_event("%s brought back %s of %s." % [Household.first_name(m), tok(UNITS[r], gained), r])
 
 
 ## Hands waiting work to people who are free, able and awake.
@@ -988,7 +990,7 @@ func weather_work_rate() -> float:
 func weather_text() -> String:
 	if not weather_enabled or weather.is_empty():
 		return ""
-	return "%s, %d°C" % [weather_type().get("label", ""), roundi(float(weather.get("temp_c", 0)))]
+	return "%s, %s" % [weather_type().get("label", ""), tok("C", float(weather.get("temp_c", 0)))]
 
 
 func snow_cm() -> float:
@@ -1043,11 +1045,11 @@ func _new_weather_day(first: bool) -> void:
 	if first:
 		return
 	if heavy:
-		log_event("%s all day (%d mm)." % [weather_type()["label"], roundi(mm)])
+		log_event("%s all day (%s)." % [weather_type()["label"], tok("mm", mm)])
 	if kind.ends_with("snow") and snow_before < 0.5 and clock.month >= 9:
 		log_event("First snow of the winter.")
 	if temp < mean - 2.0 * sd:
-		log_event("A cold snap: %d°C." % roundi(temp))
+		log_event("A cold snap: %s." % tok("C", temp))
 	if snow_before >= 1.0 and snow < 0.5:
 		log_event("The last of the snow has melted.")
 
@@ -1315,7 +1317,7 @@ func food_breakdown() -> String:
 	var parts: Array[String] = []
 	for k in food_lots:
 		if float(food_lots[k]) >= 0.5:
-			parts.append("%s %s" % [food_kinds().get(k, {}).get("label", k), fmt(float(food_lots[k]))])
+			parts.append("%s %s" % [food_kinds().get(k, {}).get("label", k), tok("kg", float(food_lots[k]))])
 	return " · ".join(PackedStringArray(parts))
 
 
@@ -1460,11 +1462,11 @@ func _complete_garden_work(task: Dictionary, m: Dictionary) -> void:
 			var area := float(garden_settings().get("bed_area_m2", 12))
 			var amount := snappedf(area * float(crop.get("yield_kg_per_m2", 0)) * float(bed["condition"]), 0.1)
 			var kept := add_food(crop_id, amount)
-			var text := "%s harvested %s kg of %s from bed %d" % [who, fmt(amount), str(crop.get("label", crop_id)).to_lower(), i + 1]
+			var text := "%s harvested %s of %s from bed %d" % [who, tok("kg", amount), str(crop.get("label", crop_id)).to_lower(), i + 1]
 			if kept < amount - 0.05:
-				text += " — no room for %s kg of it" % fmt(amount - kept)
+				text += " — no room for %s of it" % tok("kg", amount - kept)
 			log_event(text + ".")
-			b["history"].append({"date": clock.date_text(), "event": "Harvested %s kg of %s" % [fmt(amount), str(crop.get("label", crop_id)).to_lower()]})
+			b["history"].append({"date": clock.date_text(), "event": "Harvested %s of %s" % [tok("kg", amount), str(crop.get("label", crop_id)).to_lower()]})
 			bed["state"] = "empty"
 			bed["crop"] = ""
 			bed["condition"] = 1.0
@@ -1571,6 +1573,12 @@ func log_event(text: String) -> void:
 	if log_lines.size() > LOG_LIMIT:
 		log_lines.pop_front()
 	logged.emit(line)
+
+
+## A quantity in a unit (kg, L, C, m, m2, cm, mm), written as a token the
+## display renders in metric or US units: [[kg:60]].
+static func tok(unit: String, value: float) -> String:
+	return "[[%s:%s]]" % [unit, str(snappedf(value, 0.01))]
 
 
 static func fmt(x: float) -> String:

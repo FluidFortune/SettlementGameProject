@@ -15,7 +15,7 @@
   "woodshed": {
     "label": "Woodshed",
     "type": "storage",
-    "description": "An open-fronted shed that keeps firewood dry. Raises firewood storage from 400 to 2,000 kg.",
+    "description": "An open-fronted shed that keeps firewood dry. Raises firewood storage from [[kg:400]] to [[kg:2000]].",
     "footprint": {
       "width": 4,
       "depth": 3
@@ -32,7 +32,7 @@
   "root_cellar": {
     "label": "Root cellar",
     "type": "storage",
-    "description": "Dug into the ground and covered with earth: cool, dark, frost-free. Holds 600 kg (food storage 300 → 900 kg); food kept in it spoils at a third of the rate, and roots don't freeze in winter.",
+    "description": "Dug into the ground and covered with earth: cool, dark, frost-free. Holds [[kg:600]] (food storage [[kg:300]] → [[kg:900]]); food kept in it spoils at a third of the rate, and roots don't freeze in winter.",
     "footprint": {
       "width": 3,
       "depth": 4
@@ -53,7 +53,7 @@
     "type": "water",
     "attach": "home",
     "max_count": 1,
-    "description": "A barrel under the eaves of the house. Catches rain off the roof (about 38 m², so 10 mm of rain fills ~300 L) and adds 200 L of water storage (200 → 400 L). Fewer trips to the creek in wet weather.",
+    "description": "A barrel under the eaves of the house. Catches rain off the roof (about [[m2:38]], so [[mm:10]] of rain fills ~[[L:300]]) and adds [[L:200]] of water storage ([[L:200]] → [[L:400]]). Fewer trips to the creek in wet weather.",
     "footprint": {
       "width": 1,
       "depth": 1

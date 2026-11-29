@@ -7,6 +7,7 @@ const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Clock = preload("res://scripts/simulation/clock.gd")
 const Household = preload("res://scripts/simulation/household.gd")
 const WorldData = preload("res://scripts/persistence/world_data.gd")
+const Units = preload("res://scripts/ui/units.gd")
 const TEST_SAVE := "user://test_settlement_save.json"
 
 var failures := 0
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	test_cellar()
 	test_paths()
 	test_weather()
+	test_units()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -579,7 +581,10 @@ func test_weather() -> void:
 	check(alive == 4, "everyone survives a year of real weather on routine work")
 	sim.weather = {"type": "heavy_rain", "temp_c": 12.0, "precip_mm": 30.0, "snow_cm": 0.0, "anomaly": 0.0}
 	check(is_equal_approx(sim.weather_work_rate(), 0.6), "heavy rain slows outdoor work")
-	check(sim.weather_text().begins_with("Heavy rain, 12°C"), "weather text: %s" % sim.weather_text())
+	Units.system = "metric"
+	check(Units.render(sim.weather_text()) == "Heavy rain, 12°C", "weather text (metric): %s" % Units.render(sim.weather_text()))
+	Units.system = "us"
+	check(Units.render(sim.weather_text()) == "Heavy rain, 54°F", "weather text (US): %s" % Units.render(sim.weather_text()))
 	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
 	var b := Simulation.new()
 	b.from_dict(d)
@@ -611,6 +616,24 @@ func test_weather() -> void:
 	sim._catch_rain()
 	check(is_equal_approx(float(sim.stock["water"]), before), "snow doesn't fill the barrel")
 	sim.free()
+
+
+func test_units() -> void:
+	print("units")
+	Units.system = "us"
+	check(Units.q("C", -4.0) == "25°F" and Units.q("C", 22.0) == "72°F", "°C → °F: -4°C = 25°F, 22°C = 72°F")
+	check(Units.q("kg", 60.0) == "132 lb", "60 kg = 132 lb")
+	check(Units.q("L", 200.0) == "53 gal", "200 L = 53 gal")
+	check(Units.q("m", 70.0) == "77 yd", "70 m = 77 yd")
+	check(Units.q("cm", 30.0) == "12 in", "30 cm of snow = 12 in")
+	check(Units.q("m2", 12.0) == "129 sq ft", "12 m² = 129 sq ft")
+	check(Units.q("kg", 900.0) == "1,984 lb", "thousands get commas: %s" % Units.q("kg", 900.0))
+	check(Units.render("Thomas brought back [[L:60]] of water.") == "Thomas brought back 16 gal of water.", "journal tokens render in US units")
+	Units.system = "metric"
+	check(Units.render("Thomas brought back [[L:60]] of water.") == "Thomas brought back 60 L of water.", "…and in metric")
+	check(Units.render("A cold snap: [[C:-10.4]].") == "A cold snap: -10°C.", "negative temperatures")
+	check(Units.render("old line, no tokens") == "old line, no tokens", "older journal lines unchanged")
+	Units.system = "us"
 
 
 func strip_time(d: Dictionary) -> Dictionary:

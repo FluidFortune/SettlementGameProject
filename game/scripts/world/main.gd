@@ -11,6 +11,7 @@ const CameraRig = preload("res://scripts/camera/camera_rig.gd")
 const Household = preload("res://scripts/simulation/household.gd")
 const BuildingView = preload("res://scripts/world/building_view.gd")
 const PathView = preload("res://scripts/world/path_view.gd")
+const Units = preload("res://scripts/ui/units.gd")
 const WeatherView = preload("res://scripts/world/weather_view.gd")
 const GRASS := Color(0.36, 0.5, 0.26)
 const SNOW := Color(0.92, 0.93, 0.96)
@@ -369,7 +370,7 @@ static func _in_rect(p: Vector3, center: Vector3, w: float, d: float, rot_deg: f
 ## Empty if a structure fits here, otherwise what's in the way.
 func placement_problem(center: Vector3, w: float, d: float, rot_deg: float) -> String:
 	if Vector2(center.x - homestead_position.x, center.z - homestead_position.z).length() > 70.0:
-		return "Too far from the house (keep within 70 m)"
+		return "Too far from the house (keep within %s)" % Units.q("m", 70.0)
 	var pts := _rect_points(center, w, d, rot_deg)
 	for p in pts:
 		if p.x < 3.0 or p.z < 3.0 or p.x > WORLD_SIZE - 3.0 or p.z > WORLD_SIZE - 3.0:
