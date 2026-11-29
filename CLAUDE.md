@@ -28,6 +28,8 @@
   After a build, update the tracker and the relevant "Where the game stands" boxes.
 - Design documents guide the build; they don't dictate it. Each idea is accepted, modified or set aside depending on
   what works for the flow of the game (owner, 29 Nov). Record each call in decisions.html and the tracker, with why.
+- Every page's footer credits the maker: "A FluidFortune Game Labs project", linking to https://fluidfortune.com
+  (owner, 29 Nov). sitegen/footer.py adds it; run it after any generator that rewrites pages.
 - Check the site before publishing: every page at desktop and tablet-portrait widths (534, 600, 800 px; the owner reads
   it on an 8.7-inch tablet in portrait): no sideways scrolling, pagers and footers laid out, balanced HTML tags
   (an unclosed tag leaks into everything after it), no broken images or links.

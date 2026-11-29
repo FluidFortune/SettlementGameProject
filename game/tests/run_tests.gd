@@ -39,6 +39,7 @@ func _initialize() -> void:
 	test_water()
 	test_neighbors()
 	test_exchange()
+	test_curing()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -1657,3 +1658,196 @@ func test_save_file() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
 	a.free()
 	b.free()
+
+
+func _curing_sim(castrate_young := false) -> Simulation:
+	var sim := make_sim(true, true)
+	_world_trees(sim)
+	sim.clock.from_dict({"year": 1825, "month": 4, "day": 25, "hour": 6, "total_hours": 9000})
+	for i in 24 * 2:
+		sim.step_hour()
+	# The spring litter, as in the owner's game: two sows-to-be and three young boars.
+	for i in 5:
+		var rec := {"id": "animal_9%05d" % i, "species": "pig", "name": ["Hazel", "Mud", "Pip", "Rook", "Thistle"][i],
+			"sex": "female" if i in [1, 3] else "male", "born": {"year": 1825, "month": 4, "day": 20}, "role": "fattening",
+			"weight_kg": 39.0, "castrated": castrate_young and i in [0, 2, 4]}
+		sim.ensure_animal_defaults(rec)
+		sim.household.animals.append(rec)
+	sim.clock.from_dict({"year": 1825, "month": 7, "day": 30, "hour": 6, "total_hours": 11640})
+	return sim
+
+
+func _step_days(sim: Simulation, days: int) -> void:
+	for i in 24 * days:
+		sim.step_hour()
+
+
+func _curing_request(sim: Simulation, kind := "curing_offer") -> Dictionary:
+	for r in sim.requests:
+		if str(r["kind"]) == kind and str(r["status"]) == "pending":
+			return r
+	return {}
+
+
+func test_curing() -> void:
+	print("curing: Ezra Pratt's offer")
+	var sim := _curing_sim(true)
+	var X = sim.Exchange
+	var S = sim.Settlers
+	var n: Dictionary = sim.neighbors[0]
+	var nid := str(n["id"])
+	sim.stock["salt"] = 0.05
+	var ezra: Dictionary = n["members"][0]
+	check(Household.skill(ezra, "plant_bed") >= 0.8 and Household.skill(n["members"][1], "tend_bed") >= 0.9, "the Pratts are excellent farmers (Ezra planting %.2f, Hannah tending %.2f)" % [Household.skill(ezra, "plant_bed"), Household.skill(n["members"][1], "tend_bed")])
+	check(sim.why_not_build("smokehouse") != "", "the Hales can't build a smokehouse yet: %s" % sim.why_not_build("smokehouse"))
+	_step_days(sim, 1)
+	check(_curing_request(sim).is_empty() and not X.cutoff_passed(sim), "31 July: no offer yet, and the cut-off still holds")
+	check(not S.may_arrive(sim) and not S.may_leave(sim, n), "before it: no third family may arrive, and the Pratts may not leave")
+	_step_days(sim, 1)
+	var req := _curing_request(sim)
+	check(not req.is_empty() and str(req["date"]).begins_with("1 August"), "1 August: Ezra comes to Abel (%s)" % str(req.get("title", "")))
+	var ids: Array = (req.get("options", []) as Array).map(func(o): return str(o["id"]))
+	check(ids.has("accept_boar") and ids.has("accept_later_boar") and ids.has("decline"), "accept, counter or decline (%s)" % str(ids))
+	check(str(req.get("options", [])[0]["label"]).contains("Mud") and str(req["options"][0]["label"]).contains("Duke"), "the young boars were all cut, so the Pratts choose a young sow and the Hales' boar (%s)" % str(req["options"][0]["label"]))
+	var pigs0: int = sim.living_animals("pig").size()
+	var regard0: float = X.regard(n)
+	X.answer(sim, str(req["id"]), "accept_boar")
+	check(sim.knowledge.has("curing") and sim.why_not_build("smokehouse") == "Already built (one per house).", "accepted: the Hales know curing, and the smokehouse is staked")
+	var given: Array = (n.get("animals", []) as Array)
+	var sexes: Array = given.map(func(p): return str(p["sex"]))
+	check(given.size() == 2 and sexes.has("male") and sexes.has("female") and sim.living_animals("pig").size() == pigs0 - 2, "two pigs go to the Pratts, a male and a female (%s)" % ", ".join(PackedStringArray(given.map(func(p): return str(p["name"])))))
+	check(given.all(func(p): return str(p["role"]) == "breeding" and not bool(p.get("castrated", false))), "kept whole, to breed from")
+	var sh: Dictionary = {}
+	for b in sim.buildings:
+		if str(b["type"]) == "smokehouse":
+			sh = b
+	var sp := WorldData.vec3(sh.get("position", {}))
+	var hc: Dictionary = sim.my_claim()
+	var nc: Dictionary = S.claim_of(sim, n)
+	var line_z: float = float(hc["z"]) + float(hc["depth"]) / 2.0 if float(nc["z"]) > float(hc["z"]) else float(hc["z"]) - float(hc["depth"]) / 2.0
+	check(not sh.is_empty() and sim.in_claim(hc, sp.x, sp.z) and not sim.in_claim(nc, sp.x, sp.z) and absf(sp.z - line_z) <= 10.0,
+		"the smokehouse goes on the Hales' side, %.1f m from the line" % absf(sp.z - line_z))
+	check(signf(sp.x - sim.terrain.creek_x(sp.z)) == float(sim.home_side()) and sim.floor_above_banks(sh) >= 1.0, "on the Hales' side of the creek, on dry ground (%.1f m above the banks)" % sim.floor_above_banks(sh))
+	check(X.regard(n) > regard0, "the Pratts think better of the Hales (%+.0f)" % (X.regard(n) - regard0))
+	var led: Dictionary = sim.ledger[sim.ledger.size() - 1]
+	check(led["goods"].has("pigs"), "the pigs go in the ledger")
+	var thomas: Dictionary = {}
+	for m in sim.household.members:
+		if str(m["name"]).begins_with("Thomas"):
+			thomas = m
+	var saw := (thomas.get("history", []) as Array).filter(func(h): return str(h["event"]).begins_with("Watched his father"))
+	check(not saw.is_empty() and int(thomas.get("saw", {}).get("traded", 0)) >= 1, "Thomas, ten, watched: \"%s\"" % (str(saw[saw.size() - 1]["event"]) if not saw.is_empty() else ""))
+	# Smoking.
+	sim._finish_structure(sh)
+	sim.food_lots["fresh_meat"] = 40.0
+	sim._recount_food()
+	var f0 := float(sim.stock["food"])
+	var w0 := float(sim.stock["firewood"])
+	var used: float = sim.smoke_meat(40.0)
+	check(is_equal_approx(used, 40.0) and is_equal_approx(float(sim.food_lots["smoked_meat"]), 32.0) and is_equal_approx(w0 - float(sim.stock["firewood"]), 32.0),
+		"40 kg of fresh meat smokes to 32 kg, burning 32 kg of firewood")
+	check(absf(f0 - float(sim.stock["food"]) - 8.0) < 0.01, "and nothing else is made or lost")
+	sim.food_lots["fresh_meat"] = 30.0
+	sim._recount_food()
+	var smoked0 := float(sim.food_lots["smoked_meat"])
+	_step_days(sim, 1)
+	check(float(sim.food_lots["smoked_meat"]) > smoked0 + 5.0, "no salt: the Hales smoke their fresh meat themselves (%.1f kg smoked)" % (float(sim.food_lots["smoked_meat"]) - smoked0))
+	# Curing work into the winter: Ezra offers to smoke the Hales' meat for food.
+	sim.clock.from_dict({"year": 1825, "month": 10, "day": 2, "hour": 5, "total_hours": 13300})
+	sim.add_food("potatoes", 300.0)
+	sim.food_lots["fresh_meat"] = 60.0
+	sim._recount_food()
+	_step_days(sim, 1)
+	var cw := _curing_request(sim, "curing_work")
+	check(not cw.is_empty() and str(cw["title"]).contains("Ezra"), "October, fresh pork in hand: %s" % str(cw.get("title", "no offer")))
+	var nfood := float(n["stock"]["food"])
+	if not cw.is_empty():
+		X.answer(sim, str(cw["id"]), "accept")
+		check(float(n["stock"]["food"]) > nfood, "taken on: the Pratts get %.0f kg of food for the work" % (float(n["stock"]["food"]) - nfood))
+		check(not sim.tasks.any(func(t): return str(t["action"]) == "smoke_meat" and str(t.get("person", "")) == "") and X.neighbor_smoking_booked(sim), "and the Hales leave the smoking to him")
+		sim.food_lots["fresh_meat"] = 60.0
+		sim._recount_food()
+		var led_n: int = sim.ledger.size()
+		_step_days(sim, 2)
+		var smoked_by_ezra := sim.ledger.slice(led_n).filter(func(e): return str(e["why"]).contains("smoking meat") and str(e["from"]) == nid)
+		check(not smoked_by_ezra.is_empty(), "and Ezra does the smoking at the Hales' smokehouse (%s)" % (str(smoked_by_ezra[0]["why"]) if not smoked_by_ezra.is_empty() else "no"))
+	# A full larder after their harvest: Ezra doesn't ask to work for food he has no room for.
+	var cap_was2 := float(n["capacity"]["food"])
+	n["capacity"]["food"] = float(n["stock"]["food"])
+	sim.clock.from_dict({"year": 1825, "month": 11, "day": 1, "hour": 5, "total_hours": 14000})
+	sim.food_lots["fresh_meat"] = 60.0
+	sim._recount_food()
+	_step_days(sim, 1)
+	check(_curing_request(sim, "curing_work").is_empty(), "with no room in their larder, Ezra doesn't offer to work for food")
+	n["capacity"]["food"] = cap_was2
+	# Their herd: a sow and a boar breed at the turn of the year.
+	sim.clock.from_dict({"year": 1825, "month": 12, "day": 27, "hour": 5, "total_hours": 15000})
+	S._pigs_day(sim, n)
+	var sow: Dictionary = (n["animals"] as Array).filter(func(p): return str(p["sex"]) == "female")[0]
+	check(bool(sow.get("in_pig", false)), "27 December: the Pratts' sow %s is put to their boar" % str(sow["name"]))
+	sim.clock.from_dict({"year": 1826, "month": 4, "day": 20, "hour": 5, "total_hours": 17700})
+	S._pigs_day(sim, n)
+	check((n["animals"] as Array).size() == 7, "20 April: their first litter (%d pigs)" % (n["animals"] as Array).size())
+	var all_names: Array = (n["animals"] as Array).map(func(p): return str(p["name"]))
+	for p in sim.living_animals("pig"):
+		all_names.append(str(p["name"]))
+	var uniq := {}
+	for nm in all_names:
+		uniq[nm] = true
+	check(uniq.size() == all_names.size() and not all_names.has("Piglet"), "every pig in the valley has its own name (%s)" % ", ".join(PackedStringArray((n["animals"] as Array).map(func(p): return str(p["name"])))))
+	var rose0: Dictionary = sim.living_animals("pig").filter(func(p): return str(p["name"]) == "Rose")[0]
+	sim.clock.from_dict({"year": 1825, "month": 12, "day": 27, "hour": 5, "total_hours": 15000})
+	rose0["in_pig"] = false
+	sim._breed_sow(rose0, {})
+	check(bool(rose0.get("in_pig", false)) and str(rose0["history"][rose0["history"].size() - 1]["event"]).contains("Duke"), "with no boar of their own, the Hales' Rose goes to the Pratts' boar")
+	# Saved and loaded.
+	var d: Dictionary = sim.to_dict()
+	var sim2 := make_sim(true, true)
+	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(sim2.knowledge.has("curing") and (sim2.neighbors[0].get("animals", []) as Array).size() == 7, "knowledge and the Pratts' pigs survive save and load")
+
+	print("curing: declined")
+	sim = _curing_sim(true)
+	X = sim.Exchange
+	n = sim.neighbors[0]
+	_step_days(sim, 2)
+	req = _curing_request(sim)
+	regard0 = X.regard(n)
+	pigs0 = sim.living_animals("pig").size()
+	X.answer(sim, str(req["id"]), "decline")
+	check(X.regard(n) <= regard0 - 9.0, "declined: the Pratts think less of the Hales (%+.0f)" % (X.regard(n) - regard0))
+	check(not sim.knowledge.has("curing") and sim.why_not_build("smokehouse") != "" and sim.living_animals("pig").size() == pigs0, "no curing, no smokehouse, no pigs change hands")
+	check(X.cutoff_passed(sim) and sim.Settlers.may_arrive(sim), "the cut-off has passed: what the Pratts do next goes on from here")
+
+	print("curing: the Hales counter, keeping their boar")
+	sim = _curing_sim(true)
+	X = sim.Exchange
+	n = sim.neighbors[0]
+	_step_days(sim, 2)
+	req = _curing_request(sim)
+	ids = (req.get("options", []) as Array).map(func(o): return str(o["id"]))
+	X.answer(sim, str(req["id"]), "accept_later_boar")
+	check((n.get("animals", []) as Array).size() == 1 and X.open_debts(sim, "hales").any(func(dd): return str(dd["good"]) == "boar"), "a sow now; a boar owed from the spring litter")
+	var rose: Dictionary = sim.living_animals("pig").filter(func(p): return str(p["name"]) == "Rose")[0]
+	sim.clock.from_dict({"year": 1826, "month": 4, "day": 20, "hour": 5, "total_hours": 17700})
+	sim._farrow(rose, sim.species_rules("pig")["farrow"])
+	var promised := sim.living_animals("pig").filter(func(p): return str(p.get("promised_to", "")) == str(n["id"]))
+	check(promised.size() == 1 and str(promised[0]["sex"]) == "male", "the spring litter: one boar piglet is promised and kept whole")
+	sim.clock.from_dict({"year": 1826, "month": 6, "day": 10, "hour": 5, "total_hours": 18900})
+	X._pay_pig_debts(sim)
+	check((n["animals"] as Array).size() == 2 and not X.open_debts(sim, "hales").any(func(dd): return str(dd["good"]) == "boar"), "weaned, he goes to the Pratts, and the debt is paid")
+
+	print("curing: a young boar kept whole")
+	sim = _curing_sim(false)
+	X = sim.Exchange
+	n = sim.neighbors[0]
+	for p in sim.living_animals("pig"):
+		if str(p["name"]) == "Hazel":
+			p["castrated"] = false
+			p["keep_whole"] = true
+	_step_days(sim, 2)
+	req = _curing_request(sim)
+	X.answer(sim, str(req["id"]), str(req["options"][0]["id"]))
+	sexes = (n.get("animals", []) as Array).map(func(p): return str(p["sex"]))
+	check(str(req["options"][0]["id"]) == "accept" and sexes.has("male") and sexes.has("female") and sim.living_animals("pig").any(func(p): return str(p["name"]) == "Duke"),
+		"with a young boar whole, they take him and a young sow, and the Hales keep Duke (%s)" % str(req["options"][0]["label"]))

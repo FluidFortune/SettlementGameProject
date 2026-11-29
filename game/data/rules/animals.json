@@ -221,6 +221,13 @@
     "kg_per_task": 40,
     "hours_per_task": 3
   },
+  "smoking": {
+    "note": "Smoke-curing in a smokehouse, as the Pratts know it: meat hung over a slow hardwood fire until dry. No salt needed; it costs firewood, and the meat loses about a fifth of its weight in water. Smoked meat keeps for months.",
+    "kg_per_task": 40,
+    "firewood_kg_per_kg_meat": 0.8,
+    "yield": 0.8,
+    "hours_per_task": 4
+  },
   "cheese": {
     "keep_fresh_milk_kg": 2.0,
     "cheese_yield": 0.5

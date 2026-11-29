@@ -89,6 +89,10 @@
       "label": "Salt meat", "doing": "Salting meat", "kind": "salting", "manual": false,
       "hours": 3, "min_age": 14, "resource": "meat", "amount": 0, "trips": 1
     },
+    "smoke_meat": {
+      "label": "Smoke meat", "doing": "Smoking meat in the smokehouse", "kind": "smoking", "manual": false,
+      "hours": 4, "min_age": 12, "resource": "meat", "amount": 0, "trips": 1
+    },
     "mark_bounds": {
       "label": "Mark the bounds", "doing": "Walking the bounds, blazing trees and setting corner stones", "kind": "survey", "manual": false,
       "hours": 8, "min_age": 14, "resource": "land", "amount": 0, "trips": 1

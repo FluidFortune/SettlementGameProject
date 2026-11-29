@@ -678,6 +678,7 @@ func _build_panel() -> void:
 		b.text = "%s   %s" % [t["label"], cost]
 		var where := "It goes at the house." if str(t.get("attach", "")) == "home" else "Click, then choose where it goes."
 		b.tooltip_text = "%s\n%s" % [Units.render(str(t.get("description", ""))), where]
+		b.set_meta("tip", b.tooltip_text)
 		b.pressed.connect(func(): build_requested.emit(type_id))
 		box.add_child(b)
 		_build_buttons[type_id] = b
@@ -1031,6 +1032,8 @@ func _refresh() -> void:
 	for type_id in _build_buttons:
 		var why := sim.why_not_build(type_id)
 		_build_buttons[type_id].disabled = why != ""
+		_build_buttons[type_id].tooltip_text = why if why != "" else str(_build_buttons[type_id].get_meta("tip", ""))
+		_build_buttons[type_id].visible = not (why != "" and sim.structure_types.get(type_id, {}).has("requires_knowledge"))
 
 	_garden_check.set_pressed_no_signal(bool(sim.priorities.get("garden", {}).get("enabled", false)))
 	for key in _animal_checks:
@@ -1277,6 +1280,13 @@ func _refresh_neighbors() -> void:
 			var tl: Label = _neighbor_trade.get(str(n["id"]))
 			if tl:
 				var lines: Array = sim.Exchange.summary_lines(sim, n)
+				var pigs: Array = []
+				for a in n.get("animals", []):
+					if bool(a.get("alive", true)) and str(a.get("species", "")) == "pig":
+						var kind := "piglet" if sim.animal_age_days(a) < 60.0 else ("sow" if str(a.get("sex", "")) == "female" else ("boar" if not bool(a.get("castrated", false)) else "barrow"))
+						pigs.append("%s (%s%s)" % [a["name"], kind, ", in pig" if bool(a.get("in_pig", false)) else ""])
+				if not pigs.is_empty():
+					lines.append("Pigs: " + ", ".join(PackedStringArray(pigs)))
 				var recent: Array = sim.Exchange.recent_ledger(sim, str(n["id"]), 3)
 				if not recent.is_empty():
 					lines.append("Lately: " + "; ".join(PackedStringArray(recent)))

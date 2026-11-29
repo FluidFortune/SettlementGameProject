@@ -70,6 +70,9 @@ static func day_start(sim) -> void:
 		var pending := int(sim.settler_pending.get(str(a["id"]), 0))
 		if pending > 0:
 			due_no = pending
+		# Hard cut-off: after the first family, nobody new comes before the curing offer is settled.
+		if not sim.neighbors.is_empty() and not may_arrive(sim):
+			continue
 		if today_no(sim) >= due_no:
 			_arrive(sim, a)
 	var fa: Dictionary = d.get("first_agreement", {})
@@ -78,10 +81,106 @@ static func day_start(sim) -> void:
 		if today_no(sim) >= int(first.get("arrived_no", 0)) + int(fa.get("days_after_first_arrival", 14)):
 			_first_agreement(sim, fa, first)
 	for n in sim.neighbors:
+		_pigs_day(sim, n)
 		_plan_day(sim, n)
 
 
+## Cut-offs (owner, 29 Nov): before the curing offer of 1 August has been made
+## and answered, no neighbour leaves (whatever they think of the Hales) and
+## no third family moves in. Leaving itself is for later; this is the guard.
+static func may_arrive(sim) -> bool:
+	return sim.Exchange.cutoff_passed(sim)
+
+
+static func may_leave(sim, _n: Dictionary) -> bool:
+	return sim.Exchange.cutoff_passed(sim)
+
+
+## A neighbour's pigs: they root in the woods in season, and in winter eat from
+## the family's food. A sow and a boar breed at the turn of the year.
+static func _pigs_day(sim, n: Dictionary) -> void:
+	var pigs: Array = (n.get("animals", []) as Array).filter(func(a): return str(a.get("species", "")) == "pig" and bool(a.get("alive", true)))
+	if pigs.is_empty():
+		return
+	var r: Dictionary = sim.species_rules("pig")
+	var foraging: bool = not sim.is_housed("pig")
+	var st: Dictionary = n["stock"]
+	for p in pigs:
+		var w := float(p.get("weight_kg", 30))
+		if foraging:
+			w += float(r.get("growth_kg_per_day_foraging", 0.35))
+		else:
+			var feed := float(r.get("feed_food_kg_per_day_housed", 1.5))
+			if float(st.get("food", 0.0)) >= feed:
+				st["food"] = float(st["food"]) - feed
+				w += float(r.get("growth_kg_per_day_housed", 0.2))
+			else:
+				w -= 0.3
+		var cap := float((r.get("max_kg", {}) as Dictionary).get("breeding" if str(p.get("role", "")) == "breeding" else "other", 150))
+		p["weight_kg"] = snappedf(clampf(w, 1.0, maxf(cap, float(p.get("weight_kg", 0)))), 0.1)
+		var fr: Dictionary = r.get("farrow", {})
+		var br: Dictionary = r.get("breeding", {})
+		if str(p.get("sex", "")) != "female" or str(p.get("role", "")) != "breeding":
+			continue
+		if bool(p.get("in_pig", false)) and sim.clock.month == int(fr.get("month", 4)) and sim.clock.day == int(fr.get("day", 20)):
+			p["in_pig"] = false
+			_farrow(sim, n, p, fr)
+		elif not bool(p.get("in_pig", false)) and sim.clock.month == int(br.get("month", 12)) and sim.clock.day == int(br.get("day", 27)):
+			var boar := {}
+			for q in pigs:
+				if str(q.get("sex", "")) == "male" and not bool(q.get("castrated", false)) and sim.animal_age_days(q) >= float(br.get("boar_min_age_days", 240)):
+					boar = q
+			if boar.is_empty():
+				(p["history"] as Array).append({"date": sim.clock.date_text(), "event": "Not bred: no boar old enough"})
+			else:
+				p["in_pig"] = true
+				(p["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bred to %s" % boar.get("name", "the boar")})
+				sim.log_event("The %s' sow %s has been put to %s. Their first litter is due in April." % [plural(n), p.get("name", ""), boar.get("name", "their boar")])
+
+
+static func _farrow(sim, n: Dictionary, sow: Dictionary, fr: Dictionary) -> void:
+	var count := int(fr.get("litter", 5))
+	var used: Array = sim.household.animals.map(func(a): return str(a.get("name", "")))
+	for nb in sim.neighbors:
+		for a in nb.get("animals", []):
+			if bool(a.get("alive", true)):
+				used.append(str(a.get("name", "")))
+	var names: Array = (data(sim).get("pig_names", {}) as Dictionary).get(str(n["id"]), ["Barley", "Biscuit", "Chestnut", "Hickory", "Maple", "Nutmeg", "Rufus", "Speck", "Tansy", "Wren"])
+	for i in count:
+		var nm := "Piglet"
+		for cand in names:
+			if not used.has(cand):
+				nm = str(cand)
+				used.append(nm)
+				break
+		var rec := {"id": "%s_pig_%03d" % [n["id"], (n["animals"] as Array).size() + 1], "species": "pig", "name": nm,
+			"sex": "male" if i % 2 == 0 else "female", "owner": n["id"],
+			"born": {"year": sim.clock.year, "month": sim.clock.month, "day": sim.clock.day},
+			"role": "fattening", "weight_kg": float(fr.get("piglet_kg", 2.0)), "castrated": false, "alive": true, "health": 100.0,
+			"history": [{"date": sim.clock.date_text(), "event": "Born to %s" % sow.get("name", "the sow")}]}
+		(n["animals"] as Array).append(rec)
+	(sow["history"] as Array).append({"date": sim.clock.date_text(), "event": "Farrowed %d piglets" % count})
+	sim.log_event("The %s' sow %s has farrowed: %d piglets. Their own herd has begun." % [plural(n), sow.get("name", ""), count])
+
+
 ## A save already past an arrival date: the family turns up a few days later.
+## Older saves: a family's skills from the data are a floor (the Pratts were
+## made excellent farmers on 29 Nov); skill learned since is kept.
+static func upgrade_skills(sim) -> void:
+	for a in data(sim).get("arrivals", []):
+		var n := find(sim, str(a["id"]))
+		if n.is_empty():
+			continue
+		for src in a.get("members", []):
+			for m in n["members"]:
+				if str(m.get("name", "")) != str(src.get("name", "")):
+					continue
+				var sk: Dictionary = m.get("skills", {})
+				for k in (src.get("skills", {}) as Dictionary):
+					sk[k] = maxf(float(sk.get(k, 0.0)), float(src["skills"][k]))
+				m["skills"] = sk
+
+
 static func schedule_late_arrivals(sim) -> void:
 	for a in data(sim).get("arrivals", []):
 		if not find(sim, str(a["id"])).is_empty() or sim.settler_pending.has(str(a["id"])):
@@ -318,7 +417,11 @@ static func _plan_day(sim, n: Dictionary) -> void:
 				continue
 			if int(next_hour[m["id"]]) + ceili(hours) > WORK_END:
 				continue
-			if pick.is_empty() or float(left[m["id"]]) > float(left[pick["id"]]):
+			if extra.has("prefer_skill"):
+				var sk := str(extra["prefer_skill"])
+				if pick.is_empty() or Household.skill(m, sk) > Household.skill(pick, sk):
+					pick = m
+			elif pick.is_empty() or float(left[m["id"]]) > float(left[pick["id"]]):
 				pick = m
 		if pick.is_empty():
 			return false

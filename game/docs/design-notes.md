@@ -327,6 +327,52 @@ impact. At the same time the level of impact should be somewhat random."
 - Peter (O.G. Pete) has written about Abel's early political importance and his ambiguous reasons; that material is
   coming with the design document.
 
+## Ezra Pratt's curing offer, 1 August 1825 (owner, 29 Nov, step 20)
+
+- **Owner:** "On August 1st the realization that preserving meat may be a problem should occur. This is when Ezra Pratt
+  comes to Abel Hale to share the salting/curing thing." The Hales' 25 kg sack of salt is meant to run out; by August it
+  has, and fresh meat in the heat spoils in days. Ezra knows **smoke-curing**.
+- **The offer:** Ezra will show Abel how, and help raise a **smokehouse on the Hales' side of the property line**, in return
+  for **two pigs, a male and a female** (owner: "This is strategic. They will continue to lean on the Hales over the first
+  winter for food but now have pigs to build their own animal farm"). The Pratts choose: a young sow, and a young boar if
+  one has been kept whole. The Hales castrate their young males at six weeks, so in practice there isn't one, and Ezra
+  asks for **Duke, the Hales' boar**, a sow and a proven boar, so their herd starts that winter. The Hales can **accept**,
+  **counter** (the sow now and a boar piglet from the spring litter, kept whole and handed over when weaned), or
+  **decline**. If the Hales give Duke, Rose goes to the Pratts' boar at the turn of the year (if the Pratts are on decent
+  terms with them).
+- **Why by the line (owner):** "if this is accepted then Ezra will be able to exchange work curing meat for food going
+  into the winter. Which... again, free will as to whether the Hales accept this labor or not." From September to March,
+  when the Hales have fresh meat in hand, Ezra offers to smoke it for food (skilled work, a little better paid than
+  hauling). Take him on or smoke it yourselves. Either way the smokehouse is the Hales'.
+- **Smoking** (animals.json): 40 kg of fresh meat per 4-hour job, 0.8 kg of firewood per kg, the meat drying to 80% of its
+  weight; smoked meat keeps nearly as well as salt pork. Salting still comes first while there's salt.
+- **Decline:** what the Pratts think of the Hales drops (−10), no curing, no smokehouse (it can't be built without the
+  knowledge; it doesn't appear in the build menu), and fresh meat spoils without salt. "Whether the Pratts stay or not can
+  go down the pipeline from there": leaving isn't built yet; the guard is.
+- **Hard cut-offs (owner):** "Regardless of relationship, the Pratts should never leave before this cut-off and a third
+  family should never move in before it." Settlers.may_leave and may_arrive both wait until the curing offer has been
+  answered.
+- **The Pratts are excellent farmers** (owner: the size of the field the game gave them says so): planting, tending and
+  lifting skills 0.8–0.9 for Ezra and Hannah. Old saves get the new skills as a floor on load.
+- **The Pratts' pigs:** they root in the woods in season; in winter they eat from the Pratts' food (1.5 kg a day each),
+  which adds to the Pratts' winter need. Bred on 27 December, the first litter comes on 20 April.
+
+## The children are watching (owner, 29 Nov)
+
+- **Owner:** "The question that is unanswered is whether, if all of this is accepted, the Hales ... are trying to set up a
+  community based on communal living and co-op or if this is a means of dividing labor and effectively becoming the
+  town's corporate overlords over time. Thomas Hale is 10. And he is observing. And learning lessons. The actions of the
+  father will potentially have consequences on the son."
+- **Left open, on purpose.** The game doesn't decide which the Hales are; the player's choices do, and the same act can be
+  read either way (a smokehouse on the Hales' land that a neighbour works for food is a shared skill, or a first
+  employer). This sits beside the farmland question (co-op or landowner) and should feed it.
+- **Built now, as groundwork only:** every answer the Hales give a neighbour (requests, deals, forgiving a debt) goes into
+  the history of each child aged 6–15 ("Watched his father (Abel) answer the Pratts: …"), and each child keeps a quiet
+  tally of the household's ways: shared, traded, kept, refused. Nothing acts on it yet.
+- **For later:** when Thomas grows up (he's 18 in 1833), what he saw shapes his traits: how he deals, what he expects of
+  neighbours, whether he leans co-op or proprietor. That's the start of a second generation, and it fits the owner's
+  "custom storylines" idea: the Hales' story passes to the son the player raised.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The Hales' first cabin by the creek (owner, 29 Nov).** Their first shelter, by the creek, was replaced in the first
@@ -345,7 +391,8 @@ how neighbours see them, without the game saying which kind of family they are. 
 Pratts) can live in a building it doesn't own; a lease record (who, what, terms in money/goods/work, start, end) in the
 save; terms paid on a schedule; the tenant's own story (they may buy land and leave).
 
-**Meat preserving (owner, 29 Nov: next set of features).** See the roadmap's "Next set of features".
+**Meat preserving (owner, 29 Nov: next set of features).** Smoke-curing came first, through the Pratts (step 20). Still
+to come: salt as a traded good, brine and dry cures, lard, sausage, a shared butchering day. See the roadmap.
 
 **Spoilage as compost (owner, 29 Nov).** The owner grew extra garden "in anticipation that more are coming", and
 noted: "The issue may be spoilage but at the same time that can be used as compost." Today spoiled food simply

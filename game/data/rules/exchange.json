@@ -3,7 +3,8 @@
   "values": {
     "food": 1.0,
     "firewood": 0.13,
-    "hours": 2.0
+    "hours": 2.0,
+    "pigs": 40.0
   },
   "food_kind_values": {
     "forage": 0.7,
@@ -41,8 +42,19 @@
     "raising_help": {
       "hours": 16,
       "return_hours": 16
+    },
+    "curing_work": {
+      "note": "Ezra offers to smoke the Hales' fresh meat for food, going into winter (owner, 29 Nov). Skilled work pays a little better.",
+      "min_fresh_meat_kg": 15,
+      "from_month": 9,
+      "to_month": 3,
+      "or_food_days_below": 30,
+      "every_days": 10,
+      "max_hours": 16,
+      "skilled_multiplier": 1.5
     }
   },
+  "weaning_days": 49,
   "regard": {
     "gift_per_10_value": 1.5,
     "gift_max": 12,
@@ -55,7 +67,10 @@
     "refused_unfair": -1,
     "forgave": 6,
     "hales_default": -10,
-    "hales_paid": 2
+    "hales_paid": 2,
+    "curing_accepted": 8,
+    "curing_declined": -10,
+    "work_declined": -1
   },
   "regard_labels": [
     [40, "warm toward the Hales"],

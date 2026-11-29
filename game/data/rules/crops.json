@@ -167,6 +167,10 @@
       "label": "salt pork",
       "spoil_per_day": 0.002
     },
+    "smoked_meat": {
+      "label": "smoked meat",
+      "spoil_per_day": 0.003
+    },
     "provisions": {
       "label": "provisions from the neighbors",
       "spoil_per_day": 0.002

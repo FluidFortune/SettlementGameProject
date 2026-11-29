@@ -12,6 +12,7 @@ extends SceneTree
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Clock = preload("res://scripts/simulation/clock.gd")
+const WorldData = preload("res://scripts/persistence/world_data.gd")
 
 var main: Node3D
 var sim: Simulation
@@ -56,6 +57,9 @@ func _run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
+		return
+	if OS.get_cmdline_user_args().has("curing"):
+		await _run_curing("decline" if OS.get_cmdline_user_args().has("decline") else "accept")
 		return
 	if OS.get_cmdline_user_args().has("garden"):
 		await _run_pratt_garden()
@@ -641,11 +645,11 @@ func _run_exchange() -> void:
 func _answer_pending() -> void:
 	if main._hud._announce.visible:
 		main._hud._close_announce()
-	if not sim.requests.any(func(r): return str(r["status"]) == "pending"):
+	if not sim.requests.any(func(r): return str(r["status"]) == "pending" and not (str(r["kind"]) in ["curing_offer", "curing_work"])):
 		return
 	for r in sim.requests:
-		if str(r["status"]) != "pending":
-			continue
+		if str(r["status"]) != "pending" or str(r["kind"]) in ["curing_offer", "curing_work"]:
+			continue  # these are the shots' own choices
 		var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
 		var pick := "trade" if ids.has("trade") else ("lend" if ids.has("lend") else "decline")
 		main._hud._answer_request(str(r["id"]), pick)
@@ -701,4 +705,121 @@ func _run_pratt_garden() -> void:
 			await process_frame  # let freed nodes go; a year without frames runs out of memory
 	await _clear_morning()
 	await _garden_shot("53_potatoes_lifted")
+	quit()
+
+
+## Step 20: 1 August 1825, Ezra Pratt's offer to teach curing. Played both ways.
+func _run_curing(way: String) -> void:
+	var home: Vector3 = main.homestead_position
+	main._hud.fold_section("Animals", true)
+	main._hud.fold_section("Water", true)
+	main._hud.fold_section("Land", true)
+	_advance_to(4, 3, 9)
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	while _pending_request("curing_offer").is_empty() and sim.clock.year < 1826:
+		sim.step_hour()
+		_answer_pending()
+		if sim.clock.hour == 0:
+			await process_frame  # let freed nodes go
+	var req := _pending_request("curing_offer")
+	print("curing offer ", sim.clock.date_text(), ": ", req.get("text", "none"))
+	for o in req.get("options", []):
+		print("   ", o["id"], ": ", o["label"])
+	await _settle()
+	_look(home + Vector3(0, 0, 8), 34.0, -26.0, 200.0)
+	await _frames(4)
+	await _shot("54_ezras_offer" if way == "accept" else "58_ezras_offer_declined")
+	var pick := "decline"
+	if way == "accept":
+		var ids: Array = (req["options"] as Array).map(func(o): return str(o["id"]))
+		pick = "accept" if ids.has("accept") else ("accept_boar" if ids.has("accept_boar") else str(ids[0]))
+	main._hud._answer_request(str(req["id"]), pick)
+	sim.set_speed(0)
+	print("answered ", pick, " on ", sim.clock.date_text())
+	var n: Dictionary = sim.neighbors[0]
+	if way == "decline":
+		main._hud.fold_section("Household", true)
+		main._hud.fold_section("Neighbors", false)
+		await _clear_morning()
+		await _settle()
+		var cab: Dictionary = sim.Settlers.cabin(n)
+		_look(WorldData.vec3(cab.get("position", {})), 40.0, -30.0, 160.0)
+		await _shot("59_after_declining")
+		print("regard after declining: ", sim.Exchange.regard(n), " ", sim.Exchange.regard_label(sim, n))
+		quit()
+		return
+	# The smokehouse goes up by the line.
+	var sh: Dictionary = {}
+	for b in sim.buildings:
+		if str(b["type"]) == "smokehouse":
+			sh = b
+	while str(sh.get("status", "")) != "complete" and sim.clock.month < 11:
+		sim.step_hour()
+		_answer_pending()
+		if sim.clock.hour == 0:
+			await process_frame
+	print("smokehouse ", sh.get("status"), " on ", sh.get("completed", sim.clock.date_text()), " at ", sh.get("position"))
+	await _clear_morning()
+	await _settle()
+	main._hud.fold_section("Household", true)
+	main._hud.fold_section("Neighbors", true)
+	main._hud.show_building(str(sh["id"]))
+	var sp: Vector3 = WorldData.vec3(sh["position"])
+	_look(sp + Vector3(0, 0, 4), 26.0, -30.0, 205.0)
+	await _frames(6)
+	await _shot("55_smokehouse_by_the_line")
+	main._hud._card.visible = false
+	# The Pratts' pigs at home.
+	var cab2: Dictionary = sim.Settlers.cabin(n)
+	main._hud.fold_section("Neighbors", false)
+	await _settle()
+	for i in 30:
+		await process_frame
+	# Let the pigs walk to their spot, then look at them.
+	for i in 24:
+		sim.step_hour()
+		main._sync_animals()
+		await _frames(3)
+	await _settle()
+	var pig_at := WorldData.vec3(cab2.get("position", {}))
+	var pv: Node3D = main._animal_views.get(str((n["animals"] as Array)[0]["id"]))
+	if pv:
+		pig_at = pv.position
+	# From above, at three headings, so the cabin can't hide them; the clearest is used.
+	var k := 0
+	for yaw in [150.0, 330.0, 240.0]:
+		_look(pig_at, 22.0, -55.0, yaw)
+		await _frames(20)
+		await _shot("56_the_pratts_pigs" + ("" if k == 0 else "_%d" % k))
+		k += 1
+	main._hud.fold_section("Neighbors", true)
+	# Going into winter: Ezra offers to smoke the Hales' meat for food.
+	while _pending_request("curing_work").is_empty() and sim.clock.year == 1825:
+		sim.step_hour()
+		for r in sim.requests:
+			if str(r["status"]) == "pending" and str(r["kind"]) != "curing_work":
+				var ids2: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+				main._hud._answer_request(str(r["id"]), "trade" if ids2.has("trade") else ("work" if ids2.has("work") else ("lend" if ids2.has("lend") else "decline")))
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+	var cw := _pending_request("curing_work")
+	print("curing work ", sim.clock.date_text(), ": ", cw.get("text", "none"))
+	if not cw.is_empty():
+		await _settle()
+		_look(sp + Vector3(0, 0, 4), 30.0, -28.0, 205.0)
+		await _shot("57_ezra_offers_to_smoke")
+		main._hud._answer_request(str(cw["id"]), "accept")
+		sim.set_speed(0)
+		for i in 24 * 3:
+			sim.step_hour()
+			if sim.clock.hour == 0:
+				await process_frame
+	print("journal:")
+	for l in journal:
+		var low := l.to_lower()
+		if low.contains("smok") or low.contains("salt") or low.contains("pig") or low.contains("sow") or low.contains("curing") or low.contains("butcher"):
+			print("  ", l)
 	quit()

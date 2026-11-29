@@ -89,9 +89,12 @@ rain barrel; construction by the household with real timber; skills; life histor
 - **0.0.4 next (paths, movement, land ownership):** the third family under the first agreement (one side of the creek,
   a public way to the water); claims as property records (lease, sell); the Hales' first cabin as the first lease; a
   ford or footbridge and a track down the valley road; founding households recorded.
-- **Meat salting and preserving** (owner: "something we were going to add after adding neighbors"). What exists now is
-  only the basics: salt pork from a 25 kg sack that runs out by design, and fresh meat that keeps while it freezes. Still
-  to come: salt as the first traded good (the Pratts or a trader bring it), a smokehouse (smoked hams and bacon), brine and
+- **Ezra Pratt's curing offer** — **done** 29 Nov (step 20): on 1 August 1825, with the salt gone, Ezra offers to teach
+  smoke-curing for two pigs (a male and a female, to start a herd); a smokehouse goes up on the Hales' side of the line;
+  from September Ezra can offer to smoke the Hales' meat for food. Accept, counter or decline. Hard cut-offs: no neighbour
+  leaves and no new family arrives before it. The Pratts are now excellent farmers. The children watch how the Hales deal.
+- **Meat salting and preserving** (owner: "something we were going to add after adding neighbors"). Smoke-curing came
+  first (step 20). Still to come: salt as the first traded good (the Pratts or a trader bring it), brine and
   dry cures, lard rendering, sausage, and a butchering day with the neighbours swapping labour; hunted game and fish
   preserved too (jerky, smoked fish).
 - **The Hales' first cabin by the creek** — empty since they moved up; how it's used (let to an early settler for money,

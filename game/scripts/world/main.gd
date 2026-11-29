@@ -739,6 +739,31 @@ func _sync_animals() -> void:
 			var r: Dictionary = sim.refuge
 			t = Vector3(float(r.get("x", t.x)) + 4.0 + pig_i, 0.0, float(r.get("z", t.z)) - 3.0)
 		v.target = t
+	# Neighbours' animals (the Pratts' pigs): rooting about near their cabin.
+	for n in sim.neighbors:
+		var cab: Dictionary = sim.Settlers.cabin(n)
+		var npos := WorldData.vec3(cab.get("position", {})) if not cab.is_empty() else Vector3(float((n.get("camp", {}) as Dictionary).get("x", 0.0)), 0.0, float((n.get("camp", {}) as Dictionary).get("z", 0.0)))
+		var ni := 0
+		for a in n.get("animals", []):
+			if not bool(a.get("alive", true)):
+				continue
+			var id := str(a["id"])
+			seen[id] = true
+			var v: AnimalView = _animal_views.get(id)
+			if v == null:
+				v = AnimalView.new()
+				_animals_root.add_child(v)
+				v.ground = sim.terrain.height
+				v.setup(a)
+				_animal_views[id] = v
+				v.position = npos + Vector3(-5.0, 0.0, 3.0)
+			v.refresh(a)
+			var h := hash("%s:%d" % [id, slot])
+			var jitter := Vector3(float(h % 100) / 100.0 - 0.5, 0.0, float((h >> 8) % 100) / 100.0 - 0.5)
+			# Their pigs keep to the creek side of the cabin, away from the garden.
+			var nside := signf(npos.x - creek_x(npos.z))
+			v.target = npos + Vector3(-nside * (6.0 + (ni % 3) * 1.4), 0.0, 5.0 + int(ni / 3) * 1.4) + (Vector3.ZERO if night else jitter * 4.0)
+			ni += 1
 	for id in _animal_views.keys():
 		if not seen.has(id):
 			var gone: AnimalView = _animal_views[id]

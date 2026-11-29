@@ -25,7 +25,11 @@
           "skills": {
             "fell_timber": 0.5,
             "build": 0.5,
-            "chop_firewood": 0.4
+            "chop_firewood": 0.4,
+            "plant_bed": 0.8,
+            "tend_bed": 0.8,
+            "harvest_bed": 0.8,
+            "smoke_meat": 0.85
           }
         },
         {
@@ -40,7 +44,9 @@
           "role": "spouse",
           "skills": {
             "forage": 0.5,
-            "garden": 0.4
+            "plant_bed": 0.9,
+            "tend_bed": 0.9,
+            "harvest_bed": 0.85
           }
         },
         {
@@ -54,7 +60,8 @@
           },
           "role": "child",
           "skills": {
-            "fetch_water": 0.3
+            "fetch_water": 0.3,
+            "tend_bed": 0.5
           }
         },
         {
@@ -67,7 +74,9 @@
             "day": 9
           },
           "role": "child",
-          "skills": {}
+          "skills": {
+            "tend_bed": 0.2
+          }
         }
       ],
       "stock": {
@@ -94,9 +103,15 @@
         "width": 20,
         "depth": 15,
         "bed_area_m2": 70,
-        "beds": ["potatoes", "potatoes", "potatoes", "turnips"],
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
         "note": "A potato patch sized for what it feeds: three 70 m2 beds of potatoes (about 525 kg) and one of turnips (about 140 kg), planted in their seasons and lifted when ripe, using the same crop rules as the Hales' garden (data/rules/crops.json)."
-      }
+      },
+      "skills_note": "Excellent farmers (owner, 29 Nov: the size of their field says so): high planting, tending and lifting skills. Ezra knows how to smoke-cure meat. Most other trades they learn by doing, much of it working for the Hales."
     }
   ],
   "first_agreement": {
@@ -109,5 +124,22 @@
       "one_side_of_creek": true,
       "applies_to": "claims staked after this agreement"
     }
+  },
+  "curing_offer": {
+    "note": "Owner, 29 Nov: on 1 August of the Pratts' first summer, the realization that preserving meat may be a problem. Ezra Pratt comes to Abel Hale to share curing. Accept: a smokehouse on the Hales' side of the property line, and the Pratts get two pigs for the knowledge. Decline: consequences follow. Before this day the Pratts never leave, whatever the relationship, and no third family arrives.",
+    "month": 8,
+    "day": 1,
+    "year_offset_from_first_arrival": 0,
+    "pigs": 2,
+    "title": "Ezra Pratt's offer: curing meat",
+    "smokehouse_back_from_line_m": 7,
+    "teach_skill": {
+      "smoke_meat": 0.4
+    }
+  },
+  "cutoffs": {
+    "note": "Hard limits, whatever the relationship: no neighbour leaves and no new family arrives before the curing offer has been made (1 August of the first neighbours' first summer).",
+    "no_departures_before": "curing_offer",
+    "no_new_arrivals_before": "curing_offer"
   }
 }

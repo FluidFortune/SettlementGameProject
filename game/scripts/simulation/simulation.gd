@@ -120,6 +120,8 @@ var exchange_rules: Dictionary = {}
 var ledger: Array = []
 var debts: Array = []
 var requests: Array = []
+## What the household has learned from others: {"curing": {"from", "date"}}.
+var knowledge: Dictionary = {}
 ## Livestock rules (data/rules/animals.json).
 var animal_rules: Dictionary = {}
 ## The day the animals were last tended ("" if not yet).
@@ -246,6 +248,7 @@ func new_world() -> void:
 	ledger = []
 	debts = []
 	requests = []
+	knowledge = {}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
@@ -867,6 +870,9 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 		"salting":
 			_complete_salting(task, m)
 			return
+		"smoking":
+			_complete_smoking(task, m)
+			return
 		"hunt":
 			_complete_hunt(task, m)
 			return
@@ -910,7 +916,7 @@ func task_rank(task: Dictionary) -> int:
 	match kind:
 		"animals":
 			return 1
-		"garden", "butcher", "salting":
+		"garden", "butcher", "salting", "smoking":
 			return 2
 	if str(task["action"]) == "make_hay":
 		return 2
@@ -977,6 +983,9 @@ func why_not_build(type_id: String) -> String:
 	var t: Dictionary = structure_types.get(type_id, {})
 	if t.has("max_count") and count_structures(type_id) >= int(t["max_count"]):
 		return "Already built (one per house)."
+	var need := str(t.get("requires_knowledge", ""))
+	if need != "" and not knowledge.has(need):
+		return str(t.get("locked_reason", "The %s don't know how to build this yet." % household.plural()))
 	return ""
 
 
@@ -2416,6 +2425,11 @@ func _plan_animals() -> void:
 	if fresh > 5.0 and not tasks.any(func(t): return t["action"] == "salt_meat"):
 		if float(stock.get("salt", 0.0)) >= 0.5:
 			_queue("salt_meat", true, {"site": _animal_site()})
+		elif not smokehouse().is_empty():
+			if not tasks.any(func(t): return t["action"] == "smoke_meat") and float(stock.get("firewood", 0.0)) >= 4.0 \
+					and not Exchange.neighbor_smoking_booked(self):
+				var sp := WorldData.vec3(smokehouse().get("position", {}))
+				_queue("smoke_meat", true, {"site": {"x": sp.x + 2.2, "z": sp.z}})
 		elif not _no_salt_logged:
 			_no_salt_logged = true
 			log_event("No salt left: fresh meat can't be cured and will spoil.")
@@ -2484,6 +2498,38 @@ func _complete_salting(task: Dictionary, m: Dictionary) -> void:
 	log_event("%s salted %s of meat into the barrel." % [Household.first_name(m), tok("kg", kg)])
 
 
+## The finished smokehouse, if the household has one.
+func smokehouse() -> Dictionary:
+	for b in buildings:
+		if str(b.get("type", "")) == "smokehouse" and str(b.get("status", "")) == "complete":
+			return b
+	return {}
+
+
+func _complete_smoking(task: Dictionary, m: Dictionary) -> void:
+	tasks.erase(task)
+	m["task"] = 0
+	var kg := smoke_meat(float(animal_rules.get("smoking", {}).get("kg_per_task", 40)) * (0.75 + 0.5 * Household.skill(m, "smoke_meat")))
+	if kg > 0.0:
+		log_event("%s smoked %s of meat in the smokehouse." % [Household.first_name(m), tok("kg", kg)])
+
+
+## Smokes up to max_kg of fresh meat: burns firewood, and the meat dries to
+## smoked_meat (it loses weight). Returns the fresh meat used.
+func smoke_meat(max_kg: float) -> float:
+	var r: Dictionary = animal_rules.get("smoking", {})
+	var wood_per := float(r.get("firewood_kg_per_kg_meat", 0.8))
+	var kg := minf(max_kg, float(food_lots.get("fresh_meat", 0.0)))
+	kg = minf(kg, float(stock.get("firewood", 0.0)) / maxf(wood_per, 0.01))
+	if kg <= 0.0:
+		return 0.0
+	food_lots["fresh_meat"] = float(food_lots.get("fresh_meat", 0.0)) - kg
+	food_lots["smoked_meat"] = float(food_lots.get("smoked_meat", 0.0)) + kg * float(r.get("yield", 0.8))
+	stock["firewood"] = float(stock["firewood"]) - kg * wood_per
+	_recount_food()
+	return kg
+
+
 func _complete_hunt(task: Dictionary, m: Dictionary) -> void:
 	tasks.erase(task)
 	m["task"] = 0
@@ -2550,7 +2596,7 @@ func _animals_day() -> void:
 						and clock.month == int(br.get("month", 12)) and clock.day == int(br.get("day", 27)):
 					_breed_sow(a, br)
 				# Young males kept for meat are castrated (barrows grow calmer and the meat isn't tainted).
-				if str(a.get("sex", "")) == "male" and not bool(a.get("castrated", false)) and str(a.get("role", "")) != "breeding" \
+				if str(a.get("sex", "")) == "male" and not bool(a.get("castrated", false)) and str(a.get("role", "")) != "breeding" and not bool(a.get("keep_whole", false)) \
 						and animal_age_days(a) >= float(r.get("castrate_at_days", 42)):
 					a["castrated"] = true
 					a["history"].append({"date": clock.date_text(), "event": "Castrated (kept for meat)"})
@@ -2627,6 +2673,14 @@ func boar() -> Dictionary:
 	for p in living_animals("pig"):
 		if str(p.get("sex", "")) == "male" and not bool(p.get("castrated", false)) and animal_age_days(p) >= min_age:
 			return p
+	# No boar of their own: a neighbour on decent terms lends theirs.
+	for n in neighbors:
+		if Exchange.regard(n) < 0.0:
+			continue
+		for p in n.get("animals", []):
+			if str(p.get("species", "")) == "pig" and bool(p.get("alive", true)) and str(p.get("sex", "")) == "male" \
+					and not bool(p.get("castrated", false)) and animal_age_days(p) >= min_age:
+				return p
 	return {}
 
 
@@ -2658,6 +2712,10 @@ func cow_lactation(cow: Dictionary) -> float:
 func _farrow(sow: Dictionary, fr: Dictionary) -> void:
 	var names: Array = species_rules("pig").get("names", [])
 	var used := household.animals.map(func(a): return str(a.get("name", "")))
+	for nb in neighbors:
+		for a in nb.get("animals", []):
+			if bool(a.get("alive", true)):
+				used.append(str(a.get("name", "")))
 	var n := int(fr.get("litter", 5))
 	var next_id := household.animals.size() + 1
 	for i in n:
@@ -2673,6 +2731,7 @@ func _farrow(sow: Dictionary, fr: Dictionary) -> void:
 		ensure_animal_defaults(rec)
 		rec["history"].append({"date": clock.date_text(), "event": "Born to %s" % sow.get("name", "the sow")})
 		household.animals.append(rec)
+	Exchange.on_farrow(self, household.animals.slice(household.animals.size() - n))
 	sow["history"].append({"date": clock.date_text(), "event": "Farrowed %d piglets" % n})
 	log_event("%s has farrowed: %d piglets." % [sow.get("name", "The sow"), n])
 	world_changed.emit()
@@ -3480,6 +3539,7 @@ func to_dict() -> Dictionary:
 		"ledger": ledger.duplicate(true),
 		"debts": debts.duplicate(true),
 		"requests": requests.duplicate(true),
+		"knowledge": knowledge.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
 		"butchered_on": butchered_on,
 		"next_task_id": _next_task_id,
@@ -3570,6 +3630,7 @@ func from_dict(d: Dictionary) -> bool:
 	for dt in debts:
 		dt["due_no"] = int(dt.get("due_no", 0))
 	requests = (d.get("requests", []) as Array).duplicate(true)
+	knowledge = (d.get("knowledge", {}) as Dictionary).duplicate(true)
 	for rq in requests:
 		rq["day"] = int(rq.get("day", 0))
 	settler_pending = {}
@@ -3625,6 +3686,7 @@ func from_dict(d: Dictionary) -> bool:
 	_ensure_claims(true)
 	Settlers.refit_claims(self)
 	Settlers.upgrade_gardens(self)
+	Settlers.upgrade_skills(self)
 	Settlers.schedule_late_arrivals(self)
 	var defaults: Dictionary = rules.get("priorities_default", {})
 	for k in defaults:

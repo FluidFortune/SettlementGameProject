@@ -292,7 +292,7 @@ static func _apply_work_to_neighbor(sim, n: Dictionary, hours: float) -> String:
 ## A neighbour worked hours for the Hales: on whatever the Hales most need doing.
 static func neighbor_help_done(sim, n: Dictionary, j: Dictionary, m: Dictionary) -> void:
 	var hours := float(j["hours"])
-	var what := _apply_work_to_hales(sim, hours, m)
+	var what := _apply_work_to_hales(sim, hours, m, str(j.get("skill", "")))
 	_pay_hours(sim, str(n["id"]), HALES, hours)
 	_record(sim, str(n["id"]), HALES, {"hours": hours}, "%s worked for the %s: %s" % [Household.first_name(m), sim.household.plural(), what])
 	Household.add_history(m, sim.clock.date_text(), "Worked for the %s: %s" % [sim.household.plural(), what])
@@ -313,12 +313,19 @@ static func hales_work_kind(sim) -> String:
 	return "chop_firewood"
 
 
-static func _apply_work_to_hales(sim, hours: float, m: Dictionary = {}) -> String:
+static func _apply_work_to_hales(sim, hours: float, m: Dictionary = {}, kind := "") -> String:
 	# Skill counts, as it does for the Hales: 0.75 + 0.5 × skill.
+	if kind == "":
+		kind = hales_work_kind(sim)
 	var factor: float = 1.0
 	if not m.is_empty():
-		factor = 0.75 + 0.5 * Household.skill(m, hales_work_kind(sim))
+		factor = 0.75 + 0.5 * Household.skill(m, kind)
 	hours *= factor
+	if kind == "smoke_meat" and not sim.smokehouse().is_empty() and float(sim.food_lots.get("fresh_meat", 0.0)) > 0.5:
+		var r: Dictionary = sim.animal_rules.get("smoking", {})
+		var per_h := float(r.get("kg_per_task", 40)) / float(r.get("hours_per_task", 4))
+		var kg: float = sim.smoke_meat(per_h * hours)
+		return "smoking meat (%s)" % sim.tok("kg", kg)
 	for b in sim.buildings:
 		if str(b.get("status", "")) != "under_construction":
 			continue
@@ -375,6 +382,10 @@ static func _amount_text(sim, good: String, amount: float) -> String:
 			return "%d hours of work" % roundi(amount)
 		"food":
 			return "%s of food" % sim.tok("kg", amount)
+		"pigs":
+			return "%d pig%s" % [roundi(amount), "" if roundi(amount) == 1 else "s"]
+		"boar":
+			return "a young boar"
 		"firewood":
 			return "%s of firewood" % sim.tok("kg", amount)
 	return "%s %s" % [str(amount), good]
@@ -400,13 +411,21 @@ static func plan_neighbor_help(sim, n: Dictionary, add: Callable) -> void:
 	var site := {"x": p.x + 4.0, "z": p.z + 4.0}
 	var per := float(R(sim, "help_task_hours", 4))
 	var kind := hales_work_kind(sim)
-	var what: String = str({"build": "building", "make_hay": "haying", "chop_firewood": "cutting firewood"}.get(kind, ""))
+	var extra := {"skill": kind}
+	var sd := _smoke_debt(sim, str(n["id"]))
+	var smokehouse: Dictionary = sim.smokehouse()
+	if not sd.is_empty() and not smokehouse.is_empty() and float(sim.food_lots.get("fresh_meat", 0.0)) > 5.0:
+		kind = "smoke_meat"
+		var sp := WorldData.vec3(smokehouse.get("position", {}))
+		site = {"x": sp.x + 2.2, "z": sp.z}
+		extra = {"skill": kind, "prefer_skill": kind}
+	var what: String = str({"build": "building", "make_hay": "haying", "chop_firewood": "cutting firewood", "smoke_meat": "smoking meat"}.get(kind, ""))
 	var planned := 0.0
 	for i in 2:
 		if planned >= owe:
 			break
 		var h := minf(per, owe - planned)
-		if not add.call("help_hales", h, 14, site, "Working for the %s: %s" % [sim.household.plural(), what], {"skill": kind}):
+		if not add.call("help_hales", h, 14, site, "Working for the %s: %s" % [sim.household.plural(), what], extra):
 			break
 		planned += h
 
@@ -415,9 +434,12 @@ static func plan_neighbor_help(sim, n: Dictionary, add: Callable) -> void:
 
 static func day_start(sim) -> void:
 	_debts_day(sim)
+	_pay_pig_debts(sim)
 	for n in sim.neighbors:
 		if Settlers.living(n).is_empty():
 			continue
+		_maybe_curing_offer(sim, n)
+		_maybe_curing_work(sim, n)
 		_maybe_food_request(sim, n)
 		_maybe_raising_request(sim, n)
 
@@ -581,6 +603,10 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 				_:
 					_regard(sim, n, "declined_when_short", "The %s wouldn't help when we were short of food" % sim.household.plural())
 					sim.log_event("The %s turned down the %s' request for food." % [sim.household.plural(), who])
+		"curing_offer":
+			_answer_curing(sim, n, req, option_id)
+		"curing_work":
+			_answer_curing_work(sim, n, req, option_id)
 		"raising_help":
 			match option_id:
 				"trade":
@@ -593,6 +619,7 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 				_:
 					_regard(sim, n, "declined_help", "The %s wouldn't come to our raising" % sim.household.plural())
 	(n.get("history", []) as Array).append({"date": sim.clock.date_text(), "event": "%s: %s" % [str(req["title"]), _option_label(req, option_id)]})
+	witness(sim, n, _way_of(str(req["kind"]), option_id), _option_label(req, option_id))
 	sim.changed.emit()
 	sim.world_changed.emit()
 	return true
@@ -682,6 +709,7 @@ static func propose(sim, nid: String, give: Dictionary, get_: Dictionary) -> Dic
 	var text := "A deal with the %s: the %s %s." % [who, sim.household.plural(), ", ".join(PackedStringArray(parts))]
 	sim.log_event(text)
 	(n.get("history", []) as Array).append({"date": sim.clock.date_text(), "event": text})
+	witness(sim, n, "shared" if float(j["value_out"]) <= 0.0 else "traded", "a deal: " + ", ".join(PackedStringArray(parts)))
 	sim.changed.emit()
 	j["text"] = text
 	return j
@@ -697,6 +725,7 @@ static func forgive(sim, debt_id: String) -> bool:
 			if not n.is_empty():
 				_regard(sim, n, "forgave", "The %s let us off what we owed" % sim.household.plural())
 				sim.log_event("The %s forgave the %s %s." % [sim.household.plural(), Settlers.plural(n), _amount_text(sim, str(d["good"]), owed(d))])
+				witness(sim, n, "shared", "let them off %s" % _amount_text(sim, str(d["good"]), owed(d)))
 			sim.changed.emit()
 			return true
 	return false
@@ -729,3 +758,359 @@ static func recent_ledger(sim, nid: String, count: int = 4) -> Array:
 		if out.size() >= count:
 			break
 	return out
+
+
+# --- The curing offer (owner, 29 Nov) -----------------------------------------------
+## 1 August of the first neighbours' first summer: meat won't keep in the heat and
+## the Hales' salt is going. Ezra Pratt knows smoke-curing and offers to share it
+## for two pigs, a male and a female (they're starting a herd). Accept: a
+## smokehouse goes up on the Hales' side of the line, and the Hales can cure meat
+## without salt. Decline: what the Pratts think of the Hales falls.
+
+static func curing_offer_day(sim) -> int:
+	var c: Dictionary = Settlers.data(sim).get("curing_offer", {})
+	var arrivals: Array = Settlers.data(sim).get("arrivals", [])
+	var y: int = sim.clock.year
+	if not arrivals.is_empty():
+		y = int(Settlers.arrival_date(sim, arrivals[0])[0]) + int(c.get("year_offset_from_first_arrival", 0))
+	return Settlers._day_no(y, int(c.get("month", 8)), int(c.get("day", 1)))
+
+
+## The hard cut-off (owner, 29 Nov): before the curing offer has been made and
+## answered, no neighbour leaves and no new family arrives.
+static func cutoff_passed(sim) -> bool:
+	for r in sim.requests:
+		if str(r["kind"]) == "curing_offer" and str(r["status"]) != "pending":
+			return true
+	return Settlers.data(sim).get("curing_offer", {}).is_empty()
+
+
+static func curing_offer_made(sim) -> bool:
+	return sim.requests.any(func(r): return str(r["kind"]) == "curing_offer")
+
+
+## A young pig the Hales could part with: not their breeding sow or boar.
+static func _spare_pig(sim, sex: String, intact: bool) -> Dictionary:
+	var best := {}
+	for p in sim.living_animals("pig"):
+		if str(p.get("role", "")) == "breeding" or str(p.get("sex", "")) != sex:
+			continue
+		if intact and bool(p.get("castrated", false)):
+			continue
+		if best.is_empty() or sim.animal_age_days(p) < sim.animal_age_days(best):
+			best = p
+	return best
+
+
+static func _breeding_boar(sim) -> Dictionary:
+	for p in sim.living_animals("pig"):
+		if str(p.get("role", "")) == "breeding" and str(p.get("sex", "")) == "male":
+			return p
+	return {}
+
+
+static func _maybe_curing_offer(sim, n: Dictionary) -> void:
+	if curing_offer_made(sim) or today(sim) < curing_offer_day(sim):
+		return
+	var arrivals: Array = Settlers.data(sim).get("arrivals", [])
+	if arrivals.is_empty() or str(n["id"]) != str((arrivals[0] as Dictionary).get("id", "")):
+		return
+	var c: Dictionary = Settlers.data(sim).get("curing_offer", {})
+	var who := str(_head(n).get("name", "Ezra Pratt"))
+	var salt := float(sim.stock.get("salt", 0.0))
+	var sow: Dictionary = _spare_pig(sim, "female", true)
+	var young_boar: Dictionary = _spare_pig(sim, "male", true)
+	var duke: Dictionary = _breeding_boar(sim)
+	var text := "August heat. Fresh pork won't keep a week now, and the %s have %s of salt left for curing. %s comes up to the house: where his people come from, they cure meat in smoke, in a little smokehouse over a slow hardwood fire, and it keeps through the winter with no salt at all. He'll show Abel how, and help raise one on the %s' side of the line, in return for two pigs, a male and a female, to start a herd of their own." % [
+		sim.household.plural(), sim.tok("kg", salt), who, sim.household.plural()]
+	var options: Array = []
+	if not sow.is_empty() and not young_boar.is_empty():
+		options.append({"id": "accept", "label": "Accept: %s and %s go to the %s" % [sow["name"], young_boar["name"], Settlers.plural(n)],
+			"detail": "A smokehouse by the line; the %s can cure meat without salt." % sim.household.plural()})
+	else:
+		text += " The young boars have all been cut, so Ezra asks for %s, and %s, your boar. He's thought it through: a sow and a proven boar, and their herd starts this winter." % [str(sow.get("name", "a sow")), str(duke.get("name", "the boar"))]
+		if not sow.is_empty():
+			if not duke.is_empty():
+				options.append({"id": "accept_boar", "label": "Accept: %s and %s, as Ezra asks" % [sow["name"], duke["name"]],
+					"detail": "Their herd starts this winter. You'd have no boar of your own: Rose would go to theirs."})
+			options.append({"id": "accept_later_boar", "label": "Counter: %s now, and a boar piglet from the spring litter, kept whole" % sow["name"],
+				"detail": "You keep %s; their herd starts a year later. The smokehouse goes up by the line either way." % str(duke.get("name", "your boar"))})
+		else:
+			options.append({"id": "accept_later", "label": "Accept: two piglets from the spring litter, a male kept whole and a female",
+				"detail": "Owed until next spring. The smokehouse goes up by the line now."})
+	options.append({"id": "decline", "label": "Decline", "detail": "Keep salting while the salt lasts. They'll remember it."})
+	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "curing_offer", "from": str(n["id"]), "date": sim.clock.date_text(), "day": today(sim),
+		"title": str(c.get("title", "Ezra Pratt's offer: curing meat")), "text": text, "options": options, "status": "pending"}
+	_ask(sim, req)
+
+
+static func _answer_curing(sim, n: Dictionary, req: Dictionary, option_id: String) -> void:
+	var nid := str(n["id"])
+	var who := Settlers.plural(n)
+	if option_id == "decline":
+		_regard(sim, n, "curing_declined", "The %s turned down what we offered them" % sim.household.plural())
+		n["curing_declined"] = sim.clock.date_text()
+		sim.log_event("The %s turned down the %s' offer to teach them smoke-curing." % [sim.household.plural(), who])
+		return
+	var c: Dictionary = Settlers.data(sim).get("curing_offer", {})
+	sim.knowledge["curing"] = {"from": nid, "date": sim.clock.date_text()}
+	for m in sim.household.living():
+		if Household.age_of(m, sim.clock) >= 12:
+			for k in (c.get("teach_skill", {"smoke_meat": 0.4}) as Dictionary):
+				var sk: Dictionary = m["skills"]
+				sk[k] = maxf(float(sk.get(k, 0.0)), float(c["teach_skill"][k]))
+	var given: Array = []
+	match option_id:
+		"accept":
+			given = [_spare_pig(sim, "female", true), _spare_pig(sim, "male", true)]
+		"accept_boar":
+			given = [_spare_pig(sim, "female", true), _breeding_boar(sim)]
+		"accept_later_boar":
+			given = [_spare_pig(sim, "female", true)]
+			add_debt(sim, HALES, nid, "boar", 1, Settlers._day_no(sim.clock.year + 1, 6, 15) - today(sim), "a boar piglet from the spring litter, kept whole, for the curing knowledge")
+		"accept_later":
+			add_debt(sim, HALES, nid, "pigs", 2, Settlers._day_no(sim.clock.year + 1, 6, 15) - today(sim), "two piglets from the spring litter for the curing knowledge")
+	var names: Array = []
+	for p in given:
+		if not p.is_empty():
+			give_pig(sim, n, p, "For the curing knowledge")
+			names.append(str(p["name"]))
+	var site := smokehouse_site(sim, n)
+	var bid := ""
+	if not site.is_empty():
+		bid = sim.place_structure("smokehouse", float(site["x"]), float(site["z"]), 0.0)
+	_regard(sim, n, "curing_accepted", "The %s took up our offer: curing for pigs" % sim.household.plural())
+	sim.log_event("The %s took up the %s' offer: they'll learn smoke-curing%s, and a smokehouse goes up by the line." % [
+		sim.household.plural(), who, (", for %s" % " and ".join(PackedStringArray(names))) if not names.is_empty() else ""])
+	if bid == "":
+		sim.log_event("(No spot for the smokehouse by the line; place one yourself.)")
+
+
+## Moves one of the Hales' pigs to a neighbour, with its history.
+static func give_pig(sim, n: Dictionary, p: Dictionary, why: String) -> void:
+	sim.household.animals.erase(p)
+	# The Pratts chose them to breed from: a sow and a boar, not pork.
+	p["role"] = "breeding" if not bool(p.get("castrated", false)) else "fattening"
+	p.erase("promised_to")
+	p["owner"] = str(n["id"])
+	(p["history"] as Array).append({"date": sim.clock.date_text(), "event": "Went to the %s (%s)" % [Settlers.plural(n), why.to_lower()]})
+	if not n.has("animals"):
+		n["animals"] = []
+	(n["animals"] as Array).append(p)
+	_record(sim, HALES, str(n["id"]), {"pigs": 1}, "%s: %s, %s" % [why, p["name"], ("a young sow" if str(p["sex"]) == "female" and sim.animal_age_days(p) < 365.0 else ("a sow" if str(p["sex"]) == "female" else ("a boar" if not bool(p.get("castrated", false)) else "a barrow")))])
+	sim.world_changed.emit()
+
+
+## Pigs the Hales owe from a later litter: paid when there's one to give.
+static func _pay_pig_debts(sim) -> void:
+	for d in open_debts(sim, HALES):
+		if str(d["debtor"]) != HALES or not (str(d["good"]) in ["pigs", "boar"]):
+			continue
+		var n: Dictionary = Settlers.find(sim, str(d["creditor"]))
+		if n.is_empty():
+			continue
+		var wants: Array = ["male"] if str(d["good"]) == "boar" else (["male", "female"] if owed(d) >= 2.0 else ["female"])
+		for sex in wants:
+			if owed(d) <= 0.0:
+				break
+			var p: Dictionary = _promised_pig(sim, str(n["id"]), sex)
+			if p.is_empty() or sim.animal_age_days(p) < float(R(sim, "weaning_days", 49)):
+				continue
+			give_pig(sim, n, p, "Owed for the curing knowledge")
+			d["paid"] = float(d["paid"]) + 1.0
+		if owed(d) <= 0.01:
+			_settle(sim, d)
+
+
+## Where the smokehouse goes: on the Hales' side of the line they share with
+## the neighbour, a few metres back, on dry ground, clear of other buildings.
+static func smokehouse_site(sim, n: Dictionary) -> Dictionary:
+	var hc: Dictionary = sim.my_claim()
+	var nc: Dictionary = Settlers.claim_of(sim, n)
+	if hc.is_empty() or nc.is_empty():
+		return {}
+	var back := float(Settlers.data(sim).get("curing_offer", {}).get("smokehouse_back_from_line_m", 7))
+	var h_lo := float(hc["z"]) - float(hc["depth"]) / 2.0
+	var h_hi := float(hc["z"]) + float(hc["depth"]) / 2.0
+	var line_z := h_hi if float(nc["z"]) > float(hc["z"]) else h_lo
+	var z := line_z - back if line_z == h_hi else line_z + back
+	var home := WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
+	var side := float(sim.home_side())
+	for step in 40:
+		for sign in [1.0, -1.0]:
+			var x: float = home.x + float(sign) * float(step) * 3.0
+			if not sim.in_claim(hc, x, z) or sim.on_others_land(x, z):
+				continue
+			if signf(x - sim.terrain.creek_x(z)) != side:
+				continue
+			var probe := {"position": {"x": x, "y": 0.0, "z": z}, "footprint": {"width": 2.4, "depth": 2.4}, "type": "smokehouse"}
+			sim.settle_record(probe)
+			if sim.floor_above_banks(probe) < 1.0:
+				continue
+			var clear := true
+			for b in sim.all_buildings():
+				var bp := WorldData.vec3(b.get("position", {}))
+				if Vector2(bp.x - x, bp.z - z).length() < 6.0:
+					clear = false
+					break
+			if clear:
+				return {"x": snappedf(x, 0.1), "z": snappedf(z, 0.1)}
+	return {}
+
+
+static func _promised_pig(sim, nid: String, sex: String) -> Dictionary:
+	for p in sim.living_animals("pig"):
+		if str(p.get("promised_to", "")) == nid and str(p.get("sex", "")) == sex:
+			return p
+	return {}
+
+
+## A litter is born: piglets owed to a neighbour are set aside (kept whole).
+static func on_farrow(sim, piglets: Array) -> void:
+	for d in open_debts(sim, HALES):
+		if str(d["debtor"]) != HALES or not (str(d["good"]) in ["pigs", "boar"]):
+			continue
+		var nid := str(d["creditor"])
+		var wants: Array = ["male"] if str(d["good"]) == "boar" else ["male", "female"]
+		for sex in wants:
+			if not _promised_pig(sim, nid, sex).is_empty():
+				continue
+			for p in piglets:
+				if str(p["sex"]) == sex and not p.has("promised_to"):
+					p["promised_to"] = nid
+					p["role"] = "breeding"
+					(p["history"] as Array).append({"date": sim.clock.date_text(), "event": "Promised to the %s" % name_of(sim, nid)})
+					break
+
+
+# --- Curing work (owner, 29 Nov) ------------------------------------------------------
+## With the smokehouse by the line, Ezra can offer to smoke the Hales' meat for
+## food going into the winter. The Hales can take the work or not.
+
+static func _curer(n: Dictionary) -> Dictionary:
+	var best := {}
+	for m in Settlers.living(n):
+		if Household.skill(m, "smoke_meat") >= 0.5 and (best.is_empty() or Household.skill(m, "smoke_meat") > Household.skill(best, "smoke_meat")):
+			best = m
+	return best
+
+
+static func _smoke_debt(sim, nid: String) -> Dictionary:
+	for d in open_debts(sim, nid):
+		if str(d["debtor"]) == nid and str(d["good"]) == "hours" and str(d.get("work", "")) == "smoke_meat":
+			return d
+	return {}
+
+
+## True while a neighbour has been taken on to smoke the Hales' meat (so the
+## Hales leave it for them, for a couple of days).
+static func neighbor_smoking_booked(sim) -> bool:
+	for n in sim.neighbors:
+		var d := _smoke_debt(sim, str(n["id"]))
+		if not d.is_empty() and today(sim) <= int(d["due_no"]):
+			return true
+	return false
+
+
+static func _maybe_curing_work(sim, n: Dictionary) -> void:
+	var cw: Dictionary = R(sim, "requests", {}).get("curing_work", {})
+	if cw.is_empty() or str(sim.knowledge.get("curing", {}).get("from", "")) != str(n["id"]) or sim.smokehouse().is_empty():
+		return
+	var fresh := float(sim.food_lots.get("fresh_meat", 0.0))
+	var curer := _curer(n)
+	if curer.is_empty() or fresh < float(cw.get("min_fresh_meat_kg", 15)) or not _smoke_debt(sim, str(n["id"])).is_empty():
+		return
+	var winterward: bool = sim.clock.month >= int(cw.get("from_month", 9)) or sim.clock.month <= int(cw.get("to_month", 3))
+	if not winterward and days_of(sim, str(n["id"]), "food") >= float(cw.get("or_food_days_below", 30)):
+		return
+	for r in sim.requests:
+		if str(r["kind"]) == "curing_work" and (str(r["status"]) == "pending" or today(sim) - int(r.get("day", 0)) < int(cw.get("every_days", 10))):
+			return
+	var per_task := float(sim.animal_rules.get("smoking", {}).get("kg_per_task", 40))
+	var hours: float = clampf(ceilf(fresh / per_task) * float(sim.actions().get("smoke_meat", {}).get("hours", 4)), 4.0, float(cw.get("max_hours", 16)))
+	var per_hour := float(R(sim, "values", {}).get("hours", 2.0)) * float(cw.get("skilled_multiplier", 1.5))
+	var food := ceilf(hours * per_hour)
+	# Only for food they want and have room for.
+	food = minf(food, minf(spare(sim, HALES, "food"), room(sim, str(n["id"]), "food")))
+	if room(sim, str(n["id"]), "food") < 4.0:
+		return
+	hours = clampf(ceilf(food / per_hour), 0.0, hours)
+	if food < 4.0 or hours < 1.0:
+		return  # nothing to pay him with, or nothing he needs: he doesn't ask
+	var who := Household.first_name(curer)
+	var opts: Array = []
+	if food >= 4.0 and hours >= 1.0:
+		opts.append({"id": "accept", "label": "Take him on: %s of food for %d hours" % [sim.tok("kg", food), int(hours)],
+			"detail": "%s smokes your %s of fresh meat in the smokehouse; you keep all of it." % [who, sim.tok("kg", fresh)]})
+	opts.append({"id": "decline", "label": "No thanks: we'll smoke it ourselves", "detail": "Your own people do it, slower while they learn."})
+	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "curing_work", "from": str(n["id"]), "date": sim.clock.date_text(), "day": today(sim),
+		"title": "%s offers to smoke your meat" % str(curer.get("name", who)),
+		"text": "There's %s of fresh meat that won't keep. %s knows the smokehouse fire better than anyone here and offers to cure it for you, for food to carry the %s into the winter." % [sim.tok("kg", fresh), who, Settlers.plural(n)],
+		"options": opts, "amount": food, "hours": hours, "status": "pending"}
+	_ask(sim, req)
+
+
+static func _answer_curing_work(sim, n: Dictionary, req: Dictionary, option_id: String) -> void:
+	var nid := str(n["id"])
+	if option_id == "accept":
+		var moved := transfer(sim, HALES, nid, "food", float(req["amount"]), "Food for smoking the %s' meat" % sim.household.plural())
+		var per_hour := float(req["amount"]) / maxf(float(req["hours"]), 1.0)
+		var hrs := minf(float(req["hours"]), ceilf(moved / maxf(per_hour, 0.1)))
+		if hrs <= 0.0:
+			sim.log_event("The %s had nothing to give for the work, so %s went home." % [sim.household.plural(), Household.first_name(_curer(n))])
+			return
+		var d := add_debt(sim, nid, HALES, "hours", hrs, 5, "smoking the %s' meat" % sim.household.plural())
+		d["work"] = "smoke_meat"
+		d["start_no"] = today(sim)
+		# The Hales leave the smoking to him.
+		for t in sim.tasks.duplicate():
+			if str(t["action"]) == "smoke_meat" and str(t.get("person", "")) == "":
+				sim.tasks.erase(t)
+		_regard(sim, n, "trade", "The %s took on our work at the smokehouse" % sim.household.plural())
+		sim.log_event("The %s took %s on at the smokehouse: %s of food for %d hours' smoking." % [sim.household.plural(), Household.first_name(_curer(n)), sim.tok("kg", moved), int(hrs)])
+	else:
+		_regard(sim, n, "work_declined", "The %s didn't want our work at the smokehouse" % sim.household.plural())
+		sim.log_event("The %s chose to smoke their own meat." % sim.household.plural())
+
+
+# --- The children are watching (owner, 29 Nov) ---------------------------------------
+## Thomas is ten, and he sees how his father deals with the neighbours. Nothing
+## acts on this yet: each answer goes into the watching children's histories,
+## and a tally of the household's ways (shared, traded, kept, refused) is kept
+## on each child, so a later step can let it shape who they grow into.
+
+const WAYS := {
+	"food_short": {"lend": "traded", "work": "traded", "give": "shared", "decline": "refused"},
+	"raising_help": {"trade": "traded", "give": "shared", "decline": "refused"},
+	"curing_offer": {"decline": "refused"},
+	"curing_work": {"accept": "traded", "decline": "kept"},
+}
+
+
+static func _way_of(kind: String, option_id: String) -> String:
+	return str((WAYS.get(kind, {}) as Dictionary).get(option_id, "traded"))
+
+
+static func witness(sim, n: Dictionary, way: String, what: String) -> void:
+	var w: Dictionary = R(sim, "witness", {"min_age": 6, "max_age": 15})
+	var head: Dictionary = {}
+	for m in sim.household.living():
+		if Household.age_of(m, sim.clock) >= 18:
+			head = m
+			break
+	var who := Household.first_name(head) if not head.is_empty() else "the family"
+	for m in sim.household.living():
+		var age := Household.age_of(m, sim.clock)
+		if age < int(w.get("min_age", 6)) or age > int(w.get("max_age", 15)):
+			continue
+		var parent := "father" if str(head.get("sex", "male")) == "male" else "mother"
+		Household.add_history(m, sim.clock.date_text(), "Watched his %s (%s) answer the %s: %s" % [parent, who, Settlers.plural(n), _sentence(what)] if str(m.get("sex", "")) == "male" \
+			else "Watched her %s (%s) answer the %s: %s" % [parent, who, Settlers.plural(n), _sentence(what)])
+		if not m.has("saw"):
+			m["saw"] = {"shared": 0, "traded": 0, "kept": 0, "refused": 0}
+		var saw: Dictionary = m["saw"]
+		saw[way] = int(saw.get(way, 0)) + 1
+
+
+static func _sentence(t: String) -> String:
+	return t.substr(0, 1).to_lower() + t.substr(1) if t.length() > 1 else t

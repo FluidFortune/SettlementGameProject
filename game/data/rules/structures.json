@@ -154,6 +154,19 @@
     "lone_worker_rate": 0.5,
     "effects": {}
   },
+  "smokehouse": {
+    "label": "Smokehouse",
+    "type": "utility",
+    "description": "A small log house with a fire pit, where meat hangs in slow hardwood smoke until it's dry. Cures meat without salt; costs firewood. Built by the line with the Pratts, who know how.",
+    "footprint": {"width": 2.4, "depth": 2.4},
+    "labor_hours": 36,
+    "timber_logs": 8,
+    "doing": "Building the smokehouse",
+    "max_count": 1,
+    "requires_knowledge": "curing",
+    "locked_reason": "The Hales don't know how to smoke-cure meat. Someone would have to show them.",
+    "effects": {"smoking": 1}
+  },
   "privy": {
     "label": "Privy",
     "type": "utility",
