@@ -92,6 +92,44 @@ static func find_visit(sim, visit_id: String) -> Dictionary:
 	return {}
 
 
+## What a visitor's card says (clicking his figure in the world).
+static func card_lines(sim, v: Dictionary) -> Array:
+	var kind := str(v.get("kind", ""))
+	var staying := str(v.get("status", "")) == "staying"
+	var lines: Array = []
+	lines.append({"merchant": "A traveling merchant, with a mule and two packs", "trapper": "A trapper down from the hills",
+		"traveler": "A traveler on foot", "carpenter": "A traveling carpenter",
+		"clark": "A cattle herder" + (", wintering here" if staying else "")}.get(kind, "A visitor"))
+	lines.append("Came %s" % str(v.get("date", "")))
+	if kind == "clark" and staying:
+		var c := D("clark")
+		var dep: Dictionary = c.get("depart", {})
+		var oc: Dictionary = sim.find_building(str(v.get("lodging", "")))
+		lines.append("Lodging in the %s until %s" % [str(oc.get("name", "old cabin")).to_lower(), sim.clock.format_date(int(dep.get("year", 1825)), int(dep.get("month", 3)), int(dep.get("day", 10)))])
+		var lately := str(v.get("lately", ""))
+		lines.append("Has worked %d hours for the %s%s" % [int(v.get("hours", 0)), sim.household.plural(), (" (lately %s)" % lately) if lately != "" else ""])
+		if not (v.get("animals", []) as Array).is_empty():
+			if bool(v.get("browsing", false)):
+				lines.append("Cuts browse for his bull himself since %s, so the hay is left to %s; he works %d hours a day for the %s, not %d" % [
+					str(v.get("browsing_from", "")), "the Hales' stock", int(c.get("work_hours_per_day", 6)) - int(c.get("browse_hours_per_day", 3)), sim.household.plural(), int(c.get("work_hours_per_day", 6))])
+			else:
+				lines.append("His bull eats %s of the %s' hay a day" % [sim.tok("kg", float(c.get("bull_hay_kg_per_day", 12))), sim.household.plural()])
+		if sim.knowledge.has("improved_stove") and str(sim.knowledge["improved_stove"].get("from", "")) == str(v.get("name", "")):
+			lines.append("Showed Abel how to build an improved stove")
+	elif staying:
+		lines.append("Staying the night")
+	else:
+		lines.append({"at the door": "At the door, waiting for an answer", "went on": "Went on his way", "traded": "Traded, and went on"}.get(str(v.get("status", "")), str(v.get("status", "")).capitalize()))
+	return lines
+
+
+static func display_name(v: Dictionary) -> String:
+	var n := str(v.get("name", "A visitor"))
+	if str(v.get("nickname", "")) != "" and n.contains(" "):
+		return "%s \u201c%s\u201d %s" % [n.get_slice(" ", 0), v["nickname"], n.substr(n.find(" ") + 1)]
+	return n
+
+
 static func visitors_so_far(sim) -> int:
 	return sim.visits.filter(func(v): return str(v["kind"]) != "clark").size()
 
@@ -326,6 +364,7 @@ static func _staying_day(sim) -> void:
 		var kind: String = Exchange.hales_work_kind(sim)
 		var what: String = Exchange._apply_work_to_hales(sim, hours, {"skills": v.get("skills", {})}, kind)
 		v["hours"] = float(v.get("hours", 0.0)) + hours
+		v["lately"] = what
 		var w: Dictionary = v["work"]
 		w[kind] = float(w.get(kind, 0.0)) + hours
 		if int(v["hours"]) % 84 < int(hours):  # about every two weeks

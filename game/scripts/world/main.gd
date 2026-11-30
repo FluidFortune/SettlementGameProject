@@ -234,6 +234,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var pos := (event as InputEventMouseButton).position
 		var id := _pick(pos, PersonView.PICK_LAYER, "person_id")
+		if id != "" and _visitor_views.has(id):
+			_hud.show_visitor(id)
+			get_viewport().set_input_as_handled()
+			return
 		if id != "":
 			_hud.show_person(id)
 			get_viewport().set_input_as_handled()

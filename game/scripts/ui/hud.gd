@@ -131,6 +131,13 @@ func show_person(person_id: String) -> void:
 	_refresh()
 
 
+func show_visitor(visit_id: String) -> void:
+	_card_id = visit_id
+	_card_kind = "visitor"
+	_card.visible = true
+	_refresh()
+
+
 func show_animal(animal_id: String) -> void:
 	_card_id = animal_id
 	_card_kind = "animal"
@@ -1203,6 +1210,9 @@ func _refresh_card() -> void:
 	if _card_kind == "animal":
 		_refresh_animal_card()
 		return
+	if _card_kind == "visitor":
+		_refresh_visitor_card()
+		return
 	var m := sim.find_person(_card_id)
 	if m.is_empty():
 		_card.visible = false
@@ -1490,6 +1500,25 @@ func _mother_name(a: Dictionary) -> String:
 		if ev.begins_with("Born to "):
 			return ev.trim_prefix("Born to ")
 	return "The sow"
+
+
+## A visitor: a caller at the door, or Clark Beddows wintering in the old cabin.
+func _refresh_visitor_card() -> void:
+	var v: Dictionary = sim.Visitors.find_visit(sim, _card_id)
+	if v.is_empty():
+		_card.visible = false
+		return
+	_card_follow.visible = false
+	_card_skills_heading.visible = false
+	_card_skills.visible = false
+	_card_garden_box.visible = false
+	_card_name.text = sim.Visitors.display_name(v)
+	_card_info.text = Units.render("\n".join(PackedStringArray(sim.Visitors.card_lines(sim, v))))
+	for key in _card_bars:
+		_card_bar_labels[key].visible = false
+		_card_bars[key].visible = false
+	_card_skills.text = ""
+	_card_history.text = ""
 
 
 func _refresh_animal_card() -> void:

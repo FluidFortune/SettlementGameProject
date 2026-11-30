@@ -2287,6 +2287,8 @@ func test_visitors() -> void:
 	var cv: Dictionary = sim.visits[-1]
 	check(str(cv["status"]) == "staying" and str(old.get("occupant", "")) == "Clark Beddows", "accepted: he winters in the old cabin")
 	check(sim.why_not_build("improved_stove") == "", "and the Hales can build an improved stove")
+	var card: String = "\n".join(PackedStringArray(V.card_lines(sim, cv)))
+	check(V.display_name(cv) == "Clark \u201cThe Phantom\u201d Beddows" and card.contains("wintering here") and card.contains("Lodging in the") and card.contains("10 March 1825"), "click him: his card says who he is, where he lodges and until when (%s)" % card.replace("\n", " / "))
 	var hay0: float = sim.animal_hay_need(true)
 	check(absf(V.hay_need(sim, true) - 12.0) < 0.01, "his bull eats from the Hales' hay (12 kg a day)")
 	sim.stock["hay"] = 6000.0
