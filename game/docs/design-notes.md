@@ -635,6 +635,10 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   winter the cow is fed hay; from September to the spring grass the Stores line for hay says whether the stack will
   last to the grass or how many days short it is, and once each autumn a pop-up (and a weekly journal line) says so,
   while there's still grass to cut.
+- **Owner, playing April 1824:** "I am in April 1824 and already getting warnings about hay not lasting the winter ...
+  why should I be worried about hay when I just started the game? That's silly." The family now brings 700 kg (not
+  650), which lasts to the grass on 20 April with about 75 kg to spare, and there's no hay warning in a game's first
+  spring.
 - **Owner:** "have them bring cows as well. In case I am running a scenario in which Bessie dies and I need to replace her." The third family brings a bull (always) and a couple of cows. The owner restarted from 1 March 1824 to play with Bessie alive.
 
 ## The third family: the Whitcombs (29 Nov, step 27)

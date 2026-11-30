@@ -837,7 +837,7 @@ func test_animals() -> void:
 	check(sim.living_animals("cow").size() == 1 and sim.living_animals("pig").size() == 4, "the Hales came with a cow and four pigs (Rose, Duke the boar, two barrows)")
 	check(not sim.boar().is_empty() and str(sim.boar()["name"]) == "Duke", "Duke is a boar old enough to breed")
 	check(int(sim.flock().get("hens", 0)) == 6 and int(sim.flock().get("roosters", 0)) == 1, "and six hens and a rooster")
-	check(is_equal_approx(float(sim.stock["hay"]), 650.0) and is_equal_approx(float(sim.stock["salt"]), 25.0), "and a wagonload of hay to last till the grass (650 kg) and a sack of salt")
+	check(is_equal_approx(float(sim.stock["hay"]), 700.0) and is_equal_approx(float(sim.stock["salt"]), 25.0), "and a wagonload of hay to last till the grass (700 kg) and a sack of salt")
 
 	# Summer: out at pasture, no hay; milk and eggs every day.
 	_set_date(sim, 6, 10)
@@ -2146,6 +2146,14 @@ func test_hay_winter() -> void:
 	sim.step_priority_days("hay", 1)
 	check(float(sim.priorities["hay"]["days"]) >= 170.0, "the Hay priority can be raised above 90 days again (%s)" % str(sim.priorities["hay"]["days"]))
 	check(sim.winter_feed_days() >= 160 and sim.winter_feed_days() <= 170, "the cow is fed hay about %d days a winter" % sim.winter_feed_days())
+	check(sim.hay_outlook().is_empty() and float(sim.stock["hay"]) >= 700.0, "a new game: 700 kg of hay brought, and no hay warning in the first spring")
+	var simf := make_sim(true, true)
+	var warned := false
+	for i in 24 * 52:
+		simf.step_hour()
+		if simf.announcements.any(func(a): return str(a.get("title", "")).contains("hay")):
+			warned = true
+	check(not warned and float(simf.stock["hay"]) > 0.0, "and it lasts to the grass (%.0f kg left on %s)" % [float(simf.stock["hay"]), simf.clock.date_text()])
 	sim.clock.from_dict({"year": 1824, "month": 9, "day": 30, "hour": 6, "total_hours": 5000})
 	sim.stock["hay"] = 1000.0
 	var o: Dictionary = sim.hay_outlook()

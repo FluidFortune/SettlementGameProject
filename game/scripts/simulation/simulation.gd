@@ -1342,6 +1342,10 @@ func hay_outlook() -> Dictionary:
 	var need_day: float = animal_hay_need(true)
 	if need_day <= 0.0:
 		return {}
+	# Not in the first spring: the family has only just come, with the hay they brought
+	# (owner: "why should I be worried about hay when I just started the game?").
+	if clock.year == int(rules.get("start_date", {}).get("year", 1824)) and clock.month < 9:
+		return {}
 	var to_grass: int = Visitors.days_to_grass(self)
 	var gw: Array = species_rules("cow").get("grazing_window", [[4, 20], [11, 5]])
 	var y := clock.year if clock.month >= 3 else clock.year - 1
