@@ -49,7 +49,10 @@ static func find(sim, household_id: String) -> Dictionary:
 	return {}
 
 
+## Members alive and still in the valley.
 static func living(n: Dictionary) -> Array:
+	if n.has("left"):
+		return []
 	return (n["members"] as Array).filter(func(m): return Household.is_alive(m))
 
 
@@ -81,6 +84,11 @@ static func day_start(sim) -> void:
 		if today_no(sim) >= int(first.get("arrived_no", 0)) + int(fa.get("days_after_first_arrival", 14)):
 			_first_agreement(sim, fa, first)
 	for n in sim.neighbors:
+		if n.has("left"):
+			continue
+		_leaving_day(sim, n)
+		if n.has("left"):
+			continue
 		_pigs_day(sim, n)
 		_plan_day(sim, n)
 
@@ -94,6 +102,83 @@ static func may_arrive(sim) -> bool:
 
 static func may_leave(sim, _n: Dictionary) -> bool:
 	return sim.Exchange.cutoff_passed(sim)
+
+
+# --- Leaving (owner, 29 Nov) --------------------------------------------------------
+## "Low regard should be the main driving factor. Hunger could come into play...
+## only AFTER the curing offer is made." A family's discontent builds each day the
+## Hales stand low in their eyes, faster when they're also going hungry, and eases
+## when things are good. Halfway, the head of the family says they're thinking of
+## moving on; at the top, they go.
+
+static func _leaving_day(sim, n: Dictionary) -> void:
+	if not may_leave(sim, n):
+		return
+	var lr: Dictionary = sim.exchange_rules.get("leaving", {})
+	var r: float = sim.Exchange.regard(n)
+	var d := float(n.get("discontent", 0.0))
+	var floor_r := float(lr.get("regard_floor", -15))
+	if r < floor_r:
+		d += (floor_r - r) / float(lr.get("regard_points_per_unit", 10))
+	var food_days: float = sim.Exchange.days_of(sim, str(n["id"]), "food")
+	if food_days < float(lr.get("hungry_below_days", 3)):
+		d += float(lr.get("hunger_per_day", 0.5)) * (2.0 if r < 0.0 else 1.0)
+	if r >= 0.0 and food_days >= float(lr.get("hungry_below_days", 3)):
+		d -= float(lr.get("ease_per_day", 1.0))
+	d = maxf(d, 0.0)
+	n["discontent"] = snappedf(d, 0.01)
+	var head: Dictionary = living(n)[0] if not living(n).is_empty() else {}
+	if d >= float(lr.get("warn_at", 20)) and not bool(n.get("warned", false)):
+		n["warned"] = true
+		var text := "%s tells Abel plainly: the %s are thinking of moving on, further west where land is open, or back down the valley. %s" % [
+			str(head.get("name", "Their head")), plural(n),
+			"They don't feel welcome here." if r < floor_r else "They can't keep fed here."]
+		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Thinking of moving on"})
+		sim.announced.emit("The %s may leave" % plural(n), text)
+		sim.log_event("The %s are thinking of leaving the valley." % plural(n))
+	elif d <= 0.0 and bool(n.get("warned", false)):
+		n["warned"] = false
+		sim.log_event("The %s have settled down again; there's no more talk of leaving." % plural(n))
+	if d >= float(lr.get("leave_at", 40)):
+		leave(sim, n, "They thought badly of the %s" % sim.household.plural() if r < floor_r else "Hunger")
+
+
+## The family goes. Their cabin and garden stay, empty; their claim is open again;
+## what they owed the Hales goes unpaid, and what the Hales owed them is moot.
+static func leave(sim, n: Dictionary, why: String) -> void:
+	n["left"] = sim.clock.date_text()
+	n["left_why"] = why
+	n["plan"] = []
+	for m in n["members"]:
+		if Household.is_alive(m):
+			Household.add_history(m, sim.clock.date_text(), "Left the valley with the %s" % plural(n))
+			m["activity"] = "Gone from the valley"
+	var took: Array = (n.get("animals", []) as Array).filter(func(a): return bool(a.get("alive", true))).map(func(a): return str(a["name"]))
+	for a in n.get("animals", []):
+		a["alive"] = false
+		a["gone"] = true
+	for d in sim.debts:
+		if str(d["status"]) == "open" and (str(d["debtor"]) == str(n["id"]) or str(d["creditor"]) == str(n["id"])):
+			d["status"] = "left"
+			d["closed_on"] = sim.clock.date_text()
+	var claim := claim_of(sim, n)
+	if not claim.is_empty():
+		claim["status"] = "abandoned"
+		(claim["history"] as Array).append({"date": sim.clock.date_text(), "event": "Abandoned: the %s left the valley" % plural(n)})
+	# The wagon goes with them; the cabin and garden stay.
+	n["buildings"] = (n.get("buildings", []) as Array).filter(func(b): return str(b.get("type", "")) != "camp")
+	for b in n.get("buildings", []):
+		(b["history"] as Array).append({"date": sim.clock.date_text(), "event": "Left empty: the %s moved on" % plural(n)})
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Left the valley: %s" % why})
+	for c in sim.household.living():
+		if Household.age_of(c, sim.clock) >= 6 and Household.age_of(c, sim.clock) <= 15:
+			Household.add_history(c, sim.clock.date_text(), "Saw the %s leave the valley" % plural(n))
+	var text := "The %s have packed the wagon and gone%s. Their cabin stands empty, and their claim is open land again." % [
+		plural(n), (", taking %s" % " and ".join(PackedStringArray(took))) if not took.is_empty() else ""]
+	sim.announced.emit("The %s have left" % plural(n), text)
+	sim.log_event(text)
+	sim.world_changed.emit()
+	sim.changed.emit()
 
 
 ## A neighbour's pigs: they root in the woods in season, and in winter eat from
@@ -116,8 +201,10 @@ static func _pigs_day(sim, n: Dictionary) -> void:
 				w += float(r.get("growth_kg_per_day_housed", 0.2))
 			else:
 				w -= 0.3
-		var cap := float((r.get("max_kg", {}) as Dictionary).get("breeding" if str(p.get("role", "")) == "breeding" else "other", 150))
-		p["weight_kg"] = snappedf(clampf(w, 1.0, maxf(cap, float(p.get("weight_kg", 0)))), 0.1)
+		var cap: float = sim.pig_cap(p)
+		var was := float(p.get("weight_kg", 0))
+		w = minf(w, maxf(cap, was)) if was <= cap else maxf(cap, was - 0.3)
+		p["weight_kg"] = snappedf(maxf(w, 1.0), 0.1)
 		var fr: Dictionary = r.get("farrow", {})
 		var br: Dictionary = r.get("breeding", {})
 		if str(p.get("sex", "")) != "female" or str(p.get("role", "")) != "breeding":

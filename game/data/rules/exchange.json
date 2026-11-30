@@ -55,6 +55,19 @@
     }
   },
   "weaning_days": 49,
+  "young_boars_default_days": 7,
+  "ask_food_days": 14,
+  "hales_ask_below_days": 10,
+  "leaving": {
+    "note": "Owner, 29 Nov: low regard is the main driver; hunger only after the curing offer. Discontent grows by (floor - regard) / 10 a day below the floor, plus 0.5 a day when they're under 3 days of food (1 if they also think badly of the Hales); it eases 1 a day when regard is 0 or more and they're fed. A warning at 20, gone at 40.",
+    "regard_floor": -15,
+    "regard_points_per_unit": 10,
+    "hungry_below_days": 3,
+    "hunger_per_day": 0.5,
+    "ease_per_day": 1.0,
+    "warn_at": 20,
+    "leave_at": 40
+  },
   "regard": {
     "gift_per_10_value": 1.5,
     "gift_max": 12,

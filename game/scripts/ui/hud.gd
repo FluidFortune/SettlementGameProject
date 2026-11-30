@@ -70,6 +70,7 @@ var _request_queue: Array = []
 var _request_current := ""
 var _deal: PanelContainer
 var _deal_for := ""
+var _neighbor_ask := {}
 var _deal_info: Label
 var _deal_values := {}
 var _deal_judgement: Label
@@ -328,6 +329,18 @@ func _open_deal(nid: String) -> void:
 	_deal.visible = true
 	_deal_refresh()
 	_place_modal(_deal)
+
+
+## The Hales ask a neighbour for food: the deal window, filled in with a fair start.
+func _ask_for_food(nid: String) -> void:
+	_open_deal(nid)
+	var a: Dictionary = sim.Exchange.food_ask(sim, nid)
+	if float(a["food"]) <= 0.0:
+		_deal_result.text = "They have no food to spare just now."
+		return
+	_deal_amounts["get"]["food"] = float(a["food"])
+	_deal_amounts["give"]["hours"] = float(a["hours"])
+	_deal_refresh()
 
 
 func _deal_step(side: String, good: String, dir: float) -> void:
@@ -1000,6 +1013,7 @@ func _refresh() -> void:
 			detail += " · rain barrel caught %s today" % Units.q("L", sim.rain_caught_today)
 		if r == "food" and have > 0.5:
 			detail = "%s\n   %s · spoiling ~%s/day" % [detail, Units.render(sim.food_breakdown()), Units.q("kg", sim.spoilage_per_day())]
+			detail += "\n   scraps for the pigs %s · compost heap %s, %s ready" % [Units.q("kg", sim.scraps_kg), Units.q("kg", float(sim.compost.get("fresh_kg", 0.0))), Units.q("kg", float(sim.compost.get("ready_kg", 0.0)))]
 			if sim.cellar_capacity() > 0.0:
 				detail += "\n   in the root cellar: %s of %s" % [Units.num(Units.to_display("kg", sim.food_in_cellar())), Units.q("kg", sim.cellar_capacity())]
 			elif sim.clock.season() == "winter" and (sim.food_lots.has("potatoes") or sim.food_lots.has("turnips")):
@@ -1223,7 +1237,7 @@ func _refresh_water() -> void:
 func _refresh_neighbors() -> void:
 	var key := ""
 	for n in sim.neighbors:
-		key += str(n["id"]) + ":" + str((n["members"] as Array).size()) + ";"
+		key += str(n["id"]) + ":" + str((n["members"] as Array).size()) + str(n.has("left")) + ";"
 	if key != _neighbors_key:
 		_neighbors_key = key
 		for child in _neighbors_box.get_children():
@@ -1232,6 +1246,7 @@ func _refresh_neighbors() -> void:
 		_neighbor_buttons.clear()
 		_neighbor_lines.clear()
 		_neighbor_trade.clear()
+		_neighbor_ask.clear()
 		if sim.neighbors.is_empty():
 			var l := Label.new()
 			l.text = "None yet. The Hales are alone in the valley."
@@ -1252,9 +1267,17 @@ func _refresh_neighbors() -> void:
 			var trade := _wrapping_label(12)
 			_neighbors_box.add_child(trade)
 			_neighbor_trade[str(n["id"])] = trade
+			if n.has("left"):
+				continue
 			var deal := _button("Make a deal with the %ss…" % str(n["family_name"]))
 			deal.pressed.connect(_open_deal.bind(str(n["id"])))
 			_neighbors_box.add_child(deal)
+			var ask := _button("Ask the %ss for food…" % str(n["family_name"]))
+			ask.tooltip_text = "Opens a deal: food from them, paid in your work. Change it before you ask."
+			ask.pressed.connect(_ask_for_food.bind(str(n["id"])))
+			ask.visible = false  # only when the Hales are running short
+			_neighbors_box.add_child(ask)
+			_neighbor_ask[str(n["id"])] = ask
 	for n in sim.neighbors:
 		var head: Label = _neighbor_lines.get(str(n["id"]))
 		if head:
@@ -1277,9 +1300,14 @@ func _refresh_neighbors() -> void:
 			var worry := ""
 			if not short.is_empty():
 				worry = "  ·  short of " + ", ".join(PackedStringArray(short.keys()))
+			var ab: Button = _neighbor_ask.get(str(n["id"]))
+			if ab:
+				ab.visible = sim.Exchange.hales_short_of_food(sim) and not n.has("left")
 			var tl: Label = _neighbor_trade.get(str(n["id"]))
 			if tl:
 				var lines: Array = sim.Exchange.summary_lines(sim, n)
+				if bool(n.get("warned", false)) and not n.has("left"):
+					lines.push_front("They're thinking of leaving the valley.")
 				var pigs: Array = []
 				for a in n.get("animals", []):
 					if bool(a.get("alive", true)) and str(a.get("species", "")) == "pig":
@@ -1294,6 +1322,8 @@ func _refresh_neighbors() -> void:
 			head.text = Units.render("The %ss · arrived %s · %s%s\n%s · food %s · water %s%s" % [n["family_name"], str(n["arrived"]),
 				("claim " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no claim yet", "", state,
 				Simulation.tok("kg", float(st.get("food", 0))), Simulation.tok("L", float(st.get("water", 0))), worry])
+			if n.has("left"):
+				head.text = "The %ss · arrived %s · left the valley %s. %s. Their cabin stands empty." % [n["family_name"], str(n["arrived"]), str(n["left"]), str(n.get("left_why", ""))]
 		for m in n["members"]:
 			var b: Button = _neighbor_buttons.get(str(m["id"]))
 			if b:

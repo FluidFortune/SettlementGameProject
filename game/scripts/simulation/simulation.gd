@@ -122,6 +122,10 @@ var debts: Array = []
 var requests: Array = []
 ## What the household has learned from others: {"curing": {"from", "date"}}.
 var knowledge: Dictionary = {}
+## Spoiled food and kitchen scraps, for the pigs (kg); what they don't need goes to compost.
+var scraps_kg := 0.0
+## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
+var compost: Dictionary = {"fresh_kg": 0.0, "ready_kg": 0.0}
 ## Livestock rules (data/rules/animals.json).
 var animal_rules: Dictionary = {}
 ## The day the animals were last tended ("" if not yet).
@@ -249,6 +253,8 @@ func new_world() -> void:
 	debts = []
 	requests = []
 	knowledge = {}
+	scraps_kg = 0.0
+	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
@@ -339,6 +345,7 @@ func step_hour() -> void:
 		_check_birthdays()
 		_garden_day()
 		_animals_day()
+		_compost_day()
 		_water_day()
 		_paths_day()
 	if crossed["season"]:
@@ -423,7 +430,16 @@ func _consume_hour() -> void:
 		var have := float(stock[r])
 		var is_short := need > 0.0 and have < need
 		if r == "food":
-			_take_food(minf(need, have))
+			# The pigs and hens eat scraps and spoiled food first (owner, 29 Nov).
+			var from_scraps := minf(scraps_kg, animal_feed_need() / 24.0)
+			scraps_kg -= from_scraps
+			need -= from_scraps
+			is_short = need > 0.0 and have < need
+			var eaten := minf(need, have)
+			_take_food(eaten)
+			# Peelings, whey and leavings from what the family eats.
+			var people_h := maxf(daily_use("food") - animal_feed_need(), 0.0) / 24.0
+			scraps_kg += minf(eaten, people_h) * float(compost_rules().get("kitchen_scraps_share", 0.08))
 		else:
 			stock[r] = maxf(have - need, 0.0)
 		if is_short:
@@ -1282,6 +1298,8 @@ func on_others_land(x: float, z: float) -> bool:
 	for c in claims:
 		if household and str(c.get("holder", "")) == household.id:
 			continue
+		if str(c.get("status", "")) == "abandoned":
+			continue  # a family that left: open land again
 		if in_claim(c, x, z):
 			return true
 	return false
@@ -1994,9 +2012,42 @@ func _spoil_hour() -> void:
 	var rates := {}
 	for k in food_lots.keys():
 		rates[k] = effective_spoil_rate(k)
+	var lost := 0.0
 	for k in food_lots.keys():
-		food_lots[k] = float(food_lots[k]) * (1.0 - float(rates[k]) / 24.0)
+		var was := float(food_lots[k])
+		food_lots[k] = was * (1.0 - float(rates[k]) / 24.0)
+		lost += was - float(food_lots[k])
+	scraps_kg += lost  # spoiled food isn't gone: it goes to the pigs, or the heap
 	_recount_food()
+
+
+func compost_rules() -> Dictionary:
+	return rules.get("scraps_and_compost", {})
+
+
+## Midnight: scraps beyond a couple of days' feed go on the compost heap, and the
+## heap matures.
+func _compost_day() -> void:
+	var cr := compost_rules()
+	var keep := animal_feed_need() * float(cr.get("keep_scraps_days", 2.0))
+	if scraps_kg > keep:
+		compost["fresh_kg"] = float(compost.get("fresh_kg", 0.0)) + (scraps_kg - keep) * float(cr.get("heap_share", 0.5))
+		scraps_kg = keep
+	var f := float(compost.get("fresh_kg", 0.0))
+	var matured := f / maxf(float(cr.get("days_to_mature", 120)), 1.0)
+	compost["fresh_kg"] = f - matured
+	compost["ready_kg"] = float(compost.get("ready_kg", 0.0)) + matured
+
+
+## Works ready compost into a bed at planting, if there's enough. Returns true.
+func _compost_bed(bed: Dictionary) -> bool:
+	var cr := compost_rules()
+	var need := float(garden_settings().get("bed_area_m2", 12)) * float(cr.get("kg_per_m2", 2.0))
+	if float(compost.get("ready_kg", 0.0)) < need:
+		return false
+	compost["ready_kg"] = float(compost["ready_kg"]) - need
+	bed["composted"] = true
+	return true
 
 
 func spoilage_per_day() -> float:
@@ -2145,7 +2196,8 @@ func _complete_garden_work(task: Dictionary, m: Dictionary) -> void:
 			bed["ready_at"] = clock.total_hours + int(float(crop["days_to_ready"]) * 24.0)
 			bed["last_tended"] = clock.total_hours
 			bed["condition"] = 1.0
-			log_event("%s planted %s in bed %d." % [who, str(crop["label"]).to_lower(), i + 1])
+			var dressed := _compost_bed(bed)
+			log_event("%s planted %s in bed %d%s." % [who, str(crop["label"]).to_lower(), i + 1, ", dug in with compost" if dressed else ""])
 		"tend_bed":
 			bed["last_tended"] = clock.total_hours
 		"harvest_bed":
@@ -2154,7 +2206,8 @@ func _complete_garden_work(task: Dictionary, m: Dictionary) -> void:
 			var crop_id := str(bed["crop"])
 			var crop: Dictionary = crops().get(crop_id, {})
 			var area := float(garden_settings().get("bed_area_m2", 12))
-			var amount := snappedf(area * float(crop.get("yield_kg_per_m2", 0)) * float(bed["condition"]), 0.1)
+			var boost := 1.0 + (float(compost_rules().get("yield_boost", 0.2)) if bool(bed.get("composted", false)) else 0.0)
+			var amount := snappedf(area * float(crop.get("yield_kg_per_m2", 0)) * float(bed["condition"]) * boost, 0.1)
 			var kept := add_food(crop_id, amount)
 			var text := "%s harvested %s of %s from bed %d" % [who, tok("kg", amount), str(crop.get("label", crop_id)).to_lower(), i + 1]
 			if kept < amount - 0.05:
@@ -2164,6 +2217,7 @@ func _complete_garden_work(task: Dictionary, m: Dictionary) -> void:
 			bed["state"] = "empty"
 			bed["crop"] = ""
 			bed["condition"] = 1.0
+			bed.erase("composted")
 	world_changed.emit()
 
 
@@ -2390,7 +2444,12 @@ func animal_age_text(a: Dictionary) -> String:
 	if born.is_empty():
 		return ""
 	var months := (clock.year - int(born["year"])) * 12 + clock.month - int(born["month"])
-	return "%d years" % int(months / 12) if months >= 24 else "%d months" % maxi(months, 0)
+	if months >= 24:
+		return "%d years" % int(months / 12)
+	var days := int(animal_age_days(a))
+	if months < 2:
+		return "%d weeks" % int(days / 7) if days >= 14 else "%d days" % days
+	return "%d months" % months
 
 
 func _plan_animals() -> void:
@@ -2580,11 +2639,12 @@ func _animals_day() -> void:
 						w += float(r.get("growth_kg_per_day_housed", 0.25))
 				else:
 					w += float(r.get("growth_kg_per_day_foraging", 0.45))
-				var mx: Dictionary = r.get("max_kg", {})
-				var cap := float(mx.get("breeding" if str(a.get("role", "")) == "breeding" else "other", 9999.0))
+				var cap := pig_cap(a)
 				var old := float(a.get("weight_kg", 30))
 				if w > old and w > cap:
-					w = maxf(old, cap)  # full grown: no more gain (but no loss either)
+					w = maxf(old, cap)  # full grown: no more gain
+				if old > cap:
+					w = maxf(cap, old - 0.3)  # over the cap (owner set Rose's at 350 lb): she slims to it
 				a["weight_kg"] = snappedf(maxf(w, 1.0), 0.1)
 				var fr: Dictionary = r.get("farrow", {})
 				if str(a.get("role", "")) == "breeding" and str(a.get("sex", "")) == "female" and bool(a.get("in_pig", false)) \
@@ -2595,9 +2655,10 @@ func _animals_day() -> void:
 				if str(a.get("role", "")) == "breeding" and str(a.get("sex", "")) == "female" and not bool(a.get("in_pig", false)) \
 						and clock.month == int(br.get("month", 12)) and clock.day == int(br.get("day", 27)):
 					_breed_sow(a, br)
-				# Young males kept for meat are castrated (barrows grow calmer and the meat isn't tainted).
+				# Young males kept for meat are castrated (barrows grow calmer and the meat isn't tainted),
+				# once the household has said which, if any, to keep whole (owner: a choice on each young boar).
 				if str(a.get("sex", "")) == "male" and not bool(a.get("castrated", false)) and str(a.get("role", "")) != "breeding" and not bool(a.get("keep_whole", false)) \
-						and animal_age_days(a) >= float(r.get("castrate_at_days", 42)):
+						and animal_age_days(a) >= float(r.get("castrate_at_days", 42)) and Exchange.young_boars_decided(self, a):
 					a["castrated"] = true
 					a["history"].append({"date": clock.date_text(), "event": "Castrated (kept for meat)"})
 			"chickens":
@@ -2665,6 +2726,17 @@ static func _day_number(y: int, m: int, d: int) -> int:
 	var yy := y + 4800 - a
 	var mm := m + 12 * a - 3
 	return d + int((153 * mm + 2) / 5) + 365 * yy + int(yy / 4) - int(yy / 100) + int(yy / 400) - 32045
+
+
+## How heavy a pig grows: a breeding sow to the sow cap (350 lb), a boar to the
+## breeding cap, the rest to the fattening cap.
+func pig_cap(a: Dictionary) -> float:
+	var mx: Dictionary = species_rules("pig").get("max_kg", {})
+	if str(a.get("role", "")) == "breeding":
+		if str(a.get("sex", "")) == "female" and mx.has("sow"):
+			return float(mx["sow"])
+		return float(mx.get("breeding", 170.0))
+	return float(mx.get("other", 150.0))
 
 
 ## An intact male pig old enough to breed.
@@ -3540,6 +3612,8 @@ func to_dict() -> Dictionary:
 		"debts": debts.duplicate(true),
 		"requests": requests.duplicate(true),
 		"knowledge": knowledge.duplicate(true),
+		"scraps_kg": scraps_kg,
+		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
 		"butchered_on": butchered_on,
 		"next_task_id": _next_task_id,
@@ -3631,6 +3705,8 @@ func from_dict(d: Dictionary) -> bool:
 		dt["due_no"] = int(dt.get("due_no", 0))
 	requests = (d.get("requests", []) as Array).duplicate(true)
 	knowledge = (d.get("knowledge", {}) as Dictionary).duplicate(true)
+	scraps_kg = float(d.get("scraps_kg", 0.0))
+	compost = (d.get("compost", {"fresh_kg": 0.0, "ready_kg": 0.0}) as Dictionary).duplicate(true)
 	for rq in requests:
 		rq["day"] = int(rq.get("day", 0))
 	settler_pending = {}

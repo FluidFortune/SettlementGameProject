@@ -435,6 +435,7 @@ static func plan_neighbor_help(sim, n: Dictionary, add: Callable) -> void:
 static func day_start(sim) -> void:
 	_debts_day(sim)
 	_pay_pig_debts(sim)
+	_maybe_young_boars(sim)
 	for n in sim.neighbors:
 		if Settlers.living(n).is_empty():
 			continue
@@ -574,6 +575,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 			req = r
 	if req.is_empty() or str(req["status"]) != "pending":
 		return false
+	if str(req["kind"]) == "young_boars":
+		_answer_young_boars(sim, req, option_id)
+		return true
 	var n: Dictionary = Settlers.find(sim, str(req["from"]))
 	if n.is_empty():
 		return false
@@ -802,11 +806,22 @@ static func _spare_pig(sim, sex: String, intact: bool) -> Dictionary:
 	return best
 
 
+## The household's working boar: its oldest whole male.
 static func _breeding_boar(sim) -> Dictionary:
+	var best := {}
 	for p in sim.living_animals("pig"):
-		if str(p.get("role", "")) == "breeding" and str(p.get("sex", "")) == "male":
-			return p
-	return {}
+		if str(p.get("sex", "")) == "male" and not bool(p.get("castrated", false)) \
+				and (best.is_empty() or sim.animal_age_days(p) > sim.animal_age_days(best)):
+			best = p
+	return best
+
+
+## Whole males other than the working boar (the ones kept whole at six weeks):
+## each one a choice in the offer (owner, 29 Nov).
+static func _young_boars(sim) -> Array:
+	var duke := _breeding_boar(sim)
+	return sim.living_animals("pig").filter(func(p): return str(p.get("sex", "")) == "male" and not bool(p.get("castrated", false)) \
+		and p != duke and not p.has("promised_to"))
 
 
 static func _maybe_curing_offer(sim, n: Dictionary) -> void:
@@ -819,14 +834,21 @@ static func _maybe_curing_offer(sim, n: Dictionary) -> void:
 	var who := str(_head(n).get("name", "Ezra Pratt"))
 	var salt := float(sim.stock.get("salt", 0.0))
 	var sow: Dictionary = _spare_pig(sim, "female", true)
-	var young_boar: Dictionary = _spare_pig(sim, "male", true)
+	var young: Array = _young_boars(sim)
 	var duke: Dictionary = _breeding_boar(sim)
 	var text := "August heat. Fresh pork won't keep a week now, and the %s have %s of salt left for curing. %s comes up to the house: where his people come from, they cure meat in smoke, in a little smokehouse over a slow hardwood fire, and it keeps through the winter with no salt at all. He'll show Abel how, and help raise one on the %s' side of the line, in return for two pigs, a male and a female, to start a herd of their own." % [
 		sim.household.plural(), sim.tok("kg", salt), who, sim.household.plural()]
 	var options: Array = []
-	if not sow.is_empty() and not young_boar.is_empty():
-		options.append({"id": "accept", "label": "Accept: %s and %s go to the %s" % [sow["name"], young_boar["name"], Settlers.plural(n)],
-			"detail": "A smokehouse by the line; the %s can cure meat without salt." % sim.household.plural()})
+	if not sow.is_empty() and not young.is_empty():
+		text += " He asks for %s and a young boar kept whole: %s." % [sow["name"], " or ".join(PackedStringArray(young.map(func(p): return str(p["name"]))))]
+		for yb in young:
+			options.append({"id": "accept_" + str(yb["id"]), "label": "Accept: %s and %s go to the %s" % [sow["name"], yb["name"], Settlers.plural(n)],
+				"detail": "A smokehouse by the line; the %s can cure meat without salt, and keep %s." % [sim.household.plural(), str(duke.get("name", "your boar"))]})
+		if not duke.is_empty():
+			options.append({"id": "accept_boar", "label": "Accept: %s and %s, your boar" % [sow["name"], duke["name"]],
+				"detail": "Their herd starts sooner with a proven boar. You'd keep %s to raise." % " and ".join(PackedStringArray(young.map(func(p): return str(p["name"]))))})
+		options.append({"id": "accept_later_boar", "label": "Counter: %s now, and a boar piglet from the spring litter, kept whole" % sow["name"],
+			"detail": "You keep every boar you have; their herd starts a year later. The smokehouse goes up by the line either way."})
 	else:
 		text += " The young boars have all been cut, so Ezra asks for %s, and %s, your boar. He's thought it through: a sow and a proven boar, and their herd starts this winter." % [str(sow.get("name", "a sow")), str(duke.get("name", "the boar"))]
 		if not sow.is_empty():
@@ -860,6 +882,12 @@ static func _answer_curing(sim, n: Dictionary, req: Dictionary, option_id: Strin
 				var sk: Dictionary = m["skills"]
 				sk[k] = maxf(float(sk.get(k, 0.0)), float(c["teach_skill"][k]))
 	var given: Array = []
+	if option_id.begins_with("accept_") and not (option_id in ["accept_boar", "accept_later_boar", "accept_later"]):
+		var bid_pig := option_id.substr(7)
+		given = [_spare_pig(sim, "female", true)]
+		for p in sim.living_animals("pig"):
+			if str(p["id"]) == bid_pig:
+				given.append(p)
 	match option_id:
 		"accept":
 			given = [_spare_pig(sim, "female", true), _spare_pig(sim, "male", true)]
@@ -1114,3 +1142,91 @@ static func witness(sim, n: Dictionary, way: String, what: String) -> void:
 
 static func _sentence(t: String) -> String:
 	return t.substr(0, 1).to_lower() + t.substr(1) if t.length() > 1 else t
+
+
+# --- The young boars (owner, 29 Nov: "a choice on each individual young boar") -------
+## When a litter's males reach six weeks, the household decides: cut them all for
+## pork, or keep one whole to raise as a boar. Unanswered for a week, they're cut.
+
+static func _young_males(sim) -> Array:
+	var r: Dictionary = sim.species_rules("pig")
+	return sim.living_animals("pig").filter(func(p): return str(p.get("sex", "")) == "male" and not bool(p.get("castrated", false)) \
+		and str(p.get("role", "")) != "breeding" and not bool(p.get("keep_whole", false)) and not bool(p.get("cut_decided", false)) \
+		and sim.animal_age_days(p) >= float(r.get("castrate_at_days", 42)) - 1.0)
+
+
+static func young_boars_decided(sim, a: Dictionary) -> bool:
+	if bool(a.get("cut_decided", false)):
+		return true
+	for r in sim.requests:
+		if str(r["kind"]) == "young_boars" and (r.get("animals", []) as Array).has(str(a["id"])):
+			if str(r["status"]) != "pending":
+				return true
+			if today(sim) - int(r.get("day", today(sim))) >= int(R(sim, "young_boars_default_days", 7)):
+				_answer_young_boars(sim, r, "cut_all")  # nobody said: they're cut, as usual
+				return true
+	return false
+
+
+static func _maybe_young_boars(sim) -> void:
+	var males := _young_males(sim)
+	if males.is_empty():
+		return
+	for r in sim.requests:
+		if str(r["kind"]) == "young_boars" and str(r["status"]) == "pending":
+			return
+	var names: Array = males.map(func(p): return str(p["name"]))
+	var who := str(names[0]) + " is"
+	if names.size() > 1:
+		who = ", ".join(PackedStringArray(names.slice(0, names.size() - 1))) + " and " + str(names[names.size() - 1]) + " are"
+	var boar: Dictionary = sim.boar()
+	var have := ""
+	if not boar.is_empty():
+		if sim.household.animals.has(boar):
+			have = " %s is your boar." % boar["name"]
+		else:
+			have = " You have no boar of your own; the sow goes to %s' %s." % [name_of(sim, str(boar.get("owner", ""))), boar["name"]]
+	var opts: Array = [{"id": "cut_all", "label": "Cut them all", "detail": "Barrows grow calmer and fatten well; the meat isn't tainted."}]
+	for p in males:
+		opts.append({"id": "keep_" + str(p["id"]), "label": "Keep %s whole, to raise as a boar" % p["name"],
+			"detail": "The others are cut."})
+	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "young_boars", "from": HALES, "date": sim.clock.date_text(), "day": today(sim),
+		"title": "The young boars are six weeks old",
+		"text": "%s six weeks old. Young males kept for pork are cut now, but one could be kept whole and raised as a boar.%s" % [who, have],
+		"options": opts, "animals": males.map(func(p): return str(p["id"])), "status": "pending"}
+	_ask(sim, req)
+
+
+static func _answer_young_boars(sim, req: Dictionary, option_id: String) -> void:
+	req["status"] = option_id
+	req["answered"] = sim.clock.date_text()
+	for p in sim.living_animals("pig"):
+		if not (req.get("animals", []) as Array).has(str(p["id"])):
+			continue
+		p["cut_decided"] = true
+		if option_id == "keep_" + str(p["id"]):
+			p["role"] = "breeding"
+			(p["history"] as Array).append({"date": sim.clock.date_text(), "event": "Kept whole, to raise as a boar"})
+			sim.log_event("%s is kept whole, to raise as a boar." % p["name"])
+	sim.changed.emit()
+
+
+# --- The Hales ask for food (owner, 29 Nov) -------------------------------------------
+## Mostly it's the Pratts who ask the Hales. The Hales ask only when they've run
+## short ("unless the Hales plan poorly"): under ten days of food, or going without.
+static func hales_short_of_food(sim) -> bool:
+	return bool(sim.shortages.get("food", false)) or sim.days_of_supply("food") < float(R(sim, "hales_ask_below_days", 10))
+
+
+## A starting offer for the deal window: about two weeks of the Hales' food, or
+## what the neighbour can spare, for enough hours of the Hales' work to pay for it.
+static func food_ask(sim, nid: String) -> Dictionary:
+	var kg := minf(spare(sim, nid, "food"), sim.daily_use("food") * float(R(sim, "ask_food_days", 14)))
+	kg = floorf(kg / 10.0) * 10.0  # the deal window steps in 10 kg
+	if kg <= 0.0:
+		return {"food": 0.0, "hours": 0.0}
+	var n: Dictionary = Settlers.find(sim, nid)
+	var cab: Dictionary = Settlers.cabin(n)
+	var hour_worth := 1.3 if not cab.is_empty() and str(cab.get("status", "")) != "complete" else 0.8
+	var h := ceilf(value_of(sim, "food", kg) / (float(R(sim, "values", {}).get("hours", 2.0)) * hour_worth) / 4.0) * 4.0  # and 4 hours
+	return {"food": kg, "hours": h}

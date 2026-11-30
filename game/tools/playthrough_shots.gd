@@ -58,6 +58,12 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("step21"):
+		await _run_step21()
+		return
+	if OS.get_cmdline_user_args().has("cold"):
+		await _run_cold()
+		return
 	if OS.get_cmdline_user_args().has("curing"):
 		await _run_curing("decline" if OS.get_cmdline_user_args().has("decline") else "accept")
 		return
@@ -651,7 +657,7 @@ func _answer_pending() -> void:
 		if str(r["status"]) != "pending" or str(r["kind"]) in ["curing_offer", "curing_work"]:
 			continue  # these are the shots' own choices
 		var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
-		var pick := "trade" if ids.has("trade") else ("lend" if ids.has("lend") else "decline")
+		var pick := "trade" if ids.has("trade") else ("lend" if ids.has("lend") else ("cut_all" if ids.has("cut_all") else "decline"))
 		main._hud._answer_request(str(r["id"]), pick)
 		print("answered ", r["title"], " -> ", pick, " on ", sim.clock.date_text())
 	sim.set_speed(0)
@@ -821,5 +827,133 @@ func _run_curing(way: String) -> void:
 	for l in journal:
 		var low := l.to_lower()
 		if low.contains("smok") or low.contains("salt") or low.contains("pig") or low.contains("sow") or low.contains("curing") or low.contains("butcher"):
+			print("  ", l)
+	quit()
+
+
+func _days_until(cond: Callable, limit_year: int) -> void:
+	while not cond.call() and sim.clock.year <= limit_year:
+		sim.step_hour()
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame  # let freed nodes go
+
+
+## Step 21: the young boars at six weeks, scraps and compost, asking the Pratts for food.
+func _run_step21() -> void:
+	var home: Vector3 = main.homestead_position
+	main._hud.fold_section("Animals", true)
+	main._hud.fold_section("Water", true)
+	main._hud.fold_section("Land", true)
+	_advance_to(4, 3, 9)
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	await _days_until(func(): return not _pending_request("young_boars").is_empty(), 1824)
+	var yb := _pending_request("young_boars")
+	print("young boars ", sim.clock.date_text(), ": ", yb.get("text", "none"))
+	await _settle()
+	_look(home + Vector3(0, 0, 8), 34.0, -26.0, 200.0)
+	await _frames(4)
+	await _shot("60_the_young_boars")
+	var keep := ""
+	for o in yb.get("options", []):
+		if str(o["id"]).begins_with("keep_") and keep == "":
+			keep = str(o["id"])
+	main._hud._answer_request(str(yb["id"]), keep)
+	sim.set_speed(0)
+	print("kept: ", keep)
+	if OS.get_cmdline_user_args().has("boars"):
+		quit()
+		return
+	# Midwinter: the pigs housed, eating scraps; the heap building.
+	await _days_until(func(): return sim.clock.year == 1825 and sim.clock.month == 1 and sim.clock.day == 20, 1825)
+	await _clear_morning()
+	main._hud.fold_section("Household", true)
+	main._hud.fold_section("Neighbors", true)
+	await _settle()
+	_look(home + Vector3(0, 0, 6), 30.0, -26.0, 200.0)
+	await _shot("61_scraps_and_compost")
+	print("stores: scraps ", sim.scraps_kg, " compost ", sim.compost)
+	# After the Pratts' harvest: the Hales ask them for food.
+	while not (sim.clock.year == 1825 and sim.clock.month == 9 and sim.clock.day == 20):
+		sim.step_hour()
+		_answer_pending()
+		var co := _pending_request("curing_offer")
+		if not co.is_empty():
+			main._hud._answer_request(str(co["id"]), str((co["options"] as Array)[0]["id"]))
+			print("curing offer answered ", (co["options"] as Array)[0]["label"])
+		if sim.clock.hour == 0:
+			await process_frame
+	await _clear_morning()
+	main._hud.fold_section("Neighbors", false)
+	await _settle()
+	var n: Dictionary = sim.neighbors[0]
+	main._hud._ask_for_food(str(n["id"]))
+	await _frames(6)
+	await _shot("62_asking_the_pratts_for_food")
+	print("ask: ", sim.Exchange.food_ask(sim, str(n["id"])), " judge: ", main._hud._deal_judgement.text if main._hud._deal_judgement else "")
+	main._hud._deal_propose()
+	await _frames(4)
+	print("result: ", main._hud._deal_result.text)
+	main._hud._deal_close()
+	print("compost now ", sim.compost, " scraps ", sim.scraps_kg)
+	quit()
+
+
+## A cold valley: every request from the Pratts is turned down, the curing offer too.
+func _run_cold() -> void:
+	var home: Vector3 = main.homestead_position
+	main._hud.fold_section("Animals", true)
+	main._hud.fold_section("Water", true)
+	main._hud.fold_section("Land", true)
+	_advance_to(4, 3, 9)
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	var warned_shot := false
+	while sim.clock.year <= 1826 and (sim.neighbors.is_empty() or not sim.neighbors[0].has("left")):
+		sim.step_hour()
+		for r in sim.requests:
+			if str(r["status"]) == "pending":
+				var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+				var pick := "cut_all" if ids.has("cut_all") else "decline"
+				main._hud._answer_request(str(r["id"]), pick)
+				print("answered ", r["title"], " -> ", pick, " on ", sim.clock.date_text())
+		if not sim.neighbors.is_empty() and bool(sim.neighbors[0].get("warned", false)) and not warned_shot:
+			warned_shot = true
+			await _settle()
+			main._hud.fold_section("Household", true)
+			main._hud.fold_section("Neighbors", false)
+			_look(home + Vector3(0, 0, 8), 34.0, -26.0, 200.0)
+			await _frames(6)
+			await _shot("63_thinking_of_leaving")
+			print("warned ", sim.clock.date_text(), " regard ", sim.Exchange.regard(sim.neighbors[0]))
+			main._hud._close_announce()
+			sim.set_speed(0)
+		elif main._hud._announce.visible and not (not sim.neighbors.is_empty() and sim.neighbors[0].has("left")):
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+		if sim.clock.hour == 6 and sim.clock.day == 1 and not sim.neighbors.is_empty():
+			print(sim.clock.date_text(), " regard ", sim.Exchange.regard(sim.neighbors[0]), " discontent ", sim.neighbors[0].get("discontent", 0), " food ", sim.neighbors[0]["stock"]["food"])
+	if sim.neighbors.is_empty() or not sim.neighbors[0].has("left"):
+		print("they stayed")
+		quit()
+		return
+	var n: Dictionary = sim.neighbors[0]
+	print("left ", n["left"], " ", n.get("left_why", ""))
+	await _settle()
+	var cab: Dictionary = sim.Settlers.cabin(n)
+	_look(WorldData.vec3(cab.get("position", {})), 30.0, -30.0, 160.0)
+	await _frames(6)
+	await _shot("64_the_pratts_have_left")
+	main._hud._close_announce()
+	await _clear_morning()
+	await _settle()
+	_look(WorldData.vec3(cab.get("position", {})), 30.0, -30.0, 160.0)
+	await _shot("65_the_empty_cabin")
+	print("journal:")
+	for l in journal:
+		if l.contains("Pratt"):
 			print("  ", l)
 	quit()

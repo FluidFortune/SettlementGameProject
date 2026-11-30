@@ -655,6 +655,9 @@ func _sync_people() -> void:
 			var nv = _views.get(str(m["id"]))
 			if nv == null:
 				continue
+			nv.visible = not n.has("left")
+			if n.has("left"):
+				continue
 			var pos: Dictionary = m.get("site_pos", n.get("camp", {}))
 			var place := str(m.get("place", "home"))
 			var target := Vector3(float(pos.get("x", 0)), 0, float(pos.get("z", 0)))

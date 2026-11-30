@@ -10,6 +10,15 @@
   },
 
   "consumption_per_person_per_day": {"water": 8, "food": 1.0},
+  "scraps_and_compost": {
+    "note": "Owner, 29 Nov: spoilage to compost, and the pigs get what they need from spoilage and scraps. Spoiled food and kitchen scraps feed the pigs and hens first; beyond two days' feed, the rest goes on the heap (half its weight survives as compost). The heap matures in about four months; 2 kg per square metre dug into a bed at planting raises its yield by a fifth.",
+    "kitchen_scraps_share": 0.08,
+    "keep_scraps_days": 2,
+    "heap_share": 0.5,
+    "days_to_mature": 120,
+    "kg_per_m2": 2.0,
+    "yield_boost": 0.2
+  },
   "child_age_under": 14,
   "child_consumption_factor": 0.6,
   "firewood_per_household_per_day": {"winter": 25, "spring": 10, "summer": 4, "autumn": 12},

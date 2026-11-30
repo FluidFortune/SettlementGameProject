@@ -373,6 +373,38 @@ impact. At the same time the level of impact should be somewhat random."
   neighbours, whether he leans co-op or proprietor. That's the start of a second generation, and it fits the owner's
   "custom storylines" idea: the Hales' story passes to the son the player raised.
 
+## The owner's answers before 0.0.4 (29 Nov, step 21)
+
+Claude listed what was unresolved before 0.0.4; the owner answered each.
+1. **Graphics: not yet.**
+2. **The Pratts leaving: "Low regard should be the main driving factor. Hunger could come into play ... only AFTER the
+   curing offer."** Built: discontent grows each day the Pratts think badly of the Hales (below −15), and when they're
+   under three days of food (faster if they also think badly of the Hales); it eases when they're fed and regard is 0 or
+   more. At 20 Ezra says they're thinking of moving on (a chance to mend things); at 40 they go. Their cabin and garden
+   stay, empty; their claim is open land again; debts either way are closed; their pigs go with them; the children
+   see them leave. Rules in exchange.json ("leaving").
+3. **Thomas Hale: held** for a longer document the owner is writing with Peter. What's built (the children's histories
+   and tally) stays as groundwork.
+4. **The Pratts' woodshed: punted.** "We are not through their first winter yet ... a solution may occur organically."
+5. **Rose's weight cap: 350.** Read as 350 lb (158.8 kg), since the game shows pounds; a sow over it slims to it at
+   0.3 kg a day. Boars keep the 170 kg cap. (If the owner meant 350 kg, change "sow" in animals.json.)
+6. **"Counter option for the young boar kept whole and a choice on each individual young boar. By default whatever boar
+   is given to the Pratts (if one is given) should not be castrated."** Built: when a litter's young males reach six
+   weeks, the household is asked: cut them all, or keep one (named) whole as a boar; unanswered for a week, they're
+   cut as before. The curing offer lists each young boar kept whole as its own choice, plus Duke, plus the counter.
+   Any boar given to the Pratts is kept whole and they never cut him.
+7. **Bessie:** the owner has a solution coming. If she's still not in calf by then, new neighbours give a second path.
+8. **"Spoilage to compost and give the pigs what is needed (spoilage/scraps)."** Built: spoiled food and kitchen
+   scraps (8% of what the family eats) feed the pigs and hens first; beyond two days' feed, the rest goes on a compost
+   heap (half its weight survives). The heap matures over about four months; 2 kg per square metre dug into a bed at
+   planting raises its yield by a fifth. Rules in survival.json ("scraps_and_compost").
+9. **Salt as a traded good: yes** (the owner has a possible solution coming). **The Hales asking the Pratts for food:**
+   corrected by the owner mid-build: "that is backwards should largely be the Pratts asking the Hales for food unless the
+   Hales plan poorly." So "Ask the Pratts for food…" appears only when the Hales are under ten days of food or going
+   without, and opens the deal window filled in with about two weeks of food (or what the Pratts can spare) for the
+   Hales' work. The usual direction stays the Pratts asking the Hales. More trading opportunities will come as the game grows.
+10. **Humour: keep things plain at this stage.** "This era feels humorless." Later.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The Hales' first cabin by the creek (owner, 29 Nov).** Their first shelter, by the creek, was replaced in the first
@@ -394,7 +426,7 @@ save; terms paid on a schedule; the tenant's own story (they may buy land and le
 **Meat preserving (owner, 29 Nov: next set of features).** Smoke-curing came first, through the Pratts (step 20). Still
 to come: salt as a traded good, brine and dry cures, lard, sausage, a shared butchering day. See the roadmap.
 
-**Spoilage as compost (owner, 29 Nov).** The owner grew extra garden "in anticipation that more are coming", and
+**Spoilage as compost (owner, 29 Nov) — built in step 21; manure and the heap's place on the land still to come.** The owner grew extra garden "in anticipation that more are coming", and
 noted: "The issue may be spoilage but at the same time that can be used as compost." Today spoiled food simply
 disappears. Shape for later: spoiled food (and manure from the barn, privy contents with care) goes to a **compost heap**
 that matures over months; working compost into a bed raises its yield the next season (a soil-fertility value per bed,

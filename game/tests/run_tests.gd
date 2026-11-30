@@ -40,6 +40,8 @@ func _initialize() -> void:
 	test_neighbors()
 	test_exchange()
 	test_curing()
+	test_compost()
+	test_leaving()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -905,10 +907,21 @@ func test_animals() -> void:
 	check(sim.living_animals("pig").size() == 9, "Rose (in pig on arrival) farrows five piglets on 20 April")
 	check(not bool(_animal(sim, "Rose")["in_pig"]), "and isn't in pig any more")
 	var young: Array = sim.living_animals("pig").filter(func(p): return str(p.get("sex", "")) == "male" and sim.animal_age_days(p) < 5)
-	sim.set_animal_role(str(young[0]["id"]), "breeding")
+	_set_date(sim, 6, 1, 4)
+	for i in 3:
+		sim.step_hour()
+	var yb: Dictionary = {}
+	for r in sim.requests:
+		if str(r["kind"]) == "young_boars" and str(r["status"]) == "pending":
+			yb = r
+	var yb_ids: Array = (yb.get("options", []) as Array).map(func(o): return str(o["id"]))
+	check(not yb.is_empty() and yb_ids.has("cut_all") and yb_ids.has("keep_" + str(young[0]["id"])) and yb_ids.has("keep_" + str(young[1]["id"])),
+		"at six weeks the household is asked about each young boar: %s" % str((yb.get("options", []) as Array).map(func(o): return str(o["label"]))))
+	check(not bool(young[0].get("castrated", false)) and not bool(young[1].get("castrated", false)), "and none is cut until it's answered")
+	sim.Exchange.answer(sim, str(yb["id"]), "keep_" + str(young[0]["id"]))
 	_set_date(sim, 6, 15, 23)
 	sim.step_hour()
-	check(bool(young[1].get("castrated", false)) and not bool(young[0].get("castrated", false)), "at 6 weeks the young males are castrated, except one kept to breed")
+	check(bool(young[1].get("castrated", false)) and not bool(young[0].get("castrated", false)) and str(young[0]["role"]) == "breeding", "the others are cut; the one chosen is kept whole, to breed")
 	sim.set_animal_role(str(young[1]["id"]), "breeding")
 	check(str(young[1]["role"]) != "breeding", "a barrow can't be made a boar")
 	# Breeding: Duke serves Rose in late December; without a boar she isn't bred.
@@ -1849,5 +1862,177 @@ func test_curing() -> void:
 	req = _curing_request(sim)
 	X.answer(sim, str(req["id"]), str(req["options"][0]["id"]))
 	sexes = (n.get("animals", []) as Array).map(func(p): return str(p["sex"]))
-	check(str(req["options"][0]["id"]) == "accept" and sexes.has("male") and sexes.has("female") and sim.living_animals("pig").any(func(p): return str(p["name"]) == "Duke"),
+	check(str(req["options"][0]["id"]) == "accept_animal_900000" and sexes.has("male") and sexes.has("female") and sim.living_animals("pig").any(func(p): return str(p["name"]) == "Duke"),
 		"with a young boar whole, they take him and a young sow, and the Hales keep Duke (%s)" % str(req["options"][0]["label"]))
+	print("curing: two young boars whole, a choice of each")
+	sim = _curing_sim(false)
+	X = sim.Exchange
+	for p in sim.living_animals("pig"):
+		if str(p["name"]) in ["Hazel", "Thistle"]:
+			p["castrated"] = false
+			p["role"] = "breeding"
+	_step_days(sim, 2)
+	req = _curing_request(sim)
+	ids = (req.get("options", []) as Array).map(func(o): return str(o["label"]))
+	check(ids.any(func(l): return l.contains("Hazel")) and ids.any(func(l): return l.contains("Thistle")) and ids.any(func(l): return l.contains("Duke")),
+		"each young boar kept whole is its own choice, and Duke too (%s)" % str(ids))
+	print("curing: a boar kept whole the year before")
+	sim = _curing_sim(true)
+	X = sim.Exchange
+	for p in sim.living_animals("pig"):
+		if str(p["name"]) == "Hazel":
+			p["castrated"] = false
+			p["role"] = "breeding"
+			p["born"] = {"year": 1824, "month": 4, "day": 20}
+	_step_days(sim, 2)
+	req = _curing_request(sim)
+	ids = (req.get("options", []) as Array).map(func(o): return str(o["label"]))
+	check(ids.any(func(l): return l.contains("Hazel")) and ids.any(func(l): return l.contains("Counter")), "a boar kept whole last spring is a choice too, and so is the counter (%s)" % str(ids))
+	print("young boars: nobody answers")
+	sim = make_sim(false, true)
+	_set_date(sim, 4, 19, 23)
+	sim.step_hour()
+	_set_date(sim, 6, 1, 4)
+	for i in 24 * 9:
+		sim.step_hour()
+	var cut := sim.living_animals("pig").filter(func(p): return str(p.get("sex", "")) == "male" and sim.animal_age_days(p) < 60 and bool(p.get("castrated", false)))
+	check(cut.size() == 3, "left unanswered a week, the young boars are cut as before (%d of 3)" % cut.size())
+	print("pig weights")
+	sim = make_sim(false, true)
+	var sow_r: Dictionary = _animal(sim, "Rose")
+	sow_r["weight_kg"] = 170.0
+	_set_date(sim, 8, 1)
+	for i in 30:
+		sim._animals_day()
+	check(float(sow_r["weight_kg"]) < 170.0 and float(sow_r["weight_kg"]) >= 158.8, "a sow over 350 lb slims toward it (%.1f kg after a month)" % float(sow_r["weight_kg"]))
+	for i in 60:
+		sim._animals_day()
+	check(is_equal_approx(float(sow_r["weight_kg"]), 158.8), "and holds at 350 lb (158.8 kg)")
+
+
+func test_compost() -> void:
+	print("scraps and compost")
+	var sim := make_sim(false, true)
+	_set_date(sim, 1, 10)  # winter: the pigs are housed
+	sim.household.animals = sim.household.animals.filter(func(a): return str(a["species"]) == "pig")
+	sim.food_lots = {"potatoes": 200.0, "fresh_meat": 40.0}
+	sim._recount_food()
+	sim.scraps_kg = 0.0
+	var feed: float = sim.animal_feed_need()
+	var before := float(sim.stock["food"])
+	sim._spoil_hour()
+	var spoiled := before - float(sim.stock["food"])
+	check(spoiled > 0.0 and is_equal_approx(sim.scraps_kg, spoiled), "spoiled food isn't lost: it goes to the scraps (%.2f kg)" % sim.scraps_kg)
+	sim.scraps_kg = feed  # a day's feed in scraps
+	sim.food_lots = {"potatoes": 200.0}
+	sim._recount_food()
+	var people: float = sim.daily_use("food") - feed
+	var f0 := float(sim.stock["food"])
+	for i in 24:
+		sim._consume_hour()
+	var used := f0 - float(sim.stock["food"])
+	check(absf(used - people) < 0.05 + 200.0 * sim.effective_spoil_rate("potatoes"), "with scraps in hand, the pigs eat those and the family's food goes only to the family (%.2f kg used, %.2f eaten by people)" % [used, people])
+	sim.scraps_kg = 100.0
+	sim._compost_day()
+	check(sim.scraps_kg <= feed * 2.0 + 0.01 and float(sim.compost["fresh_kg"]) > 0.0, "beyond two days' feed, the scraps go on the compost heap (%.1f kg on the heap)" % float(sim.compost["fresh_kg"]))
+	for i in 200:
+		sim._compost_day()
+	check(float(sim.compost["ready_kg"]) > float(sim.compost["fresh_kg"]), "over months the heap matures (%.1f kg ready, %.1f still rotting)" % [float(sim.compost["ready_kg"]), float(sim.compost["fresh_kg"])])
+	sim.compost["ready_kg"] = 100.0
+	var bed := {"state": "empty", "plan": "potatoes"}
+	check(sim._compost_bed(bed) and bool(bed["composted"]) and float(sim.compost["ready_kg"]) < 100.0, "ready compost is dug into a bed at planting (%.0f kg used)" % (100.0 - float(sim.compost["ready_kg"])))
+	var d: Dictionary = sim.to_dict()
+	var sim2 := make_sim(false, true)
+	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(is_equal_approx(float(sim2.compost["ready_kg"]), float(sim.compost["ready_kg"])) and is_equal_approx(sim2.scraps_kg, sim.scraps_kg), "the heap and the scraps survive save and load")
+	# A composted bed yields a fifth more.
+	var sim3 := make_sim()
+	sim3.weather_enabled = false
+	_set_date(sim3, 5, 1)
+	sim3.compost["ready_kg"] = 500.0
+	var g: String = sim3.place_structure("garden_plot", 130, 70, 0)
+	var gb: Dictionary = sim3.find_building(g)
+	sim3._finish_structure(gb)
+	var beds: Array = gb["garden"]["beds"]
+	var m: Dictionary = sim3.household.members[0]
+	var yields := []
+	for i in 2:
+		beds[i] = {"state": "ready", "crop": "potatoes", "condition": 1.0, "plan": "potatoes", "composted": i == 1}
+		sim3.food_lots = {}
+		sim3._recount_food()
+		var t := {"id": 900 + i, "action": "harvest_bed", "building": g, "bed": i, "person": str(m["id"])}
+		sim3.tasks.append(t)
+		sim3._complete_garden_work(t, m)
+		yields.append(float(sim3.food_lots.get("potatoes", 0.0)))
+	check(yields[0] > 0.0 and absf(yields[1] / yields[0] - 1.2) < 0.01, "a bed dug in with compost yields a fifth more (%.1f kg against %.1f)" % [yields[1], yields[0]])
+
+
+func test_leaving() -> void:
+	print("asking the Pratts for food")
+	var sim := _curing_sim(true)
+	var X = sim.Exchange
+	var S = sim.Settlers
+	var n: Dictionary = sim.neighbors[0]
+	var nid := str(n["id"])
+	n["stock"]["food"] = 400.0
+	n["capacity"]["food"] = 900.0
+	sim.add_food("potatoes", 400.0)
+	check(not X.hales_short_of_food(sim), "it's mostly the Pratts who ask: with food in store the Hales aren't offered the choice")
+	sim.food_lots = {"potatoes": sim.daily_use("food") * 5.0}
+	sim._recount_food()
+	check(X.hales_short_of_food(sim), "short of food (5 days), they can ask the Pratts")
+	var ask: Dictionary = X.food_ask(sim, nid)
+	var j: Dictionary = X.judge(sim, nid, {"hours": float(ask["hours"])}, {"food": float(ask["food"])})
+	check(float(ask["food"]) >= 10.0 and bool(j["ok"]), "after their harvest, the Hales can ask for %.0f kg of food for %.0f hours of work, and they'd accept (%s)" % [float(ask["food"]), float(ask["hours"]), str(j["reason"])])
+	var f0 := float(sim.stock["food"])
+	var res: Dictionary = X.propose(sim, nid, {"hours": float(ask["hours"])}, {"food": float(ask["food"])})
+	check(bool(res["ok"]) and float(sim.stock["food"]) > f0 and X.hours_owed(sim, "hales", nid) >= float(ask["hours"]) - 0.01, "the food comes now, and the Hales owe the hours")
+	n["stock"]["food"] = 20.0
+	check(float(X.food_ask(sim, nid)["food"]) == 0.0, "when they have none to spare, there's nothing to ask for")
+
+	print("the Pratts leaving")
+	sim = _curing_sim(true)
+	X = sim.Exchange
+	S = sim.Settlers
+	n = sim.neighbors[0]
+	nid = str(n["id"])
+	n["regard"] = {"value": -60.0, "history": []}
+	n["stock"]["food"] = 0.0
+	_step_days(sim, 1)  # 31 July: before the curing offer
+	check(float(n.get("discontent", 0.0)) == 0.0 and not n.has("left"), "before the curing offer, however they feel and however hungry, they stay")
+	_step_days(sim, 1)  # 1 August: the offer
+	X.answer(sim, str(_curing_request(sim)["id"]), "decline")
+	n["regard"]["value"] = 5.0
+	n["stock"]["food"] = 300.0
+	_step_days(sim, 5)
+	check(float(n.get("discontent", 0.0)) == 0.0, "after it, a family that thinks well enough of the Hales and is fed has no thought of leaving")
+	n["regard"]["value"] = 5.0
+	n["stock"]["food"] = 0.0
+	n["capacity"]["food"] = 0.0  # nothing to eat, and nothing they can gather in
+	for i in 3:
+		S._leaving_day(sim, n)
+	check(absf(float(n["discontent"]) - 1.5) < 0.01, "hunger alone wears on them slowly (%.1f after 3 hungry days)" % float(n["discontent"]))
+	n["capacity"]["food"] = 900.0
+	n["discontent"] = 0.0
+	n["regard"]["value"] = -35.0
+	n["stock"]["food"] = 300.0
+	var warned_on := -1
+	var left_on := -1
+	for day in 60:
+		S._leaving_day(sim, n)
+		if warned_on < 0 and bool(n.get("warned", false)):
+			warned_on = day + 1
+		if n.has("left"):
+			left_on = day + 1
+			break
+	check(warned_on == 10 and left_on == 20, "thinking the Hales resentful (-35), they say they may go after %d days, and go after %d" % [warned_on, left_on])
+	check(S.living(n).is_empty() and str(S.claim_of(sim, n)["status"]) == "abandoned" and not sim.on_others_land(float(S.claim_of(sim, n)["x"]), float(S.claim_of(sim, n)["z"])), "they're gone; their claim is open land again")
+	check(not S.cabin(n).is_empty() and (n.get("animals", []) as Array).all(func(a): return not bool(a.get("alive", true))), "their cabin stands empty, and their pigs went with them")
+	check(not (n["buildings"] as Array).any(func(b): return str(b.get("type", "")) == "camp"), "and their wagon went too")
+	check(not X.open_debts(sim, nid).any(func(d): return str(d["debtor"]) == nid or str(d["creditor"]) == nid), "nothing is left owing either way")
+	var thomas: Dictionary = sim.household.members.filter(func(m): return str(m["name"]).begins_with("Thomas"))[0]
+	check((thomas["history"] as Array).any(func(h): return str(h["event"]).begins_with("Saw the Pratts leave")), "Thomas saw them go")
+	var d: Dictionary = sim.to_dict()
+	var sim2 := make_sim(true, true)
+	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(sim2.neighbors[0].has("left") and sim2.Settlers.living(sim2.neighbors[0]).is_empty(), "and stay gone after save and load")

@@ -76,7 +76,9 @@
       ],
       "max_kg": {
         "breeding": 170,
-        "other": 150
+        "other": 150,
+        "sow": 158.8,
+        "note": "Owner, 29 Nov: Rose's cap is 350 lb (158.8 kg). A heavier sow slims to it, 0.3 kg a day."
       },
       "breeding": {
         "month": 12,

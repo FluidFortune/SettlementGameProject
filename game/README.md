@@ -184,6 +184,15 @@ there's no salt (it burns firewood), and from September Ezra may offer to smoke 
 be built until someone has shown the Hales how. Before this day the Pratts never leave and no third family arrives. The
 Hales' children watch how their father deals with the neighbours; it goes in their histories.
 
+**Before 0.0.4: the owner's answers (step 21).** When a litter's young males are six weeks old you're asked about each
+one: cut them all for pork, or keep one whole to raise as a boar (left a week, they're cut). Sows grow to 350 lb at
+most. Spoiled food and kitchen scraps feed the pigs and hens first; the rest goes on a compost heap, which matures over
+about four months and is dug into beds at planting for a fifth more yield (Stores shows the scraps and the heap). It's
+mostly the Pratts who ask the Hales for food; if the Hales run short themselves (under ten days), **Ask the Pratts for
+food…** appears under Neighbors and opens a deal for about two weeks of food, paid in your work. After the curing
+offer, the Pratts can leave: if they think badly of the Hales for long enough (or go hungry), Ezra first says they're
+thinking of moving on, and if nothing changes they pack up. Their cabin stays empty and their claim is open land.
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -205,7 +214,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (413 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (442 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.

@@ -93,14 +93,18 @@ rain barrel; construction by the household with real timber; skills; life histor
   smoke-curing for two pigs (a male and a female, to start a herd); a smokehouse goes up on the Hales' side of the line;
   from September Ezra can offer to smoke the Hales' meat for food. Accept, counter or decline. Hard cut-offs: no neighbour
   leaves and no new family arrives before it. The Pratts are now excellent farmers. The children watch how the Hales deal.
+- **The owner's answers before 0.0.4** — **done** 29 Nov (step 21): the Pratts can leave (low regard first; hunger only
+  after the curing offer); the young boars choice at six weeks and in the curing offer; Rose's cap at 350 lb; scraps and
+  spoilage to the pigs and the compost heap; the Hales can ask the Pratts for food. Held: graphics (not yet), Thomas
+  (a document coming), the Pratts' woodshed (play on), Bessie and salt (solutions coming), humour (later).
 - **Meat salting and preserving** (owner: "something we were going to add after adding neighbors"). Smoke-curing came
   first (step 20). Still to come: salt as the first traded good (the Pratts or a trader bring it), brine and
   dry cures, lard rendering, sausage, and a butchering day with the neighbours swapping labour; hunted game and fish
   preserved too (jerky, smoked fish).
 - **The Hales' first cabin by the creek** — empty since they moved up; how it's used (let to an early settler for money,
   goods or work) is an open design question (see design notes, Considering).
-- **Owner decisions still open:** a hard second winter without a woodshed; a cap on Rose's weight; the Hales' woodcutting
-  reaching onto the Pratts' claim.
+- **Owner decisions still open:** a hard second winter without a woodshed for the Pratts (punted: play on and see);
+  Bessie's bull (a solution is coming); salt as a traded good (a solution is coming).
 
 Fire can come either side of neighbours. Livestock was pulled forward and built 28 Nov (the owner noticed there was no meat, and
 cited Pink Floyd's "Another Brick in the Wall, Part 2" as the science).
