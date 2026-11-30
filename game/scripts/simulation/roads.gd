@@ -180,10 +180,20 @@ static func day_start(sim) -> void:
 
 
 static func _neighbor_here(sim) -> Dictionary:
-	for n in sim.neighbors:
-		if not n.has("left") and not Settlers.living(n).is_empty():
-			return n
-	return {}
+	var ns := neighbors_here(sim)
+	return ns[0] if not ns.is_empty() else {}
+
+
+## Every neighbour family living in the valley now (the Pratts, the Whitcombs...).
+static func neighbors_here(sim) -> Array:
+	return sim.neighbors.filter(func(n): return not n.has("left") and not Settlers.living(n).is_empty())
+
+
+static func _families_text(ns: Array) -> String:
+	var names: Array = ns.map(func(n): return "the " + Settlers.plural(n))
+	if names.size() <= 1:
+		return "".join(PackedStringArray(names))
+	return "%s and %s" % [", ".join(PackedStringArray(names.slice(0, names.size() - 1))), str(names[-1])]
 
 
 static func _maybe_propose(sim) -> void:
@@ -204,10 +214,14 @@ static func _maybe_propose(sim) -> void:
 		var who := str(Exchange._head(n).get("name", "Their head of household"))
 		text += " %s proposes cutting a proper wagon trail along the back of the %s' built ground, at the foot of the higher ground: about %s from one end of the valley to the other, keeping the wagons off the gardens and leaving the higher ground open for the families to come. It's about %d hours of clearing and felling." % [
 			who, sim.household.plural(), sim.tok("m", float(line["length_m"])), int(hours)]
+		var ns := neighbors_here(sim)
+		var fams := _families_text(ns)
+		if ns.size() > 1:
+			text += " The newer families would put their hands to it too: %s." % fams
 		options = [
-			{"id": "together", "label": "Cut it together", "detail": "About %d hours from the %s, the rest from the %s." % [int(hours / 2.0), sim.household.plural(), Settlers.plural(n)]},
+			{"id": "together", "label": "Cut it together", "detail": "About %d hours from the %s, the rest from %s." % [int(hours / float(ns.size() + 1)), sim.household.plural(), fams]},
 			{"id": "ourselves", "label": "The %s cut it" % sim.household.plural(), "detail": "All %d hours from the %s; it runs along their land." % [int(hours), sim.household.plural()]},
-			{"id": "neighbors", "label": "Leave it to the %s" % Settlers.plural(n), "detail": "They cut it on their own; it takes them longer."}]
+			{"id": "neighbors", "label": "Leave it to %s" % fams, "detail": "They cut it on their own; it takes them longer."}]
 	else:
 		text += " A wagon trail along the back of the %s' built ground, at the foot of the higher ground, would keep them off the gardens and leave the higher ground open for the families to come: about %s, about %d hours of clearing and felling." % [
 			sim.household.plural(), sim.tok("m", float(line["length_m"])), int(hours)]
@@ -245,10 +259,10 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 		r["status"] = "cutting"
 		r["share"] = option_id
 		(r["history"] as Array).append({"date": sim.clock.date_text(), "event": {"together": "Agreed: the %s and the %s cut it together", "ourselves": "The %s undertook to cut it", "neighbors": "Left to the %s to cut"}.get(option_id, "Agreed") % ([sim.household.plural(), Settlers.plural(n)] if option_id == "together" else [Settlers.plural(n) if option_id == "neighbors" else sim.household.plural()])})
-		if not n.is_empty():
+		for nb in neighbors_here(sim):
 			var key := str((t.get("regard", {}) as Dictionary).get(option_id, ""))
 			if key != "":
-				Exchange._regard(sim, n, key, {"together": "The %s are cutting the wagon trail with us", "ourselves": "The %s cut the wagon trail themselves", "neighbors": "The %s left the wagon trail to us"}.get(option_id, "") % sim.household.plural())
+				Exchange._regard(sim, nb, key, {"together": "The %s are cutting the wagon trail with us", "ourselves": "The %s cut the wagon trail themselves", "neighbors": "The %s left the wagon trail to us"}.get(option_id, "") % sim.household.plural())
 		sim.log_event({"together": "The %s and the %s will cut a wagon trail along the back of the %s' lot.", "ourselves": "The %s will cut a wagon trail along the back of their lot.", "neighbors": "The %s will cut the wagon trail along the back of the %s' lot."}.get(option_id, "") % (
 			[sim.household.plural(), Settlers.plural(n), sim.household.plural()] if option_id == "together" else ([sim.household.plural()] if option_id == "ourselves" else [Settlers.plural(n), sim.household.plural()])))
 	Exchange.witness_label(sim, label, str((t.get("witness", {}) as Dictionary).get(option_id, "kept")), _option_label(req, option_id))
@@ -270,7 +284,7 @@ static func hales_cut(r: Dictionary) -> bool:
 
 
 static func neighbors_cut(sim, r: Dictionary, n: Dictionary) -> bool:
-	return str(r.get("status", "")) == "cutting" and str(r.get("share", "")) in ["together", "neighbors"] and str(r.get("by", "")) == str(n.get("id", ""))
+	return str(r.get("status", "")) == "cutting" and str(r.get("share", "")) in ["together", "neighbors"] and not n.has("left")
 
 
 ## Hours of clearing done on the trail, by whom.

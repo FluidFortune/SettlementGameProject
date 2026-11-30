@@ -112,6 +112,192 @@
         "note": "A potato patch sized for what it feeds: three 70 m2 beds of potatoes (about 525 kg) and one of turnips (about 140 kg), planted in their seasons and lifted when ripe, using the same crop rules as the Hales' garden (data/rules/crops.json)."
       },
       "skills_note": "Excellent farmers (owner, 29 Nov: the size of their field says so): high planting, tending and lifting skills. Ezra knows how to smoke-cure meat. Most other trades they learn by doing, much of it working for the Hales."
+    },
+    {
+      "id": "household_000003",
+      "family_name": "Whitcomb",
+      "arrive": {
+        "year_offset": 2,
+        "month": 4,
+        "day": 18
+      },
+      "from": "up the valley from downstream, on the rough tracks the families before them had worn",
+      "announcement": "Another wagon has come up the valley, following the ruts the others left: the Whitcombs, Caleb and Mercy, with Eben, Patience and little Asa, and their cattle, a bull and two cows, plodding behind. They've heard there's land along the creek, and that the families here have agreed how new claims are to be made.",
+      "stock": {
+        "water": 80,
+        "food": 380,
+        "firewood": 90
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 500,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 900,
+        "firewood": 600
+      },
+      "claim_target_acres": 6,
+      "claim_frontage_m": 110,
+      "claim_size_note": "Owner, 29 Nov: the third family comes in spring 1826 under the first agreement (one side of the creek, a public way to the water between claims) and builds its own cabin as the Pratts did; they come before the wagon trail, up the unimproved tracks.",
+      "claim_rule": "under the first agreement: one side of the creek (the Hales' side), a public way to the water between it and the next claim, and running back from the creek no farther than the line the valley trail takes",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "A potato patch sized for what it feeds: three 70 m2 beds of potatoes (about 525 kg) and one of turnips (about 140 kg), planted in their seasons and lifted when ripe, using the same crop rules as the Hales' garden (data/rules/crops.json)."
+      },
+      "animals": [
+        {
+          "id": "household_000003_bull",
+          "species": "cow",
+          "sex": "male",
+          "role": "bull",
+          "name": "Major",
+          "born": {
+            "year": 1821,
+            "month": 5,
+            "day": 2
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000003"
+        },
+        {
+          "id": "household_000003_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Molly",
+          "born": {
+            "year": 1820,
+            "month": 4,
+            "day": 9
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "calved": {
+            "year": 1826,
+            "month": 3,
+            "day": 2
+          },
+          "owner": "household_000003"
+        },
+        {
+          "id": "household_000003_cow_2",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Pearl",
+          "born": {
+            "year": 1822,
+            "month": 5,
+            "day": 20
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "calved": {
+            "year": 1826,
+            "month": 2,
+            "day": 11
+          },
+          "owner": "household_000003"
+        }
+      ],
+      "cattle_note": "Owner, 29 Nov: \"the third family should likely bring the fallback bull anyway since Bessie is likely farrow without it\" and \"have them bring cows as well. In case I am running a scenario in which Bessie dies and I need to replace her.\" Their cattle are kept and fed by them (not simulated in detail yet).",
+      "skills_note": "Cattle people from down the valley: Caleb is good with stock and timber; Mercy keeps the dairy; Eben, fifteen, works like a man.",
+      "members": [
+        {
+          "id": "person_000201",
+          "name": "Caleb Whitcomb",
+          "sex": "male",
+          "born": {
+            "year": 1789,
+            "month": 10,
+            "day": 3
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.6,
+            "build": 0.55,
+            "chop_firewood": 0.5,
+            "plant_bed": 0.5,
+            "tend_bed": 0.5,
+            "harvest_bed": 0.5,
+            "tend_animals": 0.8,
+            "make_hay": 0.7
+          }
+        },
+        {
+          "id": "person_000202",
+          "name": "Mercy Whitcomb",
+          "sex": "female",
+          "born": {
+            "year": 1794,
+            "month": 6,
+            "day": 21
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.6,
+            "tend_bed": 0.6,
+            "harvest_bed": 0.6,
+            "tend_animals": 0.75,
+            "forage": 0.5
+          }
+        },
+        {
+          "id": "person_000203",
+          "name": "Eben Whitcomb",
+          "sex": "male",
+          "born": {
+            "year": 1811,
+            "month": 2,
+            "day": 14
+          },
+          "role": "child",
+          "skills": {
+            "fell_timber": 0.35,
+            "chop_firewood": 0.4,
+            "make_hay": 0.4
+          }
+        },
+        {
+          "id": "person_000204",
+          "name": "Patience Whitcomb",
+          "sex": "female",
+          "born": {
+            "year": 1815,
+            "month": 9,
+            "day": 30
+          },
+          "role": "child",
+          "skills": {}
+        },
+        {
+          "id": "person_000205",
+          "name": "Asa Whitcomb",
+          "sex": "male",
+          "born": {
+            "year": 1819,
+            "month": 1,
+            "day": 12
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ]
     }
   ],
   "first_agreement": {
@@ -141,5 +327,22 @@
     "note": "Hard limits, whatever the relationship: no neighbour leaves and no new family arrives before the curing offer has been made (1 August of the first neighbours' first summer).",
     "no_departures_before": "curing_offer",
     "no_new_arrivals_before": "curing_offer"
+  },
+  "cattle_trade": {
+    "note": "The third family's bull and cows (owner, 29 Nov). Bull service and a cow, for work or food; offered while the Hales need them and the family thinks well enough of them.",
+    "service": {
+      "hours": 6,
+      "food_kg": 12,
+      "min_days_after_calving": 60,
+      "decline_cooldown_days": 60,
+      "min_regard": -15
+    },
+    "cow": {
+      "hours": 40,
+      "food_kg": 120,
+      "decline_cooldown_days": 90,
+      "min_regard": -15,
+      "hours_due_days": 60
+    }
   }
 }

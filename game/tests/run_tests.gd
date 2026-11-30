@@ -49,6 +49,7 @@ func _initialize() -> void:
 	test_roads()
 	test_property()
 	test_hay_winter()
+	test_third_family()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2047,6 +2048,93 @@ func test_leaving() -> void:
 	var sim2 := make_sim(true, true)
 	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
 	check(sim2.neighbors[0].has("left") and sim2.Settlers.living(sim2.neighbors[0]).is_empty(), "and stay gone after save and load")
+
+
+func test_third_family() -> void:
+	print("The third family: the Whitcombs, spring 1826")
+	var sim := _curing_sim(true)
+	_step_days(sim, 2)
+	var creq := _curing_request(sim)
+	sim.Exchange.answer(sim, str(creq["id"]), "decline")
+	var pr: Dictionary = sim.neighbors[0]
+	sim.clock.from_dict({"year": 1826, "month": 4, "day": 16, "hour": 6, "total_hours": 17500})
+	_step_days(sim, 1)
+	check(sim.neighbors.size() == 1, "not before their day")
+	_step_days(sim, 2)
+	check(sim.neighbors.size() == 2 and str(sim.neighbors[1]["family_name"]) == "Whitcomb" and str(sim.neighbors[1]["arrived"]) == "18 April 1826", "18 April 1826: the Whitcombs come up the valley (%s)" % str(sim.neighbors.map(func(x): return x["family_name"])))
+	var w: Dictionary = sim.neighbors[1]
+	check((w["members"] as Array).size() == 5 and (w.get("animals", []) as Array).filter(func(a): return str(a["species"]) == "cow").size() == 3, "Caleb and Mercy, Eben, Patience and Asa, with a bull and two cows")
+	check(sim.Roads.trail(sim).is_empty(), "before any wagon trail: they came up the rough tracks")
+	var c: Dictionary = sim.Settlers.claim_of(sim, w)
+	var side := float(sim.home_side())
+	var off := float(sim.Roads.plan_line(sim)["offset_m"])
+	var one_side := true
+	var behind := true
+	for p in sim.claim_corners(c):
+		var dx: float = side * ((p as Vector3).x - sim.terrain.creek_x((p as Vector3).z))
+		if dx < sim.terrain.channel_half_width:
+			one_side = false
+		if dx > off + 0.5:
+			behind = false
+	var nearest := INF
+	for other in sim.claims:
+		if other == c:
+			continue
+		var oz0 := INF
+		var oz1 := -INF
+		for p in sim.claim_corners(other):
+			oz0 = minf(oz0, (p as Vector3).z)
+			oz1 = maxf(oz1, (p as Vector3).z)
+		var cz0 := float(c["z"]) - float(c["depth"]) / 2.0
+		var cz1 := float(c["z"]) + float(c["depth"]) / 2.0
+		nearest = minf(nearest, maxf(cz0 - oz1, oz0 - cz1))
+	var acres: float = sim.acres(sim.claim_area_m2(c))
+	check(str(c.get("under_rule", "")) != "" and one_side and behind and nearest >= 9.9 and acres > 3.0 and acres <= 7.5,
+		"their claim keeps the first rule: one side of the creek, a %.0f m public way to the next claim, no farther back than the trail's line (%.1f acres)" % [nearest, acres])
+	check(sim.Roads.traffic_count(sim) >= 2 and sim.Roads.traffic(sim).any(func(t): return str(t["kind"]) == "family" and str(t["date"]) == "18 April 1826"), "their wagon counts as traffic up the valley")
+	# Bessie is open: Caleb offers their bull.
+	_step_days(sim, 4)
+	var bq := {}
+	for q in sim.requests:
+		if str(q["kind"]) == "bull_service" and str(q["status"]) == "pending":
+			bq = q
+	check(not bq.is_empty() and (bq["options"] as Array).map(func(o): return str(o["id"])).has("work"), "Bessie isn't in calf: Caleb offers to put her to their bull (%s)" % str(bq.get("title", "none")))
+	if not bq.is_empty():
+		sim.Exchange.answer(sim, str(bq["id"]), "work")
+		var bess: Dictionary = sim.living_animals("cow")[0]
+		check(bess.has("in_calf") and str(bess["in_calf"]["by"]).contains("Major") and sim.Exchange.hours_owed(sim, "hales", str(w["id"])) >= 6.0, "for six hours of work: Bessie is in calf to Major (%s)" % str(bess.get("in_calf", {}).get("by", "")))
+	# If Bessie dies, they offer a cow.
+	for a in sim.household.animals:
+		if str(a["species"]) == "cow":
+			a["alive"] = false
+	_step_days(sim, 1)
+	var cq := {}
+	for q in sim.requests:
+		if str(q["kind"]) == "cow_trade" and str(q["status"]) == "pending":
+			cq = q
+	check(not cq.is_empty(), "with no milk cow, they offer one of theirs (%s)" % str(cq.get("text", "none")))
+	if not cq.is_empty():
+		sim.Exchange.answer(sim, str(cq["id"]), "work")
+		var cows: Array = sim.living_animals("cow")
+		check(cows.size() == 1 and str(cows[0]["name"]) == "Pearl" and (w["animals"] as Array).filter(func(a): return str(a["species"]) == "cow" and str(a["role"]) == "milk").size() == 1, "Pearl is the Hales' cow now; the Whitcombs keep Molly and Major")
+	# They build, as the Pratts did.
+	_step_days(sim, 20)
+	var cab: Dictionary = sim.Settlers.cabin(w)
+	check(not cab.is_empty() and sim.construction_progress(cab) > 0.0, "and they start their own cabin (%d%% by %s)" % [roundi(100.0 * sim.construction_progress(cab)), sim.clock.date_text()])
+	# The trail: both families share it.
+	for k in range(10):
+		sim.visits.append({"id": "visit_9%02d" % k, "kind": "traveler", "name": "x", "date": "1825", "day": 0, "status": "went on"})
+	sim.clock.from_dict({"year": 1826, "month": 6, "day": 1, "hour": 6, "total_hours": 18500})
+	_step_days(sim, 1)
+	var tq := {}
+	for q in sim.requests:
+		if str(q["kind"]) == "road_trail" and str(q["status"]) == "pending":
+			tq = q
+	var tog := ""
+	for o in tq.get("options", []):
+		if str(o["id"]) == "together":
+			tog = str(o["detail"])
+	check(tog.contains("Pratts") and tog.contains("Whitcombs"), "the wagon trail, proposed in June, is shared by all three families: %s" % tog)
 
 
 func test_hay_winter() -> void:

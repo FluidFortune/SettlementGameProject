@@ -637,6 +637,29 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   while there's still grass to cut.
 - **Owner:** "have them bring cows as well. In case I am running a scenario in which Bessie dies and I need to replace her." The third family brings a bull (always) and a couple of cows. The owner restarted from 1 March 1824 to play with Bessie alive.
 
+## The third family: the Whitcombs (29 Nov, step 27)
+
+- **Owner:** the third family comes in spring 1826 under the first agreement, builds as the Pratts did, comes "BEFORE the
+  wagon trail is built ... following the unimproved tracks", brings "the fallback bull anyway since Bessie is likely
+  farrow without it", and "have them bring cows as well. In case I am running a scenario in which Bessie dies and I need
+  to replace her." Not founding; not leasing the old cabin.
+- **Who:** the Whitcombs, cattle people from down the valley: Caleb (36) and Mercy (31), Eben (15), Patience (10) and
+  Asa (7), with a bull (Major) and two cows in milk (Molly and Pearl). They arrive on 18 April 1826 (a save already past
+  it sees them a few days after loading), and only after the curing offer has been answered (the cut-off).
+- **Their claim keeps the first rule** (the agreement's own record): on one side of the creek (the Hales' side), clear of
+  the water all along it, with a public way to the water (10 m) between it and the next claim, and running back from
+  the creek no farther than the valley trail's line (where the creek-side lots end and the higher ground begins), with
+  as much bank as its acres need (target 6, never more than the founders'). The creek's bends make a rectangle on one
+  side narrower than it is long, so it comes out smaller (about 4 acres in the checks). They build their cabin, garden
+  and woodshed as the Pratts do, and share the trail when it's proposed in June (cut together: the hours split among all
+  three families).
+- **Their bull and cows** (exchange.gd, settlers.json "cattle_trade"): once they've been in the valley three days, if a
+  Hales cow isn't in calf (and is 60 days past calving), Caleb offers to put her to Major: for 6 hours of the Hales'
+  work, or 12 kg of food, or not now (he asks again after 60 days). If the Hales have no milk cow, he offers one of
+  theirs (Pearl): for 40 hours of work over two months, or 120 kg of food, or not now (again after 90 days). Only while
+  they think well enough of the Hales (regard above −15). Their cattle are kept and fed by them (not simulated in detail
+  yet: no hay of their own to run short of).
+
 ## Considering (not built yet — shape later steps around these)
 
 **The second zone: farmland, and later perhaps suburbs (owner, 29 Nov).** The adjacent zone is where agriculture

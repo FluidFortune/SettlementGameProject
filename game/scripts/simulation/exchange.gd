@@ -449,6 +449,8 @@ static func day_start(sim) -> void:
 		_maybe_curing_work(sim, n)
 		_maybe_food_request(sim, n)
 		_maybe_firewood_request(sim, n)
+		_maybe_bull_service(sim, n)
+		_maybe_cow_trade(sim, n)
 		_maybe_raising_request(sim, n)
 
 
@@ -575,6 +577,119 @@ static func _maybe_firewood_request(sim, n: Dictionary) -> void:
 	_ask(sim, req)
 
 
+# --- The third family's cattle (owner, 29 Nov) -------------------------------------
+## A bull for Bessie when she's open (whether or not Clark came), and a cow if the Hales
+## have none: offered by a family that has them, while it thinks well enough of the Hales.
+
+static func _cattle(n: Dictionary, role: String) -> Array:
+	return (n.get("animals", []) as Array).filter(func(a): return str(a.get("species", "")) == "cow" and bool(a.get("alive", true)) and str(a.get("role", "")) == role)
+
+
+static func _hales_open_cow(sim, min_days: int) -> Dictionary:
+	for a in sim.living_animals("cow"):
+		if str(a.get("sex", "female")) != "female" or str(a.get("role", "")) == "calf" or a.has("in_calf"):
+			continue
+		var cv: Dictionary = a.get("calved", {})
+		if not cv.is_empty():
+			var since := today(sim) - Settlers._day_no(int(cv.get("year", 1800)), int(cv.get("month", 1)), int(cv.get("day", 1)))
+			if since < min_days:
+				continue
+		return a
+	return {}
+
+
+static func _maybe_bull_service(sim, n: Dictionary) -> void:
+	var q: Dictionary = Settlers.data(sim).get("cattle_trade", {}).get("service", {})
+	if _cattle(n, "bull").is_empty() or today(sim) - int(n.get("arrived_no", 0)) < 3:
+		return
+	if regard(n) < float(q.get("min_regard", -15)):
+		return
+	if _pending(sim, n, "bull_service") or today(sim) - _last_request_day(sim, n, "bull_service") < int(q.get("decline_cooldown_days", 60)):
+		return
+	var cow := _hales_open_cow(sim, int(q.get("min_days_after_calving", 60)))
+	if cow.is_empty():
+		return
+	var bull: Dictionary = _cattle(n, "bull")[0]
+	var who := str(_head(n).get("name", "Their head of household"))
+	var hours := float(q.get("hours", 6))
+	var kg := float(q.get("food_kg", 12))
+	var text := "%s has seen that %s isn't in calf. He offers to put her to their bull, %s, so she calves next year and gives milk again." % [who, str(cow.get("name", "your cow")), str(bull.get("name", "their bull"))]
+	var options: Array = [{"id": "work", "label": "For %d hours of work" % int(hours), "detail": "The %s owe them the hours over the next weeks." % sim.household.plural()}]
+	if spare(sim, HALES, "food") >= kg:
+		options.append({"id": "food", "label": "For %s of food" % sim.tok("kg", kg), "detail": "Paid now."})
+	options.append({"id": "decline", "label": "Not now", "detail": "No calf next year. He may ask again."})
+	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "bull_service", "from": str(n["id"]), "date": sim.clock.date_text(), "day": today(sim),
+		"title": "%s offers their bull" % who, "text": text, "options": options, "status": "pending", "cow": str(cow["id"]), "bull": str(bull["id"]), "hours": hours, "food_kg": kg}
+	_ask(sim, req)
+
+
+static func _maybe_cow_trade(sim, n: Dictionary) -> void:
+	var q: Dictionary = Settlers.data(sim).get("cattle_trade", {}).get("cow", {})
+	var cows := _cattle(n, "milk")
+	if cows.size() < 2 or today(sim) - int(n.get("arrived_no", 0)) < 3:
+		return
+	if sim.living_animals("cow").any(func(a): return str(a.get("sex", "female")) == "female" and str(a.get("role", "")) != "calf"):
+		return
+	if regard(n) < float(q.get("min_regard", -15)):
+		return
+	if _pending(sim, n, "cow_trade") or today(sim) - _last_request_day(sim, n, "cow_trade") < int(q.get("decline_cooldown_days", 90)):
+		return
+	var cow: Dictionary = cows[cows.size() - 1]
+	var who := str(_head(n).get("name", "Their head of household"))
+	var hours := float(q.get("hours", 40))
+	var kg := float(q.get("food_kg", 120))
+	var text := "%s knows the %s have no milk cow. They could part with %s, a young cow in milk." % [who, sim.household.plural(), str(cow.get("name", "a cow"))]
+	var options: Array = [{"id": "work", "label": "For %d hours of work" % int(hours), "detail": "Owed over the next two months."}]
+	if spare(sim, HALES, "food") >= kg:
+		options.append({"id": "food", "label": "For %s of food" % sim.tok("kg", kg), "detail": "Paid now."})
+	options.append({"id": "decline", "label": "Not now", "detail": "No milk. He may offer again."})
+	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "cow_trade", "from": str(n["id"]), "date": sim.clock.date_text(), "day": today(sim),
+		"title": "%s offers a cow" % who, "text": text, "options": options, "status": "pending", "cow": str(cow["id"]), "hours": hours, "food_kg": kg}
+	_ask(sim, req)
+
+
+static func _answer_cattle(sim, n: Dictionary, req: Dictionary, option_id: String) -> void:
+	var nid := str(n["id"])
+	var who := Settlers.plural(n)
+	var q: Dictionary = Settlers.data(sim).get("cattle_trade", {})
+	if option_id == "decline":
+		sim.log_event("The %s said no to the %s' %s, for now." % [sim.household.plural(), who, "bull" if str(req["kind"]) == "bull_service" else "cow"])
+		return
+	if option_id == "food":
+		transfer(sim, HALES, nid, "food", float(req.get("food_kg", 0.0)), "%s, paid in food" % str(req["title"]))
+	else:
+		var due := int((q.get("cow", {}) as Dictionary).get("hours_due_days", 60)) if str(req["kind"]) == "cow_trade" else int(R(sim, "hours_due_days", 21))
+		add_debt(sim, HALES, nid, "hours", float(req.get("hours", 0.0)), due, "%s" % ("their bull for our cow" if str(req["kind"]) == "bull_service" else "a cow from the %s" % who))
+	_regard(sim, n, "trade", "A fair trade with the %s: %s" % [sim.household.plural(), "our bull's service" if str(req["kind"]) == "bull_service" else "one of our cows"])
+	if str(req["kind"]) == "bull_service":
+		var cow: Dictionary = {}
+		for a in sim.living_animals("cow"):
+			if str(a["id"]) == str(req.get("cow", "")):
+				cow = a
+		var bull_name := "the %s' bull" % who
+		for b in _cattle(n, "bull"):
+			bull_name = "the %s' bull, %s" % [who, str(b.get("name", ""))]
+		if not cow.is_empty():
+			var gest := int(sim.species_rules("cow").get("lactation", {}).get("gestation_days", 283))
+			cow["in_calf"] = {"bred_no": today(sim), "due_no": today(sim) + gest, "by": bull_name, "noted": false}
+	else:
+		var moved: Dictionary = {}
+		for a in n.get("animals", []):
+			if str(a["id"]) == str(req.get("cow", "")):
+				moved = a
+		if not moved.is_empty():
+			(n["animals"] as Array).erase(moved)
+			moved.erase("owner")
+			moved["id"] = "animal_%s" % str(moved["id"]).get_slice("_", 2) + "_" + str(moved["id"]).get_slice("_", 3)
+			moved["role"] = "milk"
+			moved["milk_factor"] = 1.0
+			(moved["history"] as Array).append({"date": sim.clock.date_text(), "event": "Came to the %s from the %s" % [sim.household.plural(), who]})
+			sim.ensure_animal_defaults(moved)
+			sim.household.animals.append(moved)
+			sim.log_event("%s, a cow from the %s, is the %s' now." % [str(moved.get("name", "The cow")), who, sim.household.plural()])
+			sim.world_changed.emit()
+
+
 static func _maybe_raising_request(sim, n: Dictionary) -> void:
 	var cab: Dictionary = Settlers.cabin(n)
 	if cab.is_empty() or str(cab.get("status", "")) == "complete" or bool(n.get("asked_raising", false)):
@@ -675,6 +790,8 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 				_:
 					_regard(sim, n, "declined_when_short", "The %s wouldn't help when we were cold" % sim.household.plural())
 					sim.log_event("The %s turned down the %s' request for firewood." % [sim.household.plural(), who])
+		"bull_service", "cow_trade":
+			_answer_cattle(sim, n, req, option_id)
 		"curing_offer":
 			_answer_curing(sim, n, req, option_id)
 		"curing_work":
@@ -1178,6 +1295,8 @@ static func _answer_curing_work(sim, n: Dictionary, req: Dictionary, option_id: 
 const WAYS := {
 	"food_short": {"lend": "traded", "work": "traded", "give": "shared", "decline": "refused"},
 	"firewood_short": {"lend": "traded", "work": "traded", "give": "shared", "decline": "refused"},
+	"bull_service": {"work": "traded", "food": "traded", "decline": "kept"},
+	"cow_trade": {"work": "traded", "food": "traded", "decline": "kept"},
 	"raising_help": {"trade": "traded", "give": "shared", "decline": "refused"},
 	"curing_offer": {"decline": "refused"},
 	"curing_work": {"accept": "traded", "decline": "kept"},

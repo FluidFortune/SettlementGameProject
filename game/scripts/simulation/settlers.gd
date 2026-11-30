@@ -294,9 +294,16 @@ static func _arrive(sim, a: Dictionary) -> void:
 		m["household"] = n["id"]
 		Household.add_history(m, sim.clock.date_text(), "Came to the valley with the %s" % plural(n))
 		n["members"].append(m)
+	if a.has("animals"):
+		n["animals"] = (a["animals"] as Array).duplicate(true)
+		for an in n["animals"]:
+			(an["history"] as Array).append({"date": sim.clock.date_text(), "event": "Came to the valley with the %s" % plural(n)})
 	sim.neighbors.append(n)
 	sim.settler_pending.erase(str(a["id"]))
-	_stake_claim(sim, n, allowed_acres(sim, a), float(a.get("claim_frontage_m", 110)))
+	if sim.agreements.is_empty():
+		_stake_claim(sim, n, allowed_acres(sim, a), float(a.get("claim_frontage_m", 110)))
+	else:
+		_stake_claim_under_rule(sim, n, allowed_acres(sim, a), sim.agreements[0])
 	sim.announce("Neighbors", str(a.get("announcement", "A family has come up the valley.")))
 	sim.log_event("The %s have arrived and camped on their new claim." % plural(n))
 	sim.world_changed.emit()
@@ -373,6 +380,72 @@ static func _stake_claim(sim, n: Dictionary, acres: float, frontage: float = 110
 	(claim["history"] as Array).append({"date": sim.clock.date_text(), "event": "Claimed by the %s: %s, along the creek, with no gap between it and the next claim" % [plural(n), sim.tok("land", sim.claim_area_m2(claim))]})
 	sim.claims.append(claim)
 	n["claim"] = claim["id"]
+	_choose_sites(sim, n, claim)
+
+
+## A claim staked after the first agreement keeps its rule: one side of the creek (the
+## Hales' side), and a public way to the water between it and the next claim. It runs back
+## from the creek no farther than the valley trail's line (the line between the creek-side
+## lots and the higher ground), so as much bank as it needs for its acres.
+static func _stake_claim_under_rule(sim, n: Dictionary, acres: float, ag: Dictionary) -> void:
+	var t = sim.terrain
+	var zone: Dictionary = sim.zone()
+	var o: Dictionary = zone.get("origin", {})
+	var size := float(zone.get("size_m", 256))
+	var oz := float(o.get("z", 0))
+	var gap := float((ag.get("rule", {}) as Dictionary).get("width_m", 10))
+	var side := float(sim.home_side())
+	var lo_z := INF
+	var hi_z := -INF
+	for c in sim.claims:
+		for p in sim.claim_corners(c):
+			lo_z = minf(lo_z, p.z)
+			hi_z = maxf(hi_z, p.z)
+	var acre := float(sim.land_rules.get("acre_m2", 4046.86))
+	var want_m2 := minf(acres, float(sim.land_rules.get("max_acres", 40))) * acre
+	var back := float(sim.Roads.plan_line(sim).get("offset_m", 100.0)) - 4.0
+	var r: Dictionary = sim.Roads.trail(sim)
+	if not r.is_empty():
+		back = float(r.get("offset_m", back + 4.0)) - 4.0
+	var down_room := oz + size - hi_z - gap - 2.0
+	var up_room := lo_z - oz - gap - 2.0
+	var downstream := down_room >= up_room
+	var room := down_room if downstream else up_room
+	var depth := 110.0
+	var x_near := 0.0
+	var x_far := 0.0
+	var cz := 0.0
+	for _pass in 3:
+		var z0 := (hi_z + gap) if downstream else (lo_z - gap - depth)
+		var z1 := z0 + depth
+		cz = (z0 + z1) / 2.0
+		# The bank side: clear of the creek all along the claim.
+		x_near = -INF if side > 0.0 else INF
+		var z := z0
+		while z <= z1:
+			var edge: float = t.creek_x(z) + side * (t.channel_half_width + 3.0)
+			x_near = maxf(x_near, edge) if side > 0.0 else minf(x_near, edge)
+			z += 4.0
+		# The back: no farther than the trail's line anywhere along the claim.
+		x_far = INF if side > 0.0 else -INF
+		z = z0
+		while z <= z1:
+			var lim: float = t.creek_x(z) + side * back
+			x_far = minf(x_far, lim) if side > 0.0 else maxf(x_far, lim)
+			z += 4.0
+		var width := maxf(absf(x_far - x_near), 40.0)
+		depth = clampf(want_m2 / width, 60.0, maxf(room, 60.0))
+	var width2 := maxf(absf(x_far - x_near), 40.0)
+	var cx := x_near + side * width2 / 2.0
+	var claim := {"id": "claim_%06d" % (sim.claims.size() + 1), "zone": sim.active_zone, "holder": n["id"],
+		"holder_name": str(n["family_name"]), "status": "claimed", "since": sim.clock.date_text(),
+		"x": snappedf(cx, 0.1), "z": snappedf(cz, 0.1), "width": snappedf(width2, 0.5), "depth": snappedf(depth, 0.5),
+		"rotation_y_degrees": 0.0, "history": [], "under_rule": str(ag.get("id", ""))}
+	n["home_side"] = int(side)
+	(claim["history"] as Array).append({"date": sim.clock.date_text(), "event": "Claimed by the %s under the first agreement: %s on one side of the creek, with a public way to the water (%s) between it and the next claim" % [plural(n), sim.tok("land", sim.claim_area_m2(claim)), sim.tok("m", gap)]})
+	sim.claims.append(claim)
+	n["claim"] = claim["id"]
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Staked their claim under the valley's first rule"})
 	_choose_sites(sim, n, claim)
 
 

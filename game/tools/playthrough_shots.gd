@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("step27"):
+		await _run_step27()
+		return
 	if OS.get_cmdline_user_args().has("step26"):
 		await _run_step26()
 		return
@@ -1297,7 +1300,7 @@ func _answer_all_step25(picks: Dictionary) -> void:
 			pick = "together" if ids.has("together") else "ourselves"
 		else:
 			for o in ids:
-				if str(o).begins_with("accept") or o in ["cut_all", "lend", "trade", "work"]:
+				if str(o).begins_with("accept") or o in ["cut_all", "lend", "trade", "work", "give"]:
 					pick = str(o)
 					break
 		main._hud._answer_request(str(r["id"]), pick)
@@ -1429,4 +1432,110 @@ func _run_step26() -> void:
 	await _frames(12)
 	await _shot("86_the_old_cabins_lease")
 	print("86 ", sim.Property.building_lines(sim, oc))
+	quit()
+
+
+# --- Step 27: the third family (one game from 1 March 1824; played headless to 12 April
+# 1826 with "dry", then loaded and played on with screenshots with "from_save") -------------
+
+const STEP27_SAVE := "user://step27_game.json"
+
+
+func _run_step27() -> void:
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var home: Vector3 = main.homestead_position
+	if OS.get_cmdline_user_args().has("from_save"):
+		if not sim.load_game(STEP27_SAVE):
+			push_error("no step 27 save")
+			quit(1)
+			return
+		await _frames(10)
+		print("loaded ", sim.clock.date_text())
+	else:
+		sim.priorities["hay"]["days"] = 365.0
+		for i in 26:
+			sim.step_hour()
+		sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+		sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+		var side := signf(home.x - sim.terrain.creek_x(home.z))
+		var cid: String = sim.place_structure("log_cabin", home.x + side * 26.0, home.z - 14.0, 0.0)
+		sim.move_project(cid, -2)
+		var barn_placed := false
+		var moved := false
+		var stove := false
+		while not (sim.clock.year == 1826 and sim.clock.month == 4 and sim.clock.day == 12):
+			sim.step_hour()
+			if not moved and str(sim.find_building(cid).get("status", "")) == "complete":
+				moved = sim.move_home(cid)
+			if moved and not barn_placed:
+				barn_placed = true
+				var bx: Vector3 = home + Vector3(side * 12.0, 0, 16.0)
+				print("barn ", sim.place_structure("barn", bx.x, bx.z, 0.0), " ", sim.clock.date_text())
+			if main._hud._announce.visible:
+				main._hud._close_announce()
+			_answer_all_step25(picks)
+			if sim.knowledge.has("improved_stove") and not stove:
+				stove = true
+				var house: Node3D = main._building_views.get(sim.household.home)
+				var spot := house.to_global(Vector3(3.6, 0.0, 1.9)) if house else home
+				sim.place_structure("improved_stove", spot.x, spot.z, 0.0)
+			if sim.clock.hour == 0:
+				await process_frame
+		sim.save_game(true, STEP27_SAVE)
+		print("saved ", sim.clock.date_text(), " cows ", sim.living_animals("cow").map(func(a): return sim.animal_summary(a)), " hay ", sim.stock.get("hay", 0), " neighbors ", sim.neighbors.map(func(n): return "%s left %s" % [n["family_name"], n.get("left", "-")]))
+		if OS.get_cmdline_user_args().has("dry"):
+			quit()
+			return
+	for sec in ["Household", "Animals", "Water", "Stores", "Household priorities", "Work", "Build", "Projects", "Journal", "Land"]:
+		main._hud.fold_section(sec, true)
+	main._hud.fold_section("Neighbors", false)
+	var shots := {}
+	while not (sim.clock.year == 1826 and sim.clock.month == 6 and sim.clock.day == 10):
+		sim.step_hour()
+		if main._hud._announce.visible:
+			if main._hud._announce_title.text.begins_with("Neighbors") and not shots.has("arrive"):
+				shots["arrive"] = true
+				await _settle()
+				_look(home + Vector3(0, 0, 8), 40.0, -28.0, 200.0)
+				await _frames(8)
+				await _shot("87_the_whitcombs_arrive")
+				print("87 ", sim.clock.date_text(), ": ", main._hud._announce_title.text)
+			main._hud._close_announce()
+		for q in sim.requests:
+			if str(q["status"]) == "pending" and str(q["kind"]) == "bull_service" and not shots.has("bull"):
+				shots["bull"] = true
+				await _settle()
+				await _frames(6)
+				await _shot("88_caleb_offers_the_bull")
+				print("88 ", sim.clock.date_text(), ": ", q["text"])
+		_answer_all_step25(picks)
+		if not shots.has("claim") and sim.neighbors.size() >= 2 and sim.clock.hour == 11 and sim.Settlers.today_no(sim) - int(sim.neighbors[1].get("arrived_no", 0)) >= 2:
+			shots["claim"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(true, false)
+			var w: Dictionary = sim.neighbors[1]
+			var camp: Dictionary = w.get("camp", {})
+			_look(Vector3(float(camp.get("x", 0)), 0, float(camp.get("z", 0))), 45.0, -32.0, 200.0)
+			await _frames(12)
+			await _shot("89_the_whitcombs_camp_and_cattle")
+			main._hud.set_panel_collapsed(false, false)
+			print("89 ", sim.clock.date_text(), " claim ", sim.Settlers.claim_of(sim, w))
+		if not shots.has("cabin") and sim.neighbors.size() >= 2 and sim.clock.hour == 11:
+			var cab: Dictionary = sim.Settlers.cabin(sim.neighbors[1])
+			if not cab.is_empty() and sim.construction_progress(cab) >= 0.5:
+				shots["cabin"] = true
+				await _settle()
+				main._hud.set_panel_collapsed(true, false)
+				_look(WorldData.vec3(cab.get("position", {})) + Vector3(0, 0, 4), 32.0, -28.0, 160.0)
+				await _frames(12)
+				await _shot("90_the_whitcombs_cabin_going_up")
+				main._hud.set_panel_collapsed(false, false)
+				print("90 ", sim.clock.date_text(), " ", roundi(100.0 * sim.construction_progress(cab)), "%")
+		if sim.clock.hour == 0:
+			await process_frame
+	print("end ", sim.clock.date_text())
+	for n in sim.neighbors:
+		print(n["family_name"], " arrived ", n.get("arrived", ""), " left ", n.get("left", "-"), " claim ", sim.acres(sim.claim_area_m2(sim.Settlers.claim_of(sim, n))), " animals ", (n.get("animals", []) as Array).map(func(a): return a.get("name", "")))
+	print("cows ", sim.living_animals("cow").map(func(a): return sim.animal_summary(a)))
+	print("trail ", sim.Roads.trail(sim).get("status", "-"), " traffic ", sim.Roads.traffic_count(sim))
 	quit()
