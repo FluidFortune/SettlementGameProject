@@ -542,7 +542,10 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   hand leasing it during later town expansion, but for now, not a single hired hand during early communal development.
   It may also be offered to visitors if there isn't a more permanent family or resident if there are people passing
   through." (Travelers already sleep there when it stands empty.)
-- **The third family: spring 1826.** They build as the Pratts did, under the first agreement.
+- **The third family: spring 1826.** They build as the Pratts did, under the first agreement. Owner, after step 25: "The
+  third family has to come BEFORE the wagon trail is built. They have to be following the unimproved tracks that others
+  including the Hales have taken to reach the valley." So their arrival doesn't wait on the trail: they come in the
+  spring, their wagon counts toward the traffic, and the trail is proposed from June, when they can share the cutting.
 - **The fourth family (owner, leaning): autumn 1826**, "too late for them to reliably build before winter and they wind
   up leasing" the old cabin.
 - **A wagon trail behind the Hales (owner):** "as traffic increases ... a wagon trail along the back of the built half
