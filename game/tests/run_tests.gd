@@ -2276,7 +2276,7 @@ func test_visitors() -> void:
 	check(sim.why_not_build("improved_stove") == "", "and the Hales can build an improved stove")
 	var hay0: float = sim.animal_hay_need(true)
 	check(absf(V.hay_need(sim, true) - 12.0) < 0.01, "his bull eats from the Hales' hay (12 kg a day)")
-	sim.stock["hay"] = 2400.0
+	sim.stock["hay"] = 6000.0
 	var wood0 := float(sim.stock["firewood"])
 	sim.stock["firewood"] = 50.0
 	var w0 := float(sim.stock["firewood"])

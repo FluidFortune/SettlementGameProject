@@ -302,7 +302,7 @@ static func _staying_day(sim) -> void:
 		# stops feeding his bull from it and cuts browse for it himself (fewer hours for the Hales).
 		if not bool(v.get("browsing", false)) and not v.get("animals", []).is_empty():
 			var own_need: float = sim.animal_hay_need(true) - hay_need(sim, true)
-			if own_need > 0.0 and float(sim.stock.get("hay", 0.0)) <= own_need * float(days_to_grass(sim)) * 1.1:
+			if own_need > 0.0 and float(sim.stock.get("hay", 0.0)) <= own_need * float(days_to_grass(sim)) * float(c.get("browse_margin", 1.2)):
 				v["browsing"] = true
 				v["browsing_from"] = sim.clock.date_text()
 				sim.log_event(str(c.get("browse_log", "The hay is getting low. Clark has started cutting browse for his bull.")))

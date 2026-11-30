@@ -489,7 +489,7 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   on, and Bessie waits for a later neighbour's bull (owner: "Later neighbors become the fallback").
   **When the hay runs short** (Claude's call, after the playthrough: the bull emptied the stack on 31 January and Bessie
   died on 6 March, and the owner's own save would have gone the same way): once the hay left would only just carry the
-  Hales' own stock to the grass (with a tenth to spare), Clark stops feeding his bull from it and cuts browse for it
+  Hales' own stock to the grass (with a fifth to spare, for hay that spoils in the stack), Clark stops feeding his bull from it and cuts browse for it
   himself, three hours a day, so he works three hours for the Hales instead of six. The offer says so when the hay
   won't last. A cattleman wouldn't let his host's cow starve for his bull. Easy to reverse in visitors.json.
   When the woodpile is full he breaks stone with the rest of his day instead of standing idle.

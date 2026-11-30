@@ -47,6 +47,7 @@
     "work_hours_per_day": 6,
     "bull_hay_kg_per_day": 12,
     "browse_hours_per_day": 3,
+    "browse_margin": 1.2,
     "browse_text": "He says that if the hay runs short he will cut browse for the bull himself, and work less for the Hales.",
     "browse_log": "The hay is getting low. Clark has started cutting browse for his bull, leaving the hay to Bessie. He has three hours less a day for the Hales.",
     "skills": {"chop_firewood": 0.7, "build": 0.6, "make_hay": 0.6, "fell_timber": 0.6},
