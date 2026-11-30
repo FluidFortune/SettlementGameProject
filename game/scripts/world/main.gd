@@ -293,8 +293,16 @@ func _sync_buildings() -> void:
 			# (the water barrel, stone heap and haystack stand by whichever house is home)
 			extra = {"water_fill": float(sim.stock.get("water", 0.0)) / maxf(sim.capacity("water"), 1.0),
 				"stone_kg": float(sim.stock.get("stone", 0.0)) if id == sim.household.home else 0.0,
-				"hay_kg": float(sim.stock.get("hay", 0.0)) if id == sim.household.home and sim.building_effect("hay_under_roof") <= 0.0 else 0.0,
+				"hay_kg": float(sim.hay_split()["stack"]) if id == sim.household.home else 0.0,
 				"is_home": id == sim.household.home}
+		if str(record.get("type", "")) == "hay_rick":
+			var hs: Dictionary = sim.hay_split()
+			extra = {"hay_kg": float(hs["ricks"]) / maxf(float(sim.count_structures("hay_rick")), 1.0)} if str(record.get("status", "")) == "complete" else {}
+		var owner_n: Dictionary = sim.Settlers.find(sim, str(record.get("owner", "")))
+		if not owner_n.is_empty() and id == str(owner_n.get("home", "")):
+			# A neighbour's hay stands by their house (step 28).
+			# On the side away from their garden and woodshed.
+			extra = {"hay_kg": float(owner_n.get("stock", {}).get("hay", 0.0)), "hay_side": -float(owner_n.get("home_side", 1))}
 		if str(record.get("type", "")) == "root_cellar":
 			extra = {"cellar_fill": sim.food_in_cellar() / maxf(sim.cellar_capacity(), 1.0),
 				"snow": clampf(sim.snow_cm() / 15.0, 0.0, 1.0)}

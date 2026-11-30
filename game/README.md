@@ -106,6 +106,7 @@ world or in the Animals list) to see its card.
   pullets join the hens. Without a coop a fox may take a hen at night.
 - **Hunt** (Work): six hours in the woods for a chance at a deer (about 25 kg of venison), best in autumn.
 - **Barn** (8 × 6 m): 24 logs + 300 kg of stone + 90 h. Shelters the cow and pigs, and holds 3,000 kg more hay under a roof.
+  **Hay rick** (4 × 4 m): 4 logs + 12 h. Another 2,500 kg of hay in the open (up to four).
   **Chicken coop** (2.5 × 2 m): 3 logs + 12 h. Keeps the foxes off.
 Over a year of real weather with the default priorities: haying is about three weeks of two adults' work in late June; the
 cow comes through the winter healthy on the hay; and there's salt pork in the barrel in January (the main winter food
@@ -239,6 +240,16 @@ public way to the water between it and the next claim, no farther back than the 
 did and share the trail. If Bessie isn't in calf, Caleb offers their bull (6 hours of work, or 12 kg of food); if the
 Hales have no milk cow, he offers one of theirs (40 hours, or 120 kg).
 
+**Hay: ricks, the Whitcombs' cattle, and hay in trade (step 28).** A **hay rick** (Build, 4 × 4 m: 4 logs + 12 h, up to
+four) holds another 2,500 kg in the open; with ricks the Hay priority can aim past what the house stack holds, and what's
+beyond the winter ahead can go in a deal. Hay goes in the barn loft first, then the stack by the house, then the ricks.
+The Whitcombs' cattle graze from late April and eat about 36 kg of hay a day in winter. Through the haying window they
+reckon what the winter takes (counting what the open stack loses to the weather, plus a margin) and put people on haying
+at the rate that gets it in by mid-September. If the hay runs out they cut browse (it feeds about half; the cattle lose
+condition). After the window closes, a family short for the winter asks the Hales: lend (paid back from next summer's
+cutting), trade for work, give, or decline. The deal window has hay both ways. Hay warnings count only the winter in
+front of the cow: 1 April is 19 days from the grass, not a whole winter.
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -260,7 +271,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (570 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (592 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.

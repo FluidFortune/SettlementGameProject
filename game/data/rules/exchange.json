@@ -3,6 +3,7 @@
   "values": {
     "food": 1.0,
     "firewood": 0.13,
+    "hay": 0.08,
     "hours": 2.0,
     "pigs": 40.0
   },
@@ -48,6 +49,17 @@
       "min_spare_kg": 20,
       "cooldown_days": 14,
       "repay_days": 40
+    },
+    "hay_short": {
+      "note": "Owner, 29 Nov: neighbours weren't in a position to give hay. Once the haying window has closed, a family whose stack won't see its cattle to the grass asks the Hales for the shortfall. Hay lent is paid back from next summer's cutting.",
+      "from_month": 9,
+      "from_day": 16,
+      "to_month": 3,
+      "short_share": 0.08,
+      "min_spare_kg": 100,
+      "cooldown_days": 30,
+      "repay_month": 9,
+      "repay_day": 20
     },
     "raising_help": {
       "hours": 16,

@@ -8,7 +8,7 @@ Current version: **0.0.4**, under way since step 22 (project.godot says 0.0.4). 
 document's order: step 22 the creek as a barrier and the footbridge, with a 1 March start (done); step 23 visitors, salt by
 barter, Clark Beddows, the bull and the improved stove, sloping sites on stone piers, a 7.5-acre starting lot, a side
 panel that folds away (done; the owner started a new game after it); step 24 the project queue and neighbours ready for
-winter (a woodshed, an autumn stockpile, then asking the Hales for firewood). Step 25 traffic and the wagon trail behind the Hales (summer 1826); step 26 claims as property (founding households, holdings, leases) and hay for the winter; step 27 the third family, the Whitcombs, in spring 1826, with a bull and cows. Still to do in 0.0.4: the fourth family (leaning autumn 1826, leasing the old cabin); deeds and a land office later. The owner's long-range thinking is kept on the site under Thinking forward (roadmap.html).
+winter (a woodshed, an autumn stockpile, then asking the Hales for firewood). Step 25 traffic and the wagon trail behind the Hales (summer 1826); step 26 claims as property (founding households, holdings, leases) and hay for the winter; step 27 the third family, the Whitcombs, in spring 1826, with a bull and cows; step 28 hay (ricks, the Whitcombs' cattle on hay, hay in trade, no premature warnings). Still to do in 0.0.4: the fourth family in autumn 1826, leasing the old cabin at a rent the Hales set (step 29); selling or trading part or all of a claim, with an easement to the second block in mind (step 30); traffic on the trail, a ford, upkeep (step 31). Deeds and a land office later. The owner's long-range thinking is kept on the site under Thinking forward (roadmap.html).
 
 Previously: **0.0.3** — the 0.0.3 milestone (second household and exchange) is complete as of 29 Nov: the Pratts
 arrived (step 18) and the households trade goods and work (step 19). Next: 0.0.4 (paths, movement, land ownership).
@@ -21,7 +21,7 @@ Bump `config/version` in project.godot when a milestone is reached.
 | 0.0.1 | Terrain, creek, first house, persistent world | **Done** — real terrain and a living creek added 28 Nov; checklist 13/13 |
 | 0.0.2 | Survival and resource management | **Done**: individual needs, health, death; priorities; spoilage; storage |
 | 0.0.3 | Second household and exchange | **Done** 29 Nov: the Pratts (step 18); exchange of goods and work, ledger, debts, requests, regard (step 19) |
-| 0.0.4 | Paths, movement, land ownership | **Under way**: paths and informal claims (early), the creek and footbridge (step 22), visitors and Clark (step 23), the project queue (step 24), the wagon trail (step 25), claims as property (step 26), the third family (step 27); next the fourth family |
+| 0.0.4 | Paths, movement, land ownership | **Under way**: paths and informal claims (early), the creek and footbridge (step 22), visitors and Clark (step 23), the project queue (step 24), the wagon trail (step 25), claims as property (step 26), the third family (step 27), hay (step 28); next the fourth family (step 29), claim sales (step 30), traffic on the trail (step 31) |
 | 0.0.5 | Agriculture and occupations | Garden **done** early (crops, seasons, frost); livestock **done** early (cow, pigs, chickens, hay, butchering, hunting); fields, occupations not started |
 | 0.1.0 | Functioning settlement | — |
 | 0.2.0 | Commerce and communal buildings | — |

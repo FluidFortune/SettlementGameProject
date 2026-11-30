@@ -82,8 +82,8 @@ var _deal_info: Label
 var _deal_values := {}
 var _deal_judgement: Label
 var _deal_result: Label
-var _deal_amounts := {"give": {"food": 0.0, "firewood": 0.0, "hours": 0.0}, "get": {"food": 0.0, "firewood": 0.0, "hours": 0.0}}
-const DEAL_STEPS := {"food": 10.0, "firewood": 25.0, "hours": 4.0}
+var _deal_amounts := {"give": {"food": 0.0, "firewood": 0.0, "hay": 0.0, "hours": 0.0}, "get": {"food": 0.0, "firewood": 0.0, "hay": 0.0, "hours": 0.0}}
+const DEAL_STEPS := {"food": 10.0, "firewood": 25.0, "hay": 100.0, "hours": 4.0}
 var _modal_speed := -1
 var _announce: PanelContainer
 var _announce_title: Label
@@ -290,10 +290,10 @@ func _build_deal() -> void:
 		head.text = "The Hales give" if side == "give" else "The Hales get"
 		head.add_theme_font_size_override("font_size", 15)
 		col.add_child(head)
-		for good in ["food", "firewood", "hours"]:
+		for good in ["food", "firewood", "hay", "hours"]:
 			var row := HBoxContainer.new()
 			var name_l := Label.new()
-			name_l.text = {"food": "Food", "firewood": "Firewood", "hours": "Work (hours)"}[good]
+			name_l.text = {"food": "Food", "firewood": "Firewood", "hay": "Hay", "hours": "Work (hours)"}[good]
 			name_l.custom_minimum_size = Vector2(110, 0)
 			row.add_child(name_l)
 			var minus := _button("−")
@@ -376,11 +376,14 @@ func _deal_refresh() -> void:
 	var info := "The %ss have %s of food (%d days) and %s of firewood. They think the %s are %s." % [str(n["family_name"]),
 		Simulation.tok("kg", X.has(sim, _deal_for, "food")), floori(X.days_of(sim, _deal_for, "food")),
 		Simulation.tok("kg", X.has(sim, _deal_for, "firewood")), sim.household.plural(), X.regard_label(sim, n)]
+	if not sim.Cattle.herd(n).is_empty():
+		info += " They have %s of hay; beyond the winter ahead they could spare %s." % [Simulation.tok("kg", X.has(sim, _deal_for, "hay")), Simulation.tok("kg", sim.Cattle.hay_spare(sim, n))]
 	var owe: float = X.hours_owed(sim, _deal_for, "hales")
 	if owe > 0.0:
 		info += " They owe you %d hours of work." % roundi(owe)
-	info += "\nYou have %s of food and %s of firewood. Work you give is done by your household over the next weeks; work they give, they come and do." % [
-		Simulation.tok("kg", float(sim.stock["food"])), Simulation.tok("kg", float(sim.stock["firewood"]))]
+	info += "\nYou have %s of food, %s of firewood and %s of hay (%s beyond your own winter). Work you give is done by your household over the next weeks; work they give, they come and do." % [
+		Simulation.tok("kg", float(sim.stock["food"])), Simulation.tok("kg", float(sim.stock["firewood"])),
+		Simulation.tok("kg", float(sim.stock.get("hay", 0.0))), Simulation.tok("kg", sim.hay_spare())]
 	_deal_info.text = Units.render(info)
 	for key in _deal_values:
 		var parts: PackedStringArray = str(key).split(":")
@@ -1064,7 +1067,10 @@ func _refresh() -> void:
 		if r == "stone":
 			detail = "a heap by the house, for building"
 		if r == "hay":
+			var hs: Dictionary = sim.hay_split()
 			var where := "in the barn loft" if sim.building_effect("hay_under_roof") > 0.0 else "stacked by the house"
+			if float(hs["rick_capacity"]) > 0.0:
+				where += ", %s in the ricks" % Units.q("kg", float(hs["ricks"]))
 			detail = ("%s · %s" % [detail, where]) if sim.daily_use("hay") > 0.0 else "%s · the cow is out at pasture" % where
 			var ho: Dictionary = sim.hay_outlook()
 			if not ho.is_empty():
@@ -1129,6 +1135,9 @@ func _refresh() -> void:
 			var winter := ", winter" if (r == "firewood" and c.season() == "autumn") or r == "hay" else ""
 			if r == "hay":
 				winter = "; the cow is fed hay about %d days a winter" % sim.winter_feed_days()
+				var want: float = float(p.get("days", 0)) * sim.planning_use(r)
+				if want > sim.capacity(r) + 1.0:
+					winter += "; held to the %s there's room for: build a hay rick for more" % Units.q("kg", sim.capacity(r))
 			text += " (%s%s)" % [Units.q(Simulation.UNITS[r], sim.priority_target(r)), winter]
 		else:
 			text = "off — you decide"
@@ -1431,6 +1440,7 @@ func _refresh_neighbors() -> void:
 						pigs.append("%s (%s%s)" % [a["name"], kind, ", in pig" if bool(a.get("in_pig", false)) else ""])
 				if not pigs.is_empty():
 					lines.append("Pigs: " + ", ".join(PackedStringArray(pigs)))
+				lines.append_array(sim.Cattle.card_lines(sim, n))
 				var recent: Array = sim.Exchange.recent_ledger(sim, str(n["id"]), 3)
 				if not recent.is_empty():
 					lines.append("Lately: " + "; ".join(PackedStringArray(recent)))

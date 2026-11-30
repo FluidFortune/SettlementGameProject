@@ -44,6 +44,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 	var built := 1.0 if complete else clampf(float(c.get("labor_done", 0)) / labor_needed, 0.0, 1.0)
 
 	match str(record.get("type", "residential")):
+		"hay_rick":
+			_hay_rick(w, d, built, float(extra.get("hay_kg", 0.0)))
 		"woodshed":
 			_woodshed(w, d, built, firewood_fraction if complete else 0.0)
 		"root_cellar":
@@ -77,6 +79,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		_barrel(Vector3(-1.8, 0.0, d / 2.0 + 0.7), float(extra.get("water_fill", 0.0)), false)
 		_stone_heap(Vector3(-w / 2.0 - 1.6, 0.0, -0.5), float(extra.get("stone_kg", 0.0)))
 		_haystack(Vector3(w / 2.0 + 3.5, 0.0, -3.0), float(extra.get("hay_kg", 0.0)))
+	elif str(record.get("type", "")) == "log_cabin" and extra.has("hay_kg"):
+		_haystack(Vector3(float(extra.get("hay_side", 1.0)) * (w / 2.0 + 4.5), 0.0, -2.0), float(extra.get("hay_kg", 0.0)))
 	if not complete and not (str(record.get("type", "")) in ["rain_barrel", "footbridge"]):
 		_stakes(w, d)
 		_log_pile(w, d, float(c.get("timber_delivered", 0)) - (float(c.get("timber_needed", 0)) * built))
@@ -437,6 +441,46 @@ func _coop(w: float, d: float, built: float) -> void:
 		_box(Vector3(w + 0.3, 0.08, d + 0.4), Vector3(0, 1.9, 0), _mat("shingle", Color(0.33, 0.25, 0.18)), Vector3(12, 0, 0))
 		_box(Vector3(0.4, 0.06, 1.2), Vector3(0.4, 0.3, d / 2.0 + 0.5), timber, Vector3(-30, 0, 0))
 		_box(Vector3(0.35, 0.4, 0.06), Vector3(0.4, 0.85, d / 2.0 + 0.01), _mat("door", Color(0.2, 0.13, 0.08)))
+
+
+## A hay rick: a bed of poles on short posts, a stake fence round it, the stack on top.
+func _hay_rick(w: float, d: float, built: float, kg: float) -> void:
+	var wood := _mat("rick_pole", Color(0.42, 0.32, 0.22))
+	var posts := 0
+	var total := 8
+	for i in total:
+		if float(i) / float(total) > built * 1.2:
+			break
+		var a := TAU * float(i) / float(total)
+		var post := MeshInstance3D.new()
+		var pm := CylinderMesh.new()
+		pm.top_radius = 0.06
+		pm.bottom_radius = 0.07
+		pm.height = 1.1
+		post.mesh = pm
+		post.material_override = wood
+		post.position = Vector3(cos(a) * w * 0.5, 0.55, sin(a) * d * 0.5)
+		add_child(post)
+		posts += 1
+	if built > 0.4:
+		for k in 5:
+			var pole := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(w * 0.7, 0.08, 0.1)
+			pole.mesh = bm
+			pole.material_override = wood
+			pole.position = Vector3(0.0, 0.25, (float(k) - 2.0) * d * 0.14)
+			add_child(pole)
+	if built >= 1.0 and kg >= 30.0:
+		var stack := SphereMesh.new()
+		var r := clampf(pow(kg / 400.0, 1.0 / 3.0) * 1.1, 0.5, minf(w, d) * 0.48)
+		stack.radius = r
+		stack.height = r * 2.4
+		var mi := MeshInstance3D.new()
+		mi.mesh = stack
+		mi.material_override = _mat("hay", Color(0.72, 0.62, 0.32))
+		mi.position = Vector3(0, 0.3 + r * 0.9, 0)
+		add_child(mi)
 
 
 ## Hay stacked by the house (before there's a barn to put it in).

@@ -439,7 +439,11 @@ static func _month_name(ymd: Array) -> String:
 ## Days from today until the cows can graze again.
 static func days_to_grass(sim) -> int:
 	var gw: Array = sim.species_rules("cow").get("grazing_window", [[4, 20], [11, 5]])
-	var grass_no := Settlers._day_no(sim.clock.year + (1 if sim.clock.month >= int(gw[0][0]) else 0), int(gw[0][0]), int(gw[0][1]))
+	# This year's grass if it hasn't come yet, otherwise next year's (by month and day:
+	# 1 April is still before the 20 April grass; owner, 29 Nov).
+	var grass_no := Settlers._day_no(sim.clock.year, int(gw[0][0]), int(gw[0][1]))
+	if grass_no < today(sim):
+		grass_no = Settlers._day_no(sim.clock.year + 1, int(gw[0][0]), int(gw[0][1]))
 	return maxi(grass_no - today(sim), 0)
 
 

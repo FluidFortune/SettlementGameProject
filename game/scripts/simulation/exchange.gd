@@ -66,6 +66,12 @@ static func room(sim, party: String, good: String) -> float:
 
 
 static func use_per_day(sim, party: String, good: String) -> float:
+	if good == "hay":
+		# Hay is reckoned by the winter: a day of winter feeding.
+		if party == HALES:
+			return maxf(sim.animal_hay_need(true), 0.1)
+		var nh: Dictionary = Settlers.find(sim, party)
+		return maxf(sim.Cattle.hay_per_day(sim, nh, true), 0.1) if not nh.is_empty() else 0.1
 	if party == HALES:
 		return maxf(sim.daily_use(good), 0.1)
 	var n: Dictionary = Settlers.find(sim, party)
@@ -78,6 +84,12 @@ static func days_of(sim, party: String, good: String) -> float:
 
 ## What a party can give without going below its reserve.
 static func spare(sim, party: String, good: String) -> float:
+	if good == "hay":
+		# Beyond the winter ahead, with a margin (step 28).
+		if party == HALES:
+			return sim.hay_spare()
+		var nh: Dictionary = Settlers.find(sim, party)
+		return sim.Cattle.hay_spare(sim, nh) if not nh.is_empty() else 0.0
 	var res: Dictionary = R(sim, "hales_reserve_days" if party == HALES else "reserve_days", {})
 	return maxf(has(sim, party, good) - float(res.get(good, 7)) * use_per_day(sim, party, good), 0.0)
 
@@ -394,6 +406,8 @@ static func _amount_text(sim, good: String, amount: float) -> String:
 			return "a young boar"
 		"firewood":
 			return "%s of firewood" % sim.tok("kg", amount)
+		"hay":
+			return "%s of hay" % sim.tok("kg", amount)
 	return "%s %s" % [str(amount), good]
 
 
@@ -449,6 +463,7 @@ static func day_start(sim) -> void:
 		_maybe_curing_work(sim, n)
 		_maybe_food_request(sim, n)
 		_maybe_firewood_request(sim, n)
+		_maybe_hay_request(sim, n)
 		_maybe_bull_service(sim, n)
 		_maybe_cow_trade(sim, n)
 		_maybe_raising_request(sim, n)
@@ -575,6 +590,59 @@ static func _maybe_firewood_request(sim, n: Dictionary) -> void:
 		"title": "%s asks for firewood" % who, "text": text, "options": options, "status": "pending",
 		"amount": can, "asked": ask, "hours": hours, "due_days": due_days}
 	_ask(sim, req)
+
+
+## Once the haying window has closed, a family whose stack won't see its cattle to the grass
+## asks the Hales for the shortfall (step 28; owner, 29 Nov).
+static func _maybe_hay_request(sim, n: Dictionary) -> void:
+	var q: Dictionary = R(sim, "requests", {}).get("hay_short", {})
+	var nid := str(n["id"])
+	if sim.Cattle.herd(n).is_empty():
+		return
+	var m: int = sim.clock.month
+	var d: int = sim.clock.day
+	var after := m > int(q.get("from_month", 9)) or (m == int(q.get("from_month", 9)) and d >= int(q.get("from_day", 16)))
+	if not (after or m <= int(q.get("to_month", 3))):
+		return
+	var need: float = sim.Cattle.winter_take(sim, n)
+	var have := has(sim, nid, "hay")
+	var short := need - have
+	if need <= 0.0 or short < need * float(q.get("short_share", 0.08)):
+		return
+	if _pending(sim, n, "hay_short") or today(sim) - _last_request_day(sim, n, "hay_short") < int(q.get("cooldown_days", 30)):
+		return
+	var ask := snappedf(short * 1.05, 50.0)
+	var can := floorf(minf(ask, spare(sim, HALES, "hay")) / 50.0) * 50.0
+	var who := str(_head(n).get("name", "Their head of household"))
+	var hours := ceilf(value_of(sim, "hay", can) / float(R(sim, "values", {}).get("hours", 2.0)))
+	var repay := _days_to(sim, int(q.get("repay_month", 9)), int(q.get("repay_day", 20)))
+	var text := "%s comes up to the house. The %s have %s of hay in the stack, and their cattle need about %s to see them to the grass, %d days. They cut what they could, but it isn't enough. He asks if the %s can spare %s." % [
+		who, Settlers.plural(n), sim.tok("kg", have), sim.tok("kg", need), sim.hay_days_ahead(), sim.household.plural(), sim.tok("kg", ask)]
+	var options: Array = []
+	if can >= float(q.get("min_spare_kg", 100)):
+		if can < ask:
+			text += " Keeping enough for your own animals, you could spare %s." % sim.tok("kg", can)
+		options.append({"id": "lend", "label": "Lend %s" % sim.tok("kg", can), "detail": "They pay it back from next summer's cutting, by %s." % _date_in(sim, repay)})
+		options.append({"id": "work", "label": "Trade %s for %d hours of their work" % [sim.tok("kg", can), int(hours)], "detail": "They come and work for you over the coming weeks."})
+		options.append({"id": "give", "label": "Give it", "detail": "%s, freely given." % sim.tok("kg", can)})
+	else:
+		text += " You haven't hay to spare without your own animals going short."
+	options.append({"id": "decline", "label": "Decline", "detail": "They'll cut browse, and their cattle will lose condition."})
+	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "hay_short", "from": nid, "date": sim.clock.date_text(), "day": today(sim),
+		"title": "%s asks for hay" % who, "text": text, "options": options, "status": "pending",
+		"amount": can, "asked": ask, "hours": hours, "due_days": repay}
+	_ask(sim, req)
+
+
+## Days from today to the next given month and day (at least 30 days off).
+static func _days_to(sim, month: int, day: int) -> int:
+	var t := today(sim)
+	var y: int = sim.clock.year
+	var no := Settlers._day_no(y, month, day)
+	while no - t < 30:
+		y += 1
+		no = Settlers._day_no(y, month, day)
+	return no - t
 
 
 # --- The third family's cattle (owner, 29 Nov) -------------------------------------
@@ -790,6 +858,28 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 				_:
 					_regard(sim, n, "declined_when_short", "The %s wouldn't help when we were cold" % sim.household.plural())
 					sim.log_event("The %s turned down the %s' request for firewood." % [sim.household.plural(), who])
+		"hay_short":
+			var hy := float(req.get("amount", 0.0))
+			match option_id:
+				"lend":
+					var hv := transfer(sim, HALES, nid, "hay", hy, "A loan of hay to the %s" % who)
+					add_debt(sim, nid, HALES, "hay", hv, int(req.get("due_days", 300)), "hay lent on %s" % sim.clock.date_text())
+					_regard(sim, n, "loan", "The %s lent us hay for the cattle" % sim.household.plural())
+					sim.log_event("The %s lent the %s %s of hay, to be paid back from next summer's cutting." % [sim.household.plural(), who, sim.tok("kg", hv)])
+				"work":
+					var hv2 := transfer(sim, HALES, nid, "hay", hy, "Hay for work, to the %s" % who)
+					var hh := ceilf(value_of(sim, "hay", hv2) / float(R(sim, "values", {}).get("hours", 2.0)))
+					add_debt(sim, nid, HALES, "hours", hh, int(R(sim, "hours_due_days", 21)) + 30, "work owed for hay")
+					_regard(sim, n, "trade", "A fair trade with the %s: hay for work" % sim.household.plural())
+					sim.log_event("The %s gave the %s %s of hay for %d hours of work." % [sim.household.plural(), who, sim.tok("kg", hv2), int(hh)])
+				"give":
+					var hv3 := transfer(sim, HALES, nid, "hay", hy, "A gift of hay to the %s" % who)
+					_regard(sim, n, minf(value_of(sim, "hay", hv3) / 10.0 * float(R(sim, "regard", {}).get("gift_per_10_value", 1.5)), float(R(sim, "regard", {}).get("gift_max", 12))), "The %s gave us hay for the cattle" % sim.household.plural())
+					sim.log_event("The %s gave the %s %s of hay." % [sim.household.plural(), who, sim.tok("kg", hv3)])
+				_:
+					if hy >= float(R(sim, "requests", {}).get("hay_short", {}).get("min_spare_kg", 100)):
+						_regard(sim, n, "declined_when_short", "The %s wouldn't spare hay for our cattle" % sim.household.plural())
+					sim.log_event("The %s couldn't help the %s with hay." % [sim.household.plural(), who])
 		"bull_service", "cow_trade":
 			_answer_cattle(sim, n, req, option_id)
 		"curing_offer":
@@ -833,11 +923,17 @@ static func judge(sim, nid: String, give: Dictionary, get_: Dictionary) -> Dicti
 	var mult := float(R(sim, "short_multiplier", 1.6))
 	var v_in := 0.0   # what they receive, as they value it
 	var v_out := 0.0  # what they give up
-	for good in ["food", "firewood", "hours"]:
+	for good in ["food", "firewood", "hay", "hours"]:
 		var g := float(give.get(good, 0.0))
 		var t := float(get_.get(good, 0.0))
 		var m := 1.0
-		if good != "hours" and days_of(sim, nid, good) < float(short_days.get(good, 7)):
+		if good == "hay":
+			# Hay is worth more to a family whose stack won't see the cattle through.
+			if sim.Cattle.herd(Settlers.find(sim, nid)).is_empty():
+				m = 0.0 if g > 0.0 else 1.0
+			elif has(sim, nid, good) < use_per_day(sim, nid, good) * sim.hay_days_ahead():
+				m = mult
+		elif good != "hours" and days_of(sim, nid, good) < float(short_days.get(good, 7)):
 			m = mult
 		if good == "hours":
 			# Work is worth more to them while their cabin is going up.
@@ -875,7 +971,7 @@ static func propose(sim, nid: String, give: Dictionary, get_: Dictionary) -> Dic
 		return j
 	var who := Settlers.plural(n)
 	var parts: Array = []
-	for good in ["food", "firewood"]:
+	for good in ["food", "firewood", "hay"]:
 		var g := float(give.get(good, 0.0))
 		if g > 0.0:
 			parts.append("gave %s" % _amount_text(sim, good, transfer(sim, HALES, nid, good, g, "A deal with the %s" % who)))
@@ -1295,6 +1391,7 @@ static func _answer_curing_work(sim, n: Dictionary, req: Dictionary, option_id: 
 const WAYS := {
 	"food_short": {"lend": "traded", "work": "traded", "give": "shared", "decline": "refused"},
 	"firewood_short": {"lend": "traded", "work": "traded", "give": "shared", "decline": "refused"},
+	"hay_short": {"lend": "traded", "work": "traded", "give": "shared", "decline": "refused"},
 	"bull_service": {"work": "traded", "food": "traded", "decline": "kept"},
 	"cow_trade": {"work": "traded", "food": "traded", "decline": "kept"},
 	"raising_help": {"trade": "traded", "give": "shared", "decline": "refused"},

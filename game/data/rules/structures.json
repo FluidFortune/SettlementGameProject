@@ -93,6 +93,17 @@
       "hay_under_roof": 1
     }
   },
+  "hay_rick": {
+    "label": "Hay rick",
+    "type": "storage",
+    "description": "A stack yard for hay: a bed of poles to keep the hay off the wet ground, a stake fence against the cattle, and a thatch of coarse grass on top. Each rick holds another [[kg:2500]] of hay. It's open to the weather, so the hay keeps less well than in a barn. Build as many as the hay needs (up to four).",
+    "doing": "Building a hay rick",
+    "footprint": {"width": 4, "depth": 4},
+    "timber_logs": 4,
+    "labor_hours": 12,
+    "max_count": 4,
+    "effects": {"storage_capacity": {"hay": 2500}}
+  },
   "chicken_coop": {
     "label": "Chicken coop",
     "type": "farm",

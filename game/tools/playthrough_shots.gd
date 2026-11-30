@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("step28"):
+		await _run_step28()
+		return
 	if OS.get_cmdline_user_args().has("step27"):
 		await _run_step27()
 		return
@@ -1538,4 +1541,160 @@ func _run_step27() -> void:
 		print(n["family_name"], " arrived ", n.get("arrived", ""), " left ", n.get("left", "-"), " claim ", sim.acres(sim.claim_area_m2(sim.Settlers.claim_of(sim, n))), " animals ", (n.get("animals", []) as Array).map(func(a): return a.get("name", "")))
 	print("cows ", sim.living_animals("cow").map(func(a): return sim.animal_summary(a)))
 	print("trail ", sim.Roads.trail(sim).get("status", "-"), " traffic ", sim.Roads.traffic_count(sim))
+	quit()
+
+
+# --- Step 28: hay (one game from 1 March 1824; played headless to 12 April 1826 with "dry",
+# then loaded and played on to February 1827 with screenshots with "from_save") -------------
+
+const STEP28_SAVE := "user://step28_game.json"
+
+
+func _run_step28() -> void:
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var home: Vector3 = main.homestead_position
+	var side := signf(home.x - sim.terrain.creek_x(home.z))
+	if OS.get_cmdline_user_args().has("from_save"):
+		if not sim.load_game(STEP28_SAVE):
+			push_error("no step 28 save")
+			quit(1)
+			return
+		await _frames(10)
+		print("loaded ", sim.clock.date_text())
+	else:
+		sim.priorities["hay"]["days"] = 365.0
+		for i in 26:
+			sim.step_hour()
+		sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+		sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+		var cid: String = sim.place_structure("log_cabin", home.x + side * 26.0, home.z - 14.0, 0.0)
+		sim.move_project(cid, -2)
+		var barn_placed := false
+		var moved := false
+		var stove := false
+		var rick_placed := false
+		while not (sim.clock.year == 1826 and sim.clock.month == 4 and sim.clock.day == 12):
+			sim.step_hour()
+			if not moved and str(sim.find_building(cid).get("status", "")) == "complete":
+				moved = sim.move_home(cid)
+			if moved and not barn_placed:
+				barn_placed = true
+				var bx: Vector3 = home + Vector3(side * 12.0, 0, 16.0)
+				print("barn ", sim.place_structure("barn", bx.x, bx.z, 0.0), " ", sim.clock.date_text())
+			if not rick_placed and sim.clock.year == 1825 and sim.clock.month == 5:
+				# A hay rick, so the stack can be bigger than the house stack holds.
+				rick_placed = true
+				var rx: Vector3 = home + Vector3(side * 24.0, 0, 18.0)
+				print("rick ", sim.place_structure("hay_rick", rx.x, rx.z, 0.0), " ", sim.clock.date_text())
+			if main._hud._announce.visible:
+				main._hud._close_announce()
+			_answer_all_step25(picks)
+			if sim.knowledge.has("improved_stove") and not stove:
+				stove = true
+				var house: Node3D = main._building_views.get(sim.household.home)
+				var spot := house.to_global(Vector3(3.6, 0.0, 1.9)) if house else home
+				sim.place_structure("improved_stove", spot.x, spot.z, 0.0)
+			if sim.clock.hour == 0:
+				await process_frame
+		sim.save_game(true, STEP28_SAVE)
+		print("saved ", sim.clock.date_text(), " cows ", sim.living_animals("cow").map(func(a): return sim.animal_summary(a)), " hay ", sim.stock.get("hay", 0), " split ", sim.hay_split(), " ricks ", sim.count_structures("hay_rick"))
+		if OS.get_cmdline_user_args().has("dry"):
+			quit()
+			return
+	for sec in ["Household", "Neighbors", "Animals", "Water", "Household priorities", "Work", "Build", "Projects", "Journal", "Land"]:
+		main._hud.fold_section(sec, true)
+	main._hud.fold_section("Stores", false)
+	var shots := {}
+	var peak := 0.0
+	while not (sim.clock.year == 1827 and sim.clock.month == 2 and sim.clock.day == 15):
+		sim.step_hour()
+		if main._hud._announce.visible:
+			print("announce ", sim.clock.date_text(), ": ", main._hud._announce_title.text)
+			main._hud._close_announce()
+		var w: Dictionary = sim.neighbors[1] if sim.neighbors.size() >= 2 else {}
+		if not w.is_empty():
+			peak = maxf(peak, float(w["stock"].get("hay", 0.0)))
+		if not shots.has("april") and sim.clock.hour == 10:
+			shots["april"] = true
+			await _settle()
+			await _frames(6)
+			await _shot("91_april_hay_enough_to_the_grass")
+			print("91 ", sim.clock.date_text(), " outlook ", sim.hay_outlook(), " hay ", sim.stock["hay"], " days to grass ", sim.Visitors.days_to_grass(sim))
+		for q in sim.requests:
+			if str(q["status"]) == "pending" and str(q["kind"]) == "hay_short" and not shots.has("ask"):
+				shots["ask"] = true
+				await _settle()
+				await _frames(6)
+				await _shot("95_caleb_asks_for_hay")
+				print("95 ", sim.clock.date_text(), ": ", q["text"], " options ", (q["options"] as Array).map(func(o): return o["label"]))
+		_answer_all_step25(picks)
+		if not shots.has("rick") and sim.clock.month == 9 and sim.clock.day >= 10 and sim.clock.hour == 11:
+			shots["rick"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(true, false)
+			var rk := {}
+			for b in sim.buildings:
+				if str(b.get("type", "")) == "hay_rick":
+					rk = b
+			if not rk.is_empty():
+				_look(WorldData.vec3(rk.get("position", {})) + Vector3(-side * 6.0, 0, 4), 34.0, -26.0, 150.0)
+				await _frames(12)
+				await _shot("92_the_hales_hay_rick")
+			main._hud.set_panel_collapsed(false, false)
+			print("92 ", sim.clock.date_text(), " hay ", sim.stock["hay"], " split ", sim.hay_split(), " cap ", sim.capacity("hay"))
+		if not shots.has("haying") and not w.is_empty() and sim.clock.hour == 10 and sim.clock.month >= 7:
+			var hayer := {}
+			for m in sim.Settlers.living(w):
+				if str(m.get("activity", "")).contains("hay"):
+					hayer = m
+			var cab: Dictionary = sim.Settlers.cabin(w)
+			if not hayer.is_empty() and not cab.is_empty() and float(w["stock"].get("hay", 0.0)) > 1500.0:
+				shots["haying"] = true
+				await _settle()
+				main._hud.set_panel_collapsed(true, false)
+				var sp: Dictionary = hayer.get("site_pos", {})
+				var mid := (WorldData.vec3(cab.get("position", {})) + Vector3(float(sp.get("x", 0)), 0, float(sp.get("z", 0)))) * 0.5
+				_look(mid + Vector3(0, 0, 6), 42.0, -30.0, 200.0)
+				await _frames(12)
+				await _shot("93_the_whitcombs_haying")
+				main._hud.set_panel_collapsed(false, false)
+				print("93 ", sim.clock.date_text(), " ", hayer["name"], " ", hayer["activity"], " stack ", w["stock"]["hay"], " wanted ", sim.Cattle.hay_wanted(sim, w))
+		if not shots.has("card") and not w.is_empty() and sim.clock.month == 10 and sim.clock.day >= 2 and sim.clock.hour == 11:
+			shots["card"] = true
+			main._hud.fold_section("Stores", true)
+			main._hud.fold_section("Neighbors", false)
+			await _settle()
+			await _frames(4)
+			var tl: Control = main._hud._neighbor_trade.get(str(w["id"]))
+			if tl:
+				main._hud._panel_scroll.ensure_control_visible(tl)
+			await _frames(8)
+			await _shot("94_the_whitcombs_cattle_and_hay")
+			print("94 ", sim.clock.date_text(), " ", sim.Cattle.card_lines(sim, w))
+			main._hud._open_deal(str(w["id"]))
+			main._hud._deal_amounts["give"]["hay"] = 300.0
+			main._hud._deal_amounts["get"]["hours"] = 8.0
+			main._hud._deal_refresh()
+			await _frames(8)
+			await _shot("96_hay_in_a_deal")
+			print("96 ", main._hud._deal_judgement.text)
+			main._hud._deal_close()
+		if not shots.has("winter") and not w.is_empty() and sim.clock.year == 1827 and sim.clock.month == 1 and sim.clock.day >= 15 and sim.clock.hour == 11:
+			shots["winter"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(true, false)
+			var cab2: Dictionary = sim.Settlers.cabin(w)
+			_look(WorldData.vec3(cab2.get("position", {})) + Vector3(0, 0, 5), 36.0, -28.0, 200.0)
+			await _frames(12)
+			await _shot("97_january_the_whitcombs_stack")
+			main._hud.set_panel_collapsed(false, false)
+			print("97 ", sim.clock.date_text(), " ", sim.Cattle.card_lines(sim, w), " health ", sim.Cattle.herd(w).map(func(a): return roundi(float(a["health"]))))
+		if sim.clock.hour == 0:
+			await process_frame
+	print("end ", sim.clock.date_text())
+	for n in sim.neighbors:
+		print(n["family_name"], " left ", n.get("left", "-"), " hay ", n["stock"].get("hay", "-"), " made ", n.get("hay_made", 0), " cattle ", sim.Cattle.herd(n).map(func(a): return "%s %d" % [a["name"], roundi(float(a["health"]))]), " cabin ", sim.Settlers.cabin(n).get("completed", "-"))
+	print("whitcomb peak hay ", peak)
+	print("hales hay ", sim.stock["hay"], " cows ", sim.living_animals("cow").map(func(a): return sim.animal_summary(a)))
+	print("debts ", sim.debts.filter(func(d): return str(d["good"]) == "hay"))
 	quit()

@@ -126,7 +126,8 @@
       "stock": {
         "water": 80,
         "food": 380,
-        "firewood": 90
+        "firewood": 90,
+        "hay": 60
       },
       "camp_capacity": {
         "water": 160,
@@ -215,7 +216,7 @@
           "owner": "household_000003"
         }
       ],
-      "cattle_note": "Owner, 29 Nov: \"the third family should likely bring the fallback bull anyway since Bessie is likely farrow without it\" and \"have them bring cows as well. In case I am running a scenario in which Bessie dies and I need to replace her.\" Their cattle are kept and fed by them (not simulated in detail yet).",
+      "cattle_note": "Owner, 29 Nov: \"the third family should likely bring the fallback bull anyway since Bessie is likely farrow without it\" and \"have them bring cows as well. In case I am running a scenario in which Bessie dies and I need to replace her.\" Their cattle graze in season and eat hay in winter, and the Whitcombs make their own (step 28, data/rules/animals.json neighbor_cattle). They bring a few bundles of hay on the wagon for the days before the grass.",
       "skills_note": "Cattle people from down the valley: Caleb is good with stock and timber; Mercy keeps the dairy; Eben, fifteen, works like a man.",
       "members": [
         {

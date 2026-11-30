@@ -236,7 +236,24 @@
   },
   "hay": {
     "spoil_per_day_outside": 0.0015,
-    "spoil_per_day_in_barn": 0.0005
+    "spoil_per_day_in_barn": 0.0005,
+    "note": "Where the Hales' hay is kept: under the barn roof first (if there's a barn), then the stack by the house, then the ricks. Hay in the open spoils faster."
+  },
+  "neighbor_cattle": {
+    "note": "Owner, 29 Nov: set the Whitcombs' cattle up to graze and need hay, and let the Whitcombs plan for it themselves. They graze in the same window as Bessie and eat the same hay when housed. Through the haying window they reckon what the winter will take, counting what the open stack loses to the weather, with a margin, and put people on haying at the rate that gets it in before the window closes. If the hay runs out they cut browse (it feeds about half, and the cattle lose condition), and ask the Hales.",
+    "hay_kg_per_day_housed": 12,
+    "calf_hay_share": 0.4,
+    "plan_margin": 1.1,
+    "spare_margin": 1.05,
+    "hay_job_hours": 6,
+    "hay_job_kg": 150,
+    "dry_day_share": 0.7,
+    "max_hay_jobs_per_day": 3,
+    "browse_hours": 3,
+    "browse_share": 0.5,
+    "hungry_health_loss": 3.0,
+    "recover_per_day": 2.0,
+    "stack_capacity_kg": 9000
   },
   "hunting": {
     "chance_by_season": {

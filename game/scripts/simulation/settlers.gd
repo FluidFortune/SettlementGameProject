@@ -640,6 +640,8 @@ static func _plan_day(sim, n: Dictionary) -> void:
 		add.call("garden", 4.0, 14, _garden_site(n), "Digging a garden", {})
 	elif str(g["state"]) == "planted" and month >= 5 and month <= 9:
 		add.call("garden", 1.0, 8, _garden_site(n), "Weeding the garden", {"tend": true})
+	# Their cattle: browse if the hay's gone, and haying through the window (step 28).
+	sim.Cattle.plan(sim, n, add)
 	# Marking their claim (once).
 	var claim := claim_of(sim, n)
 	if not claim.is_empty() and str(claim.get("status", "")) != "marked":
@@ -987,6 +989,8 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 					_garden_beds_day(sim, n)
 		"help_hales":
 			sim.Exchange.neighbor_help_done(sim, n, j, m)
+		"hay", "browse":
+			sim.Cattle.deliver(sim, n, j, m)
 		"trail":
 			var rd: Dictionary = sim.Roads.trail(sim)
 			if not rd.is_empty():
@@ -1132,6 +1136,7 @@ static func day_end(sim) -> void:
 				Household.add_history(m, sim.clock.date_text(), "Died %s" % sim.DEATH_CAUSE_TEXT.get(cause, "of illness"))
 				sim.log_event("%s has died %s." % [str(m["name"]), sim.DEATH_CAUSE_TEXT.get(cause, "of illness")])
 		n["short"] = short
+		sim.Cattle.day_end(sim, n)
 
 
 ## Waste from a neighbour household (no privy yet): scattered round their camp or house.

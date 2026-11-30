@@ -50,6 +50,9 @@ func _initialize() -> void:
 	test_property()
 	test_hay_winter()
 	test_third_family()
+	test_hay_dates()
+	test_hay_ricks()
+	test_neighbor_cattle()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2747,3 +2750,99 @@ func test_visitors() -> void:
 		sim.step_hour()
 	creq = _visit_request(sim, "clark")
 	check(not creq.is_empty(), "a game from before visitors, loaded in December 1824 with the log cabin built: he comes late, behind schedule (%s)" % str(creq.get("date", "")))
+
+
+func test_hay_dates() -> void:
+	print("Hay warnings count the winter in front of the cow")
+	var sim := make_sim(true, true)
+	# The owner's game, 1 April 1825: 1,638 kg in the stack, Bessie in until 20 April.
+	sim.clock.from_dict({"year": 1825, "month": 4, "day": 1, "hour": 6, "total_hours": 9504})
+	sim.stock["hay"] = 1638.0
+	check(sim.Visitors.days_to_grass(sim) == 19, "1 April: the grass is 19 days off, this year's, not next year's (%d)" % sim.Visitors.days_to_grass(sim))
+	check(sim.hay_outlook().is_empty() or int(sim.hay_outlook()["short_days"]) == 0, "and plenty to get there: no warning about a winter that hasn't begun")
+	for i in 24 * 2:
+		sim.step_hour()
+	check(not sim.log_lines.any(func(l): return str(l).contains("hay won't last")), "and the game doesn't say it won't last")
+	sim.clock.from_dict({"year": 1825, "month": 5, "day": 10, "hour": 6, "total_hours": 10400})
+	check(sim.hay_outlook().is_empty(), "May: the cow is at grass, no outlook until September")
+	sim.clock.from_dict({"year": 1825, "month": 4, "day": 1, "hour": 6, "total_hours": 9504})
+	sim.stock["hay"] = 100.0
+	check(int(sim.hay_outlook().get("short_days", 0)) > 0, "but 100 kg on 1 April is short, and says so")
+
+
+func test_hay_ricks() -> void:
+	print("Hay ricks: room for more hay")
+	var sim := make_sim(true, true)
+	var base := sim.capacity("hay")
+	check(sim.structure_types.has("hay_rick") and int(sim.structure_types["hay_rick"].get("max_count", 0)) >= 2, "a hay rick can be built, more than one")
+	_add_building(sim, "hay_rick", 120, 60)
+	_add_building(sim, "hay_rick", 126, 60)
+	check(is_equal_approx(sim.capacity("hay"), base + 5000.0), "two ricks add %s to the %s by the house" % [str(sim.capacity("hay") - base), str(base)])
+	sim.stock["hay"] = 6000.0
+	var hs: Dictionary = sim.hay_split()
+	check(is_equal_approx(float(hs["stack"]), base) and is_equal_approx(float(hs["ricks"]), 6000.0 - base) and float(hs["roof"]) == 0.0, "the stack by the house fills first, then the ricks (%s)" % str(hs))
+	_add_building(sim, "barn", 140, 60)
+	hs = sim.hay_split()
+	check(is_equal_approx(float(hs["roof"]), 5500.0) and is_equal_approx(float(hs["ricks"]), 500.0), "with a barn, the loft takes 5,500 kg under roof and the rest stays in the ricks")
+	sim.clock.from_dict({"year": 1825, "month": 7, "day": 1, "hour": 6, "total_hours": 11000})
+	sim.priorities["hay"]["days"] = 365.0
+	check(sim.priority_target("hay") > 2500.0, "with the room, the Hay priority can aim past 2,500 kg (%.0f)" % sim.priority_target("hay"))
+	check(sim.hay_spare() > 0.0, "and what's beyond the winter can be traded (%.0f kg)" % sim.hay_spare())
+
+
+func test_neighbor_cattle() -> void:
+	print("The Whitcombs' cattle: grazing, hay, and asking for it")
+	var sim := _curing_sim(true)
+	_step_days(sim, 2)
+	sim.Exchange.answer(sim, str(_curing_request(sim)["id"]), "decline")
+	sim.clock.from_dict({"year": 1826, "month": 4, "day": 16, "hour": 6, "total_hours": 17500})
+	_step_days(sim, 3)
+	var w: Dictionary = sim.neighbors[1]
+	var C = sim.Cattle
+	check(C.herd(w).size() == 3 and float(w["stock"].get("hay", -1.0)) >= 0.0, "they came with three head and a little hay (%s)" % str(w["stock"].get("hay", "none")))
+	sim.clock.from_dict({"year": 1826, "month": 5, "day": 20, "hour": 6, "total_hours": 18300})
+	check(C.hay_per_day(sim, w) == 0.0 and C.hay_per_day(sim, w, true) >= 35.0, "out at grass in May; about %.0f kg a day once they're in" % C.hay_per_day(sim, w, true))
+	check(C.hay_jobs_today(sim, w) == 0, "no haying before the window")
+	sim.clock.from_dict({"year": 1826, "month": 6, "day": 20, "hour": 6, "total_hours": 19100})
+	sim.weather["precip_mm"] = 0.0
+	var jobs: int = C.hay_jobs_today(sim, w)
+	check(jobs >= 1 and jobs <= 3, "in the haying window they plan %d haying job(s) a day to get about %.0f kg in" % [jobs, C.hay_wanted(sim, w)])
+	var made := 0.0
+	for i in 20:
+		sim.weather["precip_mm"] = 0.0
+		var before := float(w["stock"]["hay"])
+		_step_days(sim, 1)
+		made += maxf(float(w["stock"]["hay"]) - before, 0.0)
+	check(made > 1000.0, "twenty days of haying put %.0f kg in their stack" % made)
+	# The window closes short: they ask the Hales.
+	sim.clock.from_dict({"year": 1826, "month": 9, "day": 20, "hour": 6, "total_hours": 21500})
+	w["stock"]["hay"] = 3000.0
+	sim.stock["hay"] = 4500.0
+	_add_building(sim, "hay_rick", 120, 60)
+	_step_days(sim, 2)
+	var hq := {}
+	for q in sim.requests:
+		if str(q["kind"]) == "hay_short" and str(q["status"]) == "pending":
+			hq = q
+	check(not hq.is_empty() and float(hq["amount"]) > 0.0, "September, short for the winter: Caleb asks the Hales for hay (%s)" % str(hq.get("text", "no request")).left(140))
+	if not hq.is_empty():
+		var had := float(sim.stock["hay"])
+		sim.Exchange.answer(sim, str(hq["id"]), "lend")
+		var debt := {}
+		for d in sim.debts:
+			if str(d["good"]) == "hay" and str(d["status"]) == "open":
+				debt = d
+		check(float(sim.stock["hay"]) < had and not debt.is_empty(), "lent: %.0f kg go, to be paid back from next summer's cutting (%s)" % [had - float(sim.stock["hay"]), str(debt.get("due", ""))])
+	# Hay in a deal.
+	var j: Dictionary = sim.Exchange.judge(sim, str(w["id"]), {"hay": 200.0}, {"hours": 4.0})
+	check(bool(j["ok"]), "hay can go in a deal: 200 kg for 4 hours of their work (%s)" % str(j["reason"]))
+	var jp: Dictionary = sim.Exchange.judge(sim, str(sim.neighbors[0]["id"]), {"hay": 200.0}, {"hours": 4.0})
+	check(not bool(jp["ok"]), "the Pratts, with no cattle, don't want it (%s)" % str(jp["reason"]))
+	# No hay at all in winter: browse, and the cattle lose condition.
+	sim.clock.from_dict({"year": 1827, "month": 1, "day": 10, "hour": 6, "total_hours": 24300})
+	w["stock"]["hay"] = 0.0
+	var h0 := float(C.herd(w)[0]["health"])
+	_step_days(sim, 3)
+	check(float(C.herd(w)[0]["health"]) < h0 and sim.log_lines.any(func(l): return str(l).contains("cutting browse")), "with the stack empty in January they cut browse, and the cattle lose condition (%.0f → %.0f)" % [h0, float(C.herd(w)[0]["health"])])
+	var lines: String = " / ".join(PackedStringArray(C.card_lines(sim, w)))
+	check(lines.contains("Major") and lines.contains("Hay:"), "their card shows the cattle and the hay: %s" % lines)

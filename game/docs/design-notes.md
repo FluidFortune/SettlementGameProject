@@ -664,7 +664,47 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   they think well enough of the Hales (regard above −15). Their cattle are kept and fed by them (not simulated in detail
   yet: no hay of their own to run short of).
 
+## Hay: ricks, the Whitcombs' cattle, hay in trade (29 Nov, step 28)
+
+Owner: "We probably should set the Whitcombs' cattle up to graze and need hay at some point although strategically the
+Whitcombs need to plan accordingly." And: "we need a means of expanding hay capacity. Right now we're not in a position
+to barter surplus hay, and our neighbors aren't in a position to give us hay if we're short."
+
+- **Hay ricks** (structures.json `hay_rick`): 2,500 kg more each, open to the weather, up to four. Where the hay is
+  (`hay_split`): the barn loft first (with a barn the house stack's share is in the loft too), then the stack by the house,
+  then the ricks; the open part spoils at the outside rate. The Hay priority's label says when it's held to the room there is.
+- **Neighbour cattle** (`cattle.gd`, animals.json `neighbor_cattle`): graze in Bessie's window; 12 kg a head housed.
+  The family plans haying at the rate that gets the winter's hay in before 15 September (jobs needed ÷ dry days left),
+  counting spoilage (the days until the cattle come in, plus half the feeding days) and a 10% margin. Out of hay: browse,
+  half fed, condition lost. Their stack stands by their cabin.
+- **Hay in exchange:** a value (0.08 food-kg per kg: a 6-hour haying day of 150 kg is worth about 12 kg of food, like six
+  hours of work); spare hay is what's beyond the winter ahead (with spoilage and a 5% margin); hay in the deal window;
+  `hay_short` request after 16 September (lend, paid back by 20 September next year; work; give; decline). The Hales'
+  hay warning names any neighbour with hay to spare.
+- **Premature warnings out (owner: "Premature warnings like that need to come out").** The grass date was found by month
+  only, so on 1 April the game counted to the next year's grass and warned about a winter that hadn't begun. The outlook
+  now counts only the winter in front of the cow, and says nothing from the grass to September.
+- First render: the Whitcombs made more than they reckoned and still came up 200 kg short in February, because the open
+  stack lost about a fifth to the weather. Their reckoning now counts it.
+
 ## Considering (not built yet — shape later steps around these)
+
+**Traffic on the wagon trail (owner, 29 Nov; for the step after the claim sales).** (1) Travellers are seen
+coming and going along the trail (along the old tracks before it's cut). (2) Wagons cross at a ford, which can't be
+used in high water; a more substantial bridge once there are more people, target 1830. (3) Light wear, shared upkeep;
+in the longer term a sort of "highway department" that in time becomes the real one, years or decades off.
+(4) More traffic once it's cut: the cut is part of a longer improved trail that should connect two larger cities.
+Not yet, but eventually: a railroad and a rail depot (owner, 29 Nov).
+
+**Hay for barter, and neighbours who can help (owner, 29 Nov).** "We're not in a position to barter surplus hay, and
+our neighbors aren't in a position to give us hay if we're short." Step 28: hay ricks raise what the Hales can store;
+the Whitcombs' cattle graze and eat hay and the Whitcombs make their own; hay goes in deals and loans both ways.
+Later: the meadow itself isn't limited yet (only the hands, the weather and the haying window are); when the second
+block of land opens, hay ground becomes something to clear and claim.
+
+**Selling or trading part or all of a claim (owner, 29 Nov).** "We may not use it yet but keep in mind that when the
+second block of land comes to be used we may need an easement to access it, so getting a portion of or a full claim
+may come in handy." Step 30.
 
 **The second zone: farmland, and later perhaps suburbs (owner, 29 Nov).** The adjacent zone is where agriculture
 grows; the first zone stays the home lots and, in time, the village. Before it opens: how people and wagons reach it,

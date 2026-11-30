@@ -48,6 +48,7 @@ const Exchange = preload("res://scripts/simulation/exchange.gd")
 const Visitors = preload("res://scripts/simulation/visitors.gd")
 const Roads = preload("res://scripts/simulation/roads.gd")
 const Property = preload("res://scripts/simulation/property.gd")
+const Cattle = preload("res://scripts/simulation/cattle.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -1336,6 +1337,45 @@ func winter_feed_days() -> int:
 	return grass - start
 
 
+## Where the hay is: under the barn roof first, then the stack by the house, then the ricks.
+## With a barn the house stack's share goes in the loft too (as before ricks existed).
+func hay_split() -> Dictionary:
+	var hay := float(stock.get("hay", 0.0))
+	var base := float(rules.get("storage_capacity", {}).get("hay", 2500))
+	var roof_cap := 0.0
+	var rick_cap := 0.0
+	for b in buildings:
+		if str(b.get("status", "complete")) != "complete":
+			continue
+		var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
+		var extra := float(t.get("effects", {}).get("storage_capacity", {}).get("hay", 0))
+		if float(t.get("effects", {}).get("hay_under_roof", 0)) > 0.0:
+			roof_cap += extra
+		else:
+			rick_cap += extra
+	if roof_cap > 0.0:
+		roof_cap += base
+		base = 0.0
+	var roof := minf(hay, roof_cap)
+	var stack := minf(hay - roof, base)
+	return {"roof": roof, "stack": stack, "ricks": maxf(hay - roof - stack, 0.0), "rick_capacity": rick_cap}
+
+
+## Days the cattle are still to be fed hay before the next grass: the rest of this winter
+## if they're in, otherwise the whole of the coming one.
+func hay_days_ahead() -> int:
+	var gw: Array = species_rules("cow").get("grazing_window", [[4, 20], [11, 5]])
+	if _in_window(gw):
+		return winter_feed_days()
+	return Visitors.days_to_grass(self)
+
+
+## Hay the Hales could part with: what's in the stack beyond the winter ahead (with a margin).
+func hay_spare() -> float:
+	var margin := float(animal_rules.get("neighbor_cattle", {}).get("spare_margin", 1.05))
+	return maxf(float(stock.get("hay", 0.0)) - animal_hay_need(true) * hay_days_ahead() * (1.0 + Cattle.spoil_allowance(self)) * margin, 0.0)
+
+
 ## From September to the grass: how much hay the winter still needs, what's in the stack,
 ## and how many days short it falls (0 if it will last).
 func hay_outlook() -> Dictionary:
@@ -1346,14 +1386,15 @@ func hay_outlook() -> Dictionary:
 	# (owner: "why should I be worried about hay when I just started the game?").
 	if clock.year == int(rules.get("start_date", {}).get("year", 1824)) and clock.month < 9:
 		return {}
-	var to_grass: int = Visitors.days_to_grass(self)
+	# The winter that counts is the one in front of the cow: the rest of this one while she's
+	# in (1 April 1825 is 19 days from the grass, not a whole winter; owner, 29 Nov), or from
+	# September the whole of the coming one. No warning from the grass to September.
 	var gw: Array = species_rules("cow").get("grazing_window", [[4, 20], [11, 5]])
-	var y := clock.year if clock.month >= 3 else clock.year - 1
-	var housed_from := Clock.julian_day_number(y, int(gw[1][0]), int(gw[1][1]))
-	var today_no := Clock.julian_day_number(clock.year, clock.month, clock.day)
-	var days := to_grass - maxi(housed_from - today_no, 0)
-	var before_grass := clock.month < int(gw[0][0]) or (clock.month == int(gw[0][0]) and clock.day < int(gw[0][1]))
-	if days <= 0 or not (clock.month >= 9 or before_grass):
+	var at_grass := _in_window(gw)
+	if at_grass and clock.month < 9:
+		return {}
+	var days := winter_feed_days() if at_grass else Visitors.days_to_grass(self)
+	if days <= 0:
 		return {}
 	var need := need_day * days
 	var have := float(stock.get("hay", 0.0))
@@ -1367,10 +1408,17 @@ func _hay_warning_day() -> void:
 	var key := "hay_warned_%d" % (clock.year if clock.month >= 9 else clock.year - 1)
 	var text := "The hay won't last the winter: %s in the stack, and the cow needs about %s to the spring grass, %d days short." % [
 		tok("kg", float(o["have"])), tok("kg", float(o["need"])), int(o["short_days"])]
-	if clock.month in [9, 10]:
+	if action_available("make_hay") or _in_window(actions().get("make_hay", {}).get("window", [])):
 		text += " There's still grass to cut: raise Hay under Household priorities."
 	else:
 		text += " With the grass gone, hay can only come from a neighbor now."
+	var offers: Array = []
+	for n in neighbors:
+		if not Settlers.living(n).is_empty() and not n.has("left") and Cattle.hay_spare(self, n) >= 100.0:
+			offers.append("the %s could spare about %s" % [Settlers.plural(n), tok("kg", snappedf(Cattle.hay_spare(self, n), 50.0))])
+	if not offers.is_empty():
+		var said := "; ".join(PackedStringArray(offers))
+		text += " " + said.substr(0, 1).to_upper() + said.substr(1) + ": make them a deal."
 	if not bool(features.get(key, false)):
 		features[key] = true
 		announce("The hay won't last the winter", text)
@@ -3132,8 +3180,9 @@ func _animals_day() -> void:
 		_recount_food()
 	# Hay keeps far better under a roof.
 	var hr: Dictionary = animal_rules.get("hay", {})
-	var spoil := float(hr.get("spoil_per_day_in_barn", 0.0005)) if building_effect("hay_under_roof") > 0.0 else float(hr.get("spoil_per_day_outside", 0.003))
-	stock["hay"] = float(stock.get("hay", 0.0)) * (1.0 - spoil)
+	var hs := hay_split()
+	stock["hay"] = float(stock.get("hay", 0.0)) - float(hs["roof"]) * float(hr.get("spoil_per_day_in_barn", 0.0005)) \
+		- (float(hs["stack"]) + float(hs["ricks"])) * float(hr.get("spoil_per_day_outside", 0.0015))
 
 
 func _was_yesterday(date_text: String) -> bool:
