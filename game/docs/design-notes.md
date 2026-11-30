@@ -471,6 +471,9 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   - *Jonas Reed, a traveling merchant*, once in each of two windows a year (8–26 June, 12–30 September): 12 kg of salt
     for 36 kg of food (salt is worth 3 kg of food a kg), or half that, if the Hales can spare it. In 1824 he mentions
     families talking of coming up in the spring.
+    His offer says what the Hales have, what they keep in hand (three weeks' food), and how much food a full or half
+    trade would need on hand. In June he says he'll be back in September (owner, 29 Nov: "it said '0 to spare' when we
+    have 61 lbs. But having him come back later is an interesting twist, so keep that part just change the language").
   - *Eli Crane, a trapper*, 8–28 October: a 20 kg haunch of venison for 2 kg of salt or 8 kg of food, or a meal, or no.
   - *Travelers at the door*, April–October, from two months after the start, at most every 45 days (about 2.5% a
     day): a meal and a bed freely, a meal and a bed for a day's firewood, or send him on. He sleeps in the old cabin if

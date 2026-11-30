@@ -139,10 +139,26 @@ static func _merchant(sim, v: Dictionary, d: Dictionary) -> void:
 	var salt_value := float(data().get("salt_value", 3.0))
 	var kg := float(d.get("salt_kg", 12))
 	var spare: float = Exchange.spare(sim, HALES, "food")
+	var have: float = Exchange.has(sim, HALES, "food")
+	var keep_days := int((Exchange.R(sim, "hales_reserve_days", {}) as Dictionary).get("food", 21))
+	var keep: float = keep_days * Exchange.use_per_day(sim, HALES, "food")  # what they keep in hand
+	var full_cost := ceilf(kg * salt_value)
 	var text := str(d["text"]).format({"name": v["name"]})
-	text += " The %s have %s of salt and %s of food to spare." % [sim.household.plural(), sim.tok("kg", float(sim.stock.get("salt", 0.0))), sim.tok("kg", spare)]
+	text += " The %s have %s of salt and %s of food." % [sim.household.plural(), sim.tok("kg", float(sim.stock.get("salt", 0.0))), sim.tok("kg", have)]
+	var keep_text := "%d days' food" % keep_days if keep_days % 7 != 0 else ("%s weeks' food" % ["one", "two", "three", "four", "five", "six"][clampi(keep_days / 7 - 1, 0, 5)] if keep_days > 7 else "a week's food")
+	if spare >= full_cost:
+		text += " After the %s they keep in hand (%s), %s can go in trade." % [keep_text, sim.tok("kg", keep), sim.tok("kg", spare)]
+	else:
+		var half_cost := ceilf(kg * 0.5 * salt_value)
+		text += " They keep %s in hand (%s), so %s can go in trade. A full trade (%s of food for %s of salt) needs %s on hand; half of it needs %s." % [
+			keep_text, sim.tok("kg", keep), sim.tok("kg", spare), sim.tok("kg", full_cost), sim.tok("kg", kg), sim.tok("kg", keep + full_cost), sim.tok("kg", keep + half_cost)]
+	# He comes through again later in the year, if there's a later window.
+	var wins: Array = d.get("windows", [])
+	var idx := int(str(v.get("key", "")).get_slice("-", 2)) if str(v.get("key", "")).count("-") >= 2 else wins.size()
+	if idx + 1 < wins.size():
+		text += " He says he'll be back through in %s." % sim.clock.MONTH_NAMES[int(wins[idx + 1][0]) - 1]
 	if sim.neighbors.is_empty():
-		text += " He says there's talk down the valley of families coming up in the spring."
+		text += " There's talk down the valley, he says, of families coming up in the spring."
 	var opts: Array = []
 	for share in [1.0, 0.5]:
 		var s_kg: float = kg * float(share)
@@ -150,8 +166,6 @@ static func _merchant(sim, v: Dictionary, d: Dictionary) -> void:
 		if spare >= cost:
 			opts.append({"id": "salt_%d" % roundi(s_kg), "label": "Trade %s of food for %s of salt" % [sim.tok("kg", cost), sim.tok("kg", s_kg)],
 				"detail": "He takes what keeps best on the road.", "salt": s_kg, "cost": cost})
-	if opts.is_empty():
-		text += " You haven't the food to spare for it."
 	opts.append({"id": "decline", "label": "Nothing today", "detail": "He goes on up the valley."})
 	_ask(sim, v, "%s: %s" % [d.get("title", "A merchant"), v["name"]], text, opts)
 

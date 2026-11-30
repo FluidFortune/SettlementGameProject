@@ -2188,6 +2188,19 @@ func test_visitors() -> void:
 	check(not mreq.is_empty() and sim.clock.month == 6 and sim.clock.day >= 8, "a traveling merchant comes in June (%s): %s" % [sim.clock.date_text(), str(mreq.get("title", "none"))])
 	var ids: Array = (mreq.get("options", []) as Array).map(func(o): return str(o["id"]))
 	check(ids.has("salt_12") and ids.has("decline"), "salt for food, or nothing (%s)" % str((mreq.get("options", []) as Array).map(func(o): return str(o["label"]))))
+	check(str(mreq["text"]).contains("back through in September"), "in June he says he'll be back in September")
+	# Short of food: the offer says what they have, what they keep, and what a trade would need.
+	var simf := make_sim()
+	simf.food_lots = {"potatoes": 28.0}
+	simf._recount_food()
+	var vf: Dictionary = V._new_visit(simf, "merchant", "Jonas Reed")
+	vf["key"] = "merchant-1824-0"
+	V._merchant(simf, vf, V.D("merchant"))
+	var fr := _visit_request(simf, "merchant")
+	var ftext := str(fr.get("text", ""))
+	var keep: float = 21.0 * simf.Exchange.use_per_day(simf, "hales", "food")
+	check(ftext.contains("[[kg:28.0]] of food") and ftext.contains("needs [[kg:%s]] on hand" % str(snappedf(keep + 36.0, 0.01))) and not (fr["options"] as Array).any(func(o): return str(o["id"]).begins_with("salt")),
+		"short of food: it says they have 28 kg, and a full trade needs %.0f kg on hand (three weeks kept, plus 36): %s" % [keep + 36.0, ftext])
 	var salt0 := float(sim.stock["salt"])
 	var food0 := float(sim.stock["food"])
 	sim.Exchange.answer(sim, str(mreq["id"]), "salt_12")
