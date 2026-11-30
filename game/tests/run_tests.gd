@@ -53,6 +53,7 @@ func _initialize() -> void:
 	test_hay_dates()
 	test_hay_ricks()
 	test_neighbor_cattle()
+	test_fourth_family()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2846,3 +2847,94 @@ func test_neighbor_cattle() -> void:
 	check(float(C.herd(w)[0]["health"]) < h0 and sim.log_lines.any(func(l): return str(l).contains("cutting browse")), "with the stack empty in January they cut browse, and the cattle lose condition (%.0f → %.0f)" % [h0, float(C.herd(w)[0]["health"])])
 	var lines: String = " / ".join(PackedStringArray(C.card_lines(sim, w)))
 	check(lines.contains("Major") and lines.contains("Hay:"), "their card shows the cattle and the hay: %s" % lines)
+
+
+## The fourth family, set up to the morning they come: the Hales moved up into a log cabin,
+## the curing offer answered, the clock to 8 October 1826.
+func _fourth_family_sim() -> Simulation:
+	var sim := _curing_sim(true)
+	_step_days(sim, 2)
+	sim.Exchange.answer(sim, str(_curing_request(sim)["id"]), "decline")
+	_moved_in(sim)
+	sim.clock.from_dict({"year": 1826, "month": 10, "day": 8, "hour": 6, "total_hours": 22000})
+	_step_days(sim, 1)
+	return sim
+
+
+func _ashbys(sim: Simulation) -> Dictionary:
+	for n in sim.neighbors:
+		if str(n["family_name"]) == "Ashby":
+			return n
+	return {}
+
+
+func _lodging_request(sim: Simulation) -> Dictionary:
+	for q in sim.requests:
+		if str(q["kind"]) == "lease_lodging" and str(q["status"]) == "pending":
+			return q
+	return {}
+
+
+func test_fourth_family() -> void:
+	print("The fourth family: autumn 1826, the old cabin, and the rent the Hales set")
+	var sim := _fourth_family_sim()
+	var a := _ashbys(sim)
+	check(not a.is_empty() and str(a["arrived"]) == "9 October 1826" and (a["members"] as Array).size() == 4, "9 October 1826: the Ashbys come up the valley, Josiah and Sarah with Daniel and Abigail (%s)" % str(a.get("arrived", "not yet")))
+	var q := _lodging_request(sim)
+	var ids: Array = (q.get("options", []) as Array).map(func(o): return str(o["id"]))
+	check(ids == ["free", "fair", "share", "hard", "decline"], "Josiah asks to lease the old cabin; the Hales set the rent: %s" % str((q.get("options", []) as Array).map(func(o): return str(o["label"]))))
+	# Hard terms.
+	var w := sim.neighbors.filter(func(n): return str(n["family_name"]) == "Whitcomb")
+	var w_before: float = sim.Exchange.regard(w[0]) if not w.is_empty() else 0.0
+	sim.Exchange.answer(sim, str(q["id"]), "hard")
+	var oc: Dictionary = sim.find_building("building_000001")
+	var l: Dictionary = sim.Property.active_lease(sim, "building_000001")
+	check(str(a.get("lodging", "")) == "building_000001" and str(oc.get("occupant", "")) == "the Ashbys" and str(l.get("terms", {}).get("kind", "")) == "hard", "hard terms: they move into the old cabin (%s)" % sim.Property.terms_text(sim, l.get("terms", {})))
+	check(sim.Exchange.regard(a) <= -40.0, "and think badly of the Hales: %s (%.0f)" % [sim.Exchange.regard_label(sim, a), sim.Exchange.regard(a)])
+	if not w.is_empty():
+		check(sim.Exchange.regard(w[0]) < w_before, "word goes round: the Whitcombs think less of the Hales too (%.0f → %.0f)" % [w_before, sim.Exchange.regard(w[0])])
+	var kids_saw := false
+	for m in sim.household.living():
+		if int(m.get("saw", {}).get("exploited", 0)) > 0:
+			kids_saw = true
+	check(kids_saw, "and the children see their father take advantage of them")
+	_step_days(sim, 15)
+	check(float(l["paid"]["hours"]) >= 60.0, "30 hours of their work a week fall due (%.0f in two weeks)" % float(l["paid"]["hours"]))
+	var cab: Dictionary = sim.Settlers.cabin(a)
+	check(cab.is_empty() or sim.construction_progress(cab) == 0.0, "lodging through the winter, they don't start their own cabin yet")
+	var door: Dictionary = sim.Settlers.door_of(a)
+	check(absf(float(door["x"]) - float(oc["position"]["x"])) < 0.1, "they live at the old cabin's door")
+	a["discontent"] = 50.0
+	_step_days(sim, 1)
+	check(not a.has("left"), "however badly they think of the Hales, they can't leave before spring")
+	# Their first harvest: a third goes to the Hales.
+	sim.clock.from_dict({"year": 1827, "month": 9, "day": 1, "hour": 6, "total_hours": 30000})
+	var food0 := float(sim.stock["food"])
+	sim.Property.harvest_share(sim, a, 300.0)
+	check(float(l.get("share_paid_kg", 0.0)) > 90.0 and float(sim.stock["food"]) > food0, "a third of their first harvest goes to the Hales (%.0f kg of 300)" % float(l.get("share_paid_kg", 0.0)))
+	# Their own cabin done: they move out, the lease ends.
+	var fake := {"id": "x_cabin", "status": "under_construction", "construction": {"builders": ["Josiah"]}, "history": []}
+	sim.Settlers._finish_cabin(sim, a, fake)
+	check(str(l["status"]) == "ended" and not a.has("lodging") and not oc.has("occupant"), "their own cabin finished, they move out and the lease ends")
+	# A fair rent instead.
+	var sim2 := _fourth_family_sim()
+	var a2 := _ashbys(sim2)
+	sim2.Exchange.answer(sim2, str(_lodging_request(sim2)["id"]), "fair")
+	check(sim2.Exchange.regard(a2) > 0.0 and str(a2.get("lodging", "")) != "", "a fair rent: they move in, and think well of the Hales (%s)" % sim2.Exchange.regard_label(sim2, a2))
+	# Free.
+	var sim3 := _fourth_family_sim()
+	var a3 := _ashbys(sim3)
+	sim3.Exchange.answer(sim3, str(_lodging_request(sim3)["id"]), "free")
+	check(sim3.Exchange.regard(a3) >= 10.0 and sim3.Property.active_lease(sim3, "building_000001")["terms"]["kind"] == "free", "freely: the warmest regard, and nothing paid")
+	# Turned away: the wagon through the cold.
+	var sim4 := _fourth_family_sim()
+	var a4 := _ashbys(sim4)
+	sim4.Exchange.answer(sim4, str(_lodging_request(sim4)["id"]), "decline")
+	sim4.weather["temp_c"] = -8.0
+	var h0 := float(a4["members"][3]["health"])
+	var a4cab: Dictionary = {}
+	for i in 3:
+		sim4.weather["temp_c"] = -8.0
+		_step_days(sim4, 1)
+	check(sim4.Property.exposed(sim4, a4) or str(a4.get("home", "")) == "", "turned away, they're in their wagon on their claim")
+	check(float(a4["members"][3]["health"]) < h0, "below freezing, little Abigail loses health (%.0f → %.0f)" % [h0, float(a4["members"][3]["health"])])

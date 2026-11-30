@@ -5,5 +5,18 @@
     "goods": {"label": "Food", "food_kg_per_week": 10},
     "share": {"label": "A share of their first harvest", "share": 0.1},
     "free": {"label": "Freely"}
+  },
+  "lodging": {
+    "note": "Step 29 (owner, 29 Nov): the fourth family comes in autumn 1826, too late to build before winter, and asks to lease the old cabin. The Hales set the rent, and every choice is offered, down to taking advantage of them. A family lodging in the old cabin doesn't start its own cabin until spring, and can't leave the valley in winter, whatever it thinks of the Hales. A family turned away winters in its wagon: below freezing they lose health and burn more wood.",
+    "winter_months": [10, 11, 12, 1, 2, 3],
+    "build_from_month": 4,
+    "rents": [
+      {"id": "free", "label": "Let them have it freely", "detail": "Nothing in return. They're grateful, but they came with little, and what they need this winter they'll have to ask for.", "terms": {"kind": "free"}, "regard": 12, "way": "shared"},
+      {"id": "fair", "label": "A fair rent: 6 hours of their work a week", "detail": "Josiah works for you a morning a week until their own cabin stands.", "terms": {"kind": "work", "hours_per_week": 6}, "regard": 4, "way": "traded"},
+      {"id": "share", "label": "A tenth of their first harvest", "detail": "Nothing now; a tenth of what their garden gives next year.", "terms": {"kind": "share", "share": 0.1}, "regard": 3, "way": "traded"},
+      {"id": "hard", "label": "Hard terms: 30 hours of their work a week all winter, and a third of their first harvest", "detail": "They're in no position to refuse, and the other families can't take them in. They'll take it, and they won't forget it. Nor will the valley.", "terms": {"kind": "hard", "hours_per_week": 30, "share": 0.33}, "regard": -45, "others_regard": -10, "way": "exploited"},
+      {"id": "decline", "label": "Turn them away", "detail": "They winter in their wagon on their claim.", "regard": -10, "way": "refused"}
+    ],
+    "exposure": {"below_c": 0.0, "health_per_day": 3.0, "firewood_factor": 1.5}
   }
 }

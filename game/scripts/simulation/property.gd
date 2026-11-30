@@ -14,6 +14,8 @@ const Settlers = preload("res://scripts/simulation/settlers.gd")
 const Exchange = preload("res://scripts/simulation/exchange.gd")
 const WorldData = preload("res://scripts/persistence/world_data.gd")
 
+const Household = preload("res://scripts/simulation/household.gd")
+
 const HALES := "hales"
 static var _data := {}
 
@@ -81,7 +83,7 @@ static func start_lease(sim, building_id: String, tenant_kind: String, tenant_id
 	var l := {"id": "lease_%03d" % (sim.leases.size() + 1), "building": building_id, "building_name": str(b.get("name", "")),
 		"owner": sim.household.id, "tenant_kind": tenant_kind, "tenant": tenant_id, "tenant_name": tenant_name,
 		"from": sim.clock.date_text(), "from_no": today(sim), "until_no": until_no, "terms": terms.duplicate(true),
-		"status": "active", "paid": {"hours": 0.0, "food_kg": 0.0}, "history": []}
+		"status": "active", "paid": {"hours": 0.0, "food_kg": 0.0}, "history": [], "from_year": sim.clock.year}
 	sim.leases.append(l)
 	if not b.is_empty():
 		b["occupant"] = tenant_name
@@ -123,6 +125,8 @@ static func terms_text(sim, terms: Dictionary) -> String:
 			return "for a share (%d%%) of their first harvest" % roundi(100.0 * float(terms.get("share", 0.1)))
 		"free":
 			return "freely"
+		"hard":
+			return "for %d hours of their work a week and %d%% of their first harvest" % [int(terms.get("hours_per_week", 30)), roundi(100.0 * float(terms.get("share", 0.33)))]
 	return str(terms.get("kind", ""))
 
 
@@ -142,16 +146,155 @@ static func day_start(sim) -> void:
 			if days > 0 and days % 7 == 0:
 				var terms: Dictionary = l["terms"]
 				match str(terms.get("kind", "")):
-					"work":
+					"work", "hard":
 						var h := float(terms.get("hours_per_week", 6))
-						Exchange.add_debt(sim, str(n["id"]), HALES, "hours", h, 14, "a week's rent for the %s" % str(l["building_name"]).to_lower())
-						l["paid"]["hours"] = float(l["paid"]["hours"]) + h
+						if str(terms.get("kind", "")) == "hard" and not winter_now(sim):
+							h = 0.0  # the winter's work is done; the harvest share is still owed
+						if h > 0.0:
+							Exchange.add_debt(sim, str(n["id"]), HALES, "hours", h, 14, "a week's rent for the %s" % str(l["building_name"]).to_lower())
+							l["paid"]["hours"] = float(l["paid"]["hours"]) + h
 					"goods":
 						var kg := float(terms.get("food_kg_per_week", 10))
 						Exchange.add_debt(sim, str(n["id"]), HALES, "food", kg, 14, "a week's rent for the %s" % str(l["building_name"]).to_lower())
 						l["paid"]["food_kg"] = float(l["paid"]["food_kg"]) + kg
 		if int(l.get("until_no", 0)) > 0 and t >= int(l["until_no"]):
 			end_lease(sim, l, "its time was up")
+
+
+# --- Lodging: a family that comes too late to build (step 29) ------------------------
+## Owner, 29 Nov: the fourth family arrives in autumn 1826, too late to build before
+## winter, and asks to lease the old cabin. The Hales set the rent, from free to taking
+## advantage of them; all are offered. Lodgers start their own cabin in the spring.
+
+static func LD() -> Dictionary:
+	return data().get("lodging", {})
+
+
+static func winter_now(sim) -> bool:
+	return Settlers.month_in(sim, LD().get("winter_months", [10, 11, 12, 1, 2, 3]))
+
+
+## Where a household is lodging (a building id), or "".
+static func lodging_of(n: Dictionary) -> String:
+	return str(n.get("lodging", ""))
+
+
+## Each morning: a family that came wanting lodging asks for the old cabin (once).
+static func maybe_ask_lodging(sim, n: Dictionary) -> void:
+	if not bool(n.get("asks_lodging", false)) or bool(n.get("asked_lodging", false)) or str(n.get("home", "")) != "":
+		return
+	n["asked_lodging"] = true
+	var oc: Dictionary = sim.Visitors.old_cabin(sim)
+	var head: Dictionary = Settlers.living(n)[0] if not Settlers.living(n).is_empty() else {}
+	var who := str(head.get("name", "Their head of household"))
+	if oc.is_empty() or str(oc.get("occupant", "")) != "":
+		var why := "the Hales still live in their first cabin" if oc.is_empty() else "the old cabin is already taken"
+		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Hoped to lease the Hales' old cabin, but %s" % why})
+		sim.log_event("The %s hoped to lease the Hales' old cabin for the winter, but %s. They'll winter in their wagon." % [Settlers.plural(n), why])
+		return
+	var options: Array = []
+	for r in LD().get("rents", []):
+		options.append({"id": str(r["id"]), "label": str(r["label"]), "detail": str(r.get("detail", ""))})
+	var text := "%s comes up to the house with his hat in his hands. The %s came up the valley too late to raise a cabin before the cold, and the other families have no room to take them in. They have %s of food and little else. He asks to lease the %s for the winter, until they can build on their own claim in the spring. What rent do the %s ask?" % [
+		who, Settlers.plural(n), sim.tok("kg", float(n["stock"].get("food", 0.0))), str(oc.get("name", "old cabin")).to_lower(), sim.household.plural()]
+	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "lease_lodging", "from": str(n["id"]), "date": sim.clock.date_text(), "day": today(sim),
+		"title": "%s asks to lease the old cabin" % who, "text": text, "options": options, "status": "pending", "building": str(oc["id"])}
+	sim.requests.append(req)
+	sim.log_event(str(req["title"]))
+	sim.request_made.emit(req)
+
+
+static func _rent(id: String) -> Dictionary:
+	for r in LD().get("rents", []):
+		if str(r["id"]) == id:
+			return r
+	return {}
+
+
+## The Hales' answer: the rent they set (or turning the family away).
+static func answer(sim, req: Dictionary, option_id: String) -> void:
+	var n: Dictionary = Settlers.find(sim, str(req["from"]))
+	req["status"] = option_id
+	req["answered"] = sim.clock.date_text()
+	if n.is_empty():
+		return
+	var r := _rent(option_id)
+	var who := Settlers.plural(n)
+	var b: Dictionary = sim.find_building(str(req.get("building", "")))
+	if option_id == "decline" or r.is_empty() or b.is_empty() or str(b.get("occupant", "")) != "":
+		Exchange._regard(sim, n, float(r.get("regard", -10)), "The %s turned us away when we had nowhere to winter" % sim.household.plural())
+		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Turned away from the Hales' old cabin; wintering in the wagon"})
+		sim.log_event("The %s turned the %s away. They'll winter in their wagon on their claim." % [sim.household.plural(), who])
+		Exchange.witness(sim, n, "refused", "turned away from the old cabin, to winter in their wagon")
+		sim.changed.emit()
+		return
+	var terms: Dictionary = (r.get("terms", {}) as Dictionary).duplicate(true)
+	var l := start_lease(sim, str(b["id"]), "household", str(n["id"]), "the %s" % who, 0, terms)
+	l["until"] = "until their own cabin stands"
+	n["lodging"] = str(b["id"])
+	n["lodging_pos"] = {"x": float(b["position"]["x"]), "z": float(b["position"]["z"])}
+	n["capacity"] = (n["home_capacity"] as Dictionary).duplicate()
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Leased the Hales' %s for the winter, %s" % [str(b.get("name", "old cabin")).to_lower(), terms_text(sim, terms)]})
+	for m in Settlers.living(n):
+		Household.add_history(m, sim.clock.date_text(), "Moved into the Hales' old cabin for the winter")
+	var reg := float(r.get("regard", 0))
+	Exchange._regard(sim, n, reg, ("The %s took hard advantage of us when we had nowhere else to go" if reg < 0.0 else "The %s gave us a roof for the winter") % sim.household.plural())
+	if r.has("others_regard"):
+		for o in sim.neighbors:
+			if o == n or o.has("left") or Settlers.living(o).is_empty():
+				continue
+			Exchange._regard(sim, o, float(r["others_regard"]), "The %s took hard advantage of the %s" % [sim.household.plural(), who])
+			(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Heard what the Hales asked of the %s for the old cabin" % who})
+		sim.log_event("Word goes round the valley of what the %s asked of the %s." % [sim.household.plural(), who])
+	Exchange.witness(sim, n, str(r.get("way", "traded")), "the old cabin leased to them %s" % terms_text(sim, terms))
+	sim.world_changed.emit()
+
+
+## Their own cabin stands: they move out and the lease ends.
+static func lodger_moved_out(sim, n: Dictionary) -> void:
+	var bid := lodging_of(n)
+	if bid == "":
+		return
+	n.erase("lodging")
+	n.erase("lodging_pos")
+	var l := active_lease(sim, bid)
+	if not l.is_empty() and str(l["tenant"]) == str(n["id"]):
+		end_lease(sim, l, "their own cabin was finished")
+		sim.log_event("The %s have moved out of the %s into their own cabin." % [Settlers.plural(n), str(l["building_name"]).to_lower()])
+
+
+## A share of a first harvest owed as rent: taken as the beds are lifted, in their first
+## growing year after the lease began.
+static func harvest_share(sim, n: Dictionary, kg: float) -> void:
+	for l in sim.leases:
+		if str(l["tenant"]) != str(n["id"]) or bool(l.get("share_done", false)):
+			continue
+		var share := float(l["terms"].get("share", 0.0))
+		if share <= 0.0:
+			continue
+		var from_y := int(l.get("from_year", 0))
+		if from_y == 0:
+			from_y = int(str(l.get("from", "0")).split(" ")[-1])
+		if sim.clock.year <= from_y:
+			continue
+		var moved: float = Exchange.transfer(sim, str(n["id"]), HALES, "food", kg * share, "Rent: a share of the %s' first harvest" % Settlers.plural(n))
+		l["share_paid_kg"] = float(l.get("share_paid_kg", 0.0)) + moved
+		l["paid"]["food_kg"] = float(l["paid"]["food_kg"]) + moved
+		if moved > 0.0:
+			sim.log_event("The %s gave the %s %s of their harvest, as the rent asked." % [Settlers.plural(n), sim.household.plural(), sim.tok("kg", moved)])
+
+
+## The first harvest is in: the share is settled.
+static func harvest_done(sim, n: Dictionary) -> void:
+	for l in sim.leases:
+		if str(l["tenant"]) == str(n["id"]) and float(l["terms"].get("share", 0.0)) > 0.0 and not bool(l.get("share_done", false)):
+			if float(l.get("share_paid_kg", 0.0)) > 0.0:
+				l["share_done"] = true
+
+
+## Camped through the winter with no roof: below freezing, health lost and more wood burnt.
+static func exposed(sim, n: Dictionary) -> bool:
+	return str(n.get("home", "")) == "" and lodging_of(n) == "" and float(sim.weather.get("temp_c", 10.0)) < float(LD().get("exposure", {}).get("below_c", 0.0))
 
 
 # --- Records for older saves -------------------------------------------------------

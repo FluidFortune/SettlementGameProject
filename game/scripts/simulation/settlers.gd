@@ -90,6 +90,7 @@ static func day_start(sim) -> void:
 		if n.has("left"):
 			continue
 		_pigs_day(sim, n)
+		sim.Property.maybe_ask_lodging(sim, n)
 		_plan_day(sim, n)
 
 
@@ -139,6 +140,12 @@ static func _leaving_day(sim, n: Dictionary) -> void:
 	elif d <= 0.0 and bool(n.get("warned", false)):
 		n["warned"] = false
 		sim.log_event("The %s have settled down again; there's no more talk of leaving." % plural(n))
+	if d >= float(lr.get("leave_at", 40)) and str(n.get("lodging", "")) != "" and sim.Property.winter_now(sim):
+		# Lodging through the winter, they've nowhere to go until spring (step 29).
+		if not bool(n.get("stuck_logged", false)):
+			n["stuck_logged"] = true
+			sim.log_event("The %s would leave if they could, but there's nowhere to go before spring." % plural(n))
+		return
 	if d >= float(lr.get("leave_at", 40)):
 		leave(sim, n, "They thought badly of the %s" % sim.household.plural() if r < floor_r else "Hunger")
 
@@ -288,6 +295,8 @@ static func _arrive(sim, a: Dictionary) -> void:
 		"history": [{"date": sim.clock.date_text(), "event": "Came %s" % str(a.get("from", "up the valley"))}],
 		"builds": str(a.get("builds", "log_cabin")),
 	}
+	if bool(a.get("asks_lodging", false)):
+		n["asks_lodging"] = true
 	for src in a.get("members", []):
 		var m: Dictionary = (src as Dictionary).duplicate(true)
 		Household.ensure_defaults(m)
@@ -654,7 +663,9 @@ static func _plan_day(sim, n: Dictionary) -> void:
 			if not add.call("trail", float(sim.Roads.T().get("neighbor_hours_per_day", 4)), 16, sim.Roads.work_site(sim, road), "Cutting the wagon trail"):
 				break
 	if str(n.get("home", "")) == "":
-		_plan_cabin(sim, n, add)
+		# Lodging over the winter: their own cabin waits for the spring (step 29).
+		if str(n.get("lodging", "")) == "" or not month_in(sim, sim.Property.LD().get("winter_months", [10, 11, 12, 1, 2, 3])):
+			_plan_cabin(sim, n, add)
 	# Then, before winter, a woodshed (once the cabin stands).
 	elif month_in(sim, wr.get("woodshed_months", [6, 7, 8, 9, 10, 11])) and str(woodshed(n).get("status", "")) != "complete":
 		_plan_woodshed(sim, n, add)
@@ -931,6 +942,9 @@ static func door_of(n: Dictionary) -> Dictionary:
 		for b in n["buildings"]:
 			if str(b["id"]) == str(n["home"]):
 				return {"x": float(b["position"]["x"]), "z": float(b["position"]["z"]) + 3.2}
+	if n.has("lodging_pos"):
+		# Lodging in someone else's house (the Hales' old cabin, step 29).
+		return {"x": float(n["lodging_pos"]["x"]), "z": float(n["lodging_pos"]["z"]) + 3.2}
 	return {"x": float(n["camp"]["x"]), "z": float(n["camp"]["z"]) + 2.5}
 
 
@@ -1064,6 +1078,8 @@ static func _finish_cabin(sim, n: Dictionary, b: Dictionary) -> void:
 	n["home"] = b["id"]
 	n["capacity"] = (n["home_capacity"] as Dictionary).duplicate()
 	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Moved into their cabin"})
+	sim.Property.lodger_moved_out(sim, n)
+	n.erase("lodging_pos")
 	for m in living(n):
 		Household.add_history(m, sim.clock.date_text(), "Moved into the new cabin")
 	sim.log_event("The %s have finished their cabin and moved in." % plural(n))
@@ -1078,8 +1094,12 @@ static func day_end(sim) -> void:
 			continue
 		var st: Dictionary = n["stock"]
 		var short := {}
+		var exposed: bool = sim.Property.exposed(sim, n)
+		var ex: Dictionary = sim.Property.LD().get("exposure", {})
 		for r in ["water", "food", "firewood"]:
 			var use := use_per_day(sim, n, r)
+			if r == "firewood" and exposed:
+				use *= float(ex.get("firewood_factor", 1.5))
 			if r == "food":
 				# What spoils: a little, like the Hales' fresh food.
 				st["food"] = float(st.get("food", 0)) * 0.99
@@ -1110,6 +1130,10 @@ static func day_end(sim) -> void:
 				cause = "hunger" if cause == "" else cause
 			if short.has("firewood") and cold:
 				harm += 10.0 * v
+				cause = "cold" if cause == "" else cause
+			if exposed:
+				# Wintering in a wagon (turned away from the old cabin, step 29).
+				harm += float(ex.get("health_per_day", 3.0)) * v
 				cause = "cold" if cause == "" else cause
 			if m.has("illness"):
 				harm += float(ill.get("health_loss_per_hour", 0.25)) * 24.0 * v
@@ -1319,11 +1343,13 @@ static func _garden_beds_day(sim, n: Dictionary) -> void:
 				bed["state"] = "lifted"
 	if not lifted.is_empty():
 		g["harvest_kg"] = snappedf(float(g.get("harvest_kg", 0.0)) + total, 1.0)
+		sim.Property.harvest_share(sim, n, minf(total, float(n["stock"].get("food", 0.0))))
 		(rec["history"] as Array).append({"date": sim.clock.date_text(), "event": "Lifted %s: %s" % [" and ".join(PackedStringArray(lifted)), sim.tok("kg", total)]})
 		sim.log_event("The %s have lifted their %s: %s." % [plural(n), " and ".join(PackedStringArray(lifted)), sim.tok("kg", total)])
 	var waiting := (rec["garden"]["beds"] as Array).any(func(b): return str(b["state"]) in ["empty", "growing"])
 	if not waiting:
 		g["state"] = "harvested"
+		sim.Property.harvest_done(sim, n)
 		for bed in rec["garden"]["beds"]:
 			bed["state"] = "empty"
 			bed["crop"] = ""

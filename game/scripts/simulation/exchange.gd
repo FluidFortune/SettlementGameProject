@@ -808,6 +808,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 	if str(req["kind"]).begins_with("road_"):
 		sim.Roads.answer(sim, req, option_id)
 		return true
+	if str(req["kind"]) == "lease_lodging":
+		sim.Property.answer(sim, req, option_id)
+		return true
 	var n: Dictionary = Settlers.find(sim, str(req["from"]))
 	if n.is_empty():
 		return false
@@ -1425,7 +1428,7 @@ static func witness_label(sim, label: String, way: String, what: String) -> void
 		var pron := "his" if str(m.get("sex", "")) == "male" else "her"
 		Household.add_history(m, sim.clock.date_text(), "Watched %s %s (%s) answer %s: %s" % [pron, parent, who, label, _sentence(what)])
 		if not m.has("saw"):
-			m["saw"] = {"shared": 0, "traded": 0, "kept": 0, "refused": 0}
+			m["saw"] = {"shared": 0, "traded": 0, "kept": 0, "refused": 0, "exploited": 0}
 		var saw: Dictionary = m["saw"]
 		saw[way] = int(saw.get(way, 0)) + 1
 

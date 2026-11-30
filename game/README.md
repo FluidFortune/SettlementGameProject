@@ -250,6 +250,16 @@ condition). After the window closes, a family short for the winter asks the Hale
 cutting), trade for work, give, or decline. The deal window has hay both ways. Hay warnings count only the winter in
 front of the cow: 1 April is 19 days from the grass, not a whole winter.
 
+**The fourth family, and the rent you set (step 29).** On 9 October 1826 the Ashbys come up the valley: Josiah and
+Sarah, with Daniel (7) and Abigail (2), one small wagon and a few weeks of food. It's too late to raise a cabin before
+winter and the other families have no room, so Josiah asks to lease the old cabin. You set the rent: freely (they're
+grateful, but what they need this winter they'll have to ask for); a fair rent of 6 hours of their work a week; a tenth
+of their first harvest; hard terms, 30 hours a week all winter and a third of their first harvest, which they can't
+refuse and which the whole valley hears about; or turn them away to winter in their wagon, where below freezing they
+lose health and burn more wood. Lodgers stake a claim but don't start their own cabin until April; they can't leave the
+valley in winter, whatever they think of you; when their cabin stands they move out and the lease ends. A third of a
+first harvest is taken as the beds are lifted. The children see how their father treated them.
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -271,7 +281,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (592 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (608 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.

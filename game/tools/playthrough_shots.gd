@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("step29"):
+		await _run_step29()
+		return
 	if OS.get_cmdline_user_args().has("step28"):
 		await _run_step28()
 		return
@@ -1697,4 +1700,89 @@ func _run_step28() -> void:
 	print("whitcomb peak hay ", peak)
 	print("hales hay ", sim.stock["hay"], " cows ", sim.living_animals("cow").map(func(a): return sim.animal_summary(a)))
 	print("debts ", sim.debts.filter(func(d): return str(d["good"]) == "hay"))
+	quit()
+
+
+# --- Step 29: the fourth family (the step 28 game, loaded at 12 April 1826 and played on
+# with screenshots to June 1827; the Hales set a fair rent) ------------------------------
+
+func _run_step29() -> void:
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	if not sim.load_game(STEP28_SAVE):
+		push_error("no step 28 save")
+		quit(1)
+		return
+	await _frames(10)
+	print("loaded ", sim.clock.date_text())
+	for sec in ["Household", "Animals", "Water", "Stores", "Household priorities", "Work", "Build", "Projects", "Journal", "Land"]:
+		main._hud.fold_section(sec, true)
+	main._hud.fold_section("Neighbors", false)
+	var shots := {}
+	var oc: Dictionary = sim.find_building("building_000001")
+	var ash := {}
+	while not (sim.clock.year == 1827 and sim.clock.month == 6 and sim.clock.day == 20):
+		sim.step_hour()
+		if main._hud._announce.visible:
+			print("announce ", sim.clock.date_text(), ": ", main._hud._announce_title.text)
+			if main._hud._announce_title.text.begins_with("Neighbors") and sim.clock.year == 1826 and sim.clock.month == 10 and not shots.has("arrive"):
+				shots["arrive"] = true
+				await _settle()
+				await _frames(6)
+				await _shot("98_the_ashbys_arrive")
+				print("98 ", main._hud._announce_title.text)
+			main._hud._close_announce()
+		for q in sim.requests:
+			if str(q["status"]) == "pending" and str(q["kind"]) == "lease_lodging" and not shots.has("ask"):
+				shots["ask"] = true
+				await _settle()
+				await _frames(6)
+				await _shot("99_josiah_asks_for_the_old_cabin")
+				print("99 ", sim.clock.date_text(), ": ", q["text"], " ", (q["options"] as Array).map(func(o): return o["label"]))
+				main._hud._answer_request(str(q["id"]), "fair")
+				sim.set_speed(0)
+		_answer_all_step25(picks)
+		for n in sim.neighbors:
+			if str(n["family_name"]) == "Ashby":
+				ash = n
+		if not ash.is_empty() and not shots.has("lodging") and str(ash.get("lodging", "")) != "" and sim.clock.hour == 11 and sim.Settlers.today_no(sim) - int(ash.get("arrived_no", 0)) >= 3:
+			shots["lodging"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(true, false)
+			_look(WorldData.vec3(oc.get("position", {})) + Vector3(0, 0, 5), 30.0, -28.0, 200.0)
+			await _frames(12)
+			await _shot("100_the_ashbys_at_the_old_cabin")
+			main._hud.set_panel_collapsed(false, false)
+			main._hud.show_building("building_000001")
+			await _frames(12)
+			await _shot("101_the_old_cabins_lease")
+			print("101 ", sim.Property.building_lines(sim, oc))
+			main._hud._card.visible = false
+		if not ash.is_empty() and not shots.has("panel") and sim.clock.year == 1826 and sim.clock.month == 12 and sim.clock.day >= 10 and sim.clock.hour == 11:
+			shots["panel"] = true
+			await _settle()
+			await _frames(4)
+			var hl: Control = main._hud._neighbor_lines.get(str(ash["id"]))
+			if hl:
+				main._hud._panel_scroll.ensure_control_visible(hl)
+			await _frames(8)
+			await _shot("102_december_the_ashbys_in_the_neighbors_panel")
+			print("102 ", sim.clock.date_text(), " rent paid ", sim.Property.active_lease(sim, "building_000001").get("paid", {}), " regard ", sim.Exchange.regard(ash))
+		if not ash.is_empty() and not shots.has("cabin") and sim.clock.year == 1827 and sim.clock.hour == 11:
+			var cab: Dictionary = sim.Settlers.cabin(ash)
+			if not cab.is_empty() and sim.construction_progress(cab) >= 0.5:
+				shots["cabin"] = true
+				await _settle()
+				main._hud.set_panel_collapsed(true, false)
+				_look(WorldData.vec3(cab.get("position", {})) + Vector3(0, 0, 4), 34.0, -28.0, 160.0)
+				await _frames(12)
+				await _shot("103_the_ashbys_build_in_the_spring")
+				main._hud.set_panel_collapsed(false, false)
+				print("103 ", sim.clock.date_text(), " ", roundi(100.0 * sim.construction_progress(cab)), "%")
+		if sim.clock.hour == 0:
+			await process_frame
+	print("end ", sim.clock.date_text())
+	for n in sim.neighbors:
+		print(n["family_name"], " arrived ", n.get("arrived", ""), " left ", n.get("left", "-"), " lodging ", n.get("lodging", "-"), " cabin ", sim.Settlers.cabin(n).get("completed", sim.Settlers.cabin(n).get("status", "-")), " regard ", sim.Exchange.regard(n), " food ", n["stock"].get("food", 0), " health ", sim.Settlers.living(n).map(func(m): return roundi(float(m["health"]))))
+	print("leases ", sim.leases.map(func(l): return "%s %s %s %s paid %s" % [l["tenant_name"], l["status"], l["from"], l.get("ended", "-"), l["paid"]]))
+	print("requests ", sim.requests.filter(func(r): return str(r["from"]) == str(ash.get("id", ""))).map(func(r): return "%s %s %s" % [r["kind"], r["date"], r["status"]]))
 	quit()

@@ -1411,7 +1411,12 @@ func _refresh_neighbors() -> void:
 				if str(bld.get("type", "")) == "log_cabin":
 					cab = bld
 			var state := "camped on their claim"
-			if not cab.is_empty():
+			if str(n.get("lodging", "")) != "":
+				var lb: Dictionary = sim.find_building(str(n["lodging"]))
+				state = "wintering in the %s' %s (leased)" % [sim.household.plural(), str(lb.get("name", "old cabin")).to_lower()]
+			if not cab.is_empty() and str(n.get("lodging", "")) != "" and str(cab.get("status", "")) != "complete":
+				state += ", building their own cabin (%d%%)" % roundi(100.0 * float(cab["construction"]["labor_done"]) / maxf(float(cab["construction"]["labor_needed"]), 1.0))
+			elif not cab.is_empty():
 				if str(cab.get("status", "")) == "complete":
 					state = "in their cabin since %s" % str(cab.get("completed", ""))
 				else:

@@ -299,6 +299,116 @@
           "skills": {}
         }
       ]
+    },
+    {
+      "id": "household_000004",
+      "family_name": "Ashby",
+      "arrive": {
+        "year_offset": 2,
+        "month": 10,
+        "day": 9
+      },
+      "from": "up the valley, late in the year, with what they could carry in one small wagon",
+      "announcement": "A small wagon comes up the valley with the leaves already turning: the Ashbys, Josiah and Sarah, with Daniel, seven, and little Abigail. They left the east late and the season has caught them. There's no time to raise a cabin before the cold, and the other families have no room. They've heard the Hales have an empty cabin by the creek.",
+      "stock": {
+        "water": 60,
+        "food": 240,
+        "firewood": 40
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 500,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 900,
+        "firewood": 600
+      },
+      "claim_target_acres": 6,
+      "claim_frontage_m": 110,
+      "claim_size_note": "Owner, 29 Nov: the fourth family arrives in autumn 1826, too late to build reliably before winter, so they lease the old cabin while they build. They stake a claim under the first agreement like the Whitcombs and build their own cabin in the spring.",
+      "claim_rule": "under the first agreement: one side of the creek (the Hales' side), a public way to the water between it and the next claim, and running back from the creek no farther than the line the valley trail takes",
+      "builds": "log_cabin",
+      "asks_lodging": true,
+      "lodging_note": "Owner, 29 Nov: \"we'll set rent for them, with several options from 'free' (probably not a good idea because of the resource use) to 'reasonable' (overall positive impact) to 'we're taking advantage of these people' (essentially a winter of practically slave labor and a huge chunk of their first harvest, this obviously creates an unfavorable position for them but they're not in much of a position to negotiate and the other two claimants are not in a position to take them in so this option should be offered although it would create serious negative reaction.)\" Rents: data/rules/property.json lodging_rents.",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "A potato patch sized for what it feeds: three 70 m2 beds of potatoes (about 525 kg) and one of turnips (about 140 kg), planted in their seasons and lifted when ripe, using the same crop rules as the Hales' garden (data/rules/crops.json)."
+      },
+      "skills_note": "Josiah was a cooper back east and is handy with wood; Sarah spins and keeps a garden. They have little: one wagon, no animals, a few weeks of food.",
+      "members": [
+        {
+          "id": "person_000301",
+          "name": "Josiah Ashby",
+          "sex": "male",
+          "born": {
+            "year": 1795,
+            "month": 3,
+            "day": 14
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.45,
+            "build": 0.6,
+            "chop_firewood": 0.5,
+            "plant_bed": 0.4,
+            "tend_bed": 0.4,
+            "harvest_bed": 0.4,
+            "make_hay": 0.3
+          }
+        },
+        {
+          "id": "person_000302",
+          "name": "Sarah Ashby",
+          "sex": "female",
+          "born": {
+            "year": 1799,
+            "month": 8,
+            "day": 2
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.6,
+            "tend_bed": 0.6,
+            "harvest_bed": 0.6,
+            "forage": 0.5,
+            "fetch_water": 0.5
+          }
+        },
+        {
+          "id": "person_000303",
+          "name": "Daniel Ashby",
+          "sex": "male",
+          "born": {
+            "year": 1819,
+            "month": 5,
+            "day": 10
+          },
+          "role": "child",
+          "skills": {}
+        },
+        {
+          "id": "person_000304",
+          "name": "Abigail Ashby",
+          "sex": "female",
+          "born": {
+            "year": 1824,
+            "month": 1,
+            "day": 21
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ]
     }
   ],
   "first_agreement": {

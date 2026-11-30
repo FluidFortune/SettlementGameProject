@@ -687,6 +687,31 @@ to barter surplus hay, and our neighbors aren't in a position to give us hay if 
 - First render: the Whitcombs made more than they reckoned and still came up 200 kg short in February, because the open
   stack lost about a fifth to the weather. Their reckoning now counts it.
 
+## The fourth family and the rent the Hales set (29 Nov, step 29)
+
+Owner: "Yes, autumn 1826 for the fourth family. And we'll set rent for them, with several options from 'free' (probably
+not a good idea because of the resource use) to 'reasonable' (overall positive impact) to 'we're taking advantage of
+these people' (essentially a winter of practically slave labor and a huge chunk of their first harvest, this obviously
+creates an unfavorable position for them but they're not in much of a position to negotiate and the other two claimants
+are not in a position to take them in so this option should be offered although it would create serious negative
+reaction.)"
+
+- **The Ashbys** (settlers.json household_000004), 9 October 1826: Josiah (31, a cooper back east), Sarah (27), Daniel
+  (7), Abigail (2). One wagon, no animals, about 240 kg of food. They stake a claim under the first agreement.
+- **The ask** (property.gd `maybe_ask_lodging`, request `lease_lodging`): the morning they come, if the old cabin stands
+  empty. If the Hales still live in it, or it's taken, they winter in their wagon.
+- **The rents** (property.json `lodging.rents`): free (regard +12; nothing in return, so what they need they ask for);
+  fair, 6 hours of work a week (+4); a tenth of the first harvest (+3); hard, 30 hours a week through the winter months
+  and a third of the first harvest (−45, "resentful"; every other family −10; the children's tally gains "exploited");
+  turn them away (−10; the wagon). The weekly hours are debts like any rent; the share is taken as the beds are lifted in
+  the first growing year after the lease began.
+- **Lodgers** don't start their own cabin until April, and can't leave the valley in the winter months, however they feel
+  (discontent still builds; they go in spring if it's high enough). Their cabin done, they move out and the lease ends.
+- **Exposure:** a family with no roof (camped, no lodging) below freezing loses 3 health a day (scaled by vulnerability)
+  and burns half again as much firewood.
+- Open: the Pratts' empty cabin, when the Pratts have left. It isn't the Hales' to lease; whether a newcomer can take it
+  over, and on what terms, is a question for the owner.
+
 ## Considering (not built yet — shape later steps around these)
 
 **Traffic on the wagon trail (owner, 29 Nov; for the step after the claim sales).** (1) Travellers are seen
