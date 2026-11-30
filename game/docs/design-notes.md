@@ -526,6 +526,12 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
 
 ## Considering (not built yet — shape later steps around these)
 
+**The second zone: farmland, and later perhaps suburbs (owner, 29 Nov).** The adjacent zone is where agriculture
+grows; the first zone stays the home lots and, in time, the village. Before it opens: how people and wagons reach it,
+and perhaps irrigation. Much later (after the First or Second World War), the farmland may give way to subdivisions,
+depending on how the town and suburbs grow, or be kept as farmland. A choice, not a script. Keeping the Hales' starting
+lot small (7.5 acres) is part of leaving room for this.
+
 **The Hales' first cabin by the creek (owner, 29 Nov).** Their first shelter, by the creek, was replaced in the first
 year by the log cabin on higher ground once they saw how the creek floods. It now stands empty. It could be let to an
 early settler, for money (scarce in 1825) or in exchange for goods and services. Open question: how exactly is it used?
