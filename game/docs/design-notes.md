@@ -405,6 +405,35 @@ Claude listed what was unresolved before 0.0.4; the owner answered each.
    Hales' work. The usual direction stays the Pratts asking the Hales. More trading opportunities will come as the game grows.
 10. **Humour: keep things plain at this stage.** "This era feels humorless." Later.
 
+## The Early-Game Expansion document (owner with Peter, 29 Nov)
+
+A working design document, "Early-Game Expansion: from household survival to community development" (27 sections),
+now on the site under Design docs (design/early-game.html). It is the owner's answer to three held items: **salt**
+(traveling visitors before the Pratts barter salt for surplus), **Bessie** (Clark "The Phantom" Beddows) and
+**Thomas** (§13, §17–19). Guides, doesn't dictate; each idea taken up, changed or set aside as play shows.
+
+**Established by the document (its revision note):** Clark's encounter in early November 1824, only if the log cabin is
+built (and at least one visitor came before him); he winters in the old creek cabin; gives labor, a bull for Bessie and
+the improved stove (not smoking: that stays Ezra's); leaves in March 1825, before the Pratts. Thomas's starting age;
+the salt trade; Ezra's preservation role. **Open:** the bull's ownership or breeding arrangement, the stove's
+requirements, how childhood influence is implemented.
+
+**Its recommended order:** movement and infrastructure (creek crossing restrictions, the footbridge, paths) → household
+development (a project queue, storage, organic waste, tools) → visitors and barter (salt) → building identity and use
+(the guest cabin) → Clark → the first winter → the Pratts → community institutions.
+
+**To reconcile with what's built:**
+- **Thomas's age.** The document has him nine at the start. The game has him born 21 June 1815: eight on 1 April 1824,
+  nine that June, ten in the owner's July 1825. A birth date before April 1815 satisfies both. Owner's call.
+- **Dated events and saves already past them.** Clark (Nov 1824) and pre-Pratt visitors belong to 1824. The owner's
+  game is in July 1825, so they can't happen there without inventing history (Peter's rule: never invent political
+  history in an upgrade). In that game Bessie's path is a later neighbour's bull, as the owner said.
+- **Already in the game:** woodshed, barn, root cellar, well, composting and pig feed from spoilage (step 21), the
+  smokehouse through Ezra (step 20), worn paths (grass → trail → footpath → worn path), building histories, children
+  recording what they see (step 20).
+- **Fits 0.0.4 directly:** the original roadmap's 0.0.4 is "paths, movement, land ownership"; the document's first
+  priorities (creek restrictions, footbridge, paths) are its movement half.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The Hales' first cabin by the creek (owner, 29 Nov).** Their first shelter, by the creek, was replaced in the first

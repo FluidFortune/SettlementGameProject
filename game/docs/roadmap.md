@@ -86,6 +86,10 @@ rain barrel; construction by the household with real timber; skills; life histor
   help at their raising) with the player's choice; deals the player proposes, judged by the neighbour's needs; what the
   Pratts think of the Hales, from what the Hales do. The Hales stay off other families' claims for timber, stone and
   firewood.
+- **The Early-Game Expansion document (29 Nov)** sets an order for the early game: creek crossing restrictions and a
+  footbridge, paths, a project queue, visitors and salt, the old cabin as guest cabin, Clark Beddows (Nov 1824, bull and
+  stove), the first winter, then the Pratts. Its movement items belong to 0.0.4. The 1824 events (visitors, Clark) only
+  play in new games or saves before November 1824.
 - **0.0.4 next (paths, movement, land ownership):** the third family under the first agreement (one side of the creek,
   a public way to the water); claims as property records (lease, sell); the Hales' first cabin as the first lease; a
   ford or footbridge and a track down the valley road; founding households recorded.
