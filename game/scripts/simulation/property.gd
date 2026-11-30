@@ -50,10 +50,10 @@ static func record_founding(sim, ag: Dictionary) -> void:
 
 
 static func _hales_arrived(sim) -> String:
-	var home: Dictionary = sim.find_building("building_000001")
-	for h in home.get("history", []):
-		if str(h.get("date", "")) != "":
-			return str(h["date"])
+	for m in sim.household.members:
+		for h in m.get("history", []):
+			if str(h.get("event", "")).begins_with("Settled at the homestead"):
+				return str(h.get("date", ""))
 	var sd: Dictionary = sim.rules.get("start_date", {})
 	return sim.Clock.format_date(int(sd.get("year", 1824)), int(sd.get("month", 3)), int(sd.get("day", 1)))
 

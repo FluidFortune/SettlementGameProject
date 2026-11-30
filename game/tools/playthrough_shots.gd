@@ -1412,8 +1412,13 @@ func _run_step26() -> void:
 	for sec in ["Household", "Neighbors", "Animals", "Water", "Stores", "Household priorities", "Work", "Build", "Projects", "Journal"]:
 		main._hud.fold_section(sec, true)
 	main._hud.fold_section("Land", false)
-	for i in 5:
+	while sim.clock.hour != 11:
 		sim.step_hour()
+		for q in sim.requests:
+			if str(q["status"]) == "pending":
+				main._hud._answer_request(str(q["id"]), "decline" if (q["options"] as Array).any(func(o): return str(o["id"]) == "decline") else str(q["options"][0]["id"]))
+	if main._hud._announce.visible:
+		main._hud._close_announce()
 	await _settle()
 	var oc: Dictionary = sim.find_building("building_000001")
 	_look(WorldData.vec3(oc.get("position", {})) + Vector3(-3, 0, 6), 30.0, -30.0, 200.0)

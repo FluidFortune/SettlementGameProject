@@ -631,11 +631,11 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   The cow is fed hay about 166 days a winter (5 November to 20 April), and the priority's steps stopped at 90, so once
   lowered it could never go back to the 190 it starts at. Clark's bull wasn't the cause: he cut browse for it from the
   day after he came.
-- **Fixed:** the priority steps go on to 120, 150, 170, 190 and 210 days; the Hay priority line says how many days a
+- **Fixed:** the priority steps go on to 120, 150, 170, 190, 210, 270 and 365 days; the Hay priority line says how many days a
   winter the cow is fed hay; from September to the spring grass the Stores line for hay says whether the stack will
   last to the grass or how many days short it is, and once each autumn a pop-up (and a weekly journal line) says so,
   while there's still grass to cut.
-- **To decide with the owner:** the third family brings cattle as well as the bull, so a cow can be traded for.
+- **Owner:** "have them bring cows as well. In case I am running a scenario in which Bessie dies and I need to replace her." The third family brings a bull (always) and a couple of cows. The owner restarted from 1 March 1824 to play with Bessie alive.
 
 ## Considering (not built yet — shape later steps around these)
 

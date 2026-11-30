@@ -2081,7 +2081,7 @@ func test_property() -> void:
 	var n: Dictionary = sim.neighbors[0]
 	check(sim.agreements.size() == 1 and sim.founding.size() == 2 and str(sim.founding[0]["household"]) == sim.household.id and str(sim.founding[1]["household"]) == str(n["id"]),
 		"with the first agreement, the Hales and the Pratts are recorded as the founding households (%s)" % str(sim.founding.map(func(f): return "%s %s" % [f["family_name"], f["arrived"]])))
-	check(str(sim.founding[0]["recorded"]) == str(sim.agreements[0]["date"]) and bool(n.get("founding", false)), "recorded on the agreement's day, %s" % str(sim.agreements[0]["date"]))
+	check(str(sim.founding[0]["recorded"]) == str(sim.agreements[0]["date"]) and bool(n.get("founding", false)) and str(sim.founding[0]["arrived"]) == "1 March 1824", "recorded on the agreement's day, %s, with the Hales' arrival, %s" % [str(sim.agreements[0]["date"]), str(sim.founding[0]["arrived"])])
 	var claims_ok: bool = sim.claims.all(func(c): return bool(c.get("held_since_founding", false)))
 	check(claims_ok, "and both claims are marked as staked before it")
 	var land: String = " / ".join(PackedStringArray(P.land_lines(sim)))
