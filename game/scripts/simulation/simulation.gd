@@ -776,7 +776,7 @@ func _firewood_trees_off_others_land() -> Array:
 	var home := WorldData.vec3(find_building(household.home).get("position", {})) if household else Vector3.ZERO
 	var cands: Array = []
 	for tr in trees:
-		if felled_trees.has(int(tr["i"])) or on_others_land(float(tr["x"]), float(tr["z"])):
+		if felled_trees.has(int(tr["i"])) or on_others_land(float(tr["x"]), float(tr["z"])) or not reachable_now(float(tr["x"]), float(tr["z"])):
 			continue
 		cands.append(tr)
 	cands.sort_custom(func(a, b): return Vector2(float(a["x"]) - home.x, float(a["z"]) - home.z).length_squared() < Vector2(float(b["x"]) - home.x, float(b["z"]) - home.z).length_squared())
@@ -795,6 +795,10 @@ func _pick_site(resource: String) -> Dictionary:
 		var rock := _nearest_rock_with_stone()
 		return {} if rock.is_empty() else {"x": float(rock["x"]), "z": float(rock["z"]), "rock": int(rock["i"])}
 	var list: Array = sites.get(resource, [])
+	# Only sites the household can get to today (the creek may be in the way).
+	list = list.filter(func(st): return reachable_now(float(st["x"]), float(st["z"])))
+	if habit_sites.has(resource) and not reachable_now(float(habit_sites[resource]["x"]), float(habit_sites[resource]["z"])):
+		return {} if list.is_empty() else (list[0] as Dictionary).duplicate()
 	if resource == "firewood":
 		list = list.filter(func(st): return not on_others_land(float(st["x"]), float(st["z"])))
 		if habit_sites.has("firewood") and on_others_land(float(habit_sites["firewood"]["x"]), float(habit_sites["firewood"]["z"])):
@@ -955,11 +959,16 @@ func _assign_tasks() -> void:
 				continue
 			if household.person_labor_left(m, clock, rules) < float(task["hours"]):
 				continue
+			if not can_reach(m, task.get("site", {})):
+				continue  # the creek is in the way
 			if best.is_empty() or Household.skill(m, task["action"]) > Household.skill(best, task["action"]):
 				best = m
 		if not best.is_empty():
 			task["person"] = str(best["id"])
 			best["task"] = int(task["id"])
+		elif _blocked_by_creek(task) and _creek_wait_logged != clock.date_text():
+			_creek_wait_logged = clock.date_text()
+			log_event("Work across the creek waits: %s." % why_cannot_ford({"born": {"year": clock.year - 30, "month": 1, "day": 1}}))
 
 
 # --- Construction ------------------------------------------------------------
@@ -1010,6 +1019,15 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 	var t: Dictionary = structure_types.get(type_id, {})
 	if t.is_empty() or why_not_build(type_id) != "":
 		return ""
+	var span := 0.0
+	if bool(t.get("spans_creek", false)):
+		var fs := footbridge_site(x, z)
+		if fs.has("why"):
+			return ""
+		x = float(fs["x"])
+		z = float(fs["z"])
+		rotation_deg = float(fs["rot"])
+		span = float(fs["span"])
 	var id := _next_building_id()
 	var record := {
 		"id": id,
@@ -1032,7 +1050,12 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 		},
 		"history": [{"date": clock.date_text(), "event": "Staked out"}],
 	}
-	_settle(record)
+	if span > 0.0:
+		record["footprint"]["width"] = span
+		# The deck sits a little above the bank tops, on log sills dug into each bank.
+		record["position"]["y"] = snappedf(terrain.bank_top(z) + float(crossing_rules().get("bridge_deck_above_banks_m", 0.3)), 0.01)
+	else:
+		_settle(record)
 	buildings.append(record)
 	log_event("%s staked out. Work begins when hands are free." % t["label"])
 	_plan_work()
@@ -1314,7 +1337,7 @@ func _nearest_free_tree(near: Vector3) -> Dictionary:
 	var best_d := INF
 	for tr in trees:
 		var i := int(tr["i"])
-		if felled_trees.has(i) or reserved.has(i) or on_others_land(float(tr["x"]), float(tr["z"])):
+		if felled_trees.has(i) or reserved.has(i) or on_others_land(float(tr["x"]), float(tr["z"])) or not reachable_now(float(tr["x"]), float(tr["z"])):
 			continue
 		var d := Vector2(float(tr["x"]) - near.x, float(tr["z"]) - near.z).length_squared()
 		if d < best_d:
@@ -1455,6 +1478,8 @@ func _felled_by_zone() -> Dictionary:
 ## Sets each building's foundation height from the ground under it.
 func _settle_buildings() -> void:
 	for b in buildings:
+		if str(b.get("type", "")) == "footbridge":
+			continue  # it sits on its sills above the banks, not on the ground
 		_settle(b)
 
 
@@ -1581,6 +1606,7 @@ func _creek_day(first: bool) -> void:
 		flood_history[-1]["stage"] = maxf(float(flood_history[-1]["stage"]), snappedf(stage, 0.01))
 	if not flooding and prev_stage > terrain.bank_height:
 		log_event("The flood is going down.")
+	_bridges_in_flood()
 	if stage <= float(r.get("low_water_stage_m", 0.12)) and prev_stage > float(r.get("low_water_stage_m", 0.12)):
 		log_event("The creek is running low.")
 	if flooding:
@@ -1668,7 +1694,28 @@ func creek_text() -> String:
 		state = "high"
 	elif stage <= float(creek_rules.get("low_water_stage_m", 0.12)):
 		state = "low"
-	return "Creek: %s · %s deep · flow %s m³/s" % [state, tok("ft", stage), str(snappedf(float(creek.get("flow", 0.0)), 0.01))]
+	return "Creek: %s · %s deep · flow %s m³/s\n%s" % [state, tok("ft", stage), str(snappedf(float(creek.get("flow", 0.0)), 0.01)), crossing_text()]
+
+
+## How the creek can be crossed today, for the panel.
+func crossing_text() -> String:
+	var adult := {"born": {"year": clock.year - 30, "month": 1, "day": 1}}
+	var child := {"born": {"year": clock.year - 9, "month": 1, "day": 1}}
+	var a := why_cannot_ford(adult)
+	var c := why_cannot_ford(child)
+	var t := ""
+	if bool(creek.get("frozen", false)):
+		t = "Crossing: on the ice"
+	elif a == "" and c == "":
+		t = "Crossing: wade it (shallow)"
+	elif a == "":
+		t = "Crossing: adults can wade it; too deep for children"
+	else:
+		t = "Crossing: no wading (%s)" % a
+	var fb := footbridges().size()
+	if fb > 0:
+		t += " · footbridge" + ("s" if fb > 1 else "")
+	return t
 
 
 # --- Weather -------------------------------------------------------------------
@@ -1834,21 +1881,179 @@ func _walk(m: Dictionary, task: Dictionary, action: Dictionary) -> void:
 	var grass_hours := 0.0
 	var wear_per := float(path_rules().get("wear_per_pass", 1.0)) * passes
 	var seen := {}
-	for c in _route_cells(a, b):
-		var key: String = c[0]
-		var metres: float = c[1]
-		var speed := float(path_level(float(path_wear.get(key, 0.0))).get("speed_kmh", 3.0)) * 1000.0
-		hours += metres * passes / speed
-		grass_hours += metres * passes / grass_speed
-		if not seen.has(key):
-			seen[key] = true
-			path_wear[key] = float(path_wear.get(key, 0.0)) + wear_per
+	# Across the creek: by the footbridge if there is one, else wading (owner, doc §2).
+	var legs: Array = [[a, b]]
+	var crossing := crossing_for(m, a, b)
+	if str(crossing.get("by", "")) == "bridge":
+		legs = [[a, crossing["near"]], [crossing["far"], b]]
+		hours += float(crossing["span"]) * passes / grass_speed
+	elif str(crossing.get("by", "")) == "ford":
+		var cr := crossing_rules()
+		hours += float(crossing.get("extra_hours", 0.2)) * passes
+		if float(weather.get("temp_c", 10.0)) < float(cr.get("cold_wading_below_c", 10.0)) and weather_enabled:
+			household.wellbeing = maxf(household.wellbeing - float(cr.get("cold_wading_wellbeing", 0.3)) * passes, 0.0)
+		m["waded_today"] = true
+	for leg in legs:
+		for c in _route_cells(leg[0], leg[1]):
+			var key: String = c[0]
+			var metres: float = c[1]
+			var speed := float(path_level(float(path_wear.get(key, 0.0))).get("speed_kmh", 3.0)) * 1000.0
+			hours += metres * passes / speed
+			grass_hours += metres * passes / grass_speed
+			if not seen.has(key):
+				seen[key] = true
+				path_wear[key] = float(path_wear.get(key, 0.0)) + wear_per
 	m["labor_used_today"] = float(m["labor_used_today"]) + hours
 	walked_today += hours
 	walk_saved_today += grass_hours - hours
 	var route := str(action.get("route", ""))
 	if route != "" and not named_routes.has(route):
 		_maybe_name_route(route, a, b)
+
+
+# --- The creek as a barrier (Early-Game Expansion §2; 0.0.4) ---------------------------
+
+func crossing_rules() -> Dictionary:
+	return rules.get("creek_crossing", {})
+
+
+func _side(x: float, z: float) -> float:
+	return signf(x - terrain.creek_x(z)) if terrain else 1.0
+
+
+## True if a straight walk from a to b crosses the creek.
+func crosses_creek(a: Vector2, b: Vector2) -> bool:
+	var sa := _side(a.x, a.y)
+	var sb := _side(b.x, b.y)
+	return sa != 0.0 and sb != 0.0 and sa != sb
+
+
+## Footbridges standing and usable.
+func footbridges() -> Array:
+	return buildings.filter(func(bd): return str(bd.get("type", "")) == "footbridge" and str(bd.get("status", "")) == "complete")
+
+
+## The two ends of a footbridge, as {near side sign: Vector2}.
+func bridge_ends(bd: Dictionary) -> Array:
+	var c := WorldData.vec3(bd.get("position", {}))
+	var th := deg_to_rad(float(bd.get("rotation_y_degrees", 0.0)))
+	var half := float(bd.get("footprint", {}).get("width", 6.0)) / 2.0
+	var dir := Vector2(cos(th), -sin(th))
+	return [Vector2(c.x, c.z) + dir * half, Vector2(c.x, c.z) - dir * half]
+
+
+## Why this person can't wade across today, or "" if they can.
+func why_cannot_ford(m: Dictionary) -> String:
+	if creek.is_empty():
+		return ""
+	if bool(creek.get("frozen", false)):
+		return ""  # across on the ice
+	var cr := crossing_rules()
+	var depth := float(creek.get("stage", 0.0))
+	if bool(creek.get("flooding", false)):
+		return "the creek is in flood"
+	if float(creek.get("flow", 0.0)) > float(cr.get("unsafe_flow_m3s", 3.0)):
+		return "the current is too strong"
+	var child := Household.age_of(m, clock) <= int(cr.get("child_age", 12))
+	var limit := float(cr.get("child_max_depth_m", 0.35)) if child else float(cr.get("adult_max_depth_m", 0.75))
+	if depth > limit:
+		return "too deep for a child to wade" if child else "too deep to wade"
+	return ""
+
+
+var _creek_wait_logged := ""
+
+
+func _blocked_by_creek(task: Dictionary) -> bool:
+	var site: Dictionary = task.get("site", {})
+	if site.is_empty() or home_door.is_empty():
+		return false
+	return str(crossing_for({"born": {"year": clock.year - 30, "month": 1, "day": 1}}, Vector2(float(home_door["x"]), float(home_door["z"])), Vector2(float(site["x"]), float(site["z"]))).get("by", "")) == "none"
+
+
+## How a person gets from a to b across the creek: {} if no crossing,
+## {"by": "bridge", near, far, span} or {"by": "ford", extra_hours}, or {"by": "none", why}.
+func crossing_for(m: Dictionary, a: Vector2, b: Vector2) -> Dictionary:
+	if not crosses_creek(a, b):
+		return {}
+	var best := {}
+	var best_len := INF
+	for bd in footbridges():
+		var ends := bridge_ends(bd)
+		var e0: Vector2 = ends[0]
+		var e1: Vector2 = ends[1]
+		if _side(e0.x, e0.y) != _side(a.x, a.y):
+			var t := e0
+			e0 = e1
+			e1 = t
+		var length := a.distance_to(e0) + e0.distance_to(e1) + e1.distance_to(b)
+		if length < best_len:
+			best_len = length
+			best = {"by": "bridge", "near": e0, "far": e1, "span": e0.distance_to(e1), "bridge": str(bd["id"])}
+	var why := why_cannot_ford(m) if not m.is_empty() else ""
+	if why == "" and not m.is_empty():
+		var cr := crossing_rules()
+		var depth := float(creek.get("stage", 0.0))
+		var extra := 0.0 if bool(creek.get("frozen", false)) else (float(cr.get("ford_hours", 0.2)) if depth <= float(cr.get("shallow_m", 0.45)) else float(cr.get("deep_ford_hours", 0.5)))
+		# Wading is quicker than a long way round to the bridge, but people keep their feet dry if it's close.
+		var direct := a.distance_to(b)
+		if best.is_empty() or best_len - direct > float(cr.get("bridge_detour_ok_m", 250.0)):
+			return {"by": "ford", "extra_hours": extra}
+	if not best.is_empty():
+		return best
+	return {"by": "none", "why": why if why != "" else "no way across"}
+
+
+## Can this person get to a work site today?
+func can_reach(m: Dictionary, site: Dictionary) -> bool:
+	if site.is_empty() or home_door.is_empty() or terrain == null:
+		return true
+	var c := crossing_for(m, Vector2(float(home_door["x"]), float(home_door["z"])), Vector2(float(site["x"]), float(site["z"])))
+	return str(c.get("by", "ford")) != "none"
+
+
+## Can any grown member of the household get to (x, z) today? Used to choose sites.
+func reachable_now(x: float, z: float) -> bool:
+	if home_door.is_empty() or terrain == null:
+		return true
+	for m in household.living():
+		if Household.age_of(m, clock) > int(crossing_rules().get("child_age", 12)) and can_reach(m, {"x": x, "z": z}):
+			return true
+	return false
+
+
+## Where a footbridge goes when the player points at (x, z): on the creek's centre
+## line at that z, turned to cross it square. Returns {x, z, rot, span} or {why}.
+func footbridge_site(x: float, z: float) -> Dictionary:
+	if terrain == null:
+		return {"why": "No creek here."}
+	var cr := crossing_rules()
+	if terrain.distance_to_creek(x, z) > float(cr.get("bridge_snap_m", 8.0)):
+		return {"why": "A footbridge has to cross the creek: point at the water."}
+	var cx := terrain.creek_x(z)
+	var slope := terrain.creek_amplitude / terrain.creek_wavelength * cos((z - terrain.anchor.z) / terrain.creek_wavelength)
+	var span := terrain.channel_half_width * 2.0 + 2.0 * float(cr.get("bridge_bank_overlap_m", 1.0))
+	for bd in buildings:
+		if str(bd.get("type", "")) == "footbridge" and absf(float(bd["position"]["z"]) - z) < float(cr.get("bridge_spacing_m", 20.0)):
+			return {"why": "There's already a footbridge close by."}
+	return {"x": snappedf(cx, 0.1), "z": snappedf(z, 0.1), "rot": snappedf(rad_to_deg(atan(slope)), 0.1), "span": snappedf(span, 0.1)}
+
+
+## A flood high enough takes a footbridge with it: it has to be rebuilt in part.
+func _bridges_in_flood() -> void:
+	if not bool(creek.get("flooding", false)):
+		return
+	var clearance := float(crossing_rules().get("bridge_washout_above_banks_m", 0.4))
+	if float(creek.get("stage", 0.0)) < terrain.bank_height + clearance:
+		return
+	for bd in footbridges():
+		bd["status"] = "under_construction"
+		var c: Dictionary = bd["construction"]
+		c["labor_done"] = float(c["labor_needed"]) * (1.0 - float(crossing_rules().get("washout_repair_share", 0.5)))
+		c["timber_delivered"] = maxf(float(c.get("timber_delivered", 0.0)) - float(c.get("timber_needed", 0.0)) * 0.5, 0.0)
+		(bd["history"] as Array).append({"date": clock.date_text(), "event": "Washed out in the flood; half of it to rebuild"})
+		log_event("The flood has taken the footbridge. It will have to be rebuilt in part.")
+		world_changed.emit()
 
 
 ## When most of a route has become footpath, it gets a name and a record.
@@ -2292,7 +2497,7 @@ func _nearest_rock_with_stone() -> Dictionary:
 	var best := {}
 	var best_d := INF
 	for r in rocks:
-		if rock_stone_left(int(r["i"])) < 1.0 or on_others_land(float(r["x"]), float(r["z"])):
+		if rock_stone_left(int(r["i"])) < 1.0 or on_others_land(float(r["x"]), float(r["z"])) or not reachable_now(float(r["x"]), float(r["z"])):
 			continue
 		var d := Vector2(float(r["x"]) - home.x, float(r["z"]) - home.z).length_squared()
 		if d < best_d:

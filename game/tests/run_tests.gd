@@ -42,6 +42,7 @@ func _initialize() -> void:
 	test_curing()
 	test_compost()
 	test_leaving()
+	test_crossing()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -99,7 +100,7 @@ func test_household() -> void:
 	var ages: Array = []
 	for m in hh.members:
 		ages.append(Household.age_of(m, sim.clock))
-	check(ages == [29, 25, 8, 5], "ages on 1 Apr 1824 are 29, 25, 8, 5 (got %s)" % [ages])
+	check(ages == [28, 25, 8, 5], "ages on 1 Mar 1824 are 28, 25, 8, 5: Thomas is eight (got %s)" % [ages])
 	check(is_equal_approx(hh.labor_capacity(sim.clock, sim.rules), 23.0), "labor: 10 + 10 + 3 + 0 = 23 h/day")
 	check((hh.members[0]["history"] as Array).size() == 2, "history: born, settled")
 	check(is_equal_approx(hh.consumption_weight(sim.clock, sim.rules), 3.2), "consumption weight 1 + 1 + 0.6 + 0.6")
@@ -828,7 +829,7 @@ func test_animals() -> void:
 	check(sim.living_animals("cow").size() == 1 and sim.living_animals("pig").size() == 4, "the Hales came with a cow and four pigs (Rose, Duke the boar, two barrows)")
 	check(not sim.boar().is_empty() and str(sim.boar()["name"]) == "Duke", "Duke is a boar old enough to breed")
 	check(int(sim.flock().get("hens", 0)) == 6 and int(sim.flock().get("roosters", 0)) == 1, "and six hens and a rooster")
-	check(is_equal_approx(float(sim.stock["hay"]), 300.0) and is_equal_approx(float(sim.stock["salt"]), 25.0), "and some hay and a sack of salt")
+	check(is_equal_approx(float(sim.stock["hay"]), 650.0) and is_equal_approx(float(sim.stock["salt"]), 25.0), "and a wagonload of hay to last till the grass (650 kg) and a sack of salt")
 
 	# Summer: out at pasture, no hay; milk and eggs every day.
 	_set_date(sim, 6, 10)
@@ -1094,7 +1095,7 @@ func test_cabin() -> void:
 	sim.place_structure("log_cabin", 150.0, 70.0, 0.0)
 	var planted_on := ""
 	var g := sim.find_building(gid)
-	for i in 24 * 40:
+	for i in 24 * 70:
 		sim.step_hour()
 		if planted_on == "" and g.has("garden") and (g["garden"]["beds"] as Array).any(func(bd): return str(bd["crop"]) == "potatoes" and str(bd["state"]) != "empty"):
 			planted_on = sim.clock.date_text()
@@ -2036,3 +2037,72 @@ func test_leaving() -> void:
 	var sim2 := make_sim(true, true)
 	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
 	check(sim2.neighbors[0].has("left") and sim2.Settlers.living(sim2.neighbors[0]).is_empty(), "and stay gone after save and load")
+
+
+func test_crossing() -> void:
+	print("the creek as a barrier, and the footbridge")
+	var sim := make_sim(true, true)
+	_world_trees(sim)
+	sim.weather_enabled = false
+	var home := WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
+	sim.home_door = {"x": home.x, "z": home.z + 3.0}
+	var side := signf(home.x - sim.terrain.creek_x(home.z))
+	var far := {"x": sim.terrain.creek_x(home.z + 10.0) - side * 30.0, "z": home.z + 10.0}
+	var near := {"x": sim.terrain.creek_x(home.z + 10.0) + side * 30.0, "z": home.z + 10.0}
+	var abel: Dictionary = sim.household.members[0]
+	var ruth: Dictionary = sim.household.members[3]
+	check(Household.age_of(ruth, sim.clock) <= 12, "Ruth is a child (%d)" % Household.age_of(ruth, sim.clock))
+	sim.creek = {"stage": 0.29, "flow": 0.33, "flooding": false, "frozen": false}
+	check(sim.can_reach(abel, far) and sim.can_reach(ruth, far), "a normal creek (0.29 m) can be waded, by children too")
+	check(not sim.crosses_creek(Vector2(float(sim.home_door["x"]), float(sim.home_door["z"])), Vector2(float(near["x"]), float(near["z"]))), "work on the home side doesn't cross it")
+	sim.creek["stage"] = 0.55
+	check(sim.can_reach(abel, far) and not sim.can_reach(ruth, far), "at 0.55 m adults can wade it and children can't")
+	check(sim.can_reach(ruth, near), "children can still work on the home side")
+	sim.creek["stage"] = 0.9
+	check(not sim.can_reach(abel, far) and sim.why_cannot_ford(abel) == "too deep to wade", "at 0.9 m nobody wades it: %s" % sim.why_cannot_ford(abel))
+	check(not sim.reachable_now(float(far["x"]), float(far["z"])) and sim.reachable_now(float(near["x"]), float(near["z"])), "and the household chooses work on its own side")
+	var t: Dictionary = sim._nearest_free_tree(Vector3(float(far["x"]), 0.0, float(far["z"])))
+	check(not t.is_empty() and signf(float(t["x"]) - sim.terrain.creek_x(float(t["z"]))) == side, "the nearest tree it will fell is on its own side of the creek")
+	sim.creek = {"stage": 1.6, "flow": 6.0, "flooding": true, "frozen": false}
+	check(sim.why_cannot_ford(abel) == "the creek is in flood", "in flood, nobody crosses")
+	sim.creek = {"stage": 0.6, "flow": 0.5, "flooding": false, "frozen": true}
+	check(sim.can_reach(ruth, far), "frozen over, anyone walks across on the ice")
+	sim.creek = {"stage": 0.4, "flow": 3.5, "flooding": false, "frozen": false}
+	check(sim.why_cannot_ford(abel) == "the current is too strong", "a strong current stops wading even when it isn't deep")
+	# The footbridge.
+	var fs: Dictionary = sim.footbridge_site(home.x + side * 60.0, home.z)
+	check(fs.has("why"), "a footbridge has to be put on the creek (%s)" % str(fs.get("why", "")))
+	var bz := home.z + 6.0
+	fs = sim.footbridge_site(sim.terrain.creek_x(bz) + 2.0, bz)
+	check(not fs.has("why") and absf(float(fs["x"]) - sim.terrain.creek_x(bz)) < 0.11 and float(fs["span"]) >= sim.terrain.channel_half_width * 2.0, "pointed at the water, it snaps to the creek, square to it (%.1f m span, turned %.0f°)" % [float(fs.get("span", 0)), float(fs.get("rot", 0))])
+	var bid: String = sim.place_structure("footbridge", sim.terrain.creek_x(bz) + 2.0, bz, 0.0)
+	var bd: Dictionary = sim.find_building(bid)
+	check(not bd.is_empty() and float(bd["position"]["y"]) > sim.terrain.bank_top(bz), "staked out above the banks (deck %.2f m, banks %.2f m)" % [float(bd["position"]["y"]), sim.terrain.bank_top(bz)])
+	var ends: Array = sim.bridge_ends(bd)
+	check(sim.crosses_creek(ends[0], ends[1]), "its two ends are on opposite banks")
+	check(sim.place_structure("footbridge", sim.terrain.creek_x(bz + 5.0), bz + 5.0, 0.0) == "", "not a second one right beside it")
+	sim._finish_structure(bd)
+	sim.creek = {"stage": 0.9, "flow": 2.0, "flooding": false, "frozen": false}
+	check(sim.can_reach(abel, far) and sim.can_reach(ruth, far), "with the footbridge, everyone crosses when the creek is too deep to wade")
+	var c: Dictionary = sim.crossing_for(ruth, Vector2(float(sim.home_door["x"]), float(sim.home_door["z"])), Vector2(float(far["x"]), float(far["z"])))
+	check(str(c.get("by", "")) == "bridge", "and the way goes over the bridge")
+	var wear0 := sim.path_wear.size()
+	abel["labor_used_today"] = 0.0
+	sim._walk(abel, {"site": far}, {"trips": 1})
+	var e0: Vector2 = ends[0]
+	var near_end_key := ""
+	for cell in sim._route_cells(Vector2(float(sim.home_door["x"]), float(sim.home_door["z"])), e0 if signf(e0.x - sim.terrain.creek_x(e0.y)) == side else ends[1]):
+		near_end_key = cell[0]
+	check(sim.path_wear.size() > wear0 and float(sim.path_wear.get(near_end_key, 0.0)) > 0.0, "walking it wears a path to the bridge")
+	sim.creek = {"stage": 0.29, "flow": 0.33, "flooding": false, "frozen": false}
+	c = sim.crossing_for(abel, Vector2(float(sim.home_door["x"]), float(sim.home_door["z"])), Vector2(float(far["x"]), float(far["z"])))
+	check(str(c.get("by", "")) == "bridge", "people keep their feet dry when the bridge is close, even if they could wade")
+	# A big flood takes it.
+	sim.creek = {"stage": sim.terrain.bank_height + 0.6, "flow": 8.0, "flooding": true, "frozen": false}
+	sim._bridges_in_flood()
+	check(str(bd["status"]) == "under_construction" and str(bd["history"][-1]["event"]).begins_with("Washed out"), "a big flood washes it out, and it has to be rebuilt in part")
+	check(not sim.can_reach(abel, far), "and then nobody crosses until the water drops")
+	var d: Dictionary = sim.to_dict()
+	var sim2 := make_sim(true, true)
+	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(sim2.find_building(bid).get("type", "") == "footbridge" and float(sim2.find_building(bid)["position"]["y"]) > sim2.terrain.bank_top(bz), "the footbridge survives save and load, still above the banks")

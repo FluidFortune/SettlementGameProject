@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("bridge"):
+		await _run_bridge()
+		return
 	if OS.get_cmdline_user_args().has("step21"):
 		await _run_step21()
 		return
@@ -955,5 +958,86 @@ func _run_cold() -> void:
 	print("journal:")
 	for l in journal:
 		if l.contains("Pratt"):
+			print("  ", l)
+	quit()
+
+
+
+## Step 22 (0.0.4 begins): a 1 March start, the creek as a barrier, the footbridge.
+func _run_bridge() -> void:
+	var home: Vector3 = main.homestead_position
+	main._hud.fold_section("Animals", true)
+	main._hud.fold_section("Neighbors", true)
+	main._hud.fold_section("Land", true)
+	print("start ", sim.clock.date_text(), " creek ", sim.creek_text().replace("\n", " | "))
+	for i in 24 * 2 + 4:
+		sim.step_hour()
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+	await _settle()
+	_look(home + Vector3(0, 0, 6), 40.0, -28.0, 200.0)
+	await _frames(6)
+	await _shot("66_a_march_start")
+	print("66 ", sim.clock.date_text(), " ", sim.weather_type().get("label", ""), " ", sim.creek_text().replace("\n", " | "))
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	# Choose a spot on the creek near the house and show the footbridge snapping to it.
+	var side := signf(home.x - sim.terrain.creek_x(home.z))
+	var bz := home.z + 14.0
+	var spot := Vector3(sim.terrain.creek_x(bz) + side * 1.0, 0.0, bz)
+	_look(spot, 22.0, -40.0, 200.0)
+	await _frames(4)
+	main._start_placing("footbridge")
+	var cam := root.get_viewport().get_camera_3d()
+	var sp := cam.unproject_position(Vector3(spot.x, sim.terrain.height(spot.x, spot.z), spot.z))
+	Input.warp_mouse(sp)
+	for i in 10:
+		main._update_ghost()
+		await process_frame
+	await _shot("67_placing_the_footbridge")
+	print("ghost visible ", main._ghost.visible if main._ghost else false, " reason '", main._ghost_reason, "' at ", main._ghost.position if main._ghost else "")
+	main._cancel_placing()
+	var bid: String = sim.place_structure("footbridge", spot.x, spot.z, 0.0)
+	print("bridge ", bid, " ", sim.find_building(bid).get("position"), " rot ", sim.find_building(bid).get("rotation_y_degrees"))
+	sim.set_speed(0)
+	# Spring: watch the creek, and the bridge going up.
+	var too_deep_shot := false
+	var bd: Dictionary = sim.find_building(bid)
+	var built_on := ""
+	while sim.clock.month < 6:
+		sim.step_hour()
+		_answer_pending()
+		if built_on == "" and str(bd.get("status", "")) == "complete":
+			built_on = sim.clock.date_text()
+			print("bridge complete ", built_on)
+		if not too_deep_shot and sim.clock.hour == 10 and sim.why_cannot_ford({"born": {"year": sim.clock.year - 9, "month": 1, "day": 1}}) != "":
+			too_deep_shot = true
+			await _settle()
+			_look(spot, 30.0, -30.0, 200.0)
+			await _frames(6)
+			await _shot("68_too_deep_to_wade")
+			print("68 ", sim.clock.date_text(), " ", sim.creek_text().replace("\n", " | "))
+		if sim.clock.hour == 0:
+			await process_frame
+	await _clear_morning()
+	await _settle()
+	main._hud.show_building(bid)
+	var k := 0
+	for yaw in [150.0, 110.0, 200.0]:
+		_look(spot, 20.0, -50.0, yaw)
+		await _frames(8)
+		await _shot("69_the_footbridge" + ("" if k == 0 else "_%d" % k))
+		k += 1
+	print("69 ", sim.clock.date_text(), " ", main._hud._card_info.text.replace("\n", " | "))
+	main._hud._card.visible = false
+	var ends: Array = sim.bridge_ends(bd)
+	var wear := 0.0
+	for e in ends:
+		for cell in sim._route_cells(e, e + Vector2(1, 0)):
+			wear += float(sim.path_wear.get(cell[0], 0.0))
+	print("path wear at the bridge ends ", wear, " walk saved ", sim.walk_saved_today)
+	print("journal:")
+	for l in journal:
+		if l.contains("creek") or l.contains("Creek") or l.contains("bridge") or l.contains("flood") or l.contains("waits"):
 			print("  ", l)
 	quit()

@@ -193,6 +193,13 @@ food…** appears under Neighbors and opens a deal for about two weeks of food, 
 offer, the Pratts can leave: if they think badly of the Hales for long enough (or go hungry), Ezra first says they're
 thinking of moving on, and if nothing changes they pack up. Their cabin stays empty and their claim is open land.
 
+**The creek is in the way (0.0.4, step 22).** The game starts on 1 March 1824. People wade the creek when it's shallow
+(children only the shallowest), adults alone when it's deeper, and nobody in a flood or a strong current; on the ice
+anyone crosses. When it can't be crossed, work on the far side waits and the household picks timber and firewood on
+its own side. The top line of the panel says how the creek can be crossed today. Build a **Footbridge**: point at the
+creek and it turns itself square to the water. Everyone crosses it whatever the creek is doing, and a path wears in to
+it, until a big flood washes it out and half of it has to be rebuilt.
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -214,7 +221,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (442 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (465 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.

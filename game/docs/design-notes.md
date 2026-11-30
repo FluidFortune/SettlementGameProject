@@ -434,6 +434,32 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
 - **Fits 0.0.4 directly:** the original roadmap's 0.0.4 is "paths, movement, land ownership"; the document's first
   priorities (creek restrictions, footbridge, paths) are its movement half.
 
+## 0.0.4 begins: a 1 March start, the creek as a barrier, the footbridge (29 Nov, step 22)
+
+- **Owner:** "Make appropriate edits, 8 not 9. Otherwise the principle is the same." The Early-Game Expansion document
+  was edited (seven places) to Thomas eight at the start and the founding in March; the game was already right.
+- **Owner:** "We will restart the simulation with additional features and play from the beginning for Clark. Later
+  neighbors become the fallback option if Clark doesn't come or if we decline him." The owner's July 1825 save is
+  retired; nothing is back-filled into it.
+- **Owner: "Starting date should be March 1."** The game now starts on 1 March 1824. The Hales bring 650 kg of hay
+  (was 300) so Bessie reaches the grass on 20 April; Bessie calved on the journey (20 February). Abel turns 29 on 14 March.
+- **Owner: visitors stop the clock while we decide.** Requests already pause the game; visitors will use them.
+- **The creek is a real barrier** (document §2, its first priority). Each walk from the door to the work either stays
+  on one side, wades, or goes by a footbridge. Wading: shallow water (≤ 0.45 m) a little extra time; up to 0.75 m adults
+  only and slower; deeper, a flow over 3 m³/s, or a flood stops everyone; ice can be walked on. Children (12 and under)
+  only up to 0.35 m. Wading in a cold month costs a little wellbeing. Work across the creek waits when nobody can get
+  there, and the household chooses timber, stone and firewood on its own side when the creek is impassable.
+- **The footbridge:** the player points at the creek; it snaps to the centre line and turns square to the water,
+  spanning the channel and a metre and a quarter of each bank (about 6 m), its deck 0.3 m above the bank tops. 5 logs,
+  24 hours. People take it when it's close (within 250 m of extra walking), even when they could wade, so a path wears
+  in to it: the document's point that the first crossing shapes later roads. A flood 0.4 m above the banks washes it
+  out, and half of it has to be rebuilt. Not yet: banks and widths that vary along the creek (the terrain's channel is
+  uniform, so the choice of place is about routes, not engineering); the neighbours still cross freely.
+- **0.0.4 plan (in the document's order):** step 22 creek and footbridge; step 23 visitors before the Pratts and
+  barter for salt (they pause the game); step 24 Clark Beddows, the old cabin as guest cabin, the bull and the improved
+  stove; then the project queue, paths to wagon tracks, claims as property records with founding households, the third
+  family. The owner restarts after step 24.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The Hales' first cabin by the creek (owner, 29 Nov).** Their first shelter, by the creek, was replaced in the first

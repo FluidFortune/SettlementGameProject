@@ -60,6 +60,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 			_camp()
 		"well":
 			_well(built)
+		"footbridge":
+			_footbridge(w, d, built)
 		"log_cabin":
 			var fp2: Dictionary = record.get("footprint", {})
 			_log_cabin(w, d, float(fp2.get("wall_height", 2.6)), built)
@@ -75,7 +77,7 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		_barrel(Vector3(-1.8, 0.0, d / 2.0 + 0.7), float(extra.get("water_fill", 0.0)), false)
 		_stone_heap(Vector3(-w / 2.0 - 1.6, 0.0, -0.5), float(extra.get("stone_kg", 0.0)))
 		_haystack(Vector3(w / 2.0 + 3.5, 0.0, -3.0), float(extra.get("hay_kg", 0.0)))
-	if not complete and str(record.get("type", "")) != "rain_barrel":
+	if not complete and not (str(record.get("type", "")) in ["rain_barrel", "footbridge"]):
 		_stakes(w, d)
 		_log_pile(w, d, float(c.get("timber_delivered", 0)) - (float(c.get("timber_needed", 0)) * built))
 	_pick_area(w, d)
@@ -345,6 +347,27 @@ func _camp() -> void:
 
 
 ## An outhouse: a narrow plank shed with a sloped roof and a crescent in the door.
+## Two log stringers bank to bank, split planks across them (laid as the work
+## goes on), sills at each end and a rail on one side. Origin at deck level.
+func _footbridge(w: float, d: float, built: float) -> void:
+	var log_mat := _mat("bridge_log", Color(0.42, 0.31, 0.21))
+	var plank_mat := _mat("bridge_plank", Color(0.6, 0.48, 0.33))
+	var sill_mat := _mat("bridge_sill", Color(0.36, 0.27, 0.19))
+	for zz in [-d * 0.32, d * 0.32]:
+		_box(Vector3(w, 0.24, 0.24), Vector3(0, -0.2, zz), log_mat)
+	for xx in [-w / 2.0 + 0.35, w / 2.0 - 0.35]:
+		_box(Vector3(0.4, 0.5, d + 0.3), Vector3(xx, -0.5, 0), sill_mat)
+	if built > 0.15:
+		var n := int(w / 0.3)
+		var laid := int(n * clampf((built - 0.15) / 0.6, 0.0, 1.0))
+		for i in laid:
+			_box(Vector3(0.26, 0.06, d), Vector3(-w / 2.0 + 0.15 + i * 0.3, -0.05, 0), plank_mat, Vector3(0, (i % 3 - 1) * 1.5, 0))
+	if built > 0.8:
+		for xx in [-w / 2.0 + 0.3, 0.0, w / 2.0 - 0.3]:
+			_box(Vector3(0.1, 0.9, 0.1), Vector3(xx, 0.45, d / 2.0 - 0.05), log_mat)
+		_box(Vector3(w - 0.4, 0.09, 0.09), Vector3(0, 0.88, d / 2.0 - 0.05), log_mat)
+
+
 func _privy(w: float, d: float, built: float) -> void:
 	var plank := _mat("plank", Color(0.58, 0.42, 0.27))
 	if built < 0.4:

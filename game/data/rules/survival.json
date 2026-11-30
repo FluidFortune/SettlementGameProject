@@ -1,5 +1,5 @@
 {
-  "start_date": {"year": 1824, "month": 4, "day": 1, "hour": 6},
+  "start_date": {"year": 1824, "month": 3, "day": 1, "hour": 6},
   "random_seed": 1824,
 
   "schedule": {
@@ -10,6 +10,25 @@
   },
 
   "consumption_per_person_per_day": {"water": 8, "food": 1.0},
+  "creek_crossing": {
+    "note": "Early-Game Expansion §2 (owner with Peter), 0.0.4: the creek is a real barrier. Shallow water is waded (a little time, and cold in a cold month); deeper water only by adults; a flood, a strong current or deep water stops everyone; ice can be walked on. Children (12 and under) only in shallow water. A footbridge the player places crosses it whatever the creek is doing, until a big flood takes it.",
+    "child_age": 12,
+    "child_max_depth_m": 0.35,
+    "adult_max_depth_m": 0.75,
+    "shallow_m": 0.45,
+    "unsafe_flow_m3s": 3.0,
+    "ford_hours": 0.2,
+    "deep_ford_hours": 0.5,
+    "cold_wading_below_c": 10.0,
+    "cold_wading_wellbeing": 0.3,
+    "bridge_detour_ok_m": 250.0,
+    "bridge_snap_m": 8.0,
+    "bridge_bank_overlap_m": 1.25,
+    "bridge_spacing_m": 20.0,
+    "bridge_deck_above_banks_m": 0.3,
+    "bridge_washout_above_banks_m": 0.4,
+    "washout_repair_share": 0.5
+  },
   "scraps_and_compost": {
     "note": "Owner, 29 Nov: spoilage to compost, and the pigs get what they need from spoilage and scraps. Spoiled food and kitchen scraps feed the pigs and hens first; beyond two days' feed, the rest goes on the heap (half its weight survives as compost). The heap matures in about four months; 2 kg per square metre dug into a bed at planting raises its yield by a fifth.",
     "kitchen_scraps_share": 0.08,

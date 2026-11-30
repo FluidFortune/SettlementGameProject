@@ -4,7 +4,13 @@ The design site (`website/`, section 06) has the original roadmap. This file tra
 what we've added, and gaps found when checking it. Check here before each build; update after. Milestones are flexible —
 "add mechanics when the community needs them" — so the point is to not miss things, not to follow the list blindly.
 
-Current version: **0.0.3** — the 0.0.3 milestone (second household and exchange) is complete as of 29 Nov: the Pratts
+Current version: **0.0.3** (0.0.4 under way since step 22). Plan for 0.0.4, in the Early-Game Expansion
+document's order: step 22 the creek as a barrier and the footbridge, with a 1 March start (done); step 23 visitors and
+salt by barter; step 24 Clark Beddows, the guest cabin, the bull and the improved stove (the owner restarts after
+this); then the project queue, paths to wagon tracks, claims as property records with founding households, and the
+third family.
+
+Previously: **0.0.3** — the 0.0.3 milestone (second household and exchange) is complete as of 29 Nov: the Pratts
 arrived (step 18) and the households trade goods and work (step 19). Next: 0.0.4 (paths, movement, land ownership).
 Bump `config/version` in project.godot when a milestone is reached.
 

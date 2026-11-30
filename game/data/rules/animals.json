@@ -136,7 +136,7 @@
         "role": "milk",
         "calved": {
           "year": 1824,
-          "month": 3,
+          "month": 2,
           "day": 20
         }
       },
@@ -206,7 +206,7 @@
       }
     ],
     "stores": {
-      "hay": 300,
+      "hay": 650,
       "salt": 25
     }
   },

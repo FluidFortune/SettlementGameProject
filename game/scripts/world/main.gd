@@ -461,6 +461,29 @@ func _update_ghost() -> void:
 		return
 	var p: Vector3 = hit
 	var t: Dictionary = sim.structure_types.get(_placing_type, {})
+	if bool(t.get("spans_creek", false)):
+		# A footbridge snaps to the creek, square to the water.
+		var fs: Dictionary = sim.footbridge_site(p.x, p.z)
+		_ghost.visible = true
+		if fs.has("why"):
+			_ghost_reason = str(fs["why"])
+			_ghost.position = Vector3(p.x, terrain.height(p.x, p.z) + 0.3, p.z)
+			_ghost.scale = Vector3.ONE
+		else:
+			_ghost_reason = ""
+			_ghost_rot = float(fs["rot"])
+			_ghost.position = Vector3(float(fs["x"]), terrain.bank_top(float(fs["z"])) + 0.3, float(fs["z"]))
+			_ghost.scale = Vector3(float(fs["span"]) / float(t.get("footprint", {}).get("width", 6.0)), 0.3, 1.0)
+		_ghost.rotation_degrees = Vector3(0.0, _ghost_rot, 0.0)
+		_ghost.material_override = _ghost_mat_ok if _ghost_reason == "" else _ghost_mat_bad
+		var note := ""
+		if _ghost_reason == "":
+			var mine := sim.my_claim()
+			note = "Crosses the creek square to the water"
+			if not mine.is_empty():
+				note += "  ·  " + ("On your claim" if Simulation.in_claim(mine, p.x, p.z) else "Outside your claim")
+		_hud.set_placing(str(t.get("label", "")), _ghost_reason, note)
+		return
 	var fp: Dictionary = t.get("footprint", {})
 	var w := float(fp.get("width", 4))
 	var d := float(fp.get("depth", 4))
