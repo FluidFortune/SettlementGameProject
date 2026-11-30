@@ -7,7 +7,7 @@ Godot Project Manager → Import → choose this folder's `project.godot` → Im
 
 ## Controls
 Mouse (MX Master 3S): scroll wheel zooms · thumb wheel rotates · right-drag orbits · press-and-drag the scroll wheel to pan
-Keyboard: WASD / arrows move · Q/E rotate · R/F tilt · Space pause · 1 slow · 2 normal · 3 fast · 4 fastest
+Keyboard: WASD / arrows move · Q/E rotate · R/F tilt · Space pause · 1 slow · 2 normal · 3 fast · 4 fastest · Tab folds the side panel up to the date and speed (or use its Hide button; remembered)
 
 ## Playing 0.0.3
 The Hale family (Abel 29, Martha 25, Thomas 8, Ruth 5) starts at the homestead on 1 April 1824 with a little water, food and firewood.

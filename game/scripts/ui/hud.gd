@@ -22,6 +22,11 @@ const CONDITION_TEXT := {"well": "Well", "thirsty": "Thirsty", "hungry": "Hungry
 var sim: Simulation
 
 var _date_label: Label
+var _panel: PanelContainer
+var _panel_scroll: ScrollContainer
+var _panel_body: VBoxContainer
+var _collapse_button: Button
+var panel_collapsed := false
 var _speed_buttons: Array[Button] = []
 var _people_box: VBoxContainer
 var _people_buttons := {}
@@ -511,7 +516,7 @@ func _build_hint() -> void:
 	hint.position = Vector2(16, 12)
 	hint.text = "SETTLEMENT %s\n" % str(ProjectSettings.get_setting("application/config/version", "")) \
 		+ "Scroll: zoom · Thumb wheel: rotate · Right-drag: orbit · Wheel-click drag: pan · WASD: move\n" \
-		+ "Click a person or animal to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest"
+		+ "Click a person or animal to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest · Tab: panel"
 	hint.add_theme_color_override("font_outline_color", Color.BLACK)
 	hint.add_theme_constant_override("outline_size", 4)
 	add_child(hint)
@@ -525,6 +530,7 @@ func _panel_theme() -> Theme:
 
 func _build_panel() -> void:
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.theme = _panel_theme()
 	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	panel.offset_left = -340
@@ -537,12 +543,14 @@ func _build_panel() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	panel.add_child(scroll)
-	var box := _margin_box(scroll)
+	_panel_scroll = scroll
+	var top := _margin_box(scroll)
 
-	# Date and speed
+	# Date and speed, and the button that folds the rest of the panel away.
 	_date_label = Label.new()
 	_date_label.add_theme_font_size_override("font_size", 17)
-	box.add_child(_date_label)
+	top.add_child(_date_label)
+	var box := top
 	var speed_row := HBoxContainer.new()
 	for i in SPEED_LABELS.size():
 		var b := _button(SPEED_LABELS[i])
@@ -553,7 +561,17 @@ func _build_panel() -> void:
 		b.pressed.connect(sim.set_speed.bind(i))
 		speed_row.add_child(b)
 		_speed_buttons.append(b)
+	_collapse_button = _button("Hide ▴")
+	_collapse_button.add_theme_font_size_override("font_size", 12)
+	_collapse_button.pressed.connect(func(): set_panel_collapsed(not panel_collapsed))
+	speed_row.add_child(_collapse_button)
 	box.add_child(speed_row)
+	# Everything below the date and speed folds away together.
+	_panel_body = VBoxContainer.new()
+	_panel_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel_body.add_theme_constant_override("separation", 4)
+	top.add_child(_panel_body)
+	box = _panel_body
 
 	# Household
 	box.add_child(_heading("Household"))
@@ -744,6 +762,32 @@ func _build_panel() -> void:
 		save_row.add_child(b)
 	box.add_child(save_row)
 	_make_collapsible(box)
+	var cfg := ConfigFile.new()
+	cfg.load(Units.SETTINGS_PATH)
+	set_panel_collapsed(bool(cfg.get_value("panel", "_collapsed", false)), false)
+
+
+## Folds the whole panel up to the date and speed buttons (Tab), or opens it again.
+## Remembered between games.
+func set_panel_collapsed(on: bool, remember := true) -> void:
+	panel_collapsed = on
+	_panel_body.visible = not on
+	_collapse_button.text = "Show ▾" if on else "Hide ▴"
+	_collapse_button.tooltip_text = ("Open the panel again" if on else "Fold the panel up to see more of the valley") + " (Tab)"
+	# Folded, the panel shrinks to fit what's left instead of running down the screen.
+	_panel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if on else ScrollContainer.SCROLL_MODE_AUTO
+	_panel.anchor_bottom = 0.0 if on else 1.0
+	_panel.offset_top = 10.0
+	_panel.offset_bottom = 10.0 if on else -10.0
+	if remember:
+		var c := ConfigFile.new()
+		c.load(Units.SETTINGS_PATH)
+		c.set_value("panel", "_collapsed", on)
+		c.save(Units.SETTINGS_PATH)
+
+
+func toggle_panel() -> void:
+	set_panel_collapsed(not panel_collapsed)
 
 
 ## Folds or unfolds a panel section by its title (used by the screenshot tool).

@@ -260,6 +260,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				sim.set_speed(3)
 			KEY_4:
 				sim.set_speed(4)
+			KEY_TAB:
+				_hud.toggle_panel()
+				get_viewport().set_input_as_handled()
 
 
 func _notification(what: int) -> void:

@@ -524,6 +524,13 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   since the valley grew. Now 160 × 190 m (7.5 acres) around the first cabin, 190 m along the creek, in land.json. A
   newcomer's lot (about 6 acres, never bigger than the Hales') is unchanged. Saves keep the lot they have.
 
+## The side panel folds away (29 Nov)
+
+- **Owner:** "We should also make the right hand side scroll menu collapsable. It takes up a significant amount of screen
+  real estate when trying to view the game." A Hide ▴ button at the end of the speed row (or Tab) folds the panel up to
+  the date, weather, creek and speed buttons; Show ▾ (or Tab) opens it again. Remembered between games, like the
+  folded sections.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The second zone: farmland, and later perhaps suburbs (owner, 29 Nov).** The adjacent zone is where agriculture
