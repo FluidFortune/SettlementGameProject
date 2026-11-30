@@ -150,8 +150,9 @@ static func _merchant(sim, v: Dictionary, d: Dictionary) -> void:
 		text += " After the %s they keep in hand (%s), %s can go in trade." % [keep_text, sim.tok("kg", keep), sim.tok("kg", spare)]
 	else:
 		var half_cost := ceilf(kg * 0.5 * salt_value)
-		text += " They keep %s in hand (%s), so %s can go in trade. A full trade (%s of food for %s of salt) needs %s on hand; half of it needs %s." % [
-			keep_text, sim.tok("kg", keep), sim.tok("kg", spare), sim.tok("kg", full_cost), sim.tok("kg", kg), sim.tok("kg", keep + full_cost), sim.tok("kg", keep + half_cost)]
+		text += " They keep %s in hand (%s), so %s. A full trade (%s of food for %s of salt) needs %s on hand; half of it needs %s." % [
+			keep_text, sim.tok("kg", keep), ("only %s can go in trade" % sim.tok("kg", spare)) if spare > 0.5 else "none can go in trade yet",
+			sim.tok("kg", full_cost), sim.tok("kg", kg), sim.tok("kg", keep + full_cost), sim.tok("kg", keep + half_cost)]
 	# He comes through again later in the year, if there's a later window.
 	var wins: Array = d.get("windows", [])
 	var idx := int(str(v.get("key", "")).get_slice("-", 2)) if str(v.get("key", "")).count("-") >= 2 else wins.size()
