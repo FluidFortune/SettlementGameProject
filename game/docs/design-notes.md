@@ -749,6 +749,20 @@ because the cut is one stretch of a longer road between two larger cities.
 - Seen: passers on the road by the hour; visitors walk in from 7 to 10 and out from 16 to 19; families' wagons come in and
   leave along the way (`on_road`, drawn by `traveller_view.gd`).
 
+## Thinking Forward: the landscape across generations (30 Nov)
+
+The owner's study *Thinking Forward: Transportation & Historical Geography* (on the site under Design docs). His framing:
+"We're not thinking about 1830. We're thinking about what an 1830 landscape may look like in 1880, 1930 … 2030." Not a
+design document in the usual sense; it's why the game records what it does.
+
+- Record now, simulate later (§37, §55): stable ids, dates and histories on every record; access agreements; ownership;
+  road and crossing alignments and purposes; the decisions that changed them. No freeway engine in the cabin years.
+- Guardrails (§40): no forced urbanization; no technology before its time; terrain is never cosmetic; don't erase
+  inconvenient history; allow disagreement and more than one kind of success; a community may stay small.
+- Gaps against the game, open in the decision tree: a corridor kept apart from the road that serves it, with crossings
+  (footbridge, ford) as their own records (§21, §38); unbuilt proposals kept, not deleted (§28; today `roads.gd` erases a
+  deferred trail proposal the next year); dated geometry for historical maps (§36), later.
+
 ## Considering (not built yet — shape later steps around these)
 
 **Traffic on the wagon trail (owner, 29 Nov; built in step 31).** (1) Travellers are seen
