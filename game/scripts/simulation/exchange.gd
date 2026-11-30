@@ -808,6 +808,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 	if str(req["kind"]).begins_with("road_"):
 		sim.Roads.answer(sim, req, option_id)
 		return true
+	if str(req["kind"]).begins_with("land_"):
+		sim.Land.answer(sim, req, option_id)
+		return true
 	if str(req["kind"]) == "lease_lodging":
 		sim.Property.answer(sim, req, option_id)
 		return true

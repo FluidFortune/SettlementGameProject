@@ -18,6 +18,7 @@ const WaterView = preload("res://scripts/world/water_view.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const AnimalView = preload("res://scripts/world/animal_view.gd")
 const ClaimView = preload("res://scripts/world/claim_view.gd")
+const TravellerView = preload("res://scripts/world/traveller_view.gd")
 const GRASS := Color(0.36, 0.5, 0.26)
 const SNOW := Color(0.92, 0.93, 0.96)
 
@@ -187,6 +188,7 @@ func _ready() -> void:
 	_hud.follow_requested.connect(_follow)
 	_hud.build_requested.connect(_start_placing)
 	_hud.claim_edit_requested.connect(_start_claim_edit)
+	_hud.land_preview.connect(_show_land_preview)
 	_hud.bounds_toggled.connect(func(on: bool):
 		show_bounds = on
 		_sync_claims())
@@ -771,6 +773,7 @@ func _sync_people() -> void:
 	if count + sim.household.members.size() != _views.size():
 		_rebuild_people.call_deferred()
 	_sync_visitors()
+	_sync_road()
 
 
 # --- Animals -----------------------------------------------------------------
@@ -937,6 +940,19 @@ func _sync_claims() -> void:
 		if str(c.get("holder", "")) != sim.household.id:
 			kind = "other_" + kind
 		v.show_claim(Simulation.claim_corners(c), kind, str(c.get("corners", "")), show_bounds)
+	# Rights of way across claims (step 30).
+	for e in sim.easements:
+		if str(e.get("status", "")) != "active":
+			continue
+		var eid := str(e.get("id", ""))
+		seen[eid] = true
+		var ev: ClaimView = _claim_views.get(eid)
+		if ev == null:
+			ev = ClaimView.new()
+			ev.ground = terrain.height
+			_claims_root.add_child(ev)
+			_claim_views[eid] = ev
+		ev.show_claim(Simulation.claim_corners(e), "easement", "", show_bounds)
 	for id in _claim_views.keys():
 		if not seen.has(id):
 			_claim_views[id].queue_free()
@@ -1414,3 +1430,81 @@ func _scatter_rocks(count: int) -> void:
 		_rock_nodes.append(rock)
 		_rock_scales.append(rock.scale)
 		placed += 1
+
+
+## The strip a land deal is about, drawn on the ground in green while the window is open.
+var _land_preview_view: ClaimView
+
+
+func _show_land_preview(corners: Array) -> void:
+	if _land_preview_view == null:
+		_land_preview_view = ClaimView.new()
+		_land_preview_view.ground = terrain.height
+		_claims_root.add_child(_land_preview_view)
+	_land_preview_view.visible = not corners.is_empty()
+	if not corners.is_empty():
+		_land_preview_view.show_claim(corners, "ok", "", true)
+
+
+# --- On the road (step 31) -----------------------------------------------------------------
+
+var _road_views := {}  # id -> TravellerView
+var _ford_node: Node3D
+
+
+func _sync_road() -> void:
+	if _people_root == null or sim.clock == null or terrain == null:
+		return
+	var seen := {}
+	for t in sim.Roads.Traffic.on_road(sim):
+		var id := str(t["id"])
+		seen[id] = true
+		var v = _road_views.get(id)
+		if v == null:
+			v = TravellerView.new()
+			v.ground = terrain.height
+			_people_root.add_child(v)
+			v.setup(str(t["kind"]), str(t["label"]))
+			_road_views[id] = v
+		var p: Vector2 = t["pos"]
+		v.set_place(p.x, p.y, float(t.get("dir", 0.0)))
+	for id in _road_views.keys():
+		if not seen.has(id):
+			_road_views[id].queue_free()
+			_road_views.erase(id)
+	_sync_ford()
+
+
+## The ford: a line of flat stones across the creek where the road crosses.
+func _sync_ford() -> void:
+	var r: Dictionary = sim.Roads.Traffic.open_trail(sim)
+	if r.is_empty() or not r.has("ford"):
+		if _ford_node:
+			_ford_node.queue_free()
+			_ford_node = null
+		return
+	if _ford_node != null:
+		return
+	_ford_node = Node3D.new()
+	_ford_node.name = "Ford"
+	add_child(_ford_node)
+	var f: Dictionary = r["ford"]
+	var z := float(f["z"])
+	var cx: float = sim.terrain.creek_x(z)
+	var w: float = sim.terrain.channel_half_width + 2.5
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.62, 0.6, 0.55)
+	var x := cx - w
+	var k := 0
+	while x <= cx + w:
+		for dz in [-1.2, 0.0, 1.2]:
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.9, 0.25, 0.9)
+			mi.mesh = bm
+			mi.material_override = mat
+			var y: float = maxf(terrain.height(x, z + dz), sim.terrain.bed(z) + 0.15)
+			mi.position = Vector3(x + float(k % 2) * 0.3, y + 0.1, z + dz)
+			_ford_node.add_child(mi)
+		x += 1.1
+		k += 1

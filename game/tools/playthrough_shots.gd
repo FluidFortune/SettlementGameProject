@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("step30"):
+		await _run_step30()
+		return
 	if OS.get_cmdline_user_args().has("step29"):
 		await _run_step29()
 		return
@@ -1786,3 +1789,191 @@ func _run_step29() -> void:
 	print("leases ", sim.leases.map(func(l): return "%s %s %s %s paid %s" % [l["tenant_name"], l["status"], l["from"], l.get("ended", "-"), l["paid"]]))
 	print("requests ", sim.requests.filter(func(r): return str(r["from"]) == str(ash.get("id", ""))).map(func(r): return "%s %s %s" % [r["kind"], r["date"], r["status"]]))
 	quit()
+
+
+# --- Step 30: land changing hands (the step 28 game, loaded at 12 April 1826 and played on
+# with screenshots to November 1826) -------------------------------------------------------
+
+func _run_step30() -> void:
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	if not sim.load_game(STEP28_SAVE):
+		push_error("no step 28 save")
+		quit(1)
+		return
+	await _frames(10)
+	print("loaded ", sim.clock.date_text())
+	for sec in ["Household", "Neighbors", "Animals", "Water", "Stores", "Household priorities", "Work", "Build", "Projects", "Journal"]:
+		main._hud.fold_section(sec, true)
+	main._hud.fold_section("Land", false)
+	var shots := {}
+	while not (sim.clock.year == 1827 and sim.clock.month == 5 and sim.clock.day == 20):
+		sim.step_hour()
+		if main._hud._announce.visible:
+			print("announce ", sim.clock.date_text(), ": ", main._hud._announce_title.text)
+			if main._hud._announce_title.text.begins_with("Mending the trail") and not shots.has("mend_pop"):
+				shots["mend_pop"] = true
+				await _settle()
+				await _frames(6)
+				await _shot("112_mending_the_trail")
+			main._hud._close_announce()
+		await _step31_shots(shots)
+		for q in sim.requests:
+			if str(q["status"]) != "pending":
+				continue
+			if str(q["kind"]) == "land_leaving_sale" and not shots.has("sale"):
+				shots["sale"] = true
+				await _settle()
+				await _frames(6)
+				await _shot("104_the_pratts_offer_their_claim")
+				var ids: Array = (q["options"] as Array).map(func(o): return str(o["id"]))
+				print("104 ", sim.clock.date_text(), ": ", q["text"], " ", ids)
+				main._hud._answer_request(str(q["id"]), "buy" if ids.has("buy") else "decline")
+				sim.set_speed(0)
+			elif str(q["kind"]) == "lease_lodging" and not shots.has("ask"):
+				shots["ask"] = true
+				await _settle()
+				await _frames(6)
+				await _shot("105_the_ashbys_could_rent_the_pratts_cabin")
+				var ids2: Array = (q["options"] as Array).map(func(o): return str(o["id"]))
+				print("105 ", sim.clock.date_text(), ": ", q["text"], " ", ids2)
+				main._hud._answer_request(str(q["id"]), "elsewhere" if ids2.has("elsewhere") else "fair")
+				sim.set_speed(0)
+		_answer_all_step25(picks)
+		# Late July: a right of way across the Whitcombs' claim, from the creek to the back.
+		if not shots.has("deal") and sim.clock.month == 7 and sim.clock.day >= 20 and sim.clock.hour == 11 and sim.neighbors.size() >= 2:
+			var w: Dictionary = sim.neighbors[1]
+			if not w.has("left"):
+				shots["deal"] = true
+				await _settle()
+				main._hud.set_panel_collapsed(true, false)
+				main._hud._open_land_deal()
+				for i in main._hud._ld_who.item_count:
+					if str(main._hud._ld_who.get_item_metadata(i)) == str(w["id"]):
+						main._hud._ld_who.select(i)
+						main._hud._ld["nid"] = str(w["id"])
+				main._hud._ld["kind"] = "way_get"
+				main._hud._ld_kind.select(2)
+				main._hud._ld["edge"] = "north"
+				main._hud._ld_edge.select(1)
+				main._hud._ld["m"] = 8.0
+				var hours := 0.0
+				for k in 30:
+					hours += 4.0
+					if bool(sim.Land.judge(sim, str(w["id"]), "way_get", "north", 8.0, {"hours": hours})["ok"]):
+						break
+				main._hud._ld["pay"]["hours"] = hours
+				main._hud._land_refresh()
+				var c: Dictionary = sim.Settlers.claim_of(sim, w)
+				var st: Dictionary = sim.Land.split(sim, c, "north", 8.0).get("strip", c)
+				_look(Vector3(float(st["x"]) + 30.0, 0, float(st["z"]) + 50.0), 120.0, -50.0, 200.0)
+				await _frames(14)
+				await _shot("106_a_right_of_way_across_the_whitcombs_claim")
+				print("106 ", sim.clock.date_text(), " ", main._hud._ld_info.text, " / ", main._hud._ld_judge.text)
+				main._hud._land_propose()
+				print("deal ", main._hud._ld_result.text)
+				main._hud._land_close()
+				main._hud.set_panel_collapsed(false, false)
+				await _frames(10)
+				await _shot("107_the_right_of_way_on_the_land_panel")
+				print("107 ", sim.Land.land_lines(sim))
+		var ash := {}
+		for n in sim.neighbors:
+			if str(n["family_name"]) == "Ashby":
+				ash = n
+		if not ash.is_empty() and not shots.has("lodged") and str(ash.get("lodging", "")) != "" and sim.clock.hour == 11 and sim.Settlers.today_no(sim) - int(ash.get("arrived_no", 0)) >= 2:
+			shots["lodged"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(true, false)
+			var lb: Dictionary = sim.find_any_building(str(ash["lodging"]))
+			_look(WorldData.vec3(lb.get("position", {})) + Vector3(0, 0, 5), 32.0, -28.0, 200.0)
+			await _frames(12)
+			await _shot("108_the_ashbys_in_the_pratts_cabin")
+			main._hud.set_panel_collapsed(false, false)
+			print("108 ", sim.clock.date_text(), " ", lb.get("name", ""), " ", lb.get("history", []).back() if not (lb.get("history", []) as Array).is_empty() else "", " regard ", sim.Exchange.regard(ash))
+		if sim.clock.hour == 0:
+			await process_frame
+	print("end ", sim.clock.date_text())
+	for n in sim.neighbors:
+		print(n["family_name"], " left ", n.get("left", "-"), " lodging ", n.get("lodging", "-"), " regard ", sim.Exchange.regard(n), " claim ", sim.acres(sim.claim_area_m2(sim.Settlers.claim_of(sim, n))))
+	print("easements ", sim.easements)
+	var rr: Dictionary = sim.Roads.trail(sim)
+	print("trail ", rr.get("status", "-"), " condition ", rr.get("condition", "-"), " passed ", rr.get("passed_by_year", {}), " ford ", rr.get("ford", {}), " upkeep log ", rr.get("upkeep_log", []), " history ", rr.get("history", []))
+	print("leases ", sim.leases.map(func(l): return "%s %s %s" % [l["tenant_name"], l["status"], sim.Property.terms_text(sim, l["terms"])]))
+	quit()
+
+
+
+## Step 31's shots, taken in the same game as step 30's.
+func _step31_shots(shots: Dictionary) -> void:
+	var X = sim.Roads.Traffic
+	var r: Dictionary = X.open_trail(sim)
+	if r.is_empty() or sim.clock.hour < 8 or sim.clock.hour > 16:
+		return
+	var on: Array = X.on_road(sim)
+	var wagons: Array = on.filter(func(t): return bool(t["wagon"]) and str(t["id"]).begins_with("pass_") and not str(t["label"]).contains("waiting"))
+	if not shots.has("wagon") and not wagons.is_empty() and sim.Settlers.today_no(sim) - sim.Settlers.today_no(sim) == 0:
+		var t: Dictionary = wagons[0]
+		var p: Vector2 = t["pos"]
+		var route: Array = X.through_route(sim, r)
+		var a0 := Vector2(float(route[0][0]), float(route[0][1]))
+		var a1 := Vector2(float(route[-1][0]), float(route[-1][1]))
+		if p.distance_to(a0) > 120.0 and p.distance_to(a1) > 120.0:
+			shots["wagon"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(true, false)
+			_look(Vector3(p.x, 0, p.y) + Vector3(-10, 0, 10), 36.0, -26.0, 200.0)
+			await _frames(30)
+			await _shot("109_a_wagon_on_the_valley_trail")
+			main._hud.set_panel_collapsed(false, false)
+			print("109 ", sim.clock.date_text(), " ", t["label"], " ", p)
+	if not shots.has("ford") and sim.clock.hour == 11 and r.has("ford") and sim.clock.month == 8:
+		shots["ford"] = true
+		var f2: Dictionary = r["ford"]
+		await _settle()
+		main._hud.set_panel_collapsed(true, false)
+		_look(Vector3(float(f2["x"]), 0, float(f2["z"])) + Vector3(0, 0, 12), 34.0, -30.0, 200.0)
+		await _frames(20)
+		await _shot("110_the_ford")
+		main._hud.set_panel_collapsed(false, false)
+		print("110 ", sim.clock.date_text(), " ford ", f2, " open ", X.ford_open(sim), " on road ", on.map(func(x): return x["label"]))
+	if not shots.has("panel") and sim.clock.hour == 11 and sim.clock.month == 9 and sim.clock.day >= 15:
+		shots["panel"] = true
+		main._hud.set_panel_collapsed(false, false)
+		for sec in ["Household", "Neighbors", "Animals", "Water", "Stores", "Household priorities", "Work", "Build", "Projects", "Journal"]:
+			main._hud.fold_section(sec, true)
+		main._hud.fold_section("Land", false)
+		await _settle()
+		await _frames(8)
+		await _shot("111_the_road_on_the_land_panel")
+		print("111 ", sim.clock.date_text(), " ", sim.Roads.land_lines(sim))
+	var u: Dictionary = X.upkeep(r)
+	if not shots.has("menders") and not u.is_empty() and sim.clock.hour == 10:
+		var site: Dictionary = X.upkeep_site(sim, r)
+		var anyone := false
+		for m in sim.household.living():
+			if str(m.get("activity", "")).to_lower().contains("trail"):
+				anyone = true
+		for n in sim.neighbors:
+			for m in sim.Settlers.living(n):
+				if str(m.get("activity", "")).to_lower().contains("trail"):
+					anyone = true
+		if anyone:
+			shots["menders"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(true, false)
+			_look(Vector3(float(site["x"]), 0, float(site["z"])) + Vector3(-6, 0, 8), 30.0, -28.0, 200.0)
+			await _frames(30)
+			await _shot("113_the_families_mend_the_trail")
+			main._hud.set_panel_collapsed(false, false)
+			print("113 ", sim.clock.date_text(), " ", u)
+	var waiting: Array = on.filter(func(t): return str(t["label"]).contains("waiting"))
+	if not shots.has("wait") and not waiting.is_empty() and sim.clock.hour == 11:
+		shots["wait"] = true
+		var f3: Dictionary = r["ford"]
+		await _settle()
+		main._hud.set_panel_collapsed(true, false)
+		_look(Vector3(float(f3["x"]), 0, float(f3["z"])) + Vector3(0, 0, 14), 40.0, -30.0, 200.0)
+		await _frames(30)
+		await _shot("114_waiting_at_the_ford")
+		main._hud.set_panel_collapsed(false, false)
+		print("114 ", sim.clock.date_text(), " ", waiting.map(func(x): return x["label"]), " stage ", sim.creek.get("stage", 0))

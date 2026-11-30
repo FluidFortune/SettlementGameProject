@@ -4,7 +4,11 @@
     "name": "The valley trail",
     "kind": "wagon trail",
     "from_year": 1826,
-    "months": [6, 7, 8],
+    "months": [
+      6,
+      7,
+      8
+    ],
     "min_traffic": 8,
     "beyond_claim_m": 4,
     "sample_m": 6,
@@ -13,8 +17,103 @@
     "task_hours": 4,
     "max_tasks": 2,
     "neighbor_hours_per_day": 4,
-    "regard": {"together": "help_paid", "ourselves": "help_given", "neighbors": "declined_help"},
-    "witness": {"together": "shared", "ourselves": "shared", "neighbors": "kept", "later": "kept"}
+    "regard": {
+      "together": "help_paid",
+      "ourselves": "help_given",
+      "neighbors": "declined_help"
+    },
+    "witness": {
+      "together": "shared",
+      "ourselves": "shared",
+      "neighbors": "kept",
+      "later": "kept"
+    }
   },
-  "traffic_kinds": {"merchant": "a merchant with a pack mule", "trapper": "a trapper with a packhorse", "traveler": "a traveler on foot", "clark": "a herder with a bull", "carpenter": "a carpenter on foot", "family": "a family's wagon"}
+  "traffic_kinds": {
+    "merchant": "a merchant with a pack mule",
+    "trapper": "a trapper with a packhorse",
+    "traveler": "a traveler on foot",
+    "clark": "a herder with a bull",
+    "carpenter": "a carpenter on foot",
+    "family": "a family's wagon"
+  },
+  "traffic": {
+    "note": "Step 31 (owner, 29 Nov): travellers seen on the trail; a ford for wagons, closed in high water (a substantial bridge once there are more people, target 1830); light wear and shared upkeep (in time a 'highway department', then the real one); more traffic once it's cut, because the valley's cut is one stretch of a longer improved road between two larger cities. The cities' names are placeholders.",
+    "cities": {
+      "down": "Haldane",
+      "up": "Carrow"
+    },
+    "chance_by_season": {
+      "spring": 0.3,
+      "summer": 0.4,
+      "autumn": 0.3,
+      "winter": 0.12
+    },
+    "max_per_day": 2,
+    "growth_per_year": 0.15,
+    "kinds": [
+      {
+        "id": "wagon",
+        "label": "a freight wagon",
+        "weight": 3,
+        "hours": 4,
+        "wear": 0.6,
+        "wagon": true
+      },
+      {
+        "id": "rider",
+        "label": "riders",
+        "weight": 3,
+        "hours": 1.5,
+        "wear": 0.1
+      },
+      {
+        "id": "drover",
+        "label": "a drover with cattle",
+        "weight": 1,
+        "hours": 5,
+        "wear": 0.8
+      },
+      {
+        "id": "walker",
+        "label": "a peddler on foot",
+        "weight": 2,
+        "hours": 3,
+        "wear": 0.05
+      },
+      {
+        "id": "emigrants",
+        "label": "an emigrant family's wagon, bound west",
+        "weight": 1,
+        "hours": 5,
+        "wear": 0.5,
+        "wagon": true
+      }
+    ],
+    "ford_from_upper_end": 0.12,
+    "far_spur_m": 60,
+    "ford_max_depth_m": 0.6,
+    "mud_months": [
+      3,
+      4,
+      5
+    ],
+    "mud_wear_per_day": 0.4,
+    "bad_below": 50,
+    "bad_traffic_factor": 0.7,
+    "bad_slowdown": 1.5,
+    "mend_below": 75,
+    "mend_months": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "hours_per_point": 0.5,
+    "share_days": 7,
+    "bridge_target_year": 1830
+  }
 }

@@ -88,6 +88,8 @@ func _line_material(kind: String) -> StandardMaterial3D:
 			m.albedo_color = Color(0.55, 0.7, 1.0, 0.6)
 		"ok":
 			m.albedo_color = Color(0.35, 1.0, 0.45, 0.85)
+		"easement":
+			m.albedo_color = Color(0.85, 0.45, 1.0, 0.8)
 		"bad":
 			m.albedo_color = Color(1.0, 0.3, 0.25, 0.85)
 		_:

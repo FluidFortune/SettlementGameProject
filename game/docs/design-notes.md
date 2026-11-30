@@ -712,9 +712,46 @@ reaction.)"
 - Open: the Pratts' empty cabin, when the Pratts have left. It isn't the Hales' to lease; whether a newcomer can take it
   over, and on what terms, is a question for the owner.
 
+## Land changing hands (29 Nov, step 30)
+
+Owner: "Add in selling/trading a part or full claim. We may not use it yet but keep in mind that when the second block of
+land comes to be used we may need an easement to access it so getting a portion of or a full claim may come in handy."
+And, on the Pratts' empty cabin: "yes they can rent those claims from the owners, although it may create tensions between
+them and the Hales if the reason the abandoned claim exists was a conflict between Hale and the previous owner."
+
+- `land.gd`, property.json `land`. Strips are rectangles cut from one edge of a claim (back, north end, south end); the
+  seller's claim shrinks and the strip becomes a parcel (a claim record with `parcel_of`). Rights of way are
+  `sim.easements` records (saved), drawn in violet; the land stays the holder's.
+- Values: 80 kg of food an acre, 0.15 kg a metre of a way's length, a quarter more to whoever gives it up; the usual
+  fairness margin, eased by regard. Refused: a strip with the seller's buildings on it, leaving under 2 acres, regard
+  below −15.
+- A leaving family offers its whole claim, cabin and all, for food for the road: half its land value plus 60 kg for a
+  cabin, half again if they're leaving over the Hales. Bought: the claim and its buildings are the Hales'. Declined: it
+  stays theirs (status "abandoned" means no one is living there, not that it's open).
+- An absent family's empty cabin can be rented from them by letter (`lodge_absentee`). Newcomers who rent from a family
+  that left over the Hales arrive at −10. With such a cabin empty, the Ashbys' request says so; "turn them away" becomes
+  "send them to the empty cabin", and hard terms are refused (−20).
+
+## Traffic on the trail (29 Nov, step 31)
+
+The owner's answers: travellers seen coming and going; a ford, closed in high water (a bridge once there are more
+people, target 1830); light wear and shared upkeep (in time a "highway department", then the real one); more traffic,
+because the cut is one stretch of a longer road between two larger cities.
+
+- `traffic.gd`, roads.json `traffic`. Each morning after the cut: 0–2 parties pass (summer 40% each, winter 12%, +15% a
+  year since the cut, 30% fewer when badly rutted); freight wagons, riders, drovers, peddlers, emigrant wagons, each with
+  its time on the road and its wear. They count as traffic. The cities are placeholders: Haldane and Carrow.
+- The ford: at the upper end (the creek bed falls with z), where the road crosses to the pass on the far side; stepping
+  stones mark it. Closed to wagons in a flood or above 0.6 m; they wait and go on when it drops.
+- Wear: each passer, plus 0.4 a wet day in March to May. Below 75, from April to October, mending is due: half an hour of
+  work a point, shared by every family in the valley (the Hales get a task, the neighbours plan it like the cutting).
+  Below 50: slower and fewer.
+- Seen: passers on the road by the hour; visitors walk in from 7 to 10 and out from 16 to 19; families' wagons come in and
+  leave along the way (`on_road`, drawn by `traveller_view.gd`).
+
 ## Considering (not built yet — shape later steps around these)
 
-**Traffic on the wagon trail (owner, 29 Nov; for the step after the claim sales).** (1) Travellers are seen
+**Traffic on the wagon trail (owner, 29 Nov; built in step 31).** (1) Travellers are seen
 coming and going along the trail (along the old tracks before it's cut). (2) Wagons cross at a ford, which can't be
 used in high water; a more substantial bridge once there are more people, target 1830. (3) Light wear, shared upkeep;
 in the longer term a sort of "highway department" that in time becomes the real one, years or decades off.
@@ -727,9 +764,8 @@ the Whitcombs' cattle graze and eat hay and the Whitcombs make their own; hay go
 Later: the meadow itself isn't limited yet (only the hands, the weather and the haying window are); when the second
 block of land opens, hay ground becomes something to clear and claim.
 
-**Selling or trading part or all of a claim (owner, 29 Nov).** "We may not use it yet but keep in mind that when the
-second block of land comes to be used we may need an easement to access it, so getting a portion of or a full claim
-may come in handy." Step 30.
+**Later on the road:** a substantial bridge (target 1830); an informal road crew, a "highway department", and in
+time the real one; a railroad and a rail depot.
 
 **The second zone: farmland, and later perhaps suburbs (owner, 29 Nov).** The adjacent zone is where agriculture
 grows; the first zone stays the home lots and, in time, the village. Before it opens: how people and wagons reach it,

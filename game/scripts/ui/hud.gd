@@ -8,6 +8,7 @@ signal build_requested(structure_type: String)
 signal units_changed
 signal claim_edit_requested
 signal bounds_toggled(on: bool)
+signal land_preview(corners: Array)
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -119,6 +120,7 @@ func _ready() -> void:
 	_build_announce()
 	_build_request()
 	_build_deal()
+	_build_land_deal()
 	sim.request_made.connect(_on_request)
 	sim.world_loaded.connect(_show_pending_requests)
 	sim.world_loaded.connect(_rebuild_people_list)
@@ -163,7 +165,7 @@ func _pause_for_modal() -> void:
 
 
 func _resume_after_modal() -> void:
-	if _announce.visible or _request.visible or _deal.visible:
+	if _announce.visible or _request.visible or _deal.visible or (_land_deal != null and _land_deal.visible):
 		return
 	if _modal_speed >= 0:
 		sim.set_speed(_modal_speed)
@@ -411,6 +413,190 @@ func _deal_close() -> void:
 	_resume_after_modal()
 
 
+# --- Trading land (step 30) ------------------------------------------------------------
+
+var _land_deal: PanelContainer
+var _ld := {"nid": "", "kind": "buy", "edge": "back", "m": 20.0, "pay": {"food": 0.0, "firewood": 0.0, "hay": 0.0, "hours": 0.0}}
+var _ld_who: OptionButton
+var _ld_kind: OptionButton
+var _ld_edge: OptionButton
+var _ld_m: Label
+var _ld_pay_head: Label
+var _ld_pay: Dictionary = {}
+var _ld_info: Label
+var _ld_judge: Label
+var _ld_result: Label
+const LAND_KIND_TEXT := {"buy": "Buy a strip of their claim", "sell": "Sell them a strip of yours", "way_get": "Buy a right of way across their claim", "way_give": "Grant them a right of way across yours"}
+const LAND_STEPS := {"food": 10.0, "firewood": 25.0, "hay": 100.0, "hours": 4.0}
+
+
+func _build_land_deal() -> void:
+	_land_deal = PanelContainer.new()
+	_land_deal.theme = _panel_theme()
+	_land_deal.visible = false
+	add_child(_land_deal)
+	var box := _margin_box(_land_deal)
+	box.add_theme_constant_override("separation", 6)
+	var title := Label.new()
+	title.text = "Trade land"
+	title.add_theme_font_size_override("font_size", 22)
+	box.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	box.add_child(grid)
+	var pick := func(label: String) -> OptionButton:
+		var l := Label.new()
+		l.text = label
+		grid.add_child(l)
+		var o := OptionButton.new()
+		o.focus_mode = Control.FOCUS_NONE
+		o.custom_minimum_size = Vector2(330, 0)
+		grid.add_child(o)
+		return o
+	_ld_who = pick.call("With")
+	_ld_who.item_selected.connect(func(i: int): _ld["nid"] = str(_ld_who.get_item_metadata(i)); _land_refresh())
+	_ld_kind = pick.call("What")
+	for k in LAND_KIND_TEXT:
+		_ld_kind.add_item(LAND_KIND_TEXT[k])
+		_ld_kind.set_item_metadata(_ld_kind.item_count - 1, k)
+	_ld_kind.item_selected.connect(func(i: int): _ld["kind"] = str(_ld_kind.get_item_metadata(i)); _land_refresh())
+	_ld_edge = pick.call("Where")
+	for e in ["back", "north", "south"]:
+		_ld_edge.add_item(str(sim.Land.EDGE_TEXT[e]).capitalize())
+		_ld_edge.set_item_metadata(_ld_edge.item_count - 1, e)
+	_ld_edge.item_selected.connect(func(i: int): _ld["edge"] = str(_ld_edge.get_item_metadata(i)); _land_refresh())
+	var wl := Label.new()
+	wl.text = "How wide"
+	grid.add_child(wl)
+	var wrow := HBoxContainer.new()
+	var wm := _button("−")
+	wm.pressed.connect(func(): _ld["m"] = maxf(float(_ld["m"]) - 5.0, 5.0); _land_refresh())
+	wrow.add_child(wm)
+	_ld_m = Label.new()
+	_ld_m.custom_minimum_size = Vector2(90, 0)
+	_ld_m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wrow.add_child(_ld_m)
+	var wp := _button("+")
+	wp.pressed.connect(func(): _ld["m"] = float(_ld["m"]) + 5.0; _land_refresh())
+	wrow.add_child(wp)
+	grid.add_child(wrow)
+	_ld_pay_head = Label.new()
+	_ld_pay_head.add_theme_font_size_override("font_size", 15)
+	box.add_child(_ld_pay_head)
+	for g in ["food", "firewood", "hay", "hours"]:
+		var row := HBoxContainer.new()
+		var nl := Label.new()
+		nl.text = {"food": "Food", "firewood": "Firewood", "hay": "Hay", "hours": "Work (hours)"}[g]
+		nl.custom_minimum_size = Vector2(110, 0)
+		row.add_child(nl)
+		var minus := _button("−")
+		minus.pressed.connect(func(): _ld["pay"][g] = maxf(float(_ld["pay"][g]) - float(LAND_STEPS[g]), 0.0); _land_refresh())
+		row.add_child(minus)
+		var v := Label.new()
+		v.custom_minimum_size = Vector2(90, 0)
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(v)
+		_ld_pay[g] = v
+		var plus := _button("+")
+		plus.pressed.connect(func(): _ld["pay"][g] = float(_ld["pay"][g]) + float(LAND_STEPS[g]); _land_refresh())
+		row.add_child(plus)
+		box.add_child(row)
+	_ld_info = _wrapping_label(13)
+	_ld_info.custom_minimum_size = Vector2(460, 0)
+	box.add_child(_ld_info)
+	_ld_judge = _wrapping_label(14)
+	_ld_judge.custom_minimum_size = Vector2(460, 0)
+	box.add_child(_ld_judge)
+	_ld_result = _wrapping_label(14)
+	_ld_result.custom_minimum_size = Vector2(460, 0)
+	_ld_result.add_theme_color_override("font_color", Color(0.85, 0.92, 0.7))
+	box.add_child(_ld_result)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	buttons.add_theme_constant_override("separation", 10)
+	var propose := _button("Propose")
+	propose.custom_minimum_size = Vector2(140, 34)
+	propose.pressed.connect(_land_propose)
+	buttons.add_child(propose)
+	var close := _button("Close")
+	close.custom_minimum_size = Vector2(110, 34)
+	close.pressed.connect(_land_close)
+	buttons.add_child(close)
+	box.add_child(buttons)
+
+
+func _open_land_deal() -> void:
+	_ld_who.clear()
+	for n in sim.neighbors:
+		if n.has("left") or sim.Settlers.living(n).is_empty():
+			continue
+		_ld_who.add_item("The %ss" % str(n["family_name"]))
+		_ld_who.set_item_metadata(_ld_who.item_count - 1, str(n["id"]))
+	if _ld_who.item_count == 0:
+		return
+	_ld_who.select(0)
+	_ld["nid"] = str(_ld_who.get_item_metadata(0))
+	for g in _ld["pay"]:
+		_ld["pay"][g] = 0.0
+	_ld_result.text = ""
+	_pause_for_modal()
+	_land_deal.visible = true
+	_land_refresh()
+	_land_deal.reset_size()
+	_land_deal.move_to_front()
+	_land_deal.position = Vector2(12, 96)
+
+
+func _land_refresh() -> void:
+	if _land_deal == null or not _land_deal.visible:
+		return
+	var L = sim.Land
+	var nid := str(_ld["nid"])
+	var kind := str(_ld["kind"])
+	_ld_m.text = Units.q("m", float(_ld["m"]))
+	var hales_pay := kind in ["buy", "way_get"]
+	_ld_pay_head.text = "The %s give" % sim.household.plural() if hales_pay else "The %s get" % sim.household.plural()
+	for g in _ld_pay:
+		var a := float(_ld["pay"][g])
+		(_ld_pay[g] as Label).text = ("%d h" % roundi(a)) if g == "hours" else Units.render(Simulation.tok("kg", a))
+	var d: Dictionary = L.describe(sim, nid, kind, str(_ld["edge"]), float(_ld["m"]))
+	var n: Dictionary = sim.Settlers.find(sim, nid)
+	var info := ""
+	if d.has("strip"):
+		var st: Dictionary = d["strip"]
+		var area := float(st["width"]) * float(st["depth"])
+		info = "%s: %s (%s × %s)%s. " % ["A right of way" if kind.begins_with("way") else "The strip", Units.q("land", area), Units.q("m", float(st["width"])), Units.q("m", float(st["depth"])),
+			", marked on the ground in green"]
+		var worth: float = L.land_value(sim, area) if not kind.begins_with("way") else L.way_value(sim, st)
+		info += "Worth about %s of food (or the work or goods it's worth); whoever gives it up values it a quarter higher." % Units.q("kg", worth)
+		land_preview.emit(sim.claim_corners(st))
+	else:
+		land_preview.emit([])
+	if not n.is_empty():
+		info += " They think the %s are %s." % [sim.household.plural(), sim.Exchange.regard_label(sim, n)]
+	_ld_info.text = Units.render(info)
+	var j: Dictionary = L.judge(sim, nid, kind, str(_ld["edge"]), float(_ld["m"]), _ld["pay"])
+	_ld_judge.text = Units.render(("They'd accept: " if bool(j["ok"]) else "They'd say no: ") + str(j["reason"]))
+
+
+func _land_propose() -> void:
+	var j: Dictionary = sim.Land.propose(sim, str(_ld["nid"]), str(_ld["kind"]), str(_ld["edge"]), float(_ld["m"]), _ld["pay"].duplicate())
+	if bool(j["ok"]):
+		_ld_result.text = Units.render(str(j.get("text", "Done.")))
+		for g in _ld["pay"]:
+			_ld["pay"][g] = 0.0
+	else:
+		_ld_result.text = Units.render(str(j["reason"]))
+	_land_refresh()
+
+
+func _land_close() -> void:
+	_land_deal.visible = false
+	land_preview.emit([])
+	_resume_after_modal()
+
+
 # --- Announcements: a pop-up that pauses the game ---------------------------------
 
 func _build_announce() -> void:
@@ -622,6 +808,10 @@ func _build_panel() -> void:
 	_redraw_button.pressed.connect(func(): claim_edit_requested.emit())
 	land_row.add_child(_redraw_button)
 	box.add_child(land_row)
+	var trade_land := _button("Trade land with a neighbor…")
+	trade_land.tooltip_text = "Buy or sell a strip of a claim, or a right of way across one, for goods or work"
+	trade_land.pressed.connect(_open_land_deal)
+	box.add_child(trade_land)
 	_bounds_check = CheckBox.new()
 	_bounds_check.text = "Show the bounds on the ground"
 	_bounds_check.focus_mode = Control.FOCUS_NONE
@@ -1481,6 +1671,8 @@ func _refresh_land() -> void:
 	for line in sim.Property.land_lines(sim):
 		lines.append(Units.render(str(line)))
 	for line in sim.Roads.land_lines(sim):
+		lines.append(Units.render(str(line)))
+	for line in sim.Land.land_lines(sim):
 		lines.append(Units.render(str(line)))
 	var zone_m2 := pow(float(sim.zone().get("size_m", 256)), 2.0)
 	var claimed := 0.0

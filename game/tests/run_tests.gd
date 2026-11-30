@@ -54,6 +54,8 @@ func _initialize() -> void:
 	test_hay_ricks()
 	test_neighbor_cattle()
 	test_fourth_family()
+	test_land_deals()
+	test_trail_traffic()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2938,3 +2940,170 @@ func test_fourth_family() -> void:
 		_step_days(sim4, 1)
 	check(sim4.Property.exposed(sim4, a4) or str(a4.get("home", "")) == "", "turned away, they're in their wagon on their claim")
 	check(float(a4["members"][3]["health"]) < h0, "below freezing, little Abigail loses health (%.0f → %.0f)" % [h0, float(a4["members"][3]["health"])])
+
+
+func _pratts_cabin_done(sim: Simulation, n: Dictionary) -> Dictionary:
+	var cab: Dictionary = sim.Settlers.cabin(n)
+	if cab.is_empty():
+		var c: Dictionary = sim.Settlers.claim_of(sim, n)
+		cab = {"id": "%s_cabin" % n["id"], "owner": n["id"], "type": "log_cabin", "name": "The Pratts' cabin", "status": "complete",
+			"position": {"x": float(c["x"]), "y": 0.0, "z": float(c["z"])}, "footprint": {"width": 6, "depth": 5}, "history": [], "construction": {}}
+		(n["buildings"] as Array).append(cab)
+	cab["status"] = "complete"
+	return cab
+
+
+func test_land_deals() -> void:
+	print("Land changing hands: strips, rights of way, a claim sold on leaving, an absent owner's cabin")
+	var sim := _curing_sim(true)
+	_step_days(sim, 2)
+	sim.Exchange.answer(sim, str(_curing_request(sim)["id"]), "decline")
+	var L = sim.Land
+	var hc: Dictionary = sim.my_claim()
+	var area0: float = sim.claim_area_m2(hc)
+	var sp: Dictionary = L.split(sim, hc, "back", 20.0)
+	var creek: float = sim.terrain.creek_x(float(hc["z"]))
+	check(sp.has("strip") and is_equal_approx(float(sp["strip"]["width"]) * float(sp["strip"]["depth"]) + float(sp["rest"]["width"]) * float(sp["rest"]["depth"]), area0)
+		and absf(float(sp["strip"]["x"]) - creek) > absf(float(sp["rest"]["x"]) - creek), "a 20 m strip along the back of the Hales' lot is the side away from the creek, and strip and rest add up")
+	var n: Dictionary = sim.neighbors[0]
+	var nid := str(n["id"])
+	var pc: Dictionary = sim.Settlers.claim_of(sim, n)
+	var p_area: float = sim.claim_area_m2(pc)
+	sim.add_food("provisions", 300.0)
+	var j0: Dictionary = L.judge(sim, nid, "buy", "back", 10.0, {"food": 5.0})
+	check(not bool(j0["ok"]) and str(j0["reason"]).begins_with("Not enough"), "a 10 m strip of the Pratts' claim for 5 kg of food: %s" % str(j0["reason"]))
+	sim.Exchange._regard(sim, n, 10.0, "test")
+	var price := 0.0
+	var j1: Dictionary = {}
+	for k in 40:
+		price += 10.0
+		j1 = L.judge(sim, nid, "buy", "back", 10.0, {"food": price})
+		if bool(j1["ok"]):
+			break
+	check(bool(j1["ok"]), "for %.0f kg of food they'd sell it (%.2f acres): %s" % [price, float(j1.get("acres", 0)), str(j1["reason"])])
+	var claims0: int = sim.claims.size()
+	var r: Dictionary = L.propose(sim, nid, "buy", "back", 10.0, {"food": price})
+	var parcel: Dictionary = sim.claims[-1]
+	check(bool(r["ok"]) and sim.claims.size() == claims0 + 1 and str(parcel["holder"]) == sim.household.id and sim.claim_area_m2(pc) < p_area,
+		"bought: the Pratts' claim shrinks and the strip is a parcel the Hales hold (%s)" % str(r.get("text", r["reason"])))
+	check(" / ".join(PackedStringArray(L.land_lines(sim))).contains("Also held"), "the Land panel lists it")
+	# A building in the way.
+	var sp2: Dictionary = L.split(sim, sim.my_claim(), "back", 30.0)
+	_add_building(sim, "woodshed", float(sp2["strip"]["x"]), float(sp2["strip"]["z"]))
+	var j2: Dictionary = L.judge(sim, nid, "sell", "back", 30.0, {"hours": 8.0})
+	check(not bool(j2["ok"]) and str(j2["reason"]).contains("woodshed"), "a strip with a building on it can't be sold: %s" % str(j2["reason"]))
+	# A right of way.
+	var j3: Dictionary = L.propose(sim, nid, "way_get", "north", 8.0, {"hours": 20.0})
+	check(bool(j3["ok"]) and sim.easements.size() == 1 and str(sim.easements[0]["grantee"]) == sim.household.id and str(sim.easements[0]["over_holder"]) == nid,
+		"a right of way across the north end of the Pratts' claim for 20 hours of work: the land stays theirs (%s)" % str(j3.get("text", j3["reason"])))
+	check(" / ".join(PackedStringArray(L.land_lines(sim))).contains("right of way"), "and the Land panel shows it")
+	var d := sim.to_dict()
+	var sim2 := Simulation.new()
+	sim2.from_dict(d)
+	check(sim2.easements.size() == 1, "rights of way are saved")
+	# Bad blood: no land deals.
+	sim.Exchange._regard(sim, n, -60.0, "test")
+	check(not bool(L.judge(sim, nid, "buy", "south", 10.0, {"food": 500.0})["ok"]), "a family that thinks badly of the Hales won't deal in land at all")
+	# A family leaving offers its claim, cabin and all.
+	var cab := _pratts_cabin_done(sim, n)
+	sim.Settlers.leave(sim, n, "They thought badly of the Hales")
+	var q := {}
+	for x in sim.requests:
+		if str(x["kind"]) == "land_leaving_sale" and str(x["status"]) == "pending":
+			q = x
+	check(not q.is_empty() and str(q["text"]).contains("hasn't forgotten"), "leaving, Ezra offers their claim for provisions, and asks more, remembering how they were treated: %s" % str(q.get("text", "")).left(160))
+	sim.add_food("provisions", 500.0)
+	sim.Exchange.answer(sim, str(q["id"]), "buy")
+	check(str(pc["holder"]) == sim.household.id and not sim.find_building(str(cab["id"])).is_empty(), "bought: the claim and the cabin are the Hales' now")
+	# An absent owner's cabin, rented by the fourth family.
+	var sim3 := _fourth_family_sim()
+	check(true, "(a fresh game to 9 October 1826)")
+	var sim4 := _curing_sim(true)
+	_step_days(sim4, 2)
+	sim4.Exchange.answer(sim4, str(_curing_request(sim4)["id"]), "decline")
+	_moved_in(sim4)
+	var pr: Dictionary = sim4.neighbors[0]
+	_pratts_cabin_done(sim4, pr)
+	sim4.Settlers.leave(sim4, pr, "They thought badly of the Hales")
+	for x in sim4.requests:
+		if str(x["kind"]) == "land_leaving_sale":
+			sim4.Exchange.answer(sim4, str(x["id"]), "decline")
+	sim4.clock.from_dict({"year": 1826, "month": 10, "day": 8, "hour": 6, "total_hours": 22000})
+	_step_days(sim4, 1)
+	var a := _ashbys(sim4)
+	var lq := _lodging_request(sim4)
+	var ids: Array = (lq.get("options", []) as Array).map(func(o): return str(o["id"]))
+	check(ids.has("elsewhere") and str(lq.get("text", "")).contains("Pratts' cabin stands empty"), "with the Pratts' cabin empty, Josiah's request says so, and 'turn them away' becomes 'send them there' (%s)" % str(ids))
+	sim4.Exchange.answer(sim4, str(lq["id"]), "hard")
+	check(str(a.get("lodging", "")) == str(sim4.Settlers.cabin(pr)["id"]) and sim4.Exchange.regard(a) <= -25.0,
+		"offered hard terms with somewhere else to go, they refuse and rent the Pratts' cabin from the Pratts, by letter, hearing how the Pratts were treated (%.0f)" % sim4.Exchange.regard(a))
+	var al: Dictionary = sim4.Property.active_lease(sim4, str(sim4.Settlers.cabin(pr)["id"]))
+	check(str(al.get("owner", "")) == str(pr["id"]) and sim4.Property.terms_text(sim4, al["terms"]).contains("by letter"), "the lease is the Pratts': %s" % sim4.Property.terms_text(sim4, al.get("terms", {})))
+
+
+func test_trail_traffic() -> void:
+	print("Traffic on the trail: passers-by, the ford, wear and shared mending")
+	var sim := _curing_sim(true)
+	_step_days(sim, 2)
+	sim.Exchange.answer(sim, str(_curing_request(sim)["id"]), "decline")
+	var R = sim.Roads
+	var X = R.Traffic
+	var line: Dictionary = R.plan_line(sim)
+	var r := {"id": "road_001", "kind": "wagon trail", "name": "The valley trail", "status": "complete", "built": "20 June 1826", "built_year": 1826,
+		"points": line["points"], "side": line["side"], "length_m": line["length_m"], "hours_needed": 100.0, "hours_done": 100.0, "builders": {}, "history": [], "share": "together"}
+	sim.roads.append(r)
+	sim.clock.from_dict({"year": 1826, "month": 7, "day": 1, "hour": 6, "total_hours": 20000})
+	var count0: int = R.traffic_count(sim)
+	_step_days(sim, 20)
+	var f: Dictionary = X.ford(sim, r)
+	check(not f.is_empty() and float(f["z"]) < float(line["points"][(line["points"] as Array).size() / 2][1]), "the ford is at the valley's upper end, where the road crosses to the pass")
+	var crosses := false
+	var fa := Vector2(float(f["near"][0]), float(f["near"][1]))
+	var fb := Vector2(float(f["x"]), float(f["z"]))
+	for k in 21:
+		var q := fa.lerp(fb, float(k) / 20.0)
+		for c in sim.claims:
+			if Simulation.in_claim(c, q.x, q.y) and absf(q.x - float(sim.terrain.creek_x(q.y))) > 4.0:
+				crosses = true
+	check(not crosses, "and the way down to it crosses nobody's claim")
+	check(int(r.get("passed_total", 0)) >= 3 and R.traffic_count(sim) > count0, "twenty summer days on the road between two towns: %d passed (%s)" % [int(r.get("passed_total", 0)), str((r.get("passed_recent", []) as Array).map(func(p): return p["label"]).slice(0, 4))])
+	var seen_on_road := false
+	for d in 10:
+		for h in 24:
+			sim.step_hour()
+			if not X.on_road(sim).is_empty():
+				seen_on_road = true
+	check(seen_on_road, "and they're on the road while they pass, to be seen")
+	check(" / ".join(PackedStringArray(R.land_lines(sim))).contains("between Haldane and Carrow"), "the Land panel says where the road goes and how many pass: %s" % " / ".join(PackedStringArray(X.land_lines(sim))))
+	# High water: wagons wait.
+	sim.creek["stage"] = 1.2
+	sim.creek["flooding"] = true
+	check(not X.ford_open(sim), "in high water the ford is closed to wagons")
+	r["passing"] = [{"day": X.today(sim), "kind": "wagon", "label": "a freight wagon", "dir": "up", "start": -1, "hours": 4.0, "status": "waiting", "wear": 0.6, "wagon": true}]
+	X.day_start(sim)
+	check((r["passing"] as Array).any(func(p): return str(p["status"]) == "waiting") and sim.log_lines.any(func(l): return str(l).contains("waiting at the ford")), "a wagon waits at the ford for the water to drop")
+	sim.creek["stage"] = 0.3
+	sim.creek["flooding"] = false
+	X.day_start(sim)
+	check((r["passing"] as Array).any(func(p): return bool(p.get("waited", false)) and str(p["status"]) == "passing"), "and goes on when it does")
+	# Wear, and the first common chore.
+	r["condition"] = 70.0
+	sim.clock.from_dict({"year": 1826, "month": 8, "day": 1, "hour": 5, "total_hours": 21000})
+	_step_days(sim, 1)
+	var u: Dictionary = X.upkeep(r)
+	check(not u.is_empty() and float(u["hours_needed"]) >= 10.0, "worn to 70 of 100, it needs mending: %d hours, shared by %s" % [int(u.get("hours_needed", 0)), str(u.get("families", []))])
+	check(R.neighbors_cut(sim, r, sim.neighbors[0]), "the Pratts take their share")
+	var mended := false
+	for d in 20:
+		_step_days(sim, 1)
+		if X.upkeep(r).is_empty():
+			mended = true
+			break
+	var hist: String = str((r["history"] as Array).back().get("event", "")) if not (r["history"] as Array).is_empty() else ""
+	check(mended and hist.begins_with("Mended by") and float(r["condition"]) > 90.0, "mended in a few days: %s, condition %.0f" % [hist, float(r["condition"])])
+	var last_u: Dictionary = (r.get("upkeep_log", []) as Array).back() if not (r.get("upkeep_log", []) as Array).is_empty() else {}
+	check((last_u.get("by_party", {}) as Dictionary).size() >= 2, "and more than one family did its share: %s" % str(last_u.get("by_party", {})))
+	# A visitor walks in along the way.
+	sim.visits.append({"id": "visit_t", "kind": "traveler", "name": "Asa Brook", "date": sim.clock.date_text(), "day": X.today(sim), "status": "went on"})
+	sim.clock.hour = 8
+	check(X.on_road(sim).any(func(t): return str(t["label"]) == "Asa Brook"), "a traveler on his way to the door at eight in the morning is on the road")

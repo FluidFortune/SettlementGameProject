@@ -11,6 +11,7 @@ extends RefCounted
 const Exchange = preload("res://scripts/simulation/exchange.gd")
 const Settlers = preload("res://scripts/simulation/settlers.gd")
 const WorldData = preload("res://scripts/persistence/world_data.gd")
+const Traffic = preload("res://scripts/simulation/traffic.gd")
 
 const HALES := "hales"
 static var _data := {}
@@ -47,7 +48,7 @@ static func traffic(sim) -> Array:
 
 
 static func traffic_count(sim) -> int:
-	return traffic(sim).size()
+	return traffic(sim).size() + int(trail(sim).get("passed_total", 0))
 
 
 # --- The trail's line ---------------------------------------------------------------
@@ -139,6 +140,8 @@ static func cut_points(sim, r: Dictionary) -> Array:
 
 ## Where the next stretch of work is: the first uncut point in the cutting order.
 static func work_site(sim, r: Dictionary) -> Dictionary:
+	if str(r.get("status", "")) == "complete":
+		return Traffic.upkeep_site(sim, r)
 	var order := cut_order(sim, r)
 	var done := roundi(clampf(float(r.get("hours_done", 0.0)) / maxf(float(r.get("hours_needed", 1.0)), 1.0), 0.0, 1.0) * order.size())
 	var i: int = order[mini(done, order.size() - 1)]
@@ -164,6 +167,17 @@ static func cells(sim) -> Array:
 			for s in steps:
 				var p := a.lerp(b, float(s) / steps)
 				out.append([p.x, p.y])
+		# The way down to the ford and up the far side to the pass (step 31).
+		if str(r.get("status", "")) == "complete" and r.has("ford"):
+			var tail: Array = Traffic.through_route(sim, r)
+			tail = tail.slice(maxi(tail.size() - 4, 0))
+			for i in range(tail.size() - 1):
+				var a2 := Vector2(float(tail[i][0]), float(tail[i][1]))
+				var b2 := Vector2(float(tail[i + 1][0]), float(tail[i + 1][1]))
+				var steps2 := maxi(ceili(a2.distance_to(b2)), 1)
+				for s2 in steps2:
+					var p2 := a2.lerp(b2, float(s2) / steps2)
+					out.append([p2.x, p2.y])
 	return out
 
 
@@ -177,6 +191,8 @@ static func day_start(sim) -> void:
 		if sim.clock.year > int(r.get("deferred_year", 0)):
 			sim.roads.erase(r)
 			_maybe_propose(sim)
+	else:
+		Traffic.day_start(sim)
 
 
 static func _neighbor_here(sim) -> Dictionary:
@@ -284,11 +300,19 @@ static func hales_cut(r: Dictionary) -> bool:
 
 
 static func neighbors_cut(sim, r: Dictionary, n: Dictionary) -> bool:
-	return str(r.get("status", "")) == "cutting" and str(r.get("share", "")) in ["together", "neighbors"] and not n.has("left")
+	if n.has("left"):
+		return false
+	# Mending is shared by every family in the valley (step 31): each plans its own share.
+	if str(r.get("status", "")) == "complete":
+		return Traffic.owes_mending(sim, r, str(n["id"]))
+	return str(r.get("status", "")) == "cutting" and str(r.get("share", "")) in ["together", "neighbors"]
 
 
 ## Hours of clearing done on the trail, by whom.
-static func add_hours(sim, r: Dictionary, hours: float, who: String) -> void:
+static func add_hours(sim, r: Dictionary, hours: float, who: String, party := "") -> void:
+	if str(r.get("status", "")) == "complete":
+		Traffic.add_upkeep(sim, r, hours, who, party)
+		return
 	if str(r.get("status", "")) != "cutting":
 		return
 	r["hours_done"] = float(r.get("hours_done", 0.0)) + hours
@@ -305,6 +329,8 @@ static func add_hours(sim, r: Dictionary, hours: float, who: String) -> void:
 static func _finish(sim, r: Dictionary) -> void:
 	r["status"] = "complete"
 	r["built"] = sim.clock.date_text()
+	r["built_year"] = sim.clock.year
+	r["condition"] = 100.0
 	r["hours_done"] = float(r["hours_needed"])
 	# Trees in the way are felled: stumps along the line.
 	var within := float(T().get("clear_trees_within_m", 2.5))
@@ -355,6 +381,7 @@ static func land_lines(sim) -> Array:
 			out.append("%s: being cut, %d of %d hours (%s)" % [str(r["name"]), int(r["hours_done"]), int(r["hours_needed"]), {"together": "with the neighbors", "ourselves": "by the %s" % sim.household.plural(), "neighbors": "by the neighbors"}.get(str(r.get("share", "")), "")])
 		"complete":
 			out.append("%s: cut %s, %s long" % [str(r["name"]), str(r.get("built", "")), Units_m(sim, float(r["length_m"]))])
+			out.append_array(Traffic.land_lines(sim))
 		"deferred":
 			out.append("%s: put off until next summer" % str(r["name"]))
 	return out

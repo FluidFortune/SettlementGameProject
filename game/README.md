@@ -260,6 +260,25 @@ lose health and burn more wood. Lodgers stake a claim but don't start their own 
 valley in winter, whatever they think of you; when their cabin stands they move out and the lease ends. A third of a
 first harvest is taken as the beds are lifted. The children see how their father treated them.
 
+**Land changing hands (step 30).** Land → **Trade land with a neighbor…**: buy a strip of their claim, sell them a
+strip of yours, buy a right of way across their claim, or grant one across yours. A strip runs along the back (away from
+the creek) or across either end, as wide as you set it; it's drawn on the ground in green while you deal. You pay or are
+paid in food, firewood, hay or work. An acre is valued at about 80 kg of food; a right of way at 0.15 kg a metre of its
+length; whoever gives up land values it a quarter higher. Nobody sells a strip with their buildings on it, or leaves
+themselves under 2 acres, or deals in land with a family they think badly of. A bought strip is a parcel you hold; a
+right of way stays the holder's land and is drawn in violet. A family leaving the valley offers you its whole claim, cabin
+and all, for food for the road (dearer if they're leaving because of you). If you don't buy it, it stays theirs, standing
+empty: a later family can rent it from them by letter, and will have heard from them how you treated them. When such a
+cabin stands empty, the Ashbys aren't trapped: offered hard terms, they refuse and rent it instead.
+
+**Traffic on the trail (step 31).** Once the trail is cut it's part of the road between two towns (Haldane down the
+valley, Carrow over the pass; the names are placeholders). Freight wagons, riders, drovers, peddlers and emigrant wagons
+pass most days, more in summer and more each year; you see them on the road, and visitors and families walk or drive in
+and out along it. The road leaves the valley at its upper end by a ford, marked with stones; in high water wagons wait
+there for the creek to drop. Traffic and spring mud wear the trail; below 75 of 100, from April to October, all the
+families share the mending (the valley's first common chore); below 50 it's badly rutted, slower, and fewer come. The
+Land panel shows how many have passed, the trail's condition and the ford.
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -281,7 +300,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (608 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (635 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.

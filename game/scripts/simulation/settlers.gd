@@ -180,10 +180,12 @@ static func leave(sim, n: Dictionary, why: String) -> void:
 	for c in sim.household.living():
 		if Household.age_of(c, sim.clock) >= 6 and Household.age_of(c, sim.clock) <= 15:
 			Household.add_history(c, sim.clock.date_text(), "Saw the %s leave the valley" % plural(n))
-	var text := "The %s have packed the wagon and gone%s. Their cabin stands empty, and their claim is open land again." % [
+	var text := "The %s have packed the wagon and gone%s. Their cabin stands empty; the claim is still theirs, with no one on it." % [
 		plural(n), (", taking %s" % " and ".join(PackedStringArray(took))) if not took.is_empty() else ""]
 	sim.announced.emit("The %s have left" % plural(n), text)
 	sim.log_event(text)
+	# Before they go, they offer the Hales their claim (step 30).
+	sim.Land.offer_on_leaving(sim, n)
 	sim.world_changed.emit()
 	sim.changed.emit()
 
@@ -660,7 +662,7 @@ static func _plan_day(sim, n: Dictionary) -> void:
 	var road: Dictionary = sim.Roads.trail(sim)
 	if not road.is_empty() and sim.Roads.neighbors_cut(sim, road, n):
 		for i in 2:
-			if not add.call("trail", float(sim.Roads.T().get("neighbor_hours_per_day", 4)), 16, sim.Roads.work_site(sim, road), "Cutting the wagon trail"):
+			if not add.call("trail", float(sim.Roads.T().get("neighbor_hours_per_day", 4)), 16, sim.Roads.work_site(sim, road), "Mending the valley trail" if str(road.get("status", "")) == "complete" else "Cutting the wagon trail"):
 				break
 	if str(n.get("home", "")) == "":
 		# Lodging over the winter: their own cabin waits for the spring (step 29).
@@ -1008,8 +1010,8 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 		"trail":
 			var rd: Dictionary = sim.Roads.trail(sim)
 			if not rd.is_empty():
-				sim.Roads.add_hours(sim, rd, float(j["hours"]), Household.first_name(m))
-				Household.add_history(m, sim.clock.date_text(), "Worked on the wagon trail")
+				sim.Roads.add_hours(sim, rd, float(j["hours"]), Household.first_name(m), str(n["id"]))
+				Household.add_history(m, sim.clock.date_text(), "Worked on the wagon trail" if str(rd.get("status", "")) != "complete" else "Helped mend the valley trail")
 		"mark":
 			var claim := claim_of(sim, n)
 			if not claim.is_empty():

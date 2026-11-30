@@ -49,6 +49,7 @@ const Visitors = preload("res://scripts/simulation/visitors.gd")
 const Roads = preload("res://scripts/simulation/roads.gd")
 const Property = preload("res://scripts/simulation/property.gd")
 const Cattle = preload("res://scripts/simulation/cattle.gd")
+const Land = preload("res://scripts/simulation/land.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -139,6 +140,7 @@ var roads: Array = []
 ## The founding households, and leases of buildings: see property.gd.
 var founding: Array = []
 var leases: Array = []
+var easements: Array = []  # rights of way across claims (step 30)
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -276,6 +278,7 @@ func new_world() -> void:
 	roads = []
 	founding = []
 	leases = []
+	easements = []
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
@@ -1557,11 +1560,12 @@ func _plan_construction() -> void:
 ## after the day's needs and the projects in the queue.
 func _plan_trail() -> void:
 	var r: Dictionary = Roads.trail(self)
-	if r.is_empty() or not Roads.hales_cut(r):
+	var mending := not r.is_empty() and str(r.get("status", "")) == "complete" and Roads.Traffic.owes_mending(self, r, "hales")
+	if r.is_empty() or not (Roads.hales_cut(r) or mending):
 		return
 	var t: Dictionary = Roads.T()
 	var free := _free_people_for("cut_trail") - _waiting_count(3)
-	while free > 0 and tasks.filter(func(x): return x["action"] == "cut_trail").size() < int(t.get("max_tasks", 2)):
+	while free > 0 and tasks.filter(func(x): return x["action"] == "cut_trail").size() < (1 if mending else int(t.get("max_tasks", 2))):
 		_queue("cut_trail", true, {"road": str(r["id"]), "site": Roads.work_site(self, r)})
 		free -= 1
 
@@ -1572,8 +1576,8 @@ func _complete_trail_work(task: Dictionary, m: Dictionary) -> void:
 	var r: Dictionary = Roads.trail(self)
 	if r.is_empty():
 		return
-	Roads.add_hours(self, r, float(task["hours"]), Household.first_name(m))
-	Household.add_history(m, clock.date_text(), "Worked on the wagon trail")
+	Roads.add_hours(self, r, float(task["hours"]), Household.first_name(m), "hales")
+	Household.add_history(m, clock.date_text(), "Worked on the wagon trail" if str(r.get("status", "")) != "complete" else "Helped mend the valley trail")
 
 
 ## True if (x, z) is inside another household's claim: the Hales don't cut
@@ -1583,7 +1587,7 @@ func on_others_land(x: float, z: float) -> bool:
 		if household and str(c.get("holder", "")) == household.id:
 			continue
 		if str(c.get("status", "")) == "abandoned":
-			continue  # a family that left: open land again
+			continue  # a family that left: theirs still, but nobody's there to mind
 		if in_claim(c, x, z):
 			return true
 	return false
@@ -4106,6 +4110,7 @@ func to_dict() -> Dictionary:
 		"roads": roads.duplicate(true),
 		"founding": founding.duplicate(true),
 		"leases": leases.duplicate(true),
+		"easements": easements.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -4205,6 +4210,7 @@ func from_dict(d: Dictionary) -> bool:
 	roads = (d.get("roads", []) as Array).duplicate(true)
 	founding = (d.get("founding", []) as Array).duplicate(true)
 	leases = (d.get("leases", []) as Array).duplicate(true)
+	easements = (d.get("easements", []) as Array).duplicate(true)
 	features = (d.get("features", {}) as Dictionary).duplicate(true)
 	compost = (d.get("compost", {"fresh_kg": 0.0, "ready_kg": 0.0}) as Dictionary).duplicate(true)
 	for rq in requests:

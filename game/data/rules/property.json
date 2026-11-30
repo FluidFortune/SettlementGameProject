@@ -6,6 +6,17 @@
     "share": {"label": "A share of their first harvest", "share": 0.1},
     "free": {"label": "Freely"}
   },
+  "land": {
+    "note": "Step 30 (owner, 29 Nov): selling or trading part or all of a claim, with an easement to the second block in mind. No money yet: land goes for goods or work. An acre is valued at 80 kg of food (about 40 hours of work); a right of way at 0.15 kg of food a metre of its length. A household asked for its own land values it a quarter above that. Nobody deals in land with a family they think badly of.",
+    "value_per_acre_kg": 80,
+    "way_kg_per_m": 0.15,
+    "attachment": 1.25,
+    "min_strip_m": 5,
+    "min_rest_m": 20,
+    "min_keep_acres": 2.0,
+    "refuse_below_regard": -15,
+    "leaving_sale": {"price_share": 0.5, "cabin_kg": 60, "grudge_factor": 1.5}
+  },
   "lodging": {
     "note": "Step 29 (owner, 29 Nov): the fourth family comes in autumn 1826, too late to build before winter, and asks to lease the old cabin. The Hales set the rent, and every choice is offered, down to taking advantage of them. A family lodging in the old cabin doesn't start its own cabin until spring, and can't leave the valley in winter, whatever it thinks of the Hales. A family turned away winters in its wagon: below freezing they lose health and burn more wood.",
     "winter_months": [10, 11, 12, 1, 2, 3],
@@ -17,6 +28,9 @@
       {"id": "hard", "label": "Hard terms: 30 hours of their work a week all winter, and a third of their first harvest", "detail": "They're in no position to refuse, and the other families can't take them in. They'll take it, and they won't forget it. Nor will the valley.", "terms": {"kind": "hard", "hours_per_week": 30, "share": 0.33}, "regard": -45, "others_regard": -10, "way": "exploited"},
       {"id": "decline", "label": "Turn them away", "detail": "They winter in their wagon on their claim.", "regard": -10, "way": "refused"}
     ],
+    "insult_regard": -20,
+    "grudge_regard": -10,
+    "absentee_note": "Owner, 29 Nov: if a family has abandoned its claim before the newcomers come, they can rent it from its owners (by letter), though it may set them against the Hales if the owners left because of them. With such a cabin empty, hard terms from the Hales are refused (-20), and 'turn them away' becomes 'send them to the empty cabin'.",
     "exposure": {"below_c": 0.0, "health_per_day": 3.0, "firewood_factor": 1.5}
   }
 }
