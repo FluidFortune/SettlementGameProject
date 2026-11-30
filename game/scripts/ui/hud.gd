@@ -105,6 +105,7 @@ var _card_bars := {}
 var _card_bar_labels := {}
 var _card_skills: Label
 var _card_history: Label
+var _card_life_heading: Label
 
 
 func _ready() -> void:
@@ -932,7 +933,8 @@ func _build_card() -> void:
 	box.add_child(_card_skills_heading)
 	_card_skills = Label.new()
 	box.add_child(_card_skills)
-	box.add_child(_heading("Life"))
+	_card_life_heading = _heading("Life")
+	box.add_child(_card_life_heading)
 	_card_history = Label.new()
 	_card_history.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_card_history.custom_minimum_size = Vector2(280, 0)
@@ -1234,6 +1236,7 @@ func _refresh_card() -> void:
 	if not _card.visible or _card_id == "":
 		return
 	_card_follow.visible = _card_kind == "person"
+	_card_life_heading.visible = true
 	if _card_kind == "person":
 		_card_garden_box.visible = false
 	_card_skills_heading.visible = _card_kind == "person"
@@ -1548,6 +1551,7 @@ func _refresh_visitor_card() -> void:
 	_card_skills_heading.visible = false
 	_card_skills.visible = false
 	_card_garden_box.visible = false
+	_card_life_heading.visible = false
 	_card_name.text = sim.Visitors.display_name(v)
 	_card_info.text = Units.render("\n".join(PackedStringArray(sim.Visitors.card_lines(sim, v))))
 	for key in _card_bars:

@@ -105,3 +105,6 @@ footer{flex-wrap:wrap}
 .drow .dnode{flex:1 1 0;max-width:320px}
 .drow-1 .dnode{max-width:420px}
 @media (max-width:560px){.drow-3{flex-direction:column;align-items:stretch}.drow-3 .dnode{max-width:none}}
+
+.tiles.forward .quote{font-style:italic;color:#4d5a48;margin-bottom:.5rem}
+.tiles.forward .meta-line{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:#8a5a2b;margin-top:.5rem}

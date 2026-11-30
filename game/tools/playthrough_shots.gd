@@ -185,6 +185,9 @@ func _look(at: Vector3, dist: float, pitch: float, yaw: float) -> void:
 
 
 func _shot(name: String) -> void:
+	if OS.get_cmdline_user_args().has("dry"):
+		print("shot (dry) ", name)
+		return
 	await _frames(6)
 	var img := root.get_viewport().get_texture().get_image()
 	img.save_png("%s/%s.png" % [out_dir, name])
@@ -1247,9 +1250,11 @@ func _run_step24() -> void:
 			await process_frame
 	print("end ", sim.clock.date_text())
 	for n in sim.neighbors:
-		print(n["family_name"], " firewood ", n["stock"]["firewood"], " alive ", sim.Settlers.living(n).size(), "/", (n["members"] as Array).size())
+		print(n["family_name"], " firewood ", n["stock"]["firewood"], " food ", n["stock"]["food"], " alive ", sim.Settlers.living(n).size(), "/", (n["members"] as Array).size(), " left ", n.get("left", "-"))
+		for m in n["members"]:
+			print("   ", m["name"], " ", m.get("died", {}), " health ", m.get("health", "?"))
 	print("journal:")
 	for l in journal:
-		if l.contains("woodshed") or l.contains("firewood") or l.contains("set aside") or l.contains("taken up") or l.contains("died") or l.contains("Clark"):
+		if l.contains("woodshed") or (l.contains("firewood") and not l.contains("brought back")) or l.contains("set aside") or l.contains("taken up") or l.contains("died") or l.contains("Clark") or l.contains("Pratt") and not l.contains("helped"):
 			print("  ", l)
 	quit()
