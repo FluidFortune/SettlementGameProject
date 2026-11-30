@@ -1,0 +1,57 @@
+{
+  "note": "Visitors before (and after) the Pratts. From the Early-Game Expansion document (owner with Peter, 29 Nov 2026), sections 5, 11, 12 and 13. Visitors are occasional, not constant; each one comes to the player as a request and pauses the game until it is answered (owner). Salt is valued in food-kg (1 kg of salt = salt_value kg of food).",
+  "salt_value": 3.0,
+  "merchant": {
+    "name": "Jonas Reed",
+    "title": "A traveling merchant",
+    "windows": [[6, 8, 6, 26], [9, 12, 9, 30]],
+    "salt_kg": 12,
+    "text": "{name}, a traveling merchant with a mule and two packs, stops at the house on his way up the valley. He has salt, and he will take food for it: salt pork, cheese, corn, beans or potatoes."
+  },
+  "trapper": {
+    "name": "Eli Crane",
+    "title": "A trapper down from the hills",
+    "windows": [[10, 8, 10, 28]],
+    "meat_kg": 20,
+    "salt_kg": 2,
+    "food_kg": 8,
+    "text": "{name}, a trapper coming down out of the hills for the winter, has a deer across his packhorse. He would trade a haunch for a little salt to cure his hides, or for food that keeps."
+  },
+  "traveler": {
+    "title": "A traveler at the door",
+    "months": [4, 10],
+    "chance_per_day": 0.025,
+    "min_gap_days": 45,
+    "first_after_days": 60,
+    "names": ["Amos Whitlock", "Nathaniel Foss", "Silas Merrow", "Josiah Pell", "Ira Dunning"],
+    "meal_kg": 2.5,
+    "work_hours": 8,
+    "text": "Toward evening a traveler on foot, {name}, stops at the door and asks for a meal and somewhere to sleep. He says he is good with an axe."
+  },
+  "carpenter": {
+    "note": "The stove's other way in (Early-Game Expansion §12: 'Missing the opportunity should not permanently prevent technological development'). Comes in the autumn from 1825 on, only while nobody has shown the Hales the improved stove.",
+    "name": "Reuben Ashby",
+    "title": "A traveling carpenter",
+    "from_year": 1825,
+    "windows": [[9, 20, 10, 12]],
+    "food_kg": 15,
+    "text": "{name}, a traveling carpenter working his way down the valley before winter, stops at the house. He has built stoves in the settled country and offers to show Abel how to build an improved one: more of the heat stays in the room, and the house burns a quarter less wood."
+  },
+  "clark": {
+    "name": "Clark Beddows",
+    "nickname": "The Phantom",
+    "note": "Early-Game Expansion section 12. Evaluated once, the first morning on or after 4 November 1824 and before 1 March 1825: he comes only if the log cabin is built and lived in, the old cabin stands empty, and someone has visited before him (waived in a game started before visitors existed). Accept: he winters in the old cabin until 10 March 1825, works for the Hales, puts his bull to Bessie, and teaches the improved stove. Decline, or no Clark: a later neighbour's bull (owner).",
+    "arrive": {"year": 1824, "month": 11, "day": 4},
+    "latest": {"year": 1825, "month": 3, "day": 1},
+    "depart": {"year": 1825, "month": 3, "day": 10},
+    "work_hours_per_day": 6,
+    "bull_hay_kg_per_day": 12,
+    "browse_hours_per_day": 3,
+    "browse_text": "He says that if the hay runs short he will cut browse for the bull himself, and work less for the Hales.",
+    "browse_log": "The hay is getting low. Clark has started cutting browse for his bull, leaving the hay to Bessie. He has three hours less a day for the Hales.",
+    "skills": {"chop_firewood": 0.7, "build": 0.6, "make_hay": 0.6, "fell_timber": 0.6},
+    "title": "Clark Beddows asks to winter in the old cabin",
+    "text": "A rider comes down the valley road through the sleet with a bull on a lead: Clark Beddows, a cattle herder the back country calls The Phantom, a man who usually passes through without being seen. He is weeks behind his schedule and winter has caught him. He has seen the old cabin by the creek standing empty, and asks to winter in it until March. In return he will work for the Hales through the winter, put his bull to Bessie, and show Abel how to build an improved stove that warms a house on less wood. His bull would eat from the Hales' hay, about 12 kg a day."
+  },
+  "names_for_calves": {"female": ["Daisy", "Primrose", "Buttercup", "Juniper", "Clover"], "male": ["Ned", "Brindle", "Samson", "Jasper", "Barley"]}
+}

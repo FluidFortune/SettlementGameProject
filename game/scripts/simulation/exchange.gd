@@ -345,6 +345,16 @@ static func _apply_work_to_hales(sim, hours: float, m: Dictionary = {}, kind := 
 	var per_h: float = sim.expected_amount("chop_firewood") / float(sim.actions()["chop_firewood"]["hours"])
 	var wood := minf(per_h * hours, maxf(sim.capacity("firewood") - float(sim.stock["firewood"]), 0.0))
 	sim.stock["firewood"] = float(sim.stock["firewood"]) + wood
+	# A full woodpile: the rest of the day goes to breaking stone, while there's room for it.
+	var left: float = hours - (wood / per_h if per_h > 0.0 else hours)
+	if left > 0.5 and sim.actions().has("quarry_stone"):
+		var q: Dictionary = sim.actions()["quarry_stone"]
+		var stone := minf(float(q.get("amount", 150)) / float(q.get("hours", 4)) * left, maxf(sim.capacity("stone") - float(sim.stock.get("stone", 0.0)), 0.0))
+		if stone > 0.5:
+			sim.stock["stone"] = float(sim.stock.get("stone", 0.0)) + stone
+			if wood < 0.5:
+				return "breaking stone (%s)" % sim.tok("kg", stone)
+			return "cutting firewood (%s) and breaking stone (%s)" % [sim.tok("kg", wood), sim.tok("kg", stone)]
 	return "cutting firewood (%s)" % sim.tok("kg", wood)
 
 
@@ -577,6 +587,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 		return false
 	if str(req["kind"]) == "young_boars":
 		_answer_young_boars(sim, req, option_id)
+		return true
+	if str(req["kind"]).begins_with("visit_"):
+		sim.Visitors.answer(sim, req, option_id)
 		return true
 	var n: Dictionary = Settlers.find(sim, str(req["from"]))
 	if n.is_empty():
@@ -1120,6 +1133,11 @@ static func _way_of(kind: String, option_id: String) -> String:
 
 
 static func witness(sim, n: Dictionary, way: String, what: String) -> void:
+	witness_label(sim, "the %s" % Settlers.plural(n), way, what)
+
+
+## The children watching their father answer anyone: a neighbour, a stranger at the door.
+static func witness_label(sim, label: String, way: String, what: String) -> void:
 	var w: Dictionary = R(sim, "witness", {"min_age": 6, "max_age": 15})
 	var head: Dictionary = {}
 	for m in sim.household.living():
@@ -1127,13 +1145,13 @@ static func witness(sim, n: Dictionary, way: String, what: String) -> void:
 			head = m
 			break
 	var who := Household.first_name(head) if not head.is_empty() else "the family"
+	var parent := "father" if str(head.get("sex", "male")) == "male" else "mother"
 	for m in sim.household.living():
 		var age := Household.age_of(m, sim.clock)
 		if age < int(w.get("min_age", 6)) or age > int(w.get("max_age", 15)):
 			continue
-		var parent := "father" if str(head.get("sex", "male")) == "male" else "mother"
-		Household.add_history(m, sim.clock.date_text(), "Watched his %s (%s) answer the %s: %s" % [parent, who, Settlers.plural(n), _sentence(what)] if str(m.get("sex", "")) == "male" \
-			else "Watched her %s (%s) answer the %s: %s" % [parent, who, Settlers.plural(n), _sentence(what)])
+		var pron := "his" if str(m.get("sex", "")) == "male" else "her"
+		Household.add_history(m, sim.clock.date_text(), "Watched %s %s (%s) answer %s: %s" % [pron, parent, who, label, _sentence(what)])
 		if not m.has("saw"):
 			m["saw"] = {"shared": 0, "traded": 0, "kept": 0, "refused": 0}
 		var saw: Dictionary = m["saw"]

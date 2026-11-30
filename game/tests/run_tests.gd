@@ -43,6 +43,8 @@ func _initialize() -> void:
 	test_compost()
 	test_leaving()
 	test_crossing()
+	test_slope()
+	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -1920,10 +1922,13 @@ func test_compost() -> void:
 	sim._recount_food()
 	sim.scraps_kg = 0.0
 	var feed: float = sim.animal_feed_need()
-	var before := float(sim.stock["food"])
+	var veg0 := float(sim.food_lots["potatoes"])
+	var meat0 := float(sim.food_lots["fresh_meat"])
 	sim._spoil_hour()
-	var spoiled := before - float(sim.stock["food"])
-	check(spoiled > 0.0 and is_equal_approx(sim.scraps_kg, spoiled), "spoiled food isn't lost: it goes to the scraps (%.2f kg)" % sim.scraps_kg)
+	var veg_lost := veg0 - float(sim.food_lots["potatoes"])
+	var meat_lost := meat0 - float(sim.food_lots["fresh_meat"])
+	check(veg_lost > 0.0 and is_equal_approx(sim.scraps_kg, veg_lost), "spoiled potatoes aren't lost: they go to the scraps for the pigs (%.3f kg)" % sim.scraps_kg)
+	check(meat_lost > 0.0 and is_equal_approx(sim.spoiled_buried_kg, meat_lost), "spoiled meat isn't pig feed: it's buried (%.2f kg)" % sim.spoiled_buried_kg)
 	sim.scraps_kg = feed  # a day's feed in scraps
 	sim.food_lots = {"potatoes": 200.0}
 	sim._recount_food()
@@ -2039,6 +2044,36 @@ func test_leaving() -> void:
 	check(sim2.neighbors[0].has("left") and sim2.Settlers.living(sim2.neighbors[0]).is_empty(), "and stay gone after save and load")
 
 
+func test_slope() -> void:
+	print("Sloping sites and stone piers")
+	var sim := make_sim()
+	var flat := Vector2.ZERO
+	var slope := Vector2.ZERO
+	var steep := Vector2.ZERO
+	for i in range(-90, 91, 2):
+		for j in range(-90, 91, 2):
+			var x := 125.0 + i
+			var z := 87.0 + j
+			if sim.terrain.distance_to_creek(x, z) < 12.0:
+				continue
+			var f := float(sim.terrain.ground_under(Vector3(x, 0, z), 6.0, 5.0, 0.0)["range"])
+			if flat == Vector2.ZERO and f < 0.3:
+				flat = Vector2(x, z)
+			if slope == Vector2.ZERO and f > 1.15 and f < 1.4:
+				slope = Vector2(x, z)
+			if steep == Vector2.ZERO and f > 1.7:
+				steep = Vector2(x, z)
+	check(sim.slope_need("log_cabin", flat.x, flat.y, 0.0).is_empty(), "level ground: no piers")
+	var sl: Dictionary = sim.slope_need("log_cabin", slope.x, slope.y, 0.0)
+	check(sl.has("stone") and not sl.has("why") and float(sl["stone"]) > 0.0, "ground falling 1-1.5 m: a log cabin can go on stone piers (%s kg more stone, %s more hours)" % [str(sl.get("stone", 0)), str(sl.get("hours", 0))])
+	check(sim.slope_need("garden_plot", slope.x, slope.y, 0.0).has("why"), "a garden there is still too steep")
+	check(sim.slope_need("log_cabin", steep.x, steep.y, 0.0).has("why"), "ground falling more than 1.5 m: too steep even on piers")
+	var id: String = sim.place_structure("log_cabin", slope.x, slope.y, 0.0)
+	var b: Dictionary = sim.find_building(id)
+	var base := float(sim.structure_types["log_cabin"]["stone_kg"])
+	check(b.has("piers") and absf(float(b["construction"]["stone_needed"]) - base - float(sl["stone"])) < 0.01, "staked on the slope, it needs the piers' stone too (%.0f kg)" % float(b["construction"]["stone_needed"]))
+
+
 func test_crossing() -> void:
 	print("the creek as a barrier, and the footbridge")
 	var sim := make_sim(true, true)
@@ -2063,6 +2098,10 @@ func test_crossing() -> void:
 	check(not sim.reachable_now(float(far["x"]), float(far["z"])) and sim.reachable_now(float(near["x"]), float(near["z"])), "and the household chooses work on its own side")
 	var t: Dictionary = sim._nearest_free_tree(Vector3(float(far["x"]), 0.0, float(far["z"])))
 	check(not t.is_empty() and signf(float(t["x"]) - sim.terrain.creek_x(float(t["z"]))) == side, "the nearest tree it will fell is on its own side of the creek")
+	var nclaim := {"id": "claim_test", "x": float(sim.home_door["x"]), "z": float(sim.home_door["z"]), "width": 400.0, "depth": 400.0, "rotation_y_degrees": 0.0}
+	sim.neighbors.append({"id": "household_test", "claim": "claim_test", "site": {"x": float(sim.home_door["x"]), "z": float(sim.home_door["z"])}, "members": []})
+	check(not sim.Settlers._usable(sim, nclaim, float(far["x"]), float(far["z"]), true) and sim.Settlers._usable(sim, nclaim, float(near["x"]), float(near["z"]), true), "neighbours too: nothing across a creek they can't wade")
+	sim.neighbors.clear()
 	sim.creek = {"stage": 1.6, "flow": 6.0, "flooding": true, "frozen": false}
 	check(sim.why_cannot_ford(abel) == "the creek is in flood", "in flood, nobody crosses")
 	sim.creek = {"stage": 0.6, "flow": 0.5, "flooding": false, "frozen": true}
@@ -2106,3 +2145,221 @@ func test_crossing() -> void:
 	var sim2 := make_sim(true, true)
 	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
 	check(sim2.find_building(bid).get("type", "") == "footbridge" and float(sim2.find_building(bid)["position"]["y"]) > sim2.terrain.bank_top(bz), "the footbridge survives save and load, still above the banks")
+
+
+func _visit_request(sim: Simulation, kind: String) -> Dictionary:
+	for r in sim.requests:
+		if str(r["kind"]) == "visit_" + kind and str(r["status"]) == "pending":
+			return r
+	return {}
+
+
+func _to_date(sim: Simulation, y: int, mo: int, d: int) -> void:
+	sim.clock.from_dict({"year": y, "month": mo, "day": d, "hour": 5, "total_hours": sim.clock.total_hours})
+
+
+## A household in its log cabin, the old one standing empty.
+func _moved_in(sim: Simulation) -> String:
+	var cid: String = sim.place_structure("log_cabin", 150.0, 70.0, 0.0)
+	sim._finish_structure(sim.find_building(cid))
+	sim.move_home(cid)
+	return cid
+
+
+func test_visitors() -> void:
+	print("visitors")
+	var sim := make_sim(true, true)
+	sim.weather_enabled = false
+	var V = sim.Visitors
+	check(bool(sim.features.get("visitors", false)), "a new game is started with visitors")
+	sim.add_food("salt_pork", 80.0)
+	sim.add_food("potatoes", 120.0)
+	# The merchant comes once in his June window.
+	_to_date(sim, 1824, 6, 7)
+	var mreq := {}
+	for i in 24 * 22:
+		sim.step_hour()
+		var tv0 := _visit_request(sim, "traveler")
+		if not tv0.is_empty():
+			sim.Exchange.answer(sim, str(tv0["id"]), "decline")
+		mreq = _visit_request(sim, "merchant")
+		if not mreq.is_empty():
+			break
+	check(not mreq.is_empty() and sim.clock.month == 6 and sim.clock.day >= 8, "a traveling merchant comes in June (%s): %s" % [sim.clock.date_text(), str(mreq.get("title", "none"))])
+	var ids: Array = (mreq.get("options", []) as Array).map(func(o): return str(o["id"]))
+	check(ids.has("salt_12") and ids.has("decline"), "salt for food, or nothing (%s)" % str((mreq.get("options", []) as Array).map(func(o): return str(o["label"]))))
+	var salt0 := float(sim.stock["salt"])
+	var food0 := float(sim.stock["food"])
+	sim.Exchange.answer(sim, str(mreq["id"]), "salt_12")
+	check(is_equal_approx(float(sim.stock["salt"]) - salt0, 12.0) and absf(food0 - float(sim.stock["food"]) - 36.0) < 0.01, "12 kg of salt for 36 kg of food")
+	var thomas: Dictionary = sim.household.members[2]
+	check((thomas["history"] as Array).any(func(h): return str(h["event"]).contains("answer a merchant")), "and Thomas watched it")
+	for i in 24 * 30:
+		sim.step_hour()
+	check(sim.visits.filter(func(v): return str(v["kind"]) == "merchant").size() == 1, "he doesn't come twice in one window")
+	# The trapper in October.
+	_to_date(sim, 1824, 10, 7)
+	var treq := {}
+	for i in 24 * 24:
+		sim.step_hour()
+		var tv0 := _visit_request(sim, "traveler")
+		if not tv0.is_empty():
+			sim.Exchange.answer(sim, str(tv0["id"]), "decline")
+		treq = _visit_request(sim, "trapper")
+		if not treq.is_empty():
+			break
+	check(not treq.is_empty() and sim.clock.month == 10, "a trapper comes down from the hills in October (%s)" % sim.clock.date_text())
+	var meat0 := float(sim.food_lots.get("fresh_meat", 0.0))
+	sim.Exchange.answer(sim, str(treq["id"]), "salt")
+	check(float(sim.food_lots.get("fresh_meat", 0.0)) > meat0 + 15.0, "venison for a little salt")
+	# Travelers, now and then.
+	var sim2 := make_sim(true, true)
+	sim2.weather_enabled = false
+	sim2.add_food("potatoes", 200.0)
+	_to_date(sim2, 1824, 5, 1)
+	var trav := 0
+	for day in 180:
+		for h in 24:
+			sim2.step_hour()
+			var tr := _visit_request(sim2, "traveler")
+			if not tr.is_empty():
+				trav += 1
+				sim2.Exchange.answer(sim2, str(tr["id"]), "work" if trav == 1 else "free")
+			for other in ["merchant", "trapper"]:
+				var o := _visit_request(sim2, other)
+				if not o.is_empty():
+					sim2.Exchange.answer(sim2, str(o["id"]), "decline")
+	var tv: Array = sim2.visits.filter(func(v): return str(v["kind"]) == "traveler")
+	check(trav >= 1 and trav <= 4, "travelers come now and then, not constantly (%d from May to October)" % trav)
+	var gaps_ok := true
+	for k in range(1, tv.size()):
+		if int(tv[k]["day"]) - int(tv[k - 1]["day"]) < 45:
+			gaps_ok = false
+	check(gaps_ok, "at least six weeks apart")
+	check(not tv.is_empty() and str(tv[0]["lodging"]) != "", "a traveler sleeps in the old cabin or by the hearth (%s)" % str(tv[0].get("lodging", "")) if not tv.is_empty() else "no traveler")
+	check(sim2.requests.all(func(r): return str(r["status"]) != "pending" or not str(r["kind"]).begins_with("visit_")), "and each one waited for an answer: the game pauses on a request")
+
+	print("Clark Beddows, The Phantom")
+	sim = make_sim(true, true)
+	sim.weather_enabled = false
+	V = sim.Visitors
+	sim.add_food("potatoes", 150.0)
+	_moved_in(sim)
+	_to_date(sim, 1824, 11, 3)
+	for i in 24 * 2:
+		sim.step_hour()
+	check(_visit_request(sim, "clark").is_empty() and bool(sim.features.get("clark_checked", false)) and str(sim.features.get("clark_missed", "")).contains("no one has visited"), "with no visitor before him, he doesn't come: %s" % str(sim.features.get("clark_missed", "")))
+	sim = make_sim(true, true)
+	sim.weather_enabled = false
+	sim.add_food("potatoes", 150.0)
+	_to_date(sim, 1824, 11, 3)
+	sim.visits.append({"id": "visit_001", "kind": "merchant", "name": "Jonas Reed", "day": 0, "status": "went on"})
+	for i in 24 * 2:
+		sim.step_hour()
+	check(_visit_request(sim, "clark").is_empty() and str(sim.features.get("clark_missed", "")).contains("log cabin"), "without the log cabin, he doesn't come: %s" % str(sim.features.get("clark_missed", "")))
+	sim = make_sim(true, true)
+	sim.weather_enabled = false
+	sim.add_food("potatoes", 150.0)
+	_moved_in(sim)
+	sim.visits.append({"id": "visit_001", "kind": "merchant", "name": "Jonas Reed", "day": 0, "status": "went on"})
+	_to_date(sim, 1824, 11, 3)
+	check(sim.why_not_build("improved_stove") != "", "before him, no one knows how to build an improved stove")
+	for i in 24 * 2:
+		sim.step_hour()
+	var creq := _visit_request(sim, "clark")
+	check(not creq.is_empty() and str(creq["date"]).begins_with("4 November 1824"), "4 November 1824: log cabin built, old cabin empty, a visitor before him: Clark comes (%s)" % str(creq.get("title", "")))
+	var old: Dictionary = V.old_cabin(sim)
+	var bessie: Dictionary = sim.living_animals("cow")[0]
+	sim.Exchange.answer(sim, str(creq["id"]), "accept")
+	var cv: Dictionary = sim.visits[-1]
+	check(str(cv["status"]) == "staying" and str(old.get("occupant", "")) == "Clark Beddows", "accepted: he winters in the old cabin")
+	check(sim.why_not_build("improved_stove") == "", "and the Hales can build an improved stove")
+	var hay0: float = sim.animal_hay_need(true)
+	check(absf(V.hay_need(sim, true) - 12.0) < 0.01, "his bull eats from the Hales' hay (12 kg a day)")
+	sim.stock["hay"] = 2400.0
+	var wood0 := float(sim.stock["firewood"])
+	sim.stock["firewood"] = 50.0
+	var w0 := float(sim.stock["firewood"])
+	for i in 24 * 22:
+		sim.step_hour()
+	check(float(cv["hours"]) >= 100.0, "he works for them through the winter (%d hours in three weeks)" % int(cv["hours"]))
+	check(not (bessie.get("in_calf", {}) as Dictionary).is_empty() and bool(bessie["in_calf"]["noted"]), "Bessie has been put to his bull: %s" % sim.animal_summary(bessie))
+	# The hay running short: Clark feeds his bull browse he cuts, and the hay is left to Bessie.
+	var hrs0 := float(cv["hours"])
+	sim.stock["hay"] = sim.animal_hay_need(true) * float(V.days_to_grass(sim)) * 0.6
+	sim.stock["firewood"] = 50.0
+	for i in 24:
+		sim.step_hour()
+	check(bool(cv.get("browsing", false)) and V.hay_need(sim, true) == 0.0 and absf(float(cv["hours"]) - hrs0 - 3.0) < 0.01, "hay short: Clark cuts browse for his bull, leaves the hay to Bessie, and works 3 hours a day, not 6")
+	check(sim.log_lines.any(func(l): return str(l).contains("browse")), "the journal says so")
+	sim.stock["firewood"] = sim.capacity("firewood")
+	sim.stock["stone"] = 500.0
+	var stone0 := float(sim.stock["stone"])
+	for i in 24:
+		sim.step_hour()
+	check(float(sim.stock["stone"]) > stone0, "with the woodpile full, he breaks stone instead (%.0f kg)" % (float(sim.stock["stone"]) - stone0))
+	# The stove saves firewood.
+	var sim3 := make_sim(true, true)
+	sim3.weather_enabled = false
+	var use0: float = sim3.daily_use("firewood")
+	sim3.knowledge["improved_stove"] = {"from": "Clark Beddows"}
+	var sid: String = sim3.place_structure("improved_stove", 125.0, 90.0, 0.0)
+	sim3._finish_structure(sim3.find_building(sid))
+	check(absf(sim3.daily_use("firewood") - use0 * 0.75) < 0.01, "an improved stove burns a quarter less wood (%.1f kg a day, from %.1f)" % [sim3.daily_use("firewood"), use0])
+	# March: he goes; the bull goes; the knowledge stays.
+	_to_date(sim, 1825, 3, 9)
+	for i in 24 * 2:
+		sim.step_hour()
+	check(str(cv["status"]) == "gone" and not old.has("occupant") and (cv["animals"] as Array).is_empty(), "10 March 1825: he rides on with his bull; the old cabin is empty again")
+	check(sim.knowledge.has("improved_stove") and V.hay_need(sim, true) == 0.0, "what he knew about stoves stays")
+	check((old["history"] as Array).any(func(h): return str(h["event"]).contains("Clark Beddows")), "the old cabin remembers him")
+	# Bessie calves; milk again.
+	var due := int(bessie["in_calf"]["due_no"])
+	var ymd: Array = sim.Exchange.ymd_of(due)
+	_to_date(sim, int(ymd[0]), int(ymd[1]), int(ymd[2]))
+	sim.step_hour()
+	sim.step_hour()
+	var calves := sim.living_animals("cow").filter(func(a): return str(a.get("role", "")) == "calf")
+	check(calves.size() == 1 and sim.cow_lactation(bessie) == 1.0, "%s: Bessie calves (%s) and is in milk again" % [sim.clock.date_text(), sim.animal_summary(calves[0]) if not calves.is_empty() else "no calf"])
+	check(ymd[0] == 1825 and int(ymd[1]) >= 8, "nine months after the bull (%s)" % sim.clock.date_text())
+	var d: Dictionary = sim.to_dict()
+	var sim4 := make_sim(true, true)
+	sim4.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(sim4.visits.size() == sim.visits.size() and sim4.knowledge.has("improved_stove"), "visits and what was learned survive save and load")
+
+	print("Clark: declined, and a game from before visitors")
+	sim = make_sim(true, true)
+	sim.weather_enabled = false
+	_moved_in(sim)
+	sim.visits.append({"id": "visit_001", "kind": "merchant", "name": "Jonas Reed", "day": 0, "status": "went on"})
+	_to_date(sim, 1824, 11, 3)
+	for i in 24 * 2:
+		sim.step_hour()
+	creq = _visit_request(sim, "clark")
+	sim.Exchange.answer(sim, str(creq["id"]), "decline")
+	check(sim.why_not_build("improved_stove") != "" and sim.living_animals("cow")[0].get("in_calf", {}).is_empty(), "turned away: no stove, and Bessie waits for a neighbour's bull")
+	_to_date(sim, 1825, 9, 19)
+	var carp := {}
+	for i in 24 * 25:
+		sim.step_hour()
+		for other in ["traveler", "merchant", "trapper"]:
+			var ov := _visit_request(sim, other)
+			if not ov.is_empty():
+				sim.Exchange.answer(sim, str(ov["id"]), "decline")
+		carp = _visit_request(sim, "carpenter")
+		if not carp.is_empty():
+			break
+	check(not carp.is_empty(), "the stove isn't lost for good: in the autumn of 1825 a traveling carpenter offers it (%s)" % sim.clock.date_text())
+	if not carp.is_empty():
+		sim.add_food("potatoes", 50.0)
+		sim.Exchange.answer(sim, str(carp["id"]), "learn")
+		check(sim.why_not_build("improved_stove") == "", "and the Hales can build it")
+	sim = make_sim(true, true)
+	sim.weather_enabled = false
+	_moved_in(sim)
+	sim.features = {}  # a game started before visitors existed
+	_to_date(sim, 1824, 12, 10)
+	for i in 24 * 2:
+		sim.step_hour()
+	creq = _visit_request(sim, "clark")
+	check(not creq.is_empty(), "a game from before visitors, loaded in December 1824 with the log cabin built: he comes late, behind schedule (%s)" % str(creq.get("date", "")))

@@ -45,6 +45,7 @@ const LAND_PATH := "res://data/rules/land.json"
 const WATER_PATH := "res://data/rules/water.json"
 const Settlers = preload("res://scripts/simulation/settlers.gd")
 const Exchange = preload("res://scripts/simulation/exchange.gd")
+const Visitors = preload("res://scripts/simulation/visitors.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -124,6 +125,12 @@ var requests: Array = []
 var knowledge: Dictionary = {}
 ## Spoiled food and kitchen scraps, for the pigs (kg); what they don't need goes to compost.
 var scraps_kg := 0.0
+## Spoiled meat, not fit for pigs: buried, not fed or composted (kg, running total).
+var spoiled_buried_kg := 0.0
+## Visitors: each visit's record (who, when, what was agreed, where they stayed). Saved.
+var visits: Array = []
+## Features the game was started with (a save from before a feature existed lacks its key).
+var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
 var compost: Dictionary = {"fresh_kg": 0.0, "ready_kg": 0.0}
 ## Livestock rules (data/rules/animals.json).
@@ -254,6 +261,8 @@ func new_world() -> void:
 	requests = []
 	knowledge = {}
 	scraps_kg = 0.0
+	visits = []
+	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
@@ -339,6 +348,7 @@ func step_hour() -> void:
 	if is_dawn:
 		Settlers.day_start(self)
 		Exchange.day_start(self)
+		Visitors.day_start(self)
 	Settlers.hour(self)
 	if crossed["day"]:
 		Settlers.day_end(self)
@@ -383,12 +393,14 @@ func daily_use(resource: String) -> float:
 	if resource == "firewood":
 		if household.living().is_empty():
 			return 0.0
+		# An improved stove (Clark Beddows's knowledge) burns less wood for the same warmth.
+		var saving := clampf(building_effect("firewood_saving"), 0.0, 0.6)
 		if weather_enabled and weather.has("temp_c"):
 			var ft: Dictionary = weather_rules.get("firewood_by_temperature", {})
-			return float(ft.get("base_kg", 4.0)) + float(ft.get("kg_per_degree_below", 1.0)) \
-				* maxf(0.0, float(ft.get("comfort_c", 15.0)) - float(weather["temp_c"]))
+			return (float(ft.get("base_kg", 4.0)) + float(ft.get("kg_per_degree_below", 1.0)) \
+				* maxf(0.0, float(ft.get("comfort_c", 15.0)) - float(weather["temp_c"]))) * (1.0 - saving)
 		var by_season: Dictionary = rules.get("firewood_per_household_per_day", {})
-		return float(by_season.get(clock.season(), 0))
+		return float(by_season.get(clock.season(), 0)) * (1.0 - saving)
 	var per_person: Dictionary = rules.get("consumption_per_person_per_day", {})
 	var people := float(per_person.get(resource, 0)) * household.consumption_weight(clock, rules)
 	if resource == "water":
@@ -1015,6 +1027,29 @@ func why_not_build(type_id: String) -> String:
 
 
 ## Stakes out a new structure. The household builds it over the coming days.
+## What the slope under a site asks of a building: {} on level-enough ground; {"why"} when
+## it's too steep; else {"fall", "stone", "hours"} for stone piers under the low side.
+func slope_need(type_id: String, x: float, z: float, rotation_deg: float, w := 0.0, d := 0.0) -> Dictionary:
+	var t: Dictionary = structure_types.get(type_id, {})
+	var sr: Dictionary = land_rules.get("slope", {})
+	var fp: Dictionary = t.get("footprint", {})
+	if w <= 0.0:
+		w = float(fp.get("width", 4))
+	if d <= 0.0:
+		d = float(fp.get("depth", 4))
+	var fall := float(terrain.ground_under(Vector3(x, 0.0, z), w, d, rotation_deg)["range"])
+	var plain := float(sr.get("max_fall_m", 1.0))
+	if fall <= plain:
+		return {}
+	var framed: bool = float(t.get("timber_logs", 0)) > 0.0 and not bool(t.get("spans_creek", false)) and str(t.get("attach", "")) == ""
+	var most := float(sr.get("max_fall_with_piers_m", 1.5)) if framed else plain
+	if type_id == "" or fall > most:
+		return {"why": "Too steep here (the ground falls %s across it)" % tok("ft", fall), "fall": fall}
+	var extra := (fall - plain) * w * d
+	return {"fall": fall, "stone": snappedf(extra * float(sr.get("pier_stone_kg_per_m2_per_m", 50)), 10.0),
+		"hours": snappedf(extra * float(sr.get("pier_hours_per_m2_per_m", 1.0)), 1.0)}
+
+
 func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -> String:
 	var t: Dictionary = structure_types.get(type_id, {})
 	if t.is_empty() or why_not_build(type_id) != "":
@@ -1055,6 +1090,13 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 		# The deck sits a little above the bank tops, on log sills dug into each bank.
 		record["position"]["y"] = snappedf(terrain.bank_top(z) + float(crossing_rules().get("bridge_deck_above_banks_m", 0.3)), 0.01)
 	else:
+		var sl := slope_need(type_id, x, z, rotation_deg)
+		if sl.has("stone") and not sl.has("why"):
+			var c: Dictionary = record["construction"]
+			c["stone_needed"] = float(c["stone_needed"]) + float(sl["stone"])
+			c["labor_needed"] = float(c["labor_needed"]) + float(sl["hours"])
+			record["piers"] = {"fall_m": snappedf(float(sl["fall"]), 0.01), "stone_kg": float(sl["stone"]), "hours": float(sl["hours"])}
+			record["history"] = [{"date": clock.date_text(), "event": "Staked out on sloping ground, to stand on stone piers"}]
 		_settle(record)
 	buildings.append(record)
 	log_event("%s staked out. Work begins when hands are free." % t["label"])
@@ -2221,7 +2263,12 @@ func _spoil_hour() -> void:
 	for k in food_lots.keys():
 		var was := float(food_lots[k])
 		food_lots[k] = was * (1.0 - float(rates[k]) / 24.0)
-		lost += was - float(food_lots[k])
+		# Spoiled vegetables, grain and milk go to the pigs (or the heap); spoiled meat
+		# isn't safe pig feed and is buried (Early-Game Expansion §6).
+		if str(food_kinds().get(k, {}).get("spoiled_to", "pigs")) == "pigs":
+			lost += was - float(food_lots[k])
+		else:
+			spoiled_buried_kg += was - float(food_lots[k])
 	scraps_kg += lost  # spoiled food isn't gone: it goes to the pigs, or the heap
 	_recount_food()
 
@@ -2587,7 +2634,9 @@ func animal_hay_need(winter := false) -> float:
 	var total := 0.0
 	for a in living_animals("cow"):
 		if winter or is_housed("cow"):
-			total += float(species_rules("cow").get("hay_kg_per_day_housed", 12))
+			total += float(species_rules("cow").get("hay_kg_per_day_housed", 12)) * (float(species_rules("cow").get("calf_hay_share", 0.4)) if str(a.get("role", "")) == "calf" else 1.0)
+	# A visitor's animals wintering here eat from the Hales' stack too (Clark's bull).
+	total += Visitors.hay_need(self, winter)
 	return total
 
 
@@ -2710,6 +2759,8 @@ func _complete_tending(task: Dictionary, m: Dictionary) -> void:
 	tended_on = clock.date_text()
 	var season := clock.season()
 	for cow in living_animals("cow"):
+		if str(cow.get("sex", "female")) != "female" or str(cow.get("role", "")) == "calf":
+			continue
 		var r := species_rules("cow")
 		var milk := float(r.get("milk_food_kg_per_day", {}).get(season, 0.0)) * float(cow.get("milk_factor", 1.0)) \
 			* cow_lactation(cow) * float(cow.get("health", 100.0)) / 100.0
@@ -2833,7 +2884,10 @@ func _animals_day() -> void:
 				if cow_lactation(a) <= 0.0 and not bool(a.get("dry_logged", false)):
 					a["dry_logged"] = true
 					a["history"].append({"date": clock.date_text(), "event": "Gone dry"})
-					log_event("%s has gone dry. With no bull to put her in calf, there'll be no milk until she calves again." % a.get("name", "The cow"))
+					if a.has("in_calf"):
+						log_event("%s has gone dry, as a cow in calf does. She'll give milk again when she calves." % a.get("name", "The cow"))
+					else:
+						log_event("%s has gone dry. With no bull to put her in calf, there'll be no milk until she calves again." % a.get("name", "The cow"))
 			"pig":
 				var w := float(a.get("weight_kg", 30))
 				if housed:
@@ -3045,6 +3099,12 @@ func animal_summary(a: Dictionary) -> String:
 		"cow":
 			var state := "out at pasture" if not is_housed("cow") else ("in the barn" if has_shelter("cow") else "kept by the house")
 			var milk_txt := "dry" if cow_lactation(a) <= 0.0 else "milk %d%%" % roundi(100.0 * float(a.get("milk_factor", 1.0)) * cow_lactation(a))
+			if str(a.get("role", "")) == "calf":
+				return "%s, %s calf, %s · %s" % [a["name"], "heifer" if str(a.get("sex", "")) == "female" else "bull", animal_age_text(a), state]
+			var ic: Dictionary = a.get("in_calf", {})
+			if not ic.is_empty() and bool(ic.get("noted", false)):
+				var due: Array = Exchange.ymd_of(int(ic["due_no"]))
+				milk_txt += " · in calf, due %s" % Clock.format_date(due[0], due[1], due[2])
 			return "%s, cow, %s · %s · %s" % [a["name"], animal_age_text(a), state, milk_txt]
 		"pig":
 			var role := ("boar" if str(a.get("sex", "")) == "male" else "sow") if str(a.get("role", "")) == "breeding" \
@@ -3818,6 +3878,8 @@ func to_dict() -> Dictionary:
 		"requests": requests.duplicate(true),
 		"knowledge": knowledge.duplicate(true),
 		"scraps_kg": scraps_kg,
+		"visits": visits.duplicate(true),
+		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
 		"butchered_on": butchered_on,
@@ -3911,6 +3973,8 @@ func from_dict(d: Dictionary) -> bool:
 	requests = (d.get("requests", []) as Array).duplicate(true)
 	knowledge = (d.get("knowledge", {}) as Dictionary).duplicate(true)
 	scraps_kg = float(d.get("scraps_kg", 0.0))
+	visits = (d.get("visits", []) as Array).duplicate(true)
+	features = (d.get("features", {}) as Dictionary).duplicate(true)
 	compost = (d.get("compost", {"fresh_kg": 0.0, "ready_kg": 0.0}) as Dictionary).duplicate(true)
 	for rq in requests:
 		rq["day"] = int(rq.get("day", 0))

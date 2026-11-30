@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("visitors"):
+		await _run_visitors()
+		return
 	if OS.get_cmdline_user_args().has("bridge"):
 		await _run_bridge()
 		return
@@ -1039,5 +1042,95 @@ func _run_bridge() -> void:
 	print("journal:")
 	for l in journal:
 		if l.contains("creek") or l.contains("Creek") or l.contains("bridge") or l.contains("flood") or l.contains("waits"):
+			print("  ", l)
+	quit()
+
+
+## Visitors and Clark Beddows: a fresh game from 1 March 1824 to his leaving in March 1825.
+func _run_visitors() -> void:
+	var home: Vector3 = main.homestead_position
+	main._hud.fold_section("Animals", true)
+	main._hud.fold_section("Land", true)
+	main._hud.fold_section("Water", true)
+	for i in 30:
+		sim.step_hour()
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	var side := signf(home.x - sim.terrain.creek_x(home.z))
+	var cab_pos := home + Vector3(side * 26.0, 0.0, -14.0)
+	var cid: String = sim.place_structure("log_cabin", cab_pos.x, cab_pos.z, 0.0)
+	print("log cabin ", cid, " at ", cab_pos)
+	var shots_done := {}
+	var moved := false
+	var stove_placed := false
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while not (sim.clock.year == 1825 and sim.clock.month == 3 and sim.clock.day == 12):
+		sim.step_hour()
+		if not moved and str(sim.find_building(cid).get("status", "")) == "complete":
+			moved = sim.move_home(cid)
+			print("moved in ", sim.clock.date_text())
+		if main._hud._announce.visible:
+			var title: String = main._hud._announce_title.text
+			if title.contains("has gone") and not shots_done.has("gone"):
+				shots_done["gone"] = true
+				await _settle()
+				_look(home + Vector3(0, 0, 8), 36.0, -28.0, 200.0)
+				await _frames(6)
+				await _shot("75_clark_rides_on")
+			main._hud._close_announce()
+		for r in sim.requests.duplicate():
+			if str(r["status"]) != "pending":
+				continue
+			var kind := str(r["kind"])
+			if kind.begins_with("visit_"):
+				var k := kind.substr(6)
+				if not shots_done.has(k):
+					shots_done[k] = true
+					await _settle()
+					_look(home + Vector3(0, 0, 8), 34.0, -26.0, 200.0)
+					await _frames(6)
+					var nm: String = {"merchant": "70_the_merchant", "trapper": "71_the_trapper", "traveler": "72_a_traveler", "clark": "73_clark_beddows"}.get(k, "7x_" + k)
+					await _shot(nm)
+					print("visitor ", k, " ", sim.clock.date_text(), ": ", r["text"])
+				var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+				var pick := str(picks.get(kind.substr(6), "decline"))
+				if not ids.has(pick):
+					pick = str(ids[0]) if kind == "visit_merchant" and ids.size() > 1 else "decline"
+				main._hud._answer_request(str(r["id"]), pick)
+				sim.set_speed(0)
+				print("  -> ", pick)
+			else:
+				var ids2: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+				main._hud._answer_request(str(r["id"]), "cut_all" if ids2.has("cut_all") else ("trade" if ids2.has("trade") else "decline"))
+		if sim.knowledge.has("improved_stove") and not stove_placed:
+			stove_placed = true
+			var house: Node3D = main._building_views.get(sim.household.home)
+			var spot := house.to_global(Vector3(3.6, 0.0, 1.9)) if house else home
+			print("stove staked ", sim.place_structure("improved_stove", spot.x, spot.z, 0.0), " ", sim.clock.date_text())
+		if sim.clock.year == 1824 and sim.clock.month == 12 and sim.clock.day == 15 and sim.clock.hour == 11 and not shots_done.has("winter"):
+			shots_done["winter"] = true
+			var oc: Dictionary = sim.Visitors.old_cabin(sim)
+			await _settle()
+			for f in 30:
+				await process_frame
+			main._hud.fold_section("Neighbors", false)
+			_look(WorldData.vec3(oc.get("position", {})) + Vector3(-2, 0, 2), 22.0, -32.0, 200.0)
+			await _frames(10)
+			await _shot("74_wintering_in_the_old_cabin")
+			print("74 ", sim.clock.date_text(), " ", main._hud._staying_text())
+			for a in sim.living_animals("cow"):
+				print("   ", sim.animal_summary(a))
+			main._hud.fold_section("Neighbors", true)
+		if sim.clock.hour == 0:
+			await process_frame
+	print("end ", sim.clock.date_text(), " visits:")
+	for v in sim.visits:
+		print("   ", v["date"], " ", v["kind"], " ", v["name"], " ", v["status"], " ", v.get("hours", ""), " ", v.get("deal", ""))
+	print("stove ", sim.building_effect("firewood_saving"), " hay ", sim.stock["hay"], " salt ", sim.stock["salt"])
+	for a in sim.living_animals("cow"):
+		print("   ", sim.animal_summary(a))
+	print("journal:")
+	for l in journal:
+		if l.contains("Clark") or l.contains("Jonas") or l.contains("Eli") or l.contains("stove") or l.contains("traveler") or l.contains("bull") or l.contains("hay") or l.contains("Bessie"):
 			print("  ", l)
 	quit()

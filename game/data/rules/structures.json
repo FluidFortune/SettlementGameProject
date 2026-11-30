@@ -167,6 +167,20 @@
     "locked_reason": "The Hales don't know how to smoke-cure meat. Someone would have to show them.",
     "effects": {"smoking": 1}
   },
+  "improved_stove": {
+    "label": "Improved stove",
+    "type": "utility",
+    "attach": "home",
+    "description": "A better-drawing hearth with a stone-and-clay stove built into it, the way Clark Beddows showed Abel: more of the heat stays in the room. The house burns about a quarter less firewood.",
+    "footprint": {"width": 1.4, "depth": 1.0},
+    "labor_hours": 20,
+    "stone_kg": 250,
+    "doing": "Building the improved stove",
+    "max_count": 1,
+    "requires_knowledge": "improved_stove",
+    "locked_reason": "No one has shown the Hales how to build an improved stove.",
+    "effects": {"firewood_saving": 0.25}
+  },
   "footbridge": {
     "label": "Footbridge",
     "type": "infrastructure",

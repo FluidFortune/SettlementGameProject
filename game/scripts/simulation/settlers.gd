@@ -628,12 +628,25 @@ static func _nearest_tree_on_claim(sim, n: Dictionary, near: Vector3, reserved: 
 
 ## Own claim (own = true), or unclaimed land (own = false).
 static func _usable(sim, claim: Dictionary, x: float, z: float, own: bool) -> bool:
+	# The creek is in the way for neighbours too: nothing across it that their
+	# grown-ups can't wade to (or reach by a footbridge) today.
+	if not claim.is_empty() and not _reachable(sim, claim, x, z):
+		return false
 	if own:
 		return claim.is_empty() or sim.in_claim(claim, x, z)
 	for c in sim.claims:
 		if sim.in_claim(c, x, z):
 			return false
 	return true
+
+
+static func _reachable(sim, claim: Dictionary, x: float, z: float) -> bool:
+	var home := Vector2(float(claim.get("home_x", claim["x"])), float(claim.get("home_z", claim["z"])))
+	for n in sim.neighbors:
+		if str(n.get("claim", "")) == str(claim.get("id", "")) and n.has("site"):
+			home = Vector2(float(n["site"]["x"]), float(n["site"]["z"]))
+	var c: Dictionary = sim.crossing_for({"born": {"year": sim.clock.year - 30, "month": 1, "day": 1}}, home, Vector2(x, z))
+	return str(c.get("by", "ford")) != "none"
 
 
 static func cabin(n: Dictionary) -> Dictionary:

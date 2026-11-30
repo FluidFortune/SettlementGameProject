@@ -492,13 +492,16 @@ func _update_ghost() -> void:
 	_ghost.visible = true
 	_ghost.position = Vector3(p.x, float(g["mean"]) + 0.5, p.z)
 	_ghost.rotation_degrees = Vector3(0.0, _ghost_rot, 0.0)
-	_ghost_reason = placement_problem(Vector3(p.x, 0.0, p.z), w, d, _ghost_rot)
+	_ghost_reason = placement_problem(Vector3(p.x, 0.0, p.z), w, d, _ghost_rot, _placing_type)
 	_ghost.material_override = _ghost_mat_ok if _ghost_reason == "" else _ghost_mat_bad
 	var risk := ""
 	if _ghost_reason == "":
 		var floors: Dictionary = sim.creek_rules.get("floor_above_ground_m", {})
 		var margin := float(g["mean"]) + float(floors.get(_placing_type, 0.2)) - terrain.bank_top(p.z)
 		risk = "Flood risk: %s" % Simulation.flood_risk_label(margin)
+		var piers: Dictionary = sim.slope_need(_placing_type, p.x, p.z, _ghost_rot, w, d)
+		if piers.has("stone"):
+			risk += "  ·  " + Units.render("Sloping: on stone piers, %s more stone and %d more hours" % [sim.tok("kg", float(piers["stone"])), int(piers["hours"])])
 		if _placing_type == "privy" or _placing_type == "well":
 			risk += "  ·  " + Units.render(sim.water_placement_note(_placing_type, p.x, p.z))
 		var mine := sim.my_claim()
@@ -554,7 +557,7 @@ static func _in_rect(p: Vector3, center: Vector3, w: float, d: float, rot_deg: f
 
 
 ## Empty if a structure fits here, otherwise what's in the way.
-func placement_problem(center: Vector3, w: float, d: float, rot_deg: float) -> String:
+func placement_problem(center: Vector3, w: float, d: float, rot_deg: float, type_id := "") -> String:
 	var reach := float(sim.land_rules.get("build_within_m_of_home", 100))
 	if Vector2(center.x - homestead_position.x, center.z - homestead_position.z).length() > reach:
 		return "Too far from the house (keep within %s)" % Units.q("m", reach)
@@ -564,9 +567,9 @@ func placement_problem(center: Vector3, w: float, d: float, rot_deg: float) -> S
 			return "Too close to the edge of the valley"
 		if terrain.distance_to_creek(p.x, p.z) < terrain.channel_half_width + 2.5:
 			return "Too close to the creek"
-	var ground := terrain.ground_under(center, w, d, rot_deg)
-	if float(ground["range"]) > 1.0:
-		return "Too steep here (the ground falls %s across it)" % Units.q("ft", float(ground["range"]))
+	var sl: Dictionary = sim.slope_need(type_id, center.x, center.z, rot_deg, w, d)
+	if sl.has("why"):
+		return Units.render(str(sl["why"]))
 	for i in _tree_positions.size():
 		if _tree_standing(i) and _in_rect(_tree_positions[i], center, w, d, rot_deg, 1.0):
 			return "A tree is in the way"
@@ -598,6 +601,7 @@ func _rebuild_people() -> void:
 		_people_root.remove_child(child)
 		child.queue_free()
 	_views.clear()
+	_visitor_views.clear()  # their figures were freed with the rest
 	var i := 0
 	for m in sim.household.members:
 		var v := PersonView.new()
@@ -625,6 +629,62 @@ func _rebuild_people() -> void:
 func _body_size(m: Dictionary) -> float:
 	var age := Household.age_of(m, sim.clock)
 	return 1.0 if age >= 16 else 0.55 + 0.028 * age
+
+
+var _visitor_views := {}  # visit id -> PersonView
+
+
+## Visitors in the world: a caller stands by the house on the day he comes;
+## Clark Beddows lives at the old cabin, and works about the place by day.
+func _sync_visitors() -> void:
+	if _people_root == null:
+		return
+	var today: int = sim.Visitors.today(sim)
+	var seen := {}
+	for v in sim.visits:
+		var staying := str(v.get("status", "")) == "staying"
+		if not staying and int(v.get("day", -1)) != today:
+			continue
+		var id := str(v["id"])
+		seen[id] = true
+		var pv: PersonView = _visitor_views.get(id)
+		if pv == null:
+			pv = PersonView.new()
+			_people_root.add_child(pv)
+			pv.ground = sim.terrain.height
+			pv.setup({"id": id, "name": str(v["name"]), "sex": "male", "born": {"year": 1790, "month": 1, "day": 1}}, Color(0.32, 0.3, 0.34), 1.0)
+			_visitor_views[id] = pv
+		var door := Vector3(float(sim.home_door.get("x", homestead_position.x)), 0.0, float(sim.home_door.get("z", homestead_position.z)))
+		var t := door + Vector3(1.5, 0.0, 2.0)
+		var place := "home"
+		if staying:
+			var oc: Dictionary = sim.find_building(str(v.get("lodging", "")))
+			var night := sim.clock.hour < 7 or sim.clock.hour >= 18
+			if not oc.is_empty() and night:
+				t = WorldData.vec3(oc.get("position", {})) + Vector3(0.0, 0.0, 3.0)
+			else:
+				t = door + Vector3(-5.0, 0.0, 6.0)  # at work about the place
+				place = "site"
+		pv.set_state(place, t, place == "site", true, "")
+	for id in _visitor_views.keys():
+		if not seen.has(id):
+			var gone: PersonView = _visitor_views[id]
+			_visitor_views.erase(id)
+			gone.queue_free()
+
+
+## If a figure's way crosses the creek by a footbridge, it walks over the bridge.
+func _route_over_bridge(v: PersonView, m: Dictionary, target: Vector3) -> void:
+	if not v.via.is_empty() or Vector2(v.position.x - target.x, v.position.z - target.z).length() < 1.0:
+		return
+	var c: Dictionary = sim.crossing_for(m, Vector2(v.position.x, v.position.z), Vector2(target.x, target.z))
+	if str(c.get("by", "")) != "bridge":
+		return
+	var near: Vector2 = c["near"]
+	var far: Vector2 = c["far"]
+	v.via = [Vector3(near.x, 0.0, near.y), Vector3(far.x, 0.0, far.y)]
+	var bd: Dictionary = sim.find_building(str(c.get("bridge", "")))
+	v.deck = {"a": Vector3(near.x, 0.0, near.y), "b": Vector3(far.x, 0.0, far.y), "y": float(bd.get("position", {}).get("y", 0.0))}
 
 
 ## Tells each figure where its person should be right now.
@@ -667,6 +727,7 @@ func _sync_people() -> void:
 		var died: Dictionary = m.get("died", {})
 		var grave_text := "%s\n%d–%d" % [m.get("name", "?"), int(born.get("year", 0)), int(died.get("year", 0))]
 		v.set_state(place, target, place == "site", alive, grave_text)
+		_route_over_bridge(v, m, target)
 		if alive:
 			v.set_body_size(_body_size(m))
 		i += 1
@@ -694,6 +755,7 @@ func _sync_people() -> void:
 				nv.set_body_size(_body_size(m))
 	if count + sim.household.members.size() != _views.size():
 		_rebuild_people.call_deferred()
+	_sync_visitors()
 
 
 # --- Animals -----------------------------------------------------------------
@@ -790,6 +852,25 @@ func _sync_animals() -> void:
 			var nside := signf(npos.x - creek_x(npos.z))
 			v.target = npos + Vector3(-nside * (6.0 + (ni % 3) * 1.4), 0.0, 5.0 + int(ni / 3) * 1.4) + (Vector3.ZERO if night else jitter * 4.0)
 			ni += 1
+	# A visitor's animals: Clark's bull, kept by the old cabin.
+	for v in sim.visits:
+		if str(v.get("status", "")) != "staying":
+			continue
+		var oc: Dictionary = sim.find_building(str(v.get("lodging", "")))
+		var base := WorldData.vec3(oc.get("position", {})) if not oc.is_empty() else homestead_position
+		for a in v.get("animals", []):
+			var aid := str(a["id"])
+			seen[aid] = true
+			var av: AnimalView = _animal_views.get(aid)
+			if av == null:
+				av = AnimalView.new()
+				_animals_root.add_child(av)
+				av.ground = sim.terrain.height
+				av.setup(a)
+				_animal_views[aid] = av
+				av.position = base + Vector3(-4.0, 0.0, 2.0)
+			av.refresh(a)
+			av.target = base + Vector3(-4.0, 0.0, 2.5)
 	for id in _animal_views.keys():
 		if not seen.has(id):
 			var gone: AnimalView = _animal_views[id]

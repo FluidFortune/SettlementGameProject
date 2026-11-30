@@ -7,6 +7,10 @@ const PICK_LAYER := 2
 
 var person_id := ""
 var target := Vector3.ZERO
+## Waypoints on the way to the target (the two ends of a footbridge), and the
+## bridge deck to walk on: {"a": Vector3, "b": Vector3, "y": float}.
+var via: Array = []
+var deck: Dictionary = {}
 var walk_speed := 6.0  # metres per real second; set each frame by the world
 var working := false
 ## Height of the ground at (x, z); people walk on it.
@@ -100,7 +104,10 @@ func setup(person: Dictionary, color: Color, size: float) -> void:
 
 ## place: "home", "play", "site", "asleep" (indoors) or "grave".
 func set_state(place: String, target_pos: Vector3, is_working: bool, alive: bool, grave_text: String) -> void:
-	target = Vector3(target_pos.x, 0.0, target_pos.z)
+	var new_target := Vector3(target_pos.x, 0.0, target_pos.z)
+	if new_target.distance_to(target) > 0.5:
+		via = []  # a new destination: the route is worked out again
+	target = new_target
 	working = is_working
 	if not alive:
 		if _alive:
@@ -127,11 +134,26 @@ func _process(delta: float) -> void:
 		return
 	if ground.is_valid():
 		position.y = ground.call(position.x, position.z)
+	if not deck.is_empty():
+		# On the footbridge: walk on its deck, not in the creek.
+		var a: Vector3 = deck["a"]
+		var b: Vector3 = deck["b"]
+		var ab := Vector2(b.x - a.x, b.z - a.z)
+		var ap := Vector2(position.x - a.x, position.z - a.z)
+		var t := ap.dot(ab) / maxf(ab.length_squared(), 0.001)
+		if t > -0.05 and t < 1.05 and absf(ap.cross(ab)) / maxf(ab.length(), 0.001) < 0.9:
+			position.y = maxf(position.y, float(deck["y"]))
 	_t += delta
-	var to := target - position
+	var aim := target
+	if not via.is_empty():
+		aim = via[0]
+		if Vector2(position.x - aim.x, position.z - aim.z).length() < 0.3:
+			via.pop_front()
+			aim = target if via.is_empty() else via[0]
+	var to := aim - position
 	to.y = 0.0
 	var d := to.length()
-	if d > 0.05 and walk_speed > 0.0:
+	if (d > 0.05 or not via.is_empty()) and walk_speed > 0.0 and d > 0.001:
 		position += to / d * minf(walk_speed * delta, d)
 		rotation.y = atan2(to.x, to.z)
 		_body.position.y = absf(sin(_t * 9.0)) * 0.06

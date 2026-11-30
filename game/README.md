@@ -200,6 +200,16 @@ its own side. The top line of the panel says how the creek can be crossed today.
 creek and it turns itself square to the water. Everyone crosses it whatever the creek is doing, and a path wears in to
 it, until a big flood washes it out and half of it has to be rebuilt.
 
+**Visitors, and Clark "The Phantom" Beddows (step 23).** Before the Pratts, the Hales aren't quite alone. A traveling
+merchant comes in June and September with salt to trade for food; a trapper comes down from the hills in October with
+venison; now and then a traveler asks for a meal and a bed (give it, ask a day's work for it, or send him on). Each
+visitor pauses the game until you answer. If the log cabin is built and lived in by November 1824, and someone has
+visited before, Clark Beddows, a cattle herder behind his schedule, asks to winter in the empty old cabin: his work
+through the winter, his bull for Bessie (she calves the next summer and gives milk again), and the knowledge of an
+improved stove that burns a quarter less wood. His bull eats your hay; the offer tells you how far it will go. He
+leaves in March. Turn him away and Bessie waits for a neighbour's bull; the stove comes later with a traveling
+carpenter. Spoiled meat is buried, not fed to the pigs. People walk over the footbridge.
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -221,7 +231,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (465 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (507 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.

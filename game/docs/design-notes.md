@@ -460,6 +460,60 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   stove; then the project queue, paths to wagon tracks, claims as property records with founding households, the third
   family. The owner restarts after step 24.
 
+## Visitors, salt and Clark "The Phantom" Beddows (29 Nov, step 23: steps 23 and 24 of the plan, together)
+
+- **Owner:** "GO ahead and write the visitors and Clark into the code." And: "if anything else was left out from the
+  pre-0.0.4 build along with the first 0.0.4 step, go ahead and write it in." The owner had restarted on step 22 and
+  played to December 1824; Clark never came, because he wasn't built yet.
+- **Visitors** (visitors.gd, data/world/visitors.json; Early-Game Expansion §5, §11, §13). Each comes as a request,
+  which pauses the game (owner). One at a time. Deterministic per game (seeded by the day and the visitor, not by the
+  simulation's random numbers).
+  - *Jonas Reed, a traveling merchant*, once in each of two windows a year (8–26 June, 12–30 September): 12 kg of salt
+    for 36 kg of food (salt is worth 3 kg of food a kg), or half that, if the Hales can spare it. In 1824 he mentions
+    families talking of coming up in the spring.
+  - *Eli Crane, a trapper*, 8–28 October: a 20 kg haunch of venison for 2 kg of salt or 8 kg of food, or a meal, or no.
+  - *Travelers at the door*, April–October, from two months after the start, at most every 45 days (about 2.5% a
+    day): a meal and a bed freely, a meal and a bed for a day's firewood, or send him on. He sleeps in the old cabin if
+    it stands empty, else by the hearth.
+  - *Reuben Ashby, a traveling carpenter*, autumn from 1825, only while nobody has taught the Hales the improved stove:
+    the stove's other way in ("Missing the opportunity should not permanently prevent technological development").
+  - The children watch these answers too: Exchange.witness_label covers strangers as well as neighbours.
+- **Clark Beddows** (§12). Checked once, the first morning on or after 4 November 1824 and before 1 March 1825. He
+  comes if the log cabin is built and lived in, the old cabin stands empty, and someone has visited before him (waived
+  for a game started before visitors existed: the owner's December save gets him on the first morning after loading,
+  "behind schedule"). The offer says what his bull costs in hay to the spring grass. Accept: he lodges in the old cabin
+  until 10 March 1825; works 6 hours a day for the Hales (building, haying or firewood, as needed); his bull eats 12 kg
+  of the Hales' hay a day; Bessie is put to the bull within three weeks and calves about 283 days later (milk again, and
+  a calf: heifer or bull, named to match); the Hales learn the improved stove (Build: 250 kg of stone, 20 hours; the
+  house burns a quarter less firewood). He leaves quietly, with his bull; the old cabin remembers him. Decline: he rides
+  on, and Bessie waits for a later neighbour's bull (owner: "Later neighbors become the fallback").
+  **When the hay runs short** (Claude's call, after the playthrough: the bull emptied the stack on 31 January and Bessie
+  died on 6 March, and the owner's own save would have gone the same way): once the hay left would only just carry the
+  Hales' own stock to the grass (with a tenth to spare), Clark stops feeding his bull from it and cuts browse for it
+  himself, three hours a day, so he works three hours for the Hales instead of six. The offer says so when the hay
+  won't last. A cattleman wouldn't let his host's cow starve for his bull. Easy to reverse in visitors.json.
+  When the woodpile is full he breaks stone with the rest of his day instead of standing idle.
+  Open, per the document: who owns a calf sired by a visitor's bull (it's the Hales' for now).
+- **Left over from steps 21–22, now in:** spoiled meat isn't pig feed or compost; it's buried (§6: "not all spoiled food
+  should automatically be considered safe livestock feed"). The Pratts respect the creek too (no timber, firewood or
+  stone across water their grown-ups can't wade). People are drawn walking over the footbridge, on its deck, instead of
+  through the water. Bull calves aren't given cows' names (owner: "probably better to not have transgendered cows. At
+  least not in 1824.").
+- **Still to come for the fallback:** a later neighbour with a bull (the third family). The Pratts have no cattle.
+
+## Sloping sites and stone piers (29 Nov, step 23)
+
+- **Owner:** "you made the land much less build-able on this round. ... The higher ground was not as gently sloped
+  somehow I think." The terrain hadn't changed since the bigger valley (3fe2188). Measured within 100 m of the first
+  cabin: 72% of spots on the high ground (more than 3 m above the banks) were level enough for a 6 × 5 m cabin, but only
+  21 of 145 on the rise between the creek flat and the high ground. A site was refused if the ground fell more than 1 m
+  across it.
+- **Owner's choice:** allow up to 1.5 m, with stone piers. A timber-framed building (not a garden, not something
+  attached to the house, not the footbridge) may go on ground falling up to 1.5 m, on stone piers under the low side:
+  50 kg of stone and 1 hour for each square metre of footprint and each metre of fall past 1 m (a log cabin on 1.4 m of
+  fall: about 600 kg and 12 hours more). The ghost says what the piers cost. Rules in land.json "slope".
+  High ground within 100 m: 97% of spots now take a cabin; the rise: 34 of 145.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The Hales' first cabin by the creek (owner, 29 Nov).** Their first shelter, by the creek, was replaced in the first

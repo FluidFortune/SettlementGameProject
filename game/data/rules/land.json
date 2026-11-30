@@ -13,5 +13,12 @@
     "corner_stone_kg": 40,
     "min_age": 14
   },
-  "build_within_m_of_home": 100
+  "build_within_m_of_home": 100,
+  "slope": {
+    "note": "Owner, 29 Nov: allow sloping sites up to 1.5 m, with stone piers. A site is level enough when the ground falls no more than max_fall_m across it. A timber building may go on ground falling up to max_fall_with_piers_m if it's set on stone piers under the low side: extra stone and hours for each square metre of footprint and each metre of fall past max_fall_m. Gardens and other unframed work keep the plain limit.",
+    "max_fall_m": 1.0,
+    "max_fall_with_piers_m": 1.5,
+    "pier_stone_kg_per_m2_per_m": 50,
+    "pier_hours_per_m2_per_m": 1.0
+  }
 }

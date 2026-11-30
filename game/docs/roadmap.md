@@ -5,9 +5,9 @@ what we've added, and gaps found when checking it. Check here before each build;
 "add mechanics when the community needs them" — so the point is to not miss things, not to follow the list blindly.
 
 Current version: **0.0.3** (0.0.4 under way since step 22). Plan for 0.0.4, in the Early-Game Expansion
-document's order: step 22 the creek as a barrier and the footbridge, with a 1 March start (done); step 23 visitors and
-salt by barter; step 24 Clark Beddows, the guest cabin, the bull and the improved stove (the owner restarts after
-this); then the project queue, paths to wagon tracks, claims as property records with founding households, and the
+document's order: step 22 the creek as a barrier and the footbridge, with a 1 March start (done); step 23 visitors, salt by barter,
+Clark Beddows, the bull and the improved stove (done, the plan's steps 23 and 24 together; the owner restarted after
+step 22 and plays on from December 1824); then the project queue, paths to wagon tracks, claims as property records with founding households, and the
 third family.
 
 Previously: **0.0.3** — the 0.0.3 milestone (second household and exchange) is complete as of 29 Nov: the Pratts

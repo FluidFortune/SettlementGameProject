@@ -71,6 +71,7 @@ var _request_current := ""
 var _deal: PanelContainer
 var _deal_for := ""
 var _neighbor_ask := {}
+var _staying_label: Label
 var _deal_info: Label
 var _deal_values := {}
 var _deal_judgement: Label
@@ -1234,7 +1235,24 @@ func _refresh_water() -> void:
 	_water_label.text = Units.render("\n".join(PackedStringArray(lines)))
 
 
+## Who is staying with the Hales just now (Clark Beddows in the old cabin).
+func _staying_text() -> String:
+	var parts: Array = []
+	for v in sim.visits:
+		if str(v.get("status", "")) == "staying":
+			var oc: Dictionary = sim.find_building(str(v.get("lodging", "")))
+			var until: Array = sim.Exchange.ymd_of(int(v.get("until", 0)))
+			parts.append("Wintering here: %s, in the %s until %s · has worked %d hours for you" % [v["name"], str(oc.get("name", "old cabin")).to_lower(), Clock.format_date(until[0], until[1], until[2]), int(v.get("hours", 0))])
+	return "\n".join(PackedStringArray(parts))
+
+
 func _refresh_neighbors() -> void:
+	if _staying_label == null:
+		_staying_label = _wrapping_label(12)
+		_neighbors_box.get_parent().add_child(_staying_label)
+		_neighbors_box.get_parent().move_child(_staying_label, _neighbors_box.get_index())
+	_staying_label.text = _staying_text()
+	_staying_label.visible = _staying_label.text != ""
 	var key := ""
 	for n in sim.neighbors:
 		key += str(n["id"]) + ":" + str((n["members"] as Array).size()) + str(n.has("left")) + ";"
@@ -1249,7 +1267,7 @@ func _refresh_neighbors() -> void:
 		_neighbor_ask.clear()
 		if sim.neighbors.is_empty():
 			var l := Label.new()
-			l.text = "None yet. The Hales are alone in the valley."
+			l.text = "None yet. The Hales are alone in the valley." if _staying_text() == "" else ""
 			l.add_theme_font_size_override("font_size", 13)
 			_neighbors_box.add_child(l)
 		for n in sim.neighbors:
