@@ -4,11 +4,12 @@ The design site (`website/`, section 06) has the original roadmap. This file tra
 what we've added, and gaps found when checking it. Check here before each build; update after. Milestones are flexible —
 "add mechanics when the community needs them" — so the point is to not miss things, not to follow the list blindly.
 
-Current version: **0.0.3** (0.0.4 under way since step 22). Plan for 0.0.4, in the Early-Game Expansion
-document's order: step 22 the creek as a barrier and the footbridge, with a 1 March start (done); step 23 visitors, salt by barter,
-Clark Beddows, the bull and the improved stove (done, the plan's steps 23 and 24 together; the owner restarted after
-step 22 and plays on from December 1824); then the project queue, paths to wagon tracks, claims as property records with founding households, and the
-third family.
+Current version: **0.0.4**, under way since step 22 (project.godot says 0.0.4). Plan, in the Early-Game Expansion
+document's order: step 22 the creek as a barrier and the footbridge, with a 1 March start (done); step 23 visitors, salt by
+barter, Clark Beddows, the bull and the improved stove, sloping sites on stone piers, a 7.5-acre starting lot, a side
+panel that folds away (done; the owner started a new game after it). Still to do in 0.0.4: the project queue, paths to
+wagon tracks, claims as property records with founding households, and the third family (with a bull, the fallback if
+Clark is turned away).
 
 Previously: **0.0.3** — the 0.0.3 milestone (second household and exchange) is complete as of 29 Nov: the Pratts
 arrived (step 18) and the households trade goods and work (step 19). Next: 0.0.4 (paths, movement, land ownership).
@@ -21,7 +22,7 @@ Bump `config/version` in project.godot when a milestone is reached.
 | 0.0.1 | Terrain, creek, first house, persistent world | **Done** — real terrain and a living creek added 28 Nov; checklist 13/13 |
 | 0.0.2 | Survival and resource management | **Done**: individual needs, health, death; priorities; spoilage; storage |
 | 0.0.3 | Second household and exchange | **Done** 29 Nov: the Pratts (step 18); exchange of goods and work, ledger, debts, requests, regard (step 19) |
-| 0.0.4 | Paths, movement, land ownership | Paths and informal land claims **done** early; deeds and registration later |
+| 0.0.4 | Paths, movement, land ownership | **Under way**: paths and informal claims (early), the creek and footbridge (step 22), visitors and Clark (step 23); next the project queue, wagon tracks, claims as property, the third family |
 | 0.0.5 | Agriculture and occupations | Garden **done** early (crops, seasons, frost); livestock **done** early (cow, pigs, chickens, hay, butchering, hunting); fields, occupations not started |
 | 0.1.0 | Functioning settlement | — |
 | 0.2.0 | Commerce and communal buildings | — |
@@ -113,8 +114,8 @@ rain barrel; construction by the household with real timber; skills; life histor
   preserved too (jerky, smoked fish).
 - **The Hales' first cabin by the creek** — empty since they moved up; how it's used (let to an early settler for money,
   goods or work) is an open design question (see design notes, Considering).
-- **Owner decisions still open:** a hard second winter without a woodshed for the Pratts (punted: play on and see);
-  Bessie's bull (a solution is coming); salt as a traded good (a solution is coming).
+- **Owner decisions still open:** a hard second winter without a woodshed for the Pratts (punted: play on and see).
+  Bessie's bull and salt as a traded good were answered by the Early-Game Expansion document and built in step 23.
 
 Fire can come either side of neighbours. Livestock was pulled forward and built 28 Nov (the owner noticed there was no meat, and
 cited Pink Floyd's "Another Brick in the Wall, Part 2" as the science).
