@@ -1,11 +1,12 @@
 {
-  "notes": "Land claims. The zone is 768 m square (~146 acres): room for the Hales and three or four more families on small farms. A claim is a rectangle of 1-40 acres holding the family's house; the Hales start with ~30. Bounds are marked by walking them, blazing trees and setting corner stones; recording a deed needs a land office (later).",
+  "notes": "Land claims. The zone is 768 m square (~146 acres): room for the Hales and three or four more families on small farms. A claim is a rectangle of 1-40 acres holding the family's house; the Hales start with 7.5 (owner: 30 stifled growth). Bounds are marked by walking them, blazing trees and setting corner stones; recording a deed needs a land office (later).",
   "acre_m2": 4046.86,
   "max_acres": 40.0,
   "min_acres": 1.0,
   "default_claim": {
-    "width": 300,
-    "depth": 400
+    "note": "Owner, 29 Nov: a 300 x 400 m (30-acre) lot took a huge swath out of the middle of the map and stifled growth around it; he draws his at 7-8 acres. 160 x 190 m is 7.5 acres, with 190 m along the creek.",
+    "width": 160,
+    "depth": 190
   },
   "fit_margin_m": 20,
   "marking": {

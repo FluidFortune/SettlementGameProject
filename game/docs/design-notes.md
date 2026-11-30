@@ -517,6 +517,13 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   fall: about 600 kg and 12 hours more). The ghost says what the piers cost. Rules in land.json "slope".
   High ground within 100 m: 97% of spots now take a cabin; the rise: 34 of 145.
 
+## The Hales' starting lot: 7.5 acres (29 Nov, after step 23)
+
+- **Owner:** "The only problem with awarding lots that big is it takes a huge swath out of the center of the map and
+  stifles growth around it. I've been drawing my lots at 7-8 acres." The default home lot was 300 × 400 m (29.7 acres)
+  since the valley grew. Now 160 × 190 m (7.5 acres) around the first cabin, 190 m along the creek, in land.json. A
+  newcomer's lot (about 6 acres, never bigger than the Hales') is unchanged. Saves keep the lot they have.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The Hales' first cabin by the creek (owner, 29 Nov).** Their first shelter, by the creek, was replaced in the first

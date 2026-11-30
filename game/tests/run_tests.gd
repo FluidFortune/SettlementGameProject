@@ -1138,7 +1138,7 @@ func test_land() -> void:
 	var c := sim.my_claim()
 	check(not c.is_empty() and str(c["status"]) == "claimed", "the Hales start with a claim, stepped out but not marked")
 	var a := sim.acres(sim.claim_area_m2(c))
-	check(a > 25.0 and a <= 40.0, "a small farm of %.1f acres (at most 40)" % a)
+	check(a > 6.5 and a <= 9.0, "a home lot of %.1f acres, not a swath of the valley (owner: 7-8)" % a)
 	var home := WorldData.vec3(sim.find_building(sim.household.home)["position"])
 	check(Simulation.in_claim(c, home.x, home.z), "the house is on it")
 	check(sim.claim_frontage_m(c) > 50.0, "with creek frontage (%d m)" % roundi(sim.claim_frontage_m(c)))
