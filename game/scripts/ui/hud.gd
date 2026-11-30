@@ -1458,6 +1458,8 @@ func _refresh_land() -> void:
 	var inside := sim.claim_contents(c)
 	lines.append("%s of creek bank · %d trees · %d rocks · %d buildings" % [Units.q("m", sim.claim_frontage_m(c)),
 		int(inside["trees"]), int(inside["rocks"]), int(inside["buildings"])])
+	for line in sim.Roads.land_lines(sim):
+		lines.append(Units.render(str(line)))
 	var zone_m2 := pow(float(sim.zone().get("size_m", 256)), 2.0)
 	var claimed := 0.0
 	for other in sim.claims:

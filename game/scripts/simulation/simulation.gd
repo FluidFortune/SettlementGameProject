@@ -46,6 +46,7 @@ const WATER_PATH := "res://data/rules/water.json"
 const Settlers = preload("res://scripts/simulation/settlers.gd")
 const Exchange = preload("res://scripts/simulation/exchange.gd")
 const Visitors = preload("res://scripts/simulation/visitors.gd")
+const Roads = preload("res://scripts/simulation/roads.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -131,6 +132,8 @@ var spoiled_buried_kg := 0.0
 var visits: Array = []
 ## The household's project queue: building ids in the order the player wants them done.
 var project_order: Array = []
+## Roads cut by the households (the valley trail first): see roads.gd.
+var roads: Array = []
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -265,6 +268,7 @@ func new_world() -> void:
 	scraps_kg = 0.0
 	visits = []
 	project_order = []
+	roads = []
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
@@ -352,6 +356,7 @@ func step_hour() -> void:
 		Settlers.day_start(self)
 		Exchange.day_start(self)
 		Visitors.day_start(self)
+		Roads.day_start(self)
 	Settlers.hour(self)
 	if crossed["day"]:
 		Settlers.day_end(self)
@@ -753,6 +758,7 @@ func _plan_work() -> void:
 	_plan_animals()
 	_plan_garden()
 	_plan_construction()
+	_plan_trail()
 
 
 ## Outside winter the household keeps itself in fresh food and leaves the
@@ -895,6 +901,9 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 			return
 		"survey":
 			_complete_marking(task, m)
+			return
+		"trail":
+			_complete_trail_work(task, m)
 			return
 		"animals":
 			_complete_tending(task, m)
@@ -1367,7 +1376,7 @@ func _construction_count() -> int:
 
 
 func _is_construction_task(t: Dictionary) -> bool:
-	if t["action"] == "build" or t["action"] == "fell_timber":
+	if t["action"] == "build" or t["action"] == "fell_timber" or t["action"] == "cut_trail":
 		return true
 	return t["action"] == "quarry_stone" and str(t.get("building", "")) != ""
 
@@ -1431,6 +1440,29 @@ func _plan_construction() -> void:
 			_queue(action_id, true, extra)
 			short -= per
 			free -= 1
+
+
+## The wagon trail, while the Hales are cutting it: a couple of jobs at a time,
+## after the day's needs and the projects in the queue.
+func _plan_trail() -> void:
+	var r: Dictionary = Roads.trail(self)
+	if r.is_empty() or not Roads.hales_cut(r):
+		return
+	var t: Dictionary = Roads.T()
+	var free := _free_people_for("cut_trail") - _waiting_count(3)
+	while free > 0 and tasks.filter(func(x): return x["action"] == "cut_trail").size() < int(t.get("max_tasks", 2)):
+		_queue("cut_trail", true, {"road": str(r["id"]), "site": Roads.work_site(self, r)})
+		free -= 1
+
+
+func _complete_trail_work(task: Dictionary, m: Dictionary) -> void:
+	tasks.erase(task)
+	m["task"] = 0
+	var r: Dictionary = Roads.trail(self)
+	if r.is_empty():
+		return
+	Roads.add_hours(self, r, float(task["hours"]), Household.first_name(m))
+	Household.add_history(m, clock.date_text(), "Worked on the wagon trail")
 
 
 ## True if (x, z) is inside another household's claim: the Hales don't cut
@@ -2208,10 +2240,13 @@ func _paths_day() -> void:
 	paths_changed.emit()
 
 
-## Cells worn at least to a trail: Array of [x, z, level index].
+## Cells worn at least to a trail: Array of [x, z, level index]. Level 4 is a cut
+## wagon trail (roads.gd), drawn wider and darker.
 func visible_path_cells() -> Array:
 	var size := float(path_rules().get("cell_size_m", 1.0))
 	var out: Array = []
+	for c in Roads.cells(self):
+		out.append([float(c[0]), float(c[1]), 4])
 	for key in path_wear:
 		var idx := path_level_index(float(path_wear[key]))
 		if idx <= 0:
@@ -3956,6 +3991,7 @@ func to_dict() -> Dictionary:
 		"scraps_kg": scraps_kg,
 		"visits": visits.duplicate(true),
 		"project_order": project_order.duplicate(),
+		"roads": roads.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -4052,6 +4088,7 @@ func from_dict(d: Dictionary) -> bool:
 	scraps_kg = float(d.get("scraps_kg", 0.0))
 	visits = (d.get("visits", []) as Array).duplicate(true)
 	project_order = (d.get("project_order", []) as Array).duplicate()
+	roads = (d.get("roads", []) as Array).duplicate(true)
 	features = (d.get("features", {}) as Dictionary).duplicate(true)
 	compost = (d.get("compost", {"fresh_kg": 0.0, "ready_kg": 0.0}) as Dictionary).duplicate(true)
 	for rq in requests:

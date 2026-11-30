@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("step25"):
+		await _run_step25()
+		return
 	if OS.get_cmdline_user_args().has("step24"):
 		await _run_step24()
 		return
@@ -1257,4 +1260,138 @@ func _run_step24() -> void:
 	for l in journal:
 		if l.contains("woodshed") or (l.contains("firewood") and not l.contains("brought back")) or l.contains("set aside") or l.contains("taken up") or l.contains("died") or l.contains("Clark") or l.contains("Pratt") and not l.contains("helped"):
 			print("  ", l)
+	quit()
+
+
+# --- Step 25: traffic, and the wagon trail behind the Hales (summer 1826) ----------------
+# One game from 1 March 1824. Run with "dry" (headless) it plays to 25 May 1826 and saves;
+# run again with "from_save" (under Xvfb) it loads that same game and plays on to take the
+# shots, so the screenshots come from the one real playthrough.
+
+const STEP25_SAVE := "user://step25_game.json"
+
+
+func _day_of(date_text: String) -> int:
+	var p := date_text.split(" ")
+	if p.size() < 3:
+		return 0
+	var months := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+	return sim.Settlers._day_no(int(p[2]), months.find(p[1]) + 1, int(p[0]))
+
+
+func _answer_all_step25(picks: Dictionary) -> void:
+	for r in sim.requests.duplicate():
+		if str(r["status"]) != "pending":
+			continue
+		var kind := str(r["kind"])
+		var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+		var pick := "decline"
+		if kind.begins_with("visit_"):
+			pick = str(picks.get(kind.substr(6), "decline"))
+			if not ids.has(pick):
+				pick = "decline"
+		elif kind == "road_trail":
+			pick = "together" if ids.has("together") else "ourselves"
+		else:
+			for o in ids:
+				if str(o).begins_with("accept") or o in ["cut_all", "lend", "trade", "work"]:
+					pick = str(o)
+					break
+		main._hud._answer_request(str(r["id"]), pick)
+		print("answer ", kind, " ", sim.clock.date_text(), " -> ", pick)
+		sim.set_speed(0)
+
+
+func _run_step25() -> void:
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var home: Vector3 = main.homestead_position
+	if OS.get_cmdline_user_args().has("from_save"):
+		if not sim.load_game(STEP25_SAVE):
+			push_error("no step 25 save")
+			quit(1)
+			return
+		await _frames(10)
+		print("loaded ", sim.clock.date_text(), " traffic ", sim.Roads.traffic_count(sim))
+	else:
+		for i in 26:
+			sim.step_hour()
+		sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+		sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+		var side := signf(home.x - sim.terrain.creek_x(home.z))
+		var cid: String = sim.place_structure("log_cabin", home.x + side * 26.0, home.z - 14.0, 0.0)
+		sim.move_project(cid, -2)
+		var moved := false
+		var stove := false
+		while not (sim.clock.year == 1826 and sim.clock.month == 5 and sim.clock.day == 25):
+			sim.step_hour()
+			if not moved and str(sim.find_building(cid).get("status", "")) == "complete":
+				moved = sim.move_home(cid)
+			if main._hud._announce.visible:
+				main._hud._close_announce()
+			_answer_all_step25(picks)
+			if sim.knowledge.has("improved_stove") and not stove:
+				stove = true
+				var house: Node3D = main._building_views.get(sim.household.home)
+				var spot := house.to_global(Vector3(3.6, 0.0, 1.9)) if house else home
+				sim.place_structure("improved_stove", spot.x, spot.z, 0.0)
+			if sim.clock.hour == 0:
+				await process_frame
+		sim.save_game(true, STEP25_SAVE)
+		print("saved ", sim.clock.date_text(), " traffic ", sim.Roads.traffic_count(sim), " neighbors ", sim.neighbors.map(func(n): return "%s left %s" % [n["family_name"], n.get("left", "-")]))
+		if OS.get_cmdline_user_args().has("dry"):
+			quit()
+			return
+	for sec in ["Household", "Neighbors", "Animals", "Water", "Stores", "Household priorities", "Work", "Build", "Projects", "Journal"]:
+		main._hud.fold_section(sec, true)
+	main._hud.fold_section("Land", false)
+	var shots := {}
+	while not (sim.clock.year == 1826 and sim.clock.month == 10 and sim.clock.day == 1):
+		sim.step_hour()
+		var r: Dictionary = sim.Roads.trail(sim)
+		for q in sim.requests:
+			if str(q["kind"]) == "road_trail" and str(q["status"]) == "pending" and not shots.has("proposal"):
+				shots["proposal"] = true
+				await _settle()
+				_look(main.homestead_position + Vector3(0, 0, 8), 40.0, -28.0, 200.0)
+				await _frames(8)
+				await _shot("81_a_wagon_trail_proposed")
+				print("81 ", sim.clock.date_text(), ": ", q["text"])
+		if main._hud._announce.visible:
+			if main._hud._announce_title.text.contains("is cut") and not shots.has("done_pop"):
+				shots["done_pop"] = true
+				await _settle()
+				await _frames(6)
+				await _shot("83_the_trail_is_cut")
+				print("83 ", sim.clock.date_text(), " ", r.get("builders", {}))
+			main._hud._close_announce()
+		_answer_all_step25(picks)
+		if not r.is_empty() and str(r.get("status", "")) == "cutting" and not shots.has("cutting") and sim.clock.hour == 11 \
+				and float(r["hours_done"]) > 0.35 * float(r["hours_needed"]):
+			shots["cutting"] = true
+			await _settle()
+			var site: Dictionary = sim.Roads.work_site(sim, r)
+			main._hud.set_panel_collapsed(true, false)
+			_look(Vector3(float(site["x"]), 0, float(site["z"])), 34.0, -30.0, 200.0)
+			await _frames(10)
+			await _shot("82_cutting_the_trail")
+			main._hud.set_panel_collapsed(false, false)
+			print("82 ", sim.clock.date_text(), " ", int(r["hours_done"]), "/", int(r["hours_needed"]), " ", r["builders"])
+		if not r.is_empty() and str(r.get("status", "")) == "complete" and not shots.has("trail") and sim.clock.hour == 11 \
+				and (sim.weather_text().contains("Clear") or sim.Settlers.today_no(sim) - _day_of(str(r.get("built", ""))) > 10):
+			shots["trail"] = true
+			await _settle()
+			var pts: Array = r["points"]
+			var mid: Array = pts[int(r.get("start", pts.size() / 2))]
+			main._hud.set_panel_collapsed(true, false)
+			_look(Vector3(float(mid[0]) - float(r.get("side", 1)) * 40.0, 0, float(mid[1]) + 20.0), 115.0, -40.0, 200.0)
+			await _frames(12)
+			await _shot("84_the_valley_trail")
+			print("84 ", sim.clock.date_text(), " ", sim.Roads.land_lines(sim))
+			break
+		if sim.clock.hour == 0:
+			await process_frame
+	print("end ", sim.clock.date_text())
+	var rr: Dictionary = sim.Roads.trail(sim)
+	print("trail ", rr.get("status", "-"), " ", rr.get("length_m", 0), " m, hours ", rr.get("hours_needed", 0), " built ", rr.get("built", "-"), " by ", rr.get("builders", {}), " trees ", rr.get("trees_felled", 0), " share ", rr.get("share", "-"))
+	print("traffic ", sim.Roads.traffic(sim))
 	quit()

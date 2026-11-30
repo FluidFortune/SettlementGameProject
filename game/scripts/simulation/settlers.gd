@@ -460,7 +460,7 @@ static func _first_agreement(sim, fa: Dictionary, n: Dictionary) -> void:
 			Household.add_history(who, sim.clock.date_text(), "Agreed the valley's first rule: ways to the water between claims, and new claims on one side of the creek")
 	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Agreed the first rule with the Hales: ways to the water, one side of the creek for new claims"})
 	sim.announce(str(ag["title"]), str(ag["text"]))
-	sim.log_event("The valley's first rule: %s and %s agree that new claims along the creek must leave a public way to the water, and keep to one side of the creek." % parties)
+	sim.log_event("The valley's first rule: %s and %s agree that new claims along the creek must leave a public way to the water, and keep to one side of the creek." % (parties if parties.size() >= 2 else [parties[0] if parties.size() > 0 else "Abel Hale", "the newcomers"]))
 
 
 # --- A day's work ----------------------------------------------------------------
@@ -571,6 +571,12 @@ static func _plan_day(sim, n: Dictionary) -> void:
 	if not claim.is_empty() and str(claim.get("status", "")) != "marked":
 		add.call("mark", 6.0, 14, {"x": float(claim["x"]), "z": float(claim["z"]) - float(claim["depth"]) / 2.0}, "Walking the bounds of their claim")
 	# Their cabin: timber, then stone, then the building (adults only).
+	# Their share of the wagon trail, while it's being cut (adults).
+	var road: Dictionary = sim.Roads.trail(sim)
+	if not road.is_empty() and sim.Roads.neighbors_cut(sim, road, n):
+		for i in 2:
+			if not add.call("trail", float(sim.Roads.T().get("neighbor_hours_per_day", 4)), 16, sim.Roads.work_site(sim, road), "Cutting the wagon trail"):
+				break
 	if str(n.get("home", "")) == "":
 		_plan_cabin(sim, n, add)
 	# Then, before winter, a woodshed (once the cabin stands).
@@ -798,7 +804,7 @@ static func _nearest_rock_on_claim(sim, n: Dictionary, near: Vector3) -> Diction
 
 ## Who's where, and jobs that finish this hour deliver.
 ## The skill each kind of job practises (the same skills the Hales have).
-const JOB_SKILL := {"water": "fetch_water", "wood": "chop_firewood", "forage": "forage", "hunt": "hunt",
+const JOB_SKILL := {"trail": "cut_trail", "water": "fetch_water", "wood": "chop_firewood", "forage": "forage", "hunt": "hunt",
 	"garden": "tend_bed", "mark": "mark_bounds", "fell": "fell_timber", "quarry": "quarry_stone", "build": "build"}
 
 
@@ -907,6 +913,11 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 					_garden_beds_day(sim, n)
 		"help_hales":
 			sim.Exchange.neighbor_help_done(sim, n, j, m)
+		"trail":
+			var rd: Dictionary = sim.Roads.trail(sim)
+			if not rd.is_empty():
+				sim.Roads.add_hours(sim, rd, float(j["hours"]), Household.first_name(m))
+				Household.add_history(m, sim.clock.date_text(), "Worked on the wagon trail")
 		"mark":
 			var claim := claim_of(sim, n)
 			if not claim.is_empty():

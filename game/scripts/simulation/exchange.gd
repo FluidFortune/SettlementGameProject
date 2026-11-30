@@ -622,6 +622,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 	if str(req["kind"]).begins_with("visit_"):
 		sim.Visitors.answer(sim, req, option_id)
 		return true
+	if str(req["kind"]).begins_with("road_"):
+		sim.Roads.answer(sim, req, option_id)
+		return true
 	var n: Dictionary = Settlers.find(sim, str(req["from"]))
 	if n.is_empty():
 		return false

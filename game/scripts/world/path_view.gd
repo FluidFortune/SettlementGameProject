@@ -3,9 +3,10 @@ extends MultiMeshInstance3D
 ## cell, darker and wider the more it's walked. Overlapping patches read as
 ## a path. Redrawn when the simulation says the paths changed.
 
-## Colours for trail, footpath, worn path (level 1..3). Grass is level 0.
-const LEVEL_COLORS := [Color(0.36, 0.5, 0.26), Color(0.45, 0.48, 0.3), Color(0.5, 0.43, 0.3), Color(0.46, 0.37, 0.26)]
-const LEVEL_RADIUS := [0.0, 0.5, 0.7, 0.85]
+## Colours for trail, footpath, worn path (level 1..3) and a cut wagon trail (4).
+## Grass is level 0.
+const LEVEL_COLORS := [Color(0.36, 0.5, 0.26), Color(0.45, 0.48, 0.3), Color(0.5, 0.43, 0.3), Color(0.46, 0.37, 0.26), Color(0.42, 0.33, 0.23)]
+const LEVEL_RADIUS := [0.0, 0.5, 0.7, 0.85, 1.7]
 
 
 func _ready() -> void:

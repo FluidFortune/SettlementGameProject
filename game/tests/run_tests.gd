@@ -46,6 +46,7 @@ func _initialize() -> void:
 	test_slope()
 	test_projects()
 	test_neighbor_winter()
+	test_roads()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2044,6 +2045,108 @@ func test_leaving() -> void:
 	var sim2 := make_sim(true, true)
 	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
 	check(sim2.neighbors[0].has("left") and sim2.Settlers.living(sim2.neighbors[0]).is_empty(), "and stay gone after save and load")
+
+
+func test_roads() -> void:
+	print("Traffic, and the wagon trail behind the Hales")
+	var sim := make_sim(true, true)
+	_world_trees(sim)
+	var R = sim.Roads
+	check(R.traffic_count(sim) == 0, "a new game: nobody has come up the valley yet")
+	var line: Dictionary = R.plan_line(sim)
+	var claim: Dictionary = sim.my_claim()
+	var home := WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
+	var hs := signf(home.x - sim.terrain.creek_x(home.z))
+	var inside := 0
+	var wrong_side := 0
+	for p in line["points"]:
+		if Simulation.in_claim(claim, float(p[0]), float(p[1])):
+			inside += 1
+		if signf(float(p[0]) - sim.terrain.creek_x(float(p[1]))) != hs:
+			wrong_side += 1
+	check((line["points"] as Array).size() > 80 and inside == 0 and wrong_side == 0, "the trail's line runs the length of the valley (%s m), on the house's side of the creek, just behind the lot, never through it" % str(line["length_m"]))
+	# The Pratts come, and the valley gets busier.
+	sim.clock.from_dict({"year": 1825, "month": 4, "day": 25, "hour": 6, "total_hours": 9000})
+	for i in 24 * 2:
+		sim.step_hour()
+	var n: Dictionary = sim.neighbors[0]
+	var S = sim.Settlers
+	S._plan_cabin(sim, n, func(_a, _b, _c, _d, _e, _f = {}): return false)
+	S._finish_cabin(sim, n, S.cabin(n))
+	sim.clock.from_dict({"year": 1826, "month": 5, "day": 30, "hour": 6, "total_hours": 18000})
+	for i in 24 * 2:
+		sim.step_hour()
+	check(not sim.requests.any(func(q): return str(q["kind"]) == "road_trail"), "with little traffic (%d), no trail" % R.traffic_count(sim))
+	for k in ["traveler", "merchant", "trapper", "traveler", "clark", "merchant", "traveler"]:
+		sim.visits.append({"id": "visit_%03d" % (sim.visits.size() + 1), "kind": k, "name": "x", "date": "1825", "day": 0, "status": "went on"})
+	for i in 24:
+		sim.step_hour()
+	var q := {}
+	for x in sim.requests:
+		if str(x["kind"]) == "road_trail" and str(x["status"]) == "pending":
+			q = x
+	check(not q.is_empty() and (q["options"] as Array).map(func(o): return str(o["id"])) == ["together", "ourselves", "neighbors"] and sim.clock.month == 6,
+		"summer 1826, %d parties up the valley: Ezra proposes a wagon trail behind the Hales (%s)" % [R.traffic_count(sim), str(q.get("date", "none"))])
+	if q.is_empty():
+		return
+	var reg0 := float(n.get("regard", {}).get("value", 0.0))
+	sim.Exchange.answer(sim, str(q["id"]), "together")
+	var r: Dictionary = R.trail(sim)
+	check(str(r["status"]) == "cutting" and float(n["regard"]["value"]) > reg0, "cut together: the work starts, and the Pratts think the better of the Hales")
+	var thomas: Dictionary = sim.household.members[2]
+	check((thomas["history"] as Array).any(func(h): return str(h["event"]).to_lower().contains("cut it together")), "Thomas watched")
+	for r2 in ["water", "firewood"]:
+		sim.stock[r2] = sim.capacity(r2)
+	sim.add_food("salt_pork", 150.0)
+	var felled0: int = sim.felled_trees.size()
+	var days := 0
+	while str(r["status"]) != "complete" and days < 90:
+		for i in 24:
+			sim.step_hour()
+		days += 1
+	var b: Dictionary = r["builders"]
+	var hale_h := 0.0
+	var pratt_h := 0.0
+	for who in b:
+		if str(who) in ["Abel", "Martha", "Thomas", "Ruth"]:
+			hale_h += float(b[who])
+		else:
+			pratt_h += float(b[who])
+	check(str(r["status"]) == "complete" and hale_h > 0.0 and pratt_h > 0.0, "cut in %d days: %.0f hours from the Hales, %.0f from the Pratts" % [days, hale_h, pratt_h])
+	check(sim.felled_trees.size() > felled0 and int(r.get("trees_felled", 0)) > 0, "trees in the way are felled (%d stumps)" % int(r.get("trees_felled", 0)))
+	var road_cells: int = sim.visible_path_cells().filter(func(c): return int(c[2]) == 4).size()
+	check(road_cells > int(float(r["length_m"]) * 0.8), "and the trail is drawn the length of the valley (%d metres of track)" % road_cells)
+	var home_b: Dictionary = sim.find_building(sim.household.home)
+	check((home_b["history"] as Array).any(func(h): return str(h["event"]).contains("valley trail")) and (claim["history"] as Array).any(func(h): return str(h["event"]).contains("valley trail")), "the house and the lot remember it")
+	var d := sim.to_dict()
+	var sim2 := Simulation.new()
+	sim2.from_dict(d)
+	var r2d: Dictionary = sim2.Roads.trail(sim2)
+	check(str(r2d.get("status", "")) == "complete" and str(r2d.get("built", "")) == str(r["built"]) and (r2d["points"] as Array).size() == (r["points"] as Array).size(), "the trail, who cut it and its line survive save and load")
+	# On their own, the Hales can put it off a year.
+	var sim3 := make_sim(true, true)
+	sim3.household.animals = []
+	for k in range(9):
+		sim3.visits.append({"id": "visit_%03d" % (k + 1), "kind": "traveler", "name": "x", "date": "1825", "day": 0, "status": "went on"})
+	sim3.clock.from_dict({"year": 1826, "month": 5, "day": 20, "hour": 6, "total_hours": 17760})
+	for i in 24 * 2:
+		sim3.step_hour()
+	for nb in sim3.neighbors:
+		nb["left"] = "21 May 1826"  # the Pratts have gone
+	sim3.clock.from_dict({"year": 1826, "month": 6, "day": 1, "hour": 6, "total_hours": 18000})
+	for i in 24:
+		sim3.step_hour()
+	var q3 := {}
+	for x in sim3.requests:
+		if str(x["kind"]) == "road_trail" and str(x["status"]) == "pending":
+			q3 = x
+	check(not q3.is_empty() and (q3["options"] as Array).map(func(o): return str(o["id"])) == ["ourselves", "later"], "with no neighbors, the Hales decide alone: cut it, or not this year")
+	if not q3.is_empty():
+		sim3.Exchange.answer(sim3, str(q3["id"]), "later")
+		sim3.clock.from_dict({"year": 1827, "month": 6, "day": 1, "hour": 6, "total_hours": 27000})
+		for i in 24:
+			sim3.step_hour()
+		check(sim3.requests.filter(func(x): return str(x["kind"]) == "road_trail").size() == 2, "put off, it comes up again the next summer")
 
 
 func test_neighbor_winter() -> void:

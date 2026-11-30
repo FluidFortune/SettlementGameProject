@@ -577,6 +577,31 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   Hales: lend it (cut back for you within 40 days), trade it for their work, give it, or decline. The children watch, as
   with every answer. Rules in exchange.json ("firewood_short", "neighbor_winter").
 
+## Traffic, and the wagon trail behind the Hales (29 Nov, step 25)
+
+- **Owner:** "as traffic increases ... a wagon trail along the back of the built half of the Hale property that separates
+  their property from higher ground (and future higher ground properties) gets built in the summer of 1826." "It is
+  rudimentary but it represents increased traffic. Over time it will provide a more consistent regional connection."
+  Then: "Go ahead and write the next section."
+- **Traffic** (roads.gd) is counted from the records: every visitor, and every family's wagon arriving or leaving. So
+  older saves count too. The Land panel shows it.
+- **The trail's line.** It follows the valley at the foot of the higher ground: on the side of the creek the Hales' house
+  is on, at the distance from the creek of the far corner of their lot plus 4 m, from one end of the zone to the other
+  (about 800 m in the first zone). Where the creek's bends would bring it inside the lot, it keeps just behind the lot's
+  back edge. Kept as a record from the start: its points, length, who cut it and when (roads[] in the save), so later
+  roads (Main Street? a 1940s expressway?) can follow it or not.
+- **The proposal.** The first morning in June to August 1826 (or later) with at least 8 parties up the valley. If the
+  Pratts are there, Ezra proposes it; the Hales choose blunt: cut it together (about half the hours each), the Hales cut
+  it (all of it; it runs along their land), or leave it to the Pratts (it takes them longer, and they think less of the
+  Hales for it). With no neighbours, the Hales decide alone: cut it, or not this year (it comes up again next summer).
+  The children watch. About 0.4 hours a metre: clearing, felling, grubbing out stumps, filling holes (about 320 hours).
+- **The cutting** starts behind the Hales' house and works outward both ways; the Hales' share is work in the queue's
+  wake ("Cut the wagon trail", 4-hour jobs, two at a time, after the day's needs and the projects), the Pratts' share is
+  in their own day's plan. Trees within 2.5 m of the line are felled (stumps). Finished, it's drawn as a wide earth
+  track the length of the valley; the house and the lot record it, and a pop-up says who cut it.
+- **Not yet:** wagons on it (the third family's, spring 1826, is the next step); traffic wearing it; a ford or bridge
+  for wagons; travelers and visitors walking it.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The second zone: farmland, and later perhaps suburbs (owner, 29 Nov).** The adjacent zone is where agriculture
