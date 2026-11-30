@@ -605,6 +605,38 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
 - **Not yet:** wagons on it (the third family's, spring 1826, is the next step); traffic wearing it; a ford or bridge
   for wagons; travelers and visitors walking it.
 
+## Claims as property: founding households, holdings, leases (29 Nov, step 26)
+
+- **Owner:** "Okay write it in that order" (claims as property, then the third family).
+- **Founding households** (property.gd): recorded on the day of the valley's first agreement — the households that made
+  it (the Hales and the Pratts), with when each arrived. Their claims are marked as staked before it ("it stays as it
+  is"). A save from before this gets them from the agreement already in it, on its own date: nothing invented
+  (handoff Part V: "Record which households are founding households now, while it is true"). No privileges attach yet;
+  the record is there for the day a dispute needs it.
+- **Holdings.** The Land panel says what the Hales hold (their lot and their buildings, with any lease); a building's
+  card says who holds it (and that they're a founding household) and its leases.
+- **Leases.** A lease is a record: building, owner, tenant (a family, or a visitor), from, until, terms (work, food, a
+  share of the first harvest, or freely), status, what's been paid. A family's rent falls due weekly as a debt, like
+  any other (work owed or food owed); a lease ends on its day, or if the tenant leaves. Clark Beddows's winter is the
+  old cabin's first lease ("for his work, 6 hours a day, his bull for Bessie, and showing Abel the improved stove"),
+  in new games and, from his visit record, in saves where he's already come. The old cabin is to be leased to a later
+  family while they build (the fourth, leaning autumn 1826), not the third; travelers sleep there when it's empty.
+- **Not yet:** selling a claim or a building (no money yet); a land office and deeds; the fourth family's lease.
+
+## Hay for the winter (29 Nov, during step 26)
+
+- **Owner:** Bessie "has gone dry ... and has 1/100 health. What happened?" Then: "I wasn't able to increase the number
+  beyond 90. It defaulted to a higher number but once adjusted it doesn't go back." A copy of his save showed it: the
+  stack empty, Bessie dead of hunger on 22 March 1825 (her calf by Clark's bull with her), the Hay priority at 90 days.
+  The cow is fed hay about 166 days a winter (5 November to 20 April), and the priority's steps stopped at 90, so once
+  lowered it could never go back to the 190 it starts at. Clark's bull wasn't the cause: he cut browse for it from the
+  day after he came.
+- **Fixed:** the priority steps go on to 120, 150, 170, 190 and 210 days; the Hay priority line says how many days a
+  winter the cow is fed hay; from September to the spring grass the Stores line for hay says whether the stack will
+  last to the grass or how many days short it is, and once each autumn a pop-up (and a weekly journal line) says so,
+  while there's still grass to cut.
+- **To decide with the owner:** the third family brings cattle as well as the bull, so a cow can be traded for.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The second zone: farmland, and later perhaps suburbs (owner, 29 Nov).** The adjacent zone is where agriculture

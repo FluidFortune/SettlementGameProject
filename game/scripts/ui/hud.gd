@@ -1066,6 +1066,9 @@ func _refresh() -> void:
 		if r == "hay":
 			var where := "in the barn loft" if sim.building_effect("hay_under_roof") > 0.0 else "stacked by the house"
 			detail = ("%s · %s" % [detail, where]) if sim.daily_use("hay") > 0.0 else "%s · the cow is out at pasture" % where
+			var ho: Dictionary = sim.hay_outlook()
+			if not ho.is_empty():
+				detail += (" · won't last the winter: %d days short" % int(ho["short_days"])) if int(ho["short_days"]) > 0 else " · enough to the spring grass"
 		if r == "salt":
 			detail = "for curing meat (%s per %s)" % [Units.q("kg", 1.0), Units.q("kg", 10.0)]
 		if r == "water" and sim.rain_caught_today >= 1.0:
@@ -1124,6 +1127,8 @@ func _refresh() -> void:
 		var text := "keep %s days" % Simulation.fmt(float(p.get("days", 0)))
 		if on:
 			var winter := ", winter" if (r == "firewood" and c.season() == "autumn") or r == "hay" else ""
+			if r == "hay":
+				winter = "; the cow is fed hay about %d days a winter" % sim.winter_feed_days()
 			text += " (%s%s)" % [Units.q(Simulation.UNITS[r], sim.priority_target(r)), winter]
 		else:
 			text = "off — you decide"
@@ -1458,6 +1463,8 @@ func _refresh_land() -> void:
 	var inside := sim.claim_contents(c)
 	lines.append("%s of creek bank · %d trees · %d rocks · %d buildings" % [Units.q("m", sim.claim_frontage_m(c)),
 		int(inside["trees"]), int(inside["rocks"]), int(inside["buildings"])])
+	for line in sim.Property.land_lines(sim):
+		lines.append(Units.render(str(line)))
 	for line in sim.Roads.land_lines(sim):
 		lines.append(Units.render(str(line)))
 	var zone_m2 := pow(float(sim.zone().get("size_m", 256)), 2.0)
@@ -1659,8 +1666,12 @@ func _refresh_building_card() -> void:
 		if b.has("occupancy_capacity"):
 			if str(b["id"]) == sim.household.home:
 				lines.append("Home of the %s household (room for %d)" % [sim.household.family_name, int(b["occupancy_capacity"])])
+			elif b.has("occupant"):
+				lines.append("Lived in by %s" % str(b["occupant"]))
 			else:
 				lines.append("Empty: room for a family of %d" % int(b["occupancy_capacity"]))
+		for pl in sim.Property.building_lines(sim, b):
+			lines.append(Units.render(str(pl)))
 	else:
 		lines.append("Under construction: %s (%d%%)" % [sim.construction_phase(b), roundi(100.0 * sim.construction_progress(b))])
 		var ph := sim.build_phase(b)

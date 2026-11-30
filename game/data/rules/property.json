@@ -1,0 +1,9 @@
+{
+  "note": "0.0.4: claims as property records, founding households, leases (Early-Game Expansion; owner, 29 Nov). No land office yet: a claim is held by staking and occupying it. The old cabin can be leased to a later family while they build (not the third family; the fourth, leaning autumn 1826); travelers may sleep there when it's empty; no hired hand during early communal development.",
+  "lease_terms": {
+    "work": {"label": "Work", "hours_per_week": 6},
+    "goods": {"label": "Food", "food_kg_per_week": 10},
+    "share": {"label": "A share of their first harvest", "share": 0.1},
+    "free": {"label": "Freely"}
+  }
+}

@@ -322,8 +322,8 @@ static func _accept_clark(sim, v: Dictionary) -> void:
 	v["animals"] = [{"id": "%s_bull" % v["id"], "species": "cow", "sex": "male", "name": "Clark's bull", "role": "bull",
 		"born": {"year": 1819, "month": 5, "day": 1}, "alive": true, "health": 100.0, "history": [], "owner": "clark"}]
 	if not oc.is_empty():
-		oc["occupant"] = str(v["name"])
 		(oc["history"] as Array).append({"date": sim.clock.date_text(), "event": "%s, \"%s\", came to winter here" % [v["name"], v.get("nickname", "")]})
+		sim.Property.start_lease(sim, str(oc["id"]), "visitor", str(v["id"]), str(v["name"]), int(v["until"]), sim.Property.clark_terms(sim), true)
 	sim.knowledge["improved_stove"] = {"from": str(v["name"]), "date": sim.clock.date_text()}
 	# Bessie is put to his bull within the next three weeks (her next heat).
 	var bessie := _milk_cow(sim)
@@ -375,6 +375,10 @@ static func _depart(sim, v: Dictionary) -> void:
 	v["status"] = "gone"
 	v["left"] = sim.clock.date_text()
 	var oc: Dictionary = sim.find_building(str(v.get("lodging", "")))
+	for l in sim.leases:
+		if str(l.get("tenant", "")) == str(v["id"]):
+			l["paid"]["hours"] = float(v.get("hours", 0.0))
+			sim.Property.end_lease(sim, l, "he rode on")
 	if not oc.is_empty():
 		oc.erase("occupant")
 		(oc["history"] as Array).append({"date": sim.clock.date_text(), "event": "%s left, as quietly as he came" % v["name"]})

@@ -47,6 +47,8 @@ func _initialize() -> void:
 	test_projects()
 	test_neighbor_winter()
 	test_roads()
+	test_property()
+	test_hay_winter()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2047,6 +2049,70 @@ func test_leaving() -> void:
 	check(sim2.neighbors[0].has("left") and sim2.Settlers.living(sim2.neighbors[0]).is_empty(), "and stay gone after save and load")
 
 
+func test_hay_winter() -> void:
+	print("Hay for the winter")
+	var sim := make_sim(true, true)
+	sim.priorities["hay"]["days"] = 90.0
+	sim.step_priority_days("hay", 1)
+	sim.step_priority_days("hay", 1)
+	sim.step_priority_days("hay", 1)
+	check(float(sim.priorities["hay"]["days"]) >= 170.0, "the Hay priority can be raised above 90 days again (%s)" % str(sim.priorities["hay"]["days"]))
+	check(sim.winter_feed_days() >= 160 and sim.winter_feed_days() <= 170, "the cow is fed hay about %d days a winter" % sim.winter_feed_days())
+	sim.clock.from_dict({"year": 1824, "month": 9, "day": 30, "hour": 6, "total_hours": 5000})
+	sim.stock["hay"] = 1000.0
+	var o: Dictionary = sim.hay_outlook()
+	check(not o.is_empty() and int(o["short_days"]) > 60, "late September, 1,000 kg in the stack: %d days short of the spring grass" % int(o.get("short_days", 0)))
+	for i in 24:
+		sim.step_hour()
+	check(sim.announcements.any(func(a): return str(a.get("title", "")).contains("hay won't last")) or sim.log_lines.any(func(l): return str(l).contains("hay won't last")), "and the game says so, while there's still grass to cut")
+	sim.stock["hay"] = 2400.0
+	check(int(sim.hay_outlook()["short_days"]) == 0, "with 2,400 kg it lasts")
+
+
+func test_property() -> void:
+	print("Claims as property: founding households, holdings, leases")
+	var sim := make_sim(true, true)
+	_world_trees(sim)
+	var P = sim.Property
+	check(sim.founding.is_empty(), "a new game: no founding households recorded yet")
+	sim.clock.from_dict({"year": 1825, "month": 4, "day": 25, "hour": 6, "total_hours": 9000})
+	for i in 24 * 20:
+		sim.step_hour()
+	var n: Dictionary = sim.neighbors[0]
+	check(sim.agreements.size() == 1 and sim.founding.size() == 2 and str(sim.founding[0]["household"]) == sim.household.id and str(sim.founding[1]["household"]) == str(n["id"]),
+		"with the first agreement, the Hales and the Pratts are recorded as the founding households (%s)" % str(sim.founding.map(func(f): return "%s %s" % [f["family_name"], f["arrived"]])))
+	check(str(sim.founding[0]["recorded"]) == str(sim.agreements[0]["date"]) and bool(n.get("founding", false)), "recorded on the agreement's day, %s" % str(sim.agreements[0]["date"]))
+	var claims_ok: bool = sim.claims.all(func(c): return bool(c.get("held_since_founding", false)))
+	check(claims_ok, "and both claims are marked as staked before it")
+	var land: String = " / ".join(PackedStringArray(P.land_lines(sim)))
+	check(land.contains("Founding households") and land.contains("Hales") and land.contains("Pratts"), "the Land panel says so: %s" % land)
+	# A lease: the old cabin to a family, for work.
+	var oc: Dictionary = sim.find_building("building_000001")
+	var home2: String = _moved_in(sim)
+	check(sim.household.home == home2 and P.active_lease(sim, "building_000001").is_empty(), "the Hales moved up; the old cabin stands empty")
+	var l: Dictionary = P.start_lease(sim, "building_000001", "household", str(n["id"]), "the Pratts", sim.Settlers.today_no(sim) + 30, {"kind": "work", "hours_per_week": 6})
+	check(str(oc.get("occupant", "")) == "the Pratts" and not sim.Visitors.old_cabin_free(sim), "leased: the old cabin is lived in, and not free for a traveler")
+	var owed0: float = sim.Exchange.hours_owed(sim, str(n["id"]), "hales")
+	for i in 24 * 15:
+		sim.step_hour()
+	check(float(l["paid"]["hours"]) >= 12.0, "rent falls due each week as work owed (%.0f hours in two weeks)" % float(l["paid"]["hours"]))
+	for i in 24 * 17:
+		sim.step_hour()
+	check(str(l["status"]) == "ended" and not oc.has("occupant") and (oc["history"] as Array).any(func(h): return str(h["event"]).contains("Lease to the Pratts ended")), "on its day the lease ends, and the cabin remembers it")
+	var card: String = " / ".join(PackedStringArray(P.building_lines(sim, oc)))
+	check(card.contains("Held by the Hales (a founding household)") and card.contains("Leased to the Pratts"), "the cabin's card: %s" % card)
+	# Save, load, and an older save that already has the facts.
+	var d := sim.to_dict()
+	var sim2 := Simulation.new()
+	sim2.from_dict(d)
+	check(sim2.founding.size() == 2 and sim2.leases.size() == 1, "founding households and leases survive save and load")
+	d.erase("founding")
+	d.erase("leases")
+	var sim3 := Simulation.new()
+	sim3.from_dict(d)
+	check(sim3.founding.size() == 2 and str(sim3.founding[0]["recorded"]) == str(sim.agreements[0]["date"]), "a save from before property records: the founding households are recorded from the first agreement, on its own date")
+
+
 func test_roads() -> void:
 	print("Traffic, and the wagon trail behind the Hales")
 	var sim := make_sim(true, true)
@@ -2491,6 +2557,8 @@ func test_visitors() -> void:
 	var cv: Dictionary = sim.visits[-1]
 	check(str(cv["status"]) == "staying" and str(old.get("occupant", "")) == "Clark Beddows", "accepted: he winters in the old cabin")
 	check(sim.why_not_build("improved_stove") == "", "and the Hales can build an improved stove")
+	var cl: Dictionary = sim.Property.active_lease(sim, str(old["id"]))
+	check(str(cl.get("tenant_name", "")) == "Clark Beddows" and str(cl["terms"]["kind"]) == "work", "his winter is recorded as the old cabin's first lease: %s" % sim.Property.terms_text(sim, cl.get("terms", {})))
 	var card: String = "\n".join(PackedStringArray(V.card_lines(sim, cv)))
 	check(V.display_name(cv) == "Clark \u201cThe Phantom\u201d Beddows" and card.contains("wintering here") and card.contains("Lodging in the") and card.contains("10 March 1825"), "click him: his card says who he is, where he lodges and until when (%s)" % card.replace("\n", " / "))
 	var hay0: float = sim.animal_hay_need(true)
@@ -2530,6 +2598,7 @@ func test_visitors() -> void:
 	for i in 24 * 2:
 		sim.step_hour()
 	check(str(cv["status"]) == "gone" and not old.has("occupant") and (cv["animals"] as Array).is_empty(), "10 March 1825: he rides on with his bull; the old cabin is empty again")
+	check(sim.leases.any(func(x): return str(x["tenant_name"]) == "Clark Beddows" and str(x["status"]) == "ended" and float(x["paid"]["hours"]) > 100.0), "and the lease ends, with the hours he worked")
 	check(sim.knowledge.has("improved_stove") and V.hay_need(sim, true) == 0.0, "what he knew about stoves stays")
 	check((old["history"] as Array).any(func(h): return str(h["event"]).contains("Clark Beddows")), "the old cabin remembers him")
 	# Bessie calves; milk again.

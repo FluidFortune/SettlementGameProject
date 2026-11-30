@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("step26"):
+		await _run_step26()
+		return
 	if OS.get_cmdline_user_args().has("step25"):
 		await _run_step25()
 		return
@@ -1394,4 +1397,31 @@ func _run_step25() -> void:
 	var rr: Dictionary = sim.Roads.trail(sim)
 	print("trail ", rr.get("status", "-"), " ", rr.get("length_m", 0), " m, hours ", rr.get("hours_needed", 0), " built ", rr.get("built", "-"), " by ", rr.get("builders", {}), " trees ", rr.get("trees_felled", 0), " share ", rr.get("share", "-"))
 	print("traffic ", sim.Roads.traffic(sim))
+	quit()
+
+
+# --- Step 26: claims as property (the step 25 game, loaded: its records are upgraded) -----
+
+func _run_step26() -> void:
+	if not sim.load_game(STEP25_SAVE):
+		push_error("no step 25 save")
+		quit(1)
+		return
+	await _frames(10)
+	print("loaded ", sim.clock.date_text(), " founding ", sim.founding, " leases ", sim.leases)
+	for sec in ["Household", "Neighbors", "Animals", "Water", "Stores", "Household priorities", "Work", "Build", "Projects", "Journal"]:
+		main._hud.fold_section(sec, true)
+	main._hud.fold_section("Land", false)
+	for i in 5:
+		sim.step_hour()
+	await _settle()
+	var oc: Dictionary = sim.find_building("building_000001")
+	_look(WorldData.vec3(oc.get("position", {})) + Vector3(-3, 0, 6), 30.0, -30.0, 200.0)
+	await _frames(12)
+	await _shot("85_founding_households")
+	print("85 ", sim.Property.land_lines(sim))
+	main._hud.show_building("building_000001")
+	await _frames(12)
+	await _shot("86_the_old_cabins_lease")
+	print("86 ", sim.Property.building_lines(sim, oc))
 	quit()

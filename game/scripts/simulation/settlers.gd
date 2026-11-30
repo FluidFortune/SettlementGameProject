@@ -455,6 +455,7 @@ static func _first_agreement(sim, fa: Dictionary, n: Dictionary) -> void:
 		"title": str(fa.get("title", "The first agreement")), "text": str(fa.get("announcement", "")),
 		"parties": parties, "rule": (fa.get("rule", {}) as Dictionary).duplicate()}
 	sim.agreements.append(ag)
+	sim.Property.record_founding(sim, ag)
 	for who in [hale, head]:
 		if not who.is_empty():
 			Household.add_history(who, sim.clock.date_text(), "Agreed the valley's first rule: ways to the water between claims, and new claims on one side of the creek")

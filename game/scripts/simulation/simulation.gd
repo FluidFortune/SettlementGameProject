@@ -47,6 +47,7 @@ const Settlers = preload("res://scripts/simulation/settlers.gd")
 const Exchange = preload("res://scripts/simulation/exchange.gd")
 const Visitors = preload("res://scripts/simulation/visitors.gd")
 const Roads = preload("res://scripts/simulation/roads.gd")
+const Property = preload("res://scripts/simulation/property.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -134,6 +135,9 @@ var visits: Array = []
 var project_order: Array = []
 ## Roads cut by the households (the valley trail first): see roads.gd.
 var roads: Array = []
+## The founding households, and leases of buildings: see property.gd.
+var founding: Array = []
+var leases: Array = []
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -269,6 +273,8 @@ func new_world() -> void:
 	visits = []
 	project_order = []
 	roads = []
+	founding = []
+	leases = []
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
@@ -357,6 +363,8 @@ func step_hour() -> void:
 		Exchange.day_start(self)
 		Visitors.day_start(self)
 		Roads.day_start(self)
+		Property.day_start(self)
+		_hay_warning_day()
 	Settlers.hour(self)
 	if crossed["day"]:
 		Settlers.day_end(self)
@@ -1313,6 +1321,57 @@ func projects(active_only := false) -> Array:
 	if active_only:
 		ordered = ordered.filter(func(b): return not bool(b.get("suspended", false)))
 	return ordered
+
+
+# --- Hay for the winter ---------------------------------------------------------------
+# Owner, 29 Nov: Bessie starved in March 1825 with the stack empty. The Hay priority
+# couldn't be set back above 90 days, and nothing said the stack wouldn't last.
+
+## Days the cows are kept in and fed hay in a winter: from the end of grazing (5 Nov)
+## to the spring grass (20 Apr).
+func winter_feed_days() -> int:
+	var gw: Array = species_rules("cow").get("grazing_window", [[4, 20], [11, 5]])
+	var start := Clock.julian_day_number(2001, int(gw[1][0]), int(gw[1][1]))
+	var grass := Clock.julian_day_number(2002, int(gw[0][0]), int(gw[0][1]))
+	return grass - start
+
+
+## From September to the grass: how much hay the winter still needs, what's in the stack,
+## and how many days short it falls (0 if it will last).
+func hay_outlook() -> Dictionary:
+	var need_day: float = animal_hay_need(true)
+	if need_day <= 0.0:
+		return {}
+	var to_grass: int = Visitors.days_to_grass(self)
+	var gw: Array = species_rules("cow").get("grazing_window", [[4, 20], [11, 5]])
+	var y := clock.year if clock.month >= 3 else clock.year - 1
+	var housed_from := Clock.julian_day_number(y, int(gw[1][0]), int(gw[1][1]))
+	var today_no := Clock.julian_day_number(clock.year, clock.month, clock.day)
+	var days := to_grass - maxi(housed_from - today_no, 0)
+	var before_grass := clock.month < int(gw[0][0]) or (clock.month == int(gw[0][0]) and clock.day < int(gw[0][1]))
+	if days <= 0 or not (clock.month >= 9 or before_grass):
+		return {}
+	var need := need_day * days
+	var have := float(stock.get("hay", 0.0))
+	return {"need": need, "have": have, "days": days, "short_days": maxi(ceili((need - have) / need_day), 0)}
+
+
+func _hay_warning_day() -> void:
+	var o := hay_outlook()
+	if o.is_empty() or int(o["short_days"]) <= 0:
+		return
+	var key := "hay_warned_%d" % (clock.year if clock.month >= 9 else clock.year - 1)
+	var text := "The hay won't last the winter: %s in the stack, and the cow needs about %s to the spring grass, %d days short." % [
+		tok("kg", float(o["have"])), tok("kg", float(o["need"])), int(o["short_days"])]
+	if clock.month in [9, 10]:
+		text += " There's still grass to cut: raise Hay under Household priorities."
+	else:
+		text += " With the grass gone, hay can only come from a neighbor now."
+	if not bool(features.get(key, false)):
+		features[key] = true
+		announce("The hay won't last the winter", text)
+	if clock.day % 7 == 1:
+		log_event(text)
 
 
 ## Moves a project up (delta < 0) or down the queue.
@@ -3992,6 +4051,8 @@ func to_dict() -> Dictionary:
 		"visits": visits.duplicate(true),
 		"project_order": project_order.duplicate(),
 		"roads": roads.duplicate(true),
+		"founding": founding.duplicate(true),
+		"leases": leases.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -4089,6 +4150,8 @@ func from_dict(d: Dictionary) -> bool:
 	visits = (d.get("visits", []) as Array).duplicate(true)
 	project_order = (d.get("project_order", []) as Array).duplicate()
 	roads = (d.get("roads", []) as Array).duplicate(true)
+	founding = (d.get("founding", []) as Array).duplicate(true)
+	leases = (d.get("leases", []) as Array).duplicate(true)
 	features = (d.get("features", {}) as Dictionary).duplicate(true)
 	compost = (d.get("compost", {"fresh_kg": 0.0, "ready_kg": 0.0}) as Dictionary).duplicate(true)
 	for rq in requests:
@@ -4144,6 +4207,7 @@ func from_dict(d: Dictionary) -> bool:
 		_creek_day(true)
 	_settle_buildings()
 	_ensure_claims(true)
+	Property.upgrade(self)
 	Settlers.refit_claims(self)
 	Settlers.upgrade_gardens(self)
 	Settlers.upgrade_skills(self)
