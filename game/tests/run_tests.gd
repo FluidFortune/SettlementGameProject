@@ -44,6 +44,8 @@ func _initialize() -> void:
 	test_leaving()
 	test_crossing()
 	test_slope()
+	test_projects()
+	test_neighbor_winter()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2042,6 +2044,105 @@ func test_leaving() -> void:
 	var sim2 := make_sim(true, true)
 	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
 	check(sim2.neighbors[0].has("left") and sim2.Settlers.living(sim2.neighbors[0]).is_empty(), "and stay gone after save and load")
+
+
+func test_neighbor_winter() -> void:
+	print("A neighbor family ready for winter")
+	var sim := make_sim(true, true)
+	_world_trees(sim)
+	sim.clock.from_dict({"year": 1825, "month": 4, "day": 25, "hour": 6, "total_hours": 9000})
+	for i in 24 * 2:
+		sim.step_hour()
+	var n: Dictionary = sim.neighbors[0]
+	var nid := str(n["id"])
+	var S = sim.Settlers
+	# Their cabin stands (built as it would be over the summer).
+	S._plan_cabin(sim, n, func(_a, _b, _c, _d, _e, _f = {}): return false)
+	S._finish_cabin(sim, n, S.cabin(n))
+	sim.clock.from_dict({"year": 1825, "month": 8, "day": 20, "hour": 6, "total_hours": 12000})
+	var wood_cap0 := float(n["capacity"]["firewood"])
+	for i in 24 * 40:
+		sim.step_hour()
+	var shed: Dictionary = S.woodshed(n)
+	check(not shed.is_empty() and str(shed["status"]) == "complete", "with their cabin up, they build a woodshed before the winter (%s)" % str(shed.get("completed", shed.get("status", "none"))))
+	check(float(n["capacity"]["firewood"]) > wood_cap0 + 1000.0, "it holds their winter wood (%.0f kg, from %.0f)" % [float(n["capacity"]["firewood"]), wood_cap0])
+	for i in 24 * 30:
+		sim.step_hour()
+	var days: float = sim.Exchange.days_of(sim, nid, "firewood")
+	check(days >= 30.0, "by late October they've laid in about a month and more (%.0f days of firewood)" % days)
+	# Short in the cold anyway: they come and ask.
+	sim.clock.from_dict({"year": 1826, "month": 1, "day": 10, "hour": 6, "total_hours": 15000})
+	n["stock"]["firewood"] = sim.Exchange.use_per_day(sim, nid, "firewood") * 2.0
+	sim.stock["firewood"] = sim.capacity("firewood")
+	for i in 24:
+		sim.step_hour()
+	var fr := {}
+	for r in sim.requests:
+		if str(r["kind"]) == "firewood_short" and str(r["status"]) == "pending":
+			fr = r
+	check(not fr.is_empty() and (fr["options"] as Array).map(func(o): return str(o["id"])) == ["lend", "work", "give", "decline"], "short of wood in January, Ezra comes to ask the Hales (%s)" % str(fr.get("title", "no request")))
+	if not fr.is_empty():
+		var their0 := float(n["stock"]["firewood"])
+		sim.Exchange.answer(sim, str(fr["id"]), "lend")
+		check(float(n["stock"]["firewood"]) > their0 + 50.0 and sim.debts.any(func(d): return str(d["debtor"]) == nid and str(d["good"]) == "firewood"), "lent: the wood moves, and they owe it back (%.0f kg)" % (float(n["stock"]["firewood"]) - their0))
+		var kid: Dictionary = sim.household.members[2]
+		check((kid["history"] as Array).any(func(h): return str(h["event"]).contains("answer") and str(h["event"]).to_lower().contains("lend")), "and Thomas watched it")
+
+
+func test_projects() -> void:
+	print("The project queue")
+	var sim := make_sim(true)
+	sim.weather_enabled = false
+	sim.trees = []
+	for i in 40:
+		var a := float(i) * 0.7
+		sim.trees.append({"i": i, "x": 145.0 + cos(a) * (20.0 + i), "z": 95.0 + sin(a) * (20.0 + i)})
+	var ws: String = sim.place_structure("woodshed", 140.0, 100.0, 0.0)
+	var sh: String = sim.place_structure("woodshed", 150.0, 110.0, 0.0)
+	check(ws != "" and sh != "" and sim.projects().map(func(b): return str(b["id"])) == [ws, sh], "staked projects queue in the order they were staked")
+	sim.move_project(sh, -1)
+	check(sim.projects().map(func(b): return str(b["id"])) == [sh, ws], "moved up, the second woodshed comes first")
+	# (Staking put hands to work on the first one at once; a job in hand is finished, so start clean.)
+	for t in sim.tasks.duplicate():
+		if sim._is_construction_task(t):
+			sim._drop_task(t)
+	for r in ["water", "firewood"]:
+		sim.stock[r] = sim.capacity(r)
+	sim.add_food("salt_pork", 150.0)
+	var top_full_at := -1.0
+	var c_top: Dictionary = sim.find_building(sh)["construction"]
+	var c_next: Dictionary = sim.find_building(ws)["construction"]
+	for i in 24 * 10:
+		sim.step_hour()
+		if top_full_at < 0.0 and float(c_top["timber_delivered"]) >= float(c_top["timber_needed"]):
+			top_full_at = float(c_next["timber_delivered"])
+			break
+	check(top_full_at >= 0.0 and top_full_at < float(c_next["timber_needed"]), "the top project's timber comes in first (the next one had %.0f of %.0f logs then)" % [top_full_at, float(c_next["timber_needed"])])
+	sim.set_project_suspended(sh, true)
+	var c: Dictionary = c_top
+	var t0 := float(c["labor_done"])
+	for i in 24 * 4:
+		sim.step_hour()
+	check(not sim.tasks.any(func(t): return str(t.get("building", "")) == sh and str(t["person"]) == "") and float(c["labor_done"]) - t0 <= 6.01 and sim.project_status(sim.find_building(sh)) == "set aside",
+		"set aside: no new work goes to it (%.0f -> %.0f hours, at most a job already in hand)" % [t0, float(c["labor_done"])])
+	check(sim.projects(true).map(func(b): return str(b["id"])) == [ws], "and the next project gets the hands")
+	sim.set_project_suspended(sh, false)
+	check(not bool(sim.find_building(sh).get("suspended", false)) and sim.projects(true).size() == 2, "taken up again")
+	# Help from outside (Clark, a traveler, the Pratts' work) goes to the top project that's ready to build.
+	for b in sim.projects():
+		var cc: Dictionary = b["construction"]
+		cc["timber_delivered"] = float(cc["timber_needed"])
+		cc["stone_delivered"] = float(cc.get("stone_needed", 0))
+	var l_sh := float(sim.find_building(sh)["construction"]["labor_done"])
+	var l_ws := float(sim.find_building(ws)["construction"]["labor_done"])
+	sim.Exchange._apply_work_to_hales(sim, 4.0, {}, "build")
+	check(float(sim.find_building(sh)["construction"]["labor_done"]) > l_sh and is_equal_approx(float(sim.find_building(ws)["construction"]["labor_done"]), l_ws), "a helper's hours go to the top of the queue")
+	sim.move_project(ws, -1)
+	sim.set_project_suspended(sh, true)
+	var d := sim.to_dict()
+	var sim2 := Simulation.new()
+	sim2.from_dict(d)
+	check(sim2.projects().map(func(b): return str(b["id"])) == [ws, sh] and bool(sim2.find_building(sh).get("suspended", false)), "the order and what's set aside survive save and load")
 
 
 func test_slope() -> void:

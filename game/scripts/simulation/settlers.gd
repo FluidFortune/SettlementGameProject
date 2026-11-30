@@ -534,9 +534,17 @@ static func _plan_day(sim, n: Dictionary) -> void:
 						(n["plan"] as Array).append({"person": m["id"], "start": 9, "hours": 1.0, "kind": "water", "site": n["water_spot"], "label": "Struggling to the creek for water"})
 						break
 			break
-	var wood_target := use_per_day(sim, n, "firewood") * (10.0 if sim.clock.season() == "autumn" or sim.clock.season() == "winter" else 6.0)
+	# Firewood: a few days' worth most of the year; in the autumn they lay in for the winter
+	# (owner, 29 Nov: "They plan, then ask").
+	var wr: Dictionary = winter_rules(sim)
+	var wood_days := 10.0 if sim.clock.season() == "autumn" or sim.clock.season() == "winter" else 6.0
+	var max_chops := 3
+	if month_in(sim, wr.get("stockpile_months", [9, 10, 11])):
+		wood_days = float(wr.get("stockpile_days", 45))
+		max_chops = int(wr.get("stockpile_max_chops", 4))
+	var wood_target := use_per_day(sim, n, "firewood") * wood_days
 	wood_target = minf(wood_target, float(cap.get("firewood", 300)))
-	var chops := mini(ceili(maxf(wood_target - float(st.get("firewood", 0)), 0.0) / 45.0), 3)
+	var chops := mini(ceili(maxf(wood_target - float(st.get("firewood", 0)), 0.0) / 45.0), max_chops)
 	for i in chops:
 		if not add.call("wood", 3.0, 14, _wood_spot(sim, n), "Cutting firewood"):
 			break
@@ -565,6 +573,9 @@ static func _plan_day(sim, n: Dictionary) -> void:
 	# Their cabin: timber, then stone, then the building (adults only).
 	if str(n.get("home", "")) == "":
 		_plan_cabin(sim, n, add)
+	# Then, before winter, a woodshed (once the cabin stands).
+	elif month_in(sim, wr.get("woodshed_months", [6, 7, 8, 9, 10, 11])) and str(woodshed(n).get("status", "")) != "complete":
+		_plan_woodshed(sim, n, add)
 
 
 ## Their garden: a potato patch big enough to feed the family (about 650 kg),
@@ -654,6 +665,79 @@ static func cabin(n: Dictionary) -> Dictionary:
 		if str(b.get("type", "")) == "log_cabin":
 			return b
 	return {}
+
+
+## True if this month is one of a list read from JSON (whose numbers come in as floats).
+static func month_in(sim, months: Array) -> bool:
+	return months.any(func(x): return int(x) == int(sim.clock.month))
+
+
+static func winter_rules(sim) -> Dictionary:
+	return sim.Exchange.R(sim, "neighbor_winter", {})
+
+
+static func woodshed(n: Dictionary) -> Dictionary:
+	for b in n["buildings"]:
+		if str(b.get("type", "")) == "woodshed":
+			return b
+	return {}
+
+
+## A neighbour's building that a job is for: the one it names, else their cabin.
+static func _job_building(n: Dictionary, j: Dictionary) -> Dictionary:
+	var id := str(j.get("building", ""))
+	if id != "":
+		for b in n["buildings"]:
+			if str(b["id"]) == id:
+				return b
+		return {}
+	return cabin(n)
+
+
+## A woodshed beside the cabin, on the side away from the creek: timber, then the building.
+static func _plan_woodshed(sim, n: Dictionary, add: Callable) -> void:
+	var b := woodshed(n)
+	if b.is_empty():
+		var t: Dictionary = sim.structure_types.get("woodshed", {})
+		var hs := float(n.get("home_side", 1))
+		b = {"id": "%s_woodshed" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "woodshed", "name": "The %s' woodshed" % plural(n),
+			"status": "under_construction", "position": {"x": float(n["site"]["x"]) + 7.0 * hs, "y": 0.0, "z": float(n["site"]["z"]) + 7.0}, "rotation_y_degrees": 0.0,
+			"footprint": (t.get("footprint", {}) as Dictionary).duplicate(),
+			"construction": {"labor_needed": float(t.get("labor_hours", 60)), "labor_done": 0.0, "timber_needed": float(t.get("timber_logs", 12)),
+				"timber_delivered": 0.0, "stone_needed": 0.0, "stone_delivered": 0.0, "builders": [], "started": sim.clock.date_text()},
+			"history": [{"date": sim.clock.date_text(), "event": "Staked out, before the winter"}]}
+		sim.settle_record(b)
+		n["buildings"].append(b)
+		sim.log_event("The %s have staked out a woodshed, to have dry wood for the winter." % plural(n))
+		sim.world_changed.emit()
+	var c: Dictionary = b["construction"]
+	var site := {"x": float(b["position"]["x"]), "z": float(b["position"]["z"])}
+	var reserved := {}
+	for i in 2:
+		if float(c["timber_delivered"]) + 6.0 * reserved.size() < float(c["timber_needed"]):
+			var tr := _nearest_tree_on_claim(sim, n, Vector3(site["x"], 0, site["z"]), reserved)
+			if tr.is_empty():
+				break
+			reserved[int(tr["i"])] = true
+			if not add.call("fell", 6.0, 16, {"x": float(tr["x"]) + 1.2, "z": float(tr["z"])}, "Felling a tree for the woodshed", {"tree": int(tr["i"]), "building": b["id"]}):
+				break
+		else:
+			if not add.call("build", 3.0, 14, site, "Building the woodshed", {"building": b["id"]}):
+				break
+
+
+static func _finish_woodshed(sim, n: Dictionary, b: Dictionary) -> void:
+	b["status"] = "complete"
+	b["completed"] = sim.clock.date_text()
+	b["construction_year"] = sim.clock.year
+	var names: Array = b["construction"].get("builders", [])
+	(b["history"] as Array).append({"date": sim.clock.date_text(), "event": "Built by %s" % " and ".join(PackedStringArray(names))})
+	var extra := float((sim.structure_types.get("woodshed", {}).get("effects", {}).get("storage_capacity", {}) as Dictionary).get("firewood", 1600))
+	n["capacity"]["firewood"] = float(n["capacity"].get("firewood", 600)) + extra
+	n["home_capacity"]["firewood"] = float(n["home_capacity"].get("firewood", 600)) + extra
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Built a woodshed"})
+	sim.log_event("The %s have finished their woodshed." % plural(n))
+	sim.world_changed.emit()
 
 
 static func _plan_cabin(sim, n: Dictionary, add: Callable) -> void:
@@ -833,7 +917,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 				Household.add_history(m, sim.clock.date_text(), "Marked the bounds of the %s claim" % str(n["family_name"]))
 		"fell":
 			var i := int(j.get("tree", -1))
-			var b := cabin(n)
+			var b := _job_building(n, j)
 			if i >= 0 and not sim.felled_trees.has(i):
 				sim.felled_trees.append(i)
 				sim.tree_felled.emit(i)
@@ -841,7 +925,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 					b["construction"]["timber_delivered"] = minf(float(b["construction"]["timber_delivered"]) + 6.0, float(b["construction"]["timber_needed"]))
 		"quarry":
 			var r := int(j.get("rock", -1))
-			var b2 := cabin(n)
+			var b2 := _job_building(n, j)
 			if r >= 0 and not b2.is_empty():
 				var got := minf(150.0, sim.rock_stone_left(r))
 				sim.quarried[str(r)] = float(sim.quarried.get(str(r), 0.0)) + got
@@ -849,8 +933,17 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 				var c2: Dictionary = b2["construction"]
 				c2["stone_delivered"] = minf(float(c2["stone_delivered"]) + got, float(c2["stone_needed"]))
 		"build":
-			var b3 := cabin(n)
-			if not b3.is_empty() and str(b3.get("status", "")) != "complete":
+			var b3 := _job_building(n, j)
+			if not b3.is_empty() and str(b3.get("status", "")) != "complete" and str(b3.get("type", "")) == "woodshed":
+				var cw: Dictionary = b3["construction"]
+				cw["labor_done"] = float(cw["labor_done"]) + float(j["hours"])
+				var bn: Array = cw.get("builders", [])
+				if not bn.has(Household.first_name(m)):
+					bn.append(Household.first_name(m))
+				cw["builders"] = bn
+				if float(cw["labor_done"]) >= float(cw["labor_needed"]):
+					_finish_woodshed(sim, n, b3)
+			elif not b3.is_empty() and str(b3.get("status", "")) != "complete":
 				var c3: Dictionary = b3["construction"]
 				var hours := float(j["hours"])
 				# The upper walls need two pairs of hands.

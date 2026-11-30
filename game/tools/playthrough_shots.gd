@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("step24"):
+		await _run_step24()
+		return
 	if OS.get_cmdline_user_args().has("visitors"):
 		await _run_visitors()
 		return
@@ -1132,5 +1135,121 @@ func _run_visitors() -> void:
 	print("journal:")
 	for l in journal:
 		if l.contains("Clark") or l.contains("Jonas") or l.contains("Eli") or l.contains("stove") or l.contains("traveler") or l.contains("bull") or l.contains("hay") or l.contains("Bessie"):
+			print("  ", l)
+	quit()
+
+
+# --- Step 24: the project queue, a folding panel, the Pratts ready for winter ------------
+
+func _run_step24() -> void:
+	var home: Vector3 = main.homestead_position
+	for sec in ["Animals", "Land", "Water", "Stores", "Household priorities", "Work", "Build", "Journal", "Neighbors"]:
+		main._hud.fold_section(sec, true)
+	main._hud.set_panel_collapsed(false, false)
+	for i in 26:
+		sim.step_hour()
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	var shed: String = sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	var side := signf(home.x - sim.terrain.creek_x(home.z))
+	var cab_pos := home + Vector3(side * 26.0, 0.0, -14.0)
+	var cid: String = sim.place_structure("log_cabin", cab_pos.x, cab_pos.z, 0.0)
+	var coop: String = sim.place_structure("chicken_coop", home.x + side * 10.0, home.z + 10.0, 0.0)
+	# The player's queue: the cabin first, the woodshed next; the coop set aside for now.
+	sim.move_project(cid, -2)
+	sim.set_project_suspended(coop, true)
+	print("queue ", sim.projects().map(func(b): return "%s (%s)" % [b["name"], sim.project_status(b)]))
+	var shots_done := {}
+	var moved := false
+	var stove_placed := false
+	var coop_back := false
+	var clark_id := ""
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while not (sim.clock.year == 1826 and sim.clock.month == 3 and sim.clock.day == 1):
+		sim.step_hour()
+		if not shots_done.has("queue") and sim.clock.day == 3 and sim.clock.hour == 11:
+			shots_done["queue"] = true
+			await _settle()
+			_look(home + Vector3(side * 8.0, 0, -4), 46.0, -30.0, 200.0)
+			await _frames(10)
+			await _shot("76_the_project_queue")
+			print("76 ", sim.clock.date_text(), " ", sim.projects().map(func(b): return "%s %d%% %s" % [b["name"], roundi(100.0 * sim.construction_progress(b)), sim.project_status(b)]))
+			main._hud.set_panel_collapsed(true, false)
+			await _frames(10)
+			await _shot("77_the_panel_folded")
+			main._hud.set_panel_collapsed(false, false)
+		if not coop_back and sim.clock.month == 5:
+			coop_back = true
+			sim.set_project_suspended(coop, false)
+		if not moved and str(sim.find_building(cid).get("status", "")) == "complete":
+			moved = sim.move_home(cid)
+			print("moved in ", sim.clock.date_text())
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		for r in sim.requests.duplicate():
+			if str(r["status"]) != "pending":
+				continue
+			var kind := str(r["kind"])
+			var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+			if kind.begins_with("visit_"):
+				var pick := str(picks.get(kind.substr(6), "decline"))
+				if not ids.has(pick):
+					pick = "decline"
+				main._hud._answer_request(str(r["id"]), pick)
+				if kind == "visit_clark" and pick == "accept":
+					clark_id = str(sim.visits[-1]["id"])
+				print("visitor ", kind, " ", sim.clock.date_text(), " -> ", pick)
+			elif kind == "firewood_short":
+				if not shots_done.has("firewood"):
+					shots_done["firewood"] = true
+					await _settle()
+					_look(home + Vector3(0, 0, 8), 34.0, -26.0, 200.0)
+					await _frames(6)
+					await _shot("80_ezra_asks_for_firewood")
+					print("80 ", sim.clock.date_text(), ": ", r["text"])
+				main._hud._answer_request(str(r["id"]), "lend" if ids.has("lend") else "decline")
+			else:
+				var pick2 := "decline"
+				for o in ["accept", "cut_all", "lend", "trade", "work"]:
+					if ids.has(o):
+						pick2 = o
+						break
+				main._hud._answer_request(str(r["id"]), pick2)
+				print("request ", kind, " ", sim.clock.date_text(), " -> ", pick2)
+			sim.set_speed(0)
+		if sim.knowledge.has("improved_stove") and not stove_placed:
+			stove_placed = true
+			var house: Node3D = main._building_views.get(sim.household.home)
+			var spot := house.to_global(Vector3(3.6, 0.0, 1.9)) if house else home
+			sim.place_structure("improved_stove", spot.x, spot.z, 0.0)
+		if clark_id != "" and not shots_done.has("clark") and sim.clock.hour == 11:
+			var cv: Dictionary = sim.Visitors.find_visit(sim, clark_id)
+			if str(cv.get("status", "")) == "staying" and float(cv.get("hours", 0)) >= 60.0:
+				shots_done["clark"] = true
+				await _settle()
+				var pv: Node3D = main._visitor_views.get(clark_id)
+				var at: Vector3 = pv.global_position if pv else home
+				main._hud.show_visitor(clark_id)
+				_look(at, 18.0, -30.0, 200.0)
+				await _frames(12)
+				await _shot("78_clarks_card")
+				print("78 ", sim.clock.date_text(), " ", sim.Visitors.card_lines(sim, cv))
+				main._hud._card.visible = false
+		for n in sim.neighbors:
+			var ws: Dictionary = sim.Settlers.woodshed(n)
+			if not ws.is_empty() and str(ws.get("status", "")) == "complete" and not shots_done.has("pratt_shed") and sim.clock.hour == 11:
+				shots_done["pratt_shed"] = true
+				await _settle()
+				_look(WorldData.vec3(ws.get("position", {})) + Vector3(0, 0, 4), 30.0, -28.0, 160.0)
+				await _frames(10)
+				await _shot("79_the_pratts_woodshed")
+				print("79 ", sim.clock.date_text(), " ", ws.get("completed", ""), " firewood ", n["stock"]["firewood"], " / ", n["capacity"]["firewood"])
+		if sim.clock.hour == 0:
+			await process_frame
+	print("end ", sim.clock.date_text())
+	for n in sim.neighbors:
+		print(n["family_name"], " firewood ", n["stock"]["firewood"], " alive ", sim.Settlers.living(n).size(), "/", (n["members"] as Array).size())
+	print("journal:")
+	for l in journal:
+		if l.contains("woodshed") or l.contains("firewood") or l.contains("set aside") or l.contains("taken up") or l.contains("died") or l.contains("Clark"):
 			print("  ", l)
 	quit()

@@ -38,7 +38,10 @@ builds it alongside their routine work: adults fell trees for timber (the trees 
   water storage (200 → 400 L). The household water barrel by the door shows how full the water store is.
 - Root cellar (3 × 4 m): 6 logs (1 tree) + 600 kg of stone + 50 h of digging and roofing. Food storage 300 → 900 kg; the cellar holds 600 kg
   of garden produce, which spoils at a third of the rate there, and roots in it don't freeze in winter.
-Under Build you can follow progress or abandon an unfinished site. Click any building to see its record and history.
+Everything staked out and not yet built is listed under **Projects**, in the order the household will work on it once
+the day's needs are met (step 24): ▲ ▼ reorder the queue, **Set aside** stops new work on one (what's gathered stays) and
+**Take up again** puts it back, **Abandon** gives it up. Help from outside (Clark, a traveler's morning, the Pratts' work)
+goes to the top of the queue. Click any building to see its record and history.
 
 **The garden and the farming year (0.0.2).** Click a garden to choose what each bed grows. With the Garden priority ticked,
 the household sows each bed when its sowing time comes, weeds and waters weekly, and harvests when the crop is ready.
@@ -210,6 +213,10 @@ improved stove that burns a quarter less wood. His bull eats your hay; the offer
 leaves in March. Turn him away and Bessie waits for a neighbour's bull; the stove comes later with a traveling
 carpenter. Spoiled meat is buried, not fed to the pigs. People walk over the footbridge.
 
+**Neighbours ready for winter (step 24).** Once their cabin stands, the Pratts (and later families) build a woodshed
+beside it before the winter and lay in about 45 days of firewood in the autumn. If they still run low in the cold months,
+Ezra comes to ask the Hales for firewood: lend it, trade it for their work, give it, or decline.
+
 **Nights and the moon.** Nights are a little brighter than before, and the moon matters: it rises about 50 minutes later
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
@@ -231,7 +238,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (510 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (524 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.

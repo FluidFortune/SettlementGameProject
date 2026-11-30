@@ -39,6 +39,16 @@
       "repay_after_harvest_days": 14,
       "no_ask_within_days_of_harvest": 7
     },
+    "firewood_short": {
+      "note": "Owner, 29 Nov: a neighbour family short of wood in winter plans first (an autumn stockpile, a woodshed), then asks the Hales.",
+      "when_days_below": 4,
+      "months": [11, 12, 1, 2, 3],
+      "ask_days": 14,
+      "max_kg": 400,
+      "min_spare_kg": 20,
+      "cooldown_days": 14,
+      "repay_days": 40
+    },
     "raising_help": {
       "hours": 16,
       "return_hours": 16
@@ -92,5 +102,12 @@
     [-40, "wary"],
     [-1000, "resentful"]
   ],
-  "debt_grace_days": 30
+  "debt_grace_days": 30,
+  "neighbor_winter": {
+    "note": "Owner, 29 Nov: \"They plan, then ask.\" Once their cabin stands, a neighbour family builds a woodshed between June and November; in September to November they lay in firewood.",
+    "woodshed_months": [6, 7, 8, 9, 10, 11],
+    "stockpile_months": [9, 10, 11],
+    "stockpile_days": 45,
+    "stockpile_max_chops": 4
+  }
 }

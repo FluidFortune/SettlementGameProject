@@ -129,6 +129,8 @@ var scraps_kg := 0.0
 var spoiled_buried_kg := 0.0
 ## Visitors: each visit's record (who, when, what was agreed, where they stayed). Saved.
 var visits: Array = []
+## The household's project queue: building ids in the order the player wants them done.
+var project_order: Array = []
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -262,6 +264,7 @@ func new_world() -> void:
 	knowledge = {}
 	scraps_kg = 0.0
 	visits = []
+	project_order = []
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
@@ -1026,7 +1029,6 @@ func why_not_build(type_id: String) -> String:
 	return ""
 
 
-## Stakes out a new structure. The household builds it over the coming days.
 ## What the slope under a site asks of a building: {} on level-enough ground; {"why"} when
 ## it's too steep; else {"fall", "stone", "hours"} for stone piers under the low side.
 func slope_need(type_id: String, x: float, z: float, rotation_deg: float, w := 0.0, d := 0.0) -> Dictionary:
@@ -1050,6 +1052,7 @@ func slope_need(type_id: String, x: float, z: float, rotation_deg: float, w := 0
 		"hours": snappedf(extra * float(sr.get("pier_hours_per_m2_per_m", 1.0)), 1.0)}
 
 
+## Stakes out a new structure. The household builds it over the coming days.
 func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -> String:
 	var t: Dictionary = structure_types.get(type_id, {})
 	if t.is_empty() or why_not_build(type_id) != "":
@@ -1099,6 +1102,7 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 			record["history"] = [{"date": clock.date_text(), "event": "Staked out on sloping ground, to stand on stone piers"}]
 		_settle(record)
 	buildings.append(record)
+	project_order.append(id)
 	log_event("%s staked out. Work begins when hands are free." % t["label"])
 	_plan_work()
 	_assign_tasks()
@@ -1280,6 +1284,80 @@ func build_phase(b: Dictionary) -> Dictionary:
 	return phases[-1]
 
 
+# --- The project queue (Early-Game Expansion §21) ---------------------------------------
+# Every building staked out and not yet finished is a project. The household works on
+# them in the player's order, after the day's needs; a project can be set aside (its
+# materials stay where they are) and taken up again. Staking a project creates nothing:
+# timber, stone and hours still have to be found.
+
+## The household's unfinished buildings, in queue order (set-aside ones too, unless active_only).
+func projects(active_only := false) -> Array:
+	var open: Array = buildings.filter(func(b): return str(b.get("status", "complete")) == "under_construction")
+	var ordered: Array = []
+	for id in project_order:
+		for b in open:
+			if str(b["id"]) == str(id) and not ordered.has(b):
+				ordered.append(b)
+	for b in open:
+		if not ordered.has(b):
+			ordered.append(b)
+	if active_only:
+		ordered = ordered.filter(func(b): return not bool(b.get("suspended", false)))
+	return ordered
+
+
+## Moves a project up (delta < 0) or down the queue.
+func move_project(building_id: String, delta: int) -> void:
+	var ids: Array = projects().map(func(b): return str(b["id"]))
+	var i := ids.find(building_id)
+	var j := clampi(i + delta, 0, ids.size() - 1)
+	if i < 0 or i == j:
+		return
+	ids.remove_at(i)
+	ids.insert(j, building_id)
+	project_order = ids
+	# Hands go where the queue now says, from the next job on.
+	for t in tasks.duplicate():
+		if _is_construction_task(t) and str(t["person"]) == "":
+			tasks.erase(t)
+	_plan_work()
+	_assign_tasks()
+	_update_activities()
+	changed.emit()
+
+
+## Sets a project aside (no one works on it) or takes it up again.
+func set_project_suspended(building_id: String, on: bool) -> void:
+	var b := find_building(building_id)
+	if b.is_empty() or str(b.get("status", "")) != "under_construction" or bool(b.get("suspended", false)) == on:
+		return
+	b["suspended"] = on
+	if on:
+		for t in tasks.duplicate():
+			if str(t.get("building", "")) == building_id and str(t["person"]) == "":
+				tasks.erase(t)
+	(b["history"] as Array).append({"date": clock.date_text(), "event": "Set aside" if on else "Taken up again"})
+	log_event(("Work on the %s is set aside for now." if on else "Work on the %s is taken up again.") % str(b["name"]).to_lower())
+	_plan_work()
+	_assign_tasks()
+	_update_activities()
+	world_changed.emit()
+	changed.emit()
+
+
+## Where a project stands, in a few words: set aside, under way, or waiting.
+func project_status(b: Dictionary) -> String:
+	if bool(b.get("suspended", false)):
+		return "set aside"
+	var bid := str(b["id"])
+	var mine: Array = tasks.filter(func(t): return str(t.get("building", "")) == bid)
+	if mine.any(func(t): return str(t["person"]) != ""):
+		return "under way"
+	if not mine.is_empty():
+		return "next when hands are free"
+	return "waiting for hands"
+
+
 func _tasks_for(building_id: String, action_id: String) -> Array:
 	return tasks.filter(func(t): return str(t.get("building", "")) == building_id and t["action"] == action_id)
 
@@ -1298,9 +1376,7 @@ func _is_construction_task(t: Dictionary) -> bool:
 ## after survival work has had first call on the household's hands.
 func _plan_construction() -> void:
 	var max_c := int(rules.get("max_construction_tasks", 3))
-	for b in buildings:
-		if str(b.get("status", "complete")) != "under_construction":
-			continue
+	for b in projects(true):
 		var c: Dictionary = b["construction"]
 		var bid := str(b["id"])
 		var action_id := "build"
@@ -1335,7 +1411,7 @@ func _plan_construction() -> void:
 			per = float(actions()["build"]["hours"])
 		if per <= 0.0:
 			continue
-		var free := _free_people_for(action_id) - _waiting_count(2 if action_id == "make_hay" else 0)
+		var free := _free_people_for(action_id) - _waiting_count(3)  # every job already waiting, projects higher in the queue included
 		while short > 0.0 and free > 0 and _construction_count() < max_c:
 			var extra := {"building": bid}
 			var pos := WorldData.vec3(b.get("position", {}))
@@ -3879,6 +3955,7 @@ func to_dict() -> Dictionary:
 		"knowledge": knowledge.duplicate(true),
 		"scraps_kg": scraps_kg,
 		"visits": visits.duplicate(true),
+		"project_order": project_order.duplicate(),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -3974,6 +4051,7 @@ func from_dict(d: Dictionary) -> bool:
 	knowledge = (d.get("knowledge", {}) as Dictionary).duplicate(true)
 	scraps_kg = float(d.get("scraps_kg", 0.0))
 	visits = (d.get("visits", []) as Array).duplicate(true)
+	project_order = (d.get("project_order", []) as Array).duplicate()
 	features = (d.get("features", {}) as Dictionary).duplicate(true)
 	compost = (d.get("compost", {"fresh_kg": 0.0, "ready_kg": 0.0}) as Dictionary).duplicate(true)
 	for rq in requests:

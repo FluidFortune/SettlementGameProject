@@ -531,6 +531,52 @@ development (a project queue, storage, organic waste, tools) → visitors and ba
   the date, weather, creek and speed buttons; Show ▾ (or Tab) opens it again. Remembered between games, like the
   folded sections.
 
+## The owner's answers for the rest of 0.0.4 (29 Nov, before step 24)
+
+- **A neighbour family heading into winter short of wood: "They plan, then ask."** In autumn they lay in firewood and,
+  once their cabin stands, build a woodshed; if they still run short, they come and ask the Hales, as they do for food.
+- **Bessie's calf by Clark's bull: the Hales' outright.** The winter's lodging paid for the bull.
+- **The old cabin after Clark leaves:** "Not the third family, possibly a later one (possibly even multiple depending on
+  timing) can lease it temporarily until they build their homesteads, but have the third family opt to not ask for it
+  and build in a similar manner as the Pratts build. It may serve other purposes later, such as farmhands or a hired
+  hand leasing it during later town expansion, but for now, not a single hired hand during early communal development.
+  It may also be offered to visitors if there isn't a more permanent family or resident if there are people passing
+  through." (Travelers already sleep there when it stands empty.)
+- **The third family: spring 1826.** They build as the Pratts did, under the first agreement.
+- **The fourth family (owner, leaning): autumn 1826**, "too late for them to reliably build before winter and they wind
+  up leasing" the old cabin.
+- **A wagon trail behind the Hales (owner):** "as traffic increases ... a wagon trail along the back of the built half
+  of the Hale property that separates their property from higher ground (and future higher ground properties) gets
+  built in the summer of 1826." For the wagon-tracks step: the trail runs along the uphill edge of the Hales' built
+  ground, a line between the creek-side lots and the higher-ground lots to come, and is cut in summer 1826 once
+  traffic (the third family, visitors, wagons) calls for it. "It is rudimentary but it represents increased traffic.
+  Over time it will provide a more consistent regional connection." Down the road: in the 1940s, as big highways come,
+  does an expressway go on the trail's line, or bypass it farther from the creek, maybe along an edge of the farmland?
+  And does the trail become the town's Main Street, or is the first town centre built elsewhere? (The owner has ideas
+  about where; others may not agree.) "In 1826 they are not thinking about it, but this is the way road systems evolve
+  and we have to think about it." So the trail is a real record from the start (who cut it, when, where), like the
+  footbridge, so later roads can follow it or not.
+- **The Thomas question is closed:** the Early-Game Expansion document answered it (§17–19). How what the children see
+  shapes them as adults is for when they grow up.
+
+## The project queue, and neighbours ready for winter (29 Nov, step 24)
+
+- **The project queue** (Early-Game Expansion §21: "players can prioritize, suspend or resume them. Declaring a project
+  does not create resources."). Every building staked out and not yet finished is a project, listed under Projects in
+  the side panel in the order the household will work on them, with its progress and where it stands (under way, next
+  when hands are free, waiting for hands, set aside). ▲ ▼ reorder it; Set aside stops new work on it (what's gathered
+  stays; a job already in hand is finished) and Take up again puts it back; Abandon stays. The household's construction
+  planning, stone from the heap, and help from outside (Clark, a traveler's morning, the Pratts' work) all follow the
+  queue. Found while building it: projects lower in the list were getting the same hands as the top one (the planner
+  counted only survival jobs as waiting); now every waiting job counts, so the top project's work comes first.
+  Saved with the game (project_order; "suspended" on the building).
+- **A neighbour family ready for winter** (owner: "They plan, then ask"). Once their cabin stands, between June and
+  November, they stake and build a woodshed beside it, away from the creek (12 logs from their own claim, 60 hours;
+  their firewood store grows by 1,600 kg). From September to November they lay in 45 days of firewood (up to four loads
+  a day). If they still get down to four days' wood between November and March, the head of the family comes to ask the
+  Hales: lend it (cut back for you within 40 days), trade it for their work, give it, or decline. The children watch, as
+  with every answer. Rules in exchange.json ("firewood_short", "neighbor_winter").
+
 ## Considering (not built yet — shape later steps around these)
 
 **The second zone: farmland, and later perhaps suburbs (owner, 29 Nov).** The adjacent zone is where agriculture

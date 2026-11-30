@@ -44,6 +44,7 @@ var _new_button: Button
 var _new_armed := false
 
 var _construction_box: VBoxContainer
+var _projects_note: Label
 var _build_buttons := {}
 var _construction_rows := {}  # building id -> {"label", "bar", "button", "armed"}
 var _placing_label: Label
@@ -721,6 +722,10 @@ func _build_panel() -> void:
 		b.pressed.connect(func(): build_requested.emit(type_id))
 		box.add_child(b)
 		_build_buttons[type_id] = b
+	# Projects: the queue of everything staked out and not yet built.
+	box.add_child(_heading("Projects"))
+	_projects_note = _wrapping_label(12)
+	box.add_child(_projects_note)
 	_construction_box = VBoxContainer.new()
 	box.add_child(_construction_box)
 
@@ -1153,21 +1158,40 @@ func c_hour() -> int:
 
 
 func _refresh_construction() -> void:
-	var sites := sim.buildings.filter(func(b): return str(b.get("status", "complete")) != "complete")
+	# The project queue: every building staked and not finished, in the order the
+	# household will work on them (after the day's needs). Up/down reorders it.
+	var sites: Array = sim.projects()
+	_projects_note.text = "Nothing staked out. Choose something under Build." if sites.is_empty() else "Worked in this order, when the day's needs are met. ▲ ▼ to reorder."
 	var ids := sites.map(func(b): return str(b["id"]))
 	for id in _construction_rows.keys():
 		if not ids.has(id):
-			for k in ["label", "bar", "button"]:
-				_construction_rows[id][k].queue_free()
+			_construction_rows[id]["box"].queue_free()
 			_construction_rows.erase(id)
+	var idx := 0
 	for b in sites:
 		var id := str(b["id"])
 		if not _construction_rows.has(id):
+			var rbox := VBoxContainer.new()
+			rbox.add_theme_constant_override("separation", 2)
 			var l := _wrapping_label(12)
 			var bar := _bar()
+			var buttons := HBoxContainer.new()
+			var up := _button("▲")
+			up.tooltip_text = "Do this one sooner"
+			up.pressed.connect(func(): sim.move_project(id, -1))
+			var down := _button("▼")
+			down.tooltip_text = "Do this one later"
+			down.pressed.connect(func(): sim.move_project(id, 1))
+			var pause := _button("Set aside")
+			pause.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pause.add_theme_font_size_override("font_size", 12)
+			pause.pressed.connect(func():
+				var bb := sim.find_building(id)
+				sim.set_project_suspended(id, not bool(bb.get("suspended", false))))
 			var btn := _button("Abandon")
-			btn.tooltip_text = "Stop building this (click twice)"
-			var row := {"label": l, "bar": bar, "button": btn, "armed": false}
+			btn.add_theme_font_size_override("font_size", 12)
+			btn.tooltip_text = "Stop building this for good (click twice)"
+			var row := {"box": rbox, "label": l, "bar": bar, "button": btn, "pause": pause, "up": up, "down": down, "armed": false}
 			btn.pressed.connect(func():
 				if not row["armed"]:
 					row["armed"] = true
@@ -1178,10 +1202,15 @@ func _refresh_construction() -> void:
 							btn.text = "Abandon")
 					return
 				sim.cancel_structure(id))
-			_construction_box.add_child(l)
-			_construction_box.add_child(bar)
-			_construction_box.add_child(btn)
+			for x in [up, down, pause, btn]:
+				buttons.add_child(x)
+			rbox.add_child(l)
+			rbox.add_child(bar)
+			rbox.add_child(buttons)
+			_construction_box.add_child(rbox)
 			_construction_rows[id] = row
+		var r: Dictionary = _construction_rows[id]
+		_construction_box.move_child(r["box"], idx)
 		var c: Dictionary = b.get("construction", {})
 		var detail := ""
 		if sim.construction_phase(b) == "gathering timber":
@@ -1190,8 +1219,15 @@ func _refresh_construction() -> void:
 			detail = "gathering stone, %s of %s" % [Units.num(Units.to_display("kg", float(c.get("stone_delivered", 0)))), Units.q("kg", float(c.get("stone_needed", 0)))]
 		else:
 			detail = "building, %s of %s h" % [Simulation.fmt(float(c["labor_done"])), Simulation.fmt(float(c["labor_needed"]))]
-		_construction_rows[id]["label"].text = "%s: %s" % [b["name"], detail]
-		_construction_rows[id]["bar"].value = 100.0 * sim.construction_progress(b)
+		var suspended := bool(b.get("suspended", false))
+		r["label"].text = "%d. %s: %d%% · %s · %s" % [idx + 1, b["name"], roundi(100.0 * sim.construction_progress(b)), detail, sim.project_status(b)]
+		r["label"].modulate = Color(1, 1, 1, 0.55) if suspended else Color(1, 1, 1, 1)
+		r["bar"].value = 100.0 * sim.construction_progress(b)
+		r["pause"].text = "Take up again" if suspended else "Set aside"
+		r["pause"].tooltip_text = "Put the household back to work on it" if suspended else "Nobody works on it until you take it up again; what's gathered stays"
+		r["up"].disabled = idx == 0
+		r["down"].disabled = idx == sites.size() - 1
+		idx += 1
 
 
 func _refresh_card() -> void:

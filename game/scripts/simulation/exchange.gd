@@ -302,9 +302,7 @@ static func neighbor_help_done(sim, n: Dictionary, j: Dictionary, m: Dictionary)
 ## What the Hales most need doing, for someone who comes to work: a building
 ## with its materials in, else haying in season, else firewood.
 static func hales_work_kind(sim) -> String:
-	for b in sim.buildings:
-		if str(b.get("status", "")) != "under_construction":
-			continue
+	for b in sim.projects(true):
 		var c: Dictionary = b["construction"]
 		if float(c.get("timber_delivered", 0)) >= float(c.get("timber_needed", 0)) and float(c.get("stone_delivered", 0)) >= float(c.get("stone_needed", 0)):
 			return "build"
@@ -326,9 +324,7 @@ static func _apply_work_to_hales(sim, hours: float, m: Dictionary = {}, kind := 
 		var per_h := float(r.get("kg_per_task", 40)) / float(r.get("hours_per_task", 4))
 		var kg: float = sim.smoke_meat(per_h * hours)
 		return "smoking meat (%s)" % sim.tok("kg", kg)
-	for b in sim.buildings:
-		if str(b.get("status", "")) != "under_construction":
-			continue
+	for b in sim.projects(true):
 		var c: Dictionary = b["construction"]
 		if float(c.get("timber_delivered", 0)) < float(c.get("timber_needed", 0)) or float(c.get("stone_delivered", 0)) < float(c.get("stone_needed", 0)):
 			continue
@@ -452,6 +448,7 @@ static func day_start(sim) -> void:
 		_maybe_curing_offer(sim, n)
 		_maybe_curing_work(sim, n)
 		_maybe_food_request(sim, n)
+		_maybe_firewood_request(sim, n)
 		_maybe_raising_request(sim, n)
 
 
@@ -544,6 +541,40 @@ static func _maybe_food_request(sim, n: Dictionary) -> void:
 	_ask(sim, req)
 
 
+## Short of firewood in the cold months, after their own planning: they come and ask.
+static func _maybe_firewood_request(sim, n: Dictionary) -> void:
+	var q: Dictionary = R(sim, "requests", {}).get("firewood_short", {})
+	var nid := str(n["id"])
+	if not Settlers.month_in(sim, q.get("months", [11, 12, 1, 2, 3])):
+		return
+	if days_of(sim, nid, "firewood") >= float(q.get("when_days_below", 4)):
+		return
+	if _pending(sim, n, "firewood_short") or today(sim) - _last_request_day(sim, n, "firewood_short") < int(q.get("cooldown_days", 14)):
+		return
+	var ask := minf(use_per_day(sim, nid, "firewood") * float(q.get("ask_days", 14)), float(q.get("max_kg", 400)))
+	ask = snappedf(minf(ask, room(sim, nid, "firewood")), 10.0)
+	var can := snappedf(minf(ask, spare(sim, HALES, "firewood")), 10.0)
+	var who := str(_head(n).get("name", "Their head of household"))
+	var hours := ceilf(value_of(sim, "firewood", can) / float(R(sim, "values", {}).get("hours", 2.0)))
+	var due_days := int(q.get("repay_days", 40))
+	var text := "%s comes up to the house. The %s are down to %s of firewood, about %d days, and it's cold. They cut what they could in the autumn, but it hasn't been enough. He asks if the %s can spare %s." % [
+		who, Settlers.plural(n), sim.tok("kg", has(sim, nid, "firewood")), floori(days_of(sim, nid, "firewood")), sim.household.plural(), sim.tok("kg", ask)]
+	var options: Array = []
+	if can >= float(q.get("min_spare_kg", 20)):
+		if can < ask:
+			text += " Keeping enough for yourselves, you could spare %s." % sim.tok("kg", can)
+		options.append({"id": "lend", "label": "Lend %s" % sim.tok("kg", can), "detail": "They cut it back for you by %s." % _date_in(sim, due_days)})
+		options.append({"id": "work", "label": "Trade %s for %d hours of their work" % [sim.tok("kg", can), int(hours)], "detail": "They come and work for you over the next weeks."})
+		options.append({"id": "give", "label": "Give it", "detail": "%s, freely given." % sim.tok("kg", can)})
+	else:
+		text += " You haven't enough to spare without going cold yourselves."
+	options.append({"id": "decline", "label": "Decline", "detail": "They'll have to cut green wood in the snow."})
+	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "firewood_short", "from": nid, "date": sim.clock.date_text(), "day": today(sim),
+		"title": "%s asks for firewood" % who, "text": text, "options": options, "status": "pending",
+		"amount": can, "asked": ask, "hours": hours, "due_days": due_days}
+	_ask(sim, req)
+
+
 static func _maybe_raising_request(sim, n: Dictionary) -> void:
 	var cab: Dictionary = Settlers.cabin(n)
 	if cab.is_empty() or str(cab.get("status", "")) == "complete" or bool(n.get("asked_raising", false)):
@@ -620,6 +651,27 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 				_:
 					_regard(sim, n, "declined_when_short", "The %s wouldn't help when we were short of food" % sim.household.plural())
 					sim.log_event("The %s turned down the %s' request for food." % [sim.household.plural(), who])
+		"firewood_short":
+			var fw := float(req.get("amount", 0.0))
+			match option_id:
+				"lend":
+					var mv := transfer(sim, HALES, nid, "firewood", fw, "A loan of firewood to the %s" % who)
+					add_debt(sim, nid, HALES, "firewood", mv, int(req.get("due_days", 40)), "firewood lent on %s" % sim.clock.date_text())
+					_regard(sim, n, "loan", "The %s lent us firewood when we were cold" % sim.household.plural())
+					sim.log_event("The %s lent the %s %s of firewood." % [sim.household.plural(), who, sim.tok("kg", mv)])
+				"work":
+					var mv2 := transfer(sim, HALES, nid, "firewood", fw, "Firewood for work, to the %s" % who)
+					var h2 := ceilf(value_of(sim, "firewood", mv2) / float(R(sim, "values", {}).get("hours", 2.0)))
+					add_debt(sim, nid, HALES, "hours", h2, int(R(sim, "hours_due_days", 21)) + 14, "work owed for firewood")
+					_regard(sim, n, "trade", "A fair trade with the %s: firewood for work" % sim.household.plural())
+					sim.log_event("The %s gave the %s %s of firewood for %d hours of work." % [sim.household.plural(), who, sim.tok("kg", mv2), int(h2)])
+				"give":
+					var mv3 := transfer(sim, HALES, nid, "firewood", fw, "A gift of firewood to the %s" % who)
+					_regard(sim, n, minf(value_of(sim, "firewood", mv3) / 10.0 * float(R(sim, "regard", {}).get("gift_per_10_value", 1.5)), float(R(sim, "regard", {}).get("gift_max", 12))), "The %s gave us firewood when we were cold" % sim.household.plural())
+					sim.log_event("The %s gave the %s %s of firewood." % [sim.household.plural(), who, sim.tok("kg", mv3)])
+				_:
+					_regard(sim, n, "declined_when_short", "The %s wouldn't help when we were cold" % sim.household.plural())
+					sim.log_event("The %s turned down the %s' request for firewood." % [sim.household.plural(), who])
 		"curing_offer":
 			_answer_curing(sim, n, req, option_id)
 		"curing_work":
@@ -1122,6 +1174,7 @@ static func _answer_curing_work(sim, n: Dictionary, req: Dictionary, option_id: 
 
 const WAYS := {
 	"food_short": {"lend": "traded", "work": "traded", "give": "shared", "decline": "refused"},
+	"firewood_short": {"lend": "traded", "work": "traded", "give": "shared", "decline": "refused"},
 	"raising_help": {"trade": "traded", "give": "shared", "decline": "refused"},
 	"curing_offer": {"decline": "refused"},
 	"curing_work": {"accept": "traded", "decline": "kept"},
