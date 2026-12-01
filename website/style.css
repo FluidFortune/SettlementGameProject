@@ -114,3 +114,7 @@ footer{flex-wrap:wrap}
 .dledger{list-style:none;padding:0;margin:12px 0 24px}.dledger li{margin:0 0 12px;font-size:14px;line-height:1.5}
 .dledger a,.dhandoff p a,.dnote a{overflow-wrap:anywhere}
 a.dref{text-decoration:none;font-size:.85em;white-space:nowrap}
+
+/* The Many Lives of Thomas Hale */
+.dplaque{font:italic 17px/1.6 Georgia,serif;background:#ebe6d8;border:1px solid #cfc6ad;border-left:5px solid #8a7a52;border-radius:6px;padding:14px 18px;margin:8px 0 22px;color:#3d3a2f}
+.dlives{padding-left:22px}.dlives li{margin:10px 0;max-width:820px}
