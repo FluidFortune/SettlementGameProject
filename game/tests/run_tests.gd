@@ -56,6 +56,7 @@ func _initialize() -> void:
 	test_fourth_family()
 	test_land_deals()
 	test_trail_traffic()
+	test_saved_states()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2787,6 +2788,10 @@ func test_hay_ricks() -> void:
 	_add_building(sim, "barn", 140, 60)
 	hs = sim.hay_split()
 	check(is_equal_approx(float(hs["roof"]), 5500.0) and is_equal_approx(float(hs["ricks"]), 500.0), "with a barn, the loft takes 5,500 kg under roof and the rest stays in the ricks")
+	sim.stock["hay"] = 4443.0
+	hs = sim.hay_split()
+	check(float(hs["ricks"]) == 0.0 and is_equal_approx(float(hs["roof_capacity"]) - float(hs["roof"]), 1057.0), "with 4,443 kg (the owner's July 1825) the ricks stand empty: the loft has room for 1,057 kg more first")
+	sim.stock["hay"] = 6000.0
 	sim.clock.from_dict({"year": 1825, "month": 7, "day": 1, "hour": 6, "total_hours": 11000})
 	sim.priorities["hay"]["days"] = 365.0
 	check(sim.priority_target("hay") > 2500.0, "with the room, the Hay priority can aim past 2,500 kg (%.0f)" % sim.priority_target("hay"))
@@ -3039,6 +3044,43 @@ func test_land_deals() -> void:
 		"offered hard terms with somewhere else to go, they refuse and rent the Pratts' cabin from the Pratts, by letter, hearing how the Pratts were treated (%.0f)" % sim4.Exchange.regard(a))
 	var al: Dictionary = sim4.Property.active_lease(sim4, str(sim4.Settlers.cabin(pr)["id"]))
 	check(str(al.get("owner", "")) == str(pr["id"]) and sim4.Property.terms_text(sim4, al["terms"]).contains("by letter"), "the lease is the Pratts': %s" % sim4.Property.terms_text(sim4, al.get("terms", {})))
+
+
+func test_saved_states() -> void:
+	print("Saved states: save as, the list, load, keeping what was being played; saving when the land changes")
+	var sim := make_sim()
+	var dir := "user://test_states"
+	sim.states_path = dir
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir.path_join(f)))
+	check(sim.list_states().is_empty(), "no saved states to begin with")
+	var a := sim.save_state("Before the fence")
+	check(a != "" and FileAccess.file_exists(dir.path_join(a)), "Save as writes the state under its own file")
+	var day_a := sim.clock.date_text()
+	_step_days(sim, 10)
+	sim.stock["firewood"] = 123.0
+	var b := sim.save_state("Ten days on")
+	var ls := sim.list_states()
+	check(ls.size() == 2 and str(ls[0]["label"]) == "Ten days on" and str(ls[1]["label"]) == "Before the fence", "the list shows both, latest game date first, with their names")
+	check(str(ls[1]["date"]) == day_a, "each carries the game date it was saved at")
+	check(sim.load_state(a), "loading an earlier state works")
+	check(sim.clock.date_text() == day_a, "the game is back at that date")
+	var all := sim.list_states()
+	var before := all.filter(func(e): return str(e["kind"]) == "before")
+	check(before.size() == 1 and str(before[0]["label"]).contains("Before the fence"), "what was being played was kept first, as a 'before loading' state")
+	check(sim.load_state(str(before[0]["file"])) and is_equal_approx(float(sim.stock["firewood"]), 123.0), "and loading that brings the later game back as it was")
+	sim.delete_state(b)
+	check(not sim.list_states().any(func(e): return str(e["file"]) == b) and not FileAccess.file_exists(dir.path_join(b)), "deleting removes it from the list and the disk")
+	for i in 52:
+		sim.save_state("m%d" % i, "monthly")
+	var monthly := sim.list_states().filter(func(e): return str(e["kind"]) == "monthly")
+	check(monthly.size() == int(Simulation.STATE_KEEP["monthly"]), "only the latest monthly states are kept (%d)" % monthly.size())
+	check(sim.list_states().any(func(e): return str(e["label"]) == "Before the fence"), "named states are never pruned")
+	# The land: a redraw saves at once when the game asks for it (tests never touch the real save).
+	check(not sim.autosave, "tests don't autosave over the player's game")
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir.path_join(f)))
 
 
 func test_trail_traffic() -> void:

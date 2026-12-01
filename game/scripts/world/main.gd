@@ -149,7 +149,10 @@ func _ready() -> void:
 	sim.tree_felled.connect(func(i: int): _set_stump(i, true))
 	sim.paths_changed.connect(_redraw_paths)
 	sim.world_loaded.connect(_redraw_paths)
-	sim.day_started.connect(func(): sim.save_game(true))  # autosave each dawn
+	sim.autosave = true  # also saves the moment the land changes (bounds redrawn or marked, land traded)
+	sim.day_started.connect(func():
+		sim.save_game(true)  # autosave each dawn
+		sim.monthly_state())  # and keep the 1st of each month as a saved state
 	if not sim.load_game():
 		sim.new_world()
 		sim.save_game(true)

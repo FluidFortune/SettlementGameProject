@@ -749,6 +749,26 @@ because the cut is one stretch of a longer road between two larger cities.
 - Seen: passers on the road by the hour; visitors walk in from 7 to 10 and out from 16 to 19; families' wagons come in and
   leave along the way (`on_road`, drawn by `traveller_view.gd`).
 
+## Saves you can name and go back to (30 Nov, step 32)
+
+The owner's ~10-acre redraw vanished: the game saved only at dawn and on closing, and the session ended (Stop in the
+editor, or the editor reloading after files changed on Aries) before either. Nothing changes a saved claim on load.
+Now `Simulation.autosave` (on in the game, off in tests) saves the moment the land changes: `set_claim`, marking done,
+land deals, buying a claim. Owner: "if there is a way to actually save and load different states that would be good…
+go back to various points and re-play the simulation after edits… crucial for my beta testing later so I am not always
+restarting from March 1824"; "save would also have a 'save as' so I could name the state and 'load' would let me see
+other save states."
+- `save_state(label, kind)` writes a whole game to `saves/states/` (`states_path` overrides it, for tests and the shot
+  tool) and adds it to `states.json`: label, kind, game date and hour, `clock.total_hours`, real time saved.
+- Kinds: named (never pruned), monthly (the 1st of each month at dawn, latest 48), before (before a load or new world,
+  latest 10). `list_states` sorts by game time, then by when saved.
+- `load_state` keeps a "before" first, loads, then writes the main save, so a restart comes back to the loaded game.
+- The Saves… window: name + Save as; the list with Load and Delete (each asks once more); a box to show the kept ones.
+- A loaded state runs through `from_dict`'s upgrades, so a stretch can be replayed under changed rules.
+Hay ricks (owner: "do they visually fill up… or are they just kind of there for decoration?"): they fill, but only
+past the loft's 5,500 kg (barn 3,000 + the stack's 2,500 under roof); his July 1825 game had 4,443 kg. The Stores panel
+now says the ricks stand empty until the loft is full, and how much more it takes (`hay_split` gives the capacities).
+
 ## Thinking Forward: the landscape across generations (30 Nov)
 
 The owner's study *Thinking Forward: Transportation & Historical Geography* (on the site under Design docs). His framing:
@@ -773,6 +793,9 @@ trail (it runs along the back of the claims, ~220 m further back), and breaks th
 was tried and reverted. He re-marked his own on 31 May 1825 at ~10 acres (135.5 m along the creek, 300 m back). An earlier ~10-acre redraw
 was lost: it was never in the save (no history entry), so the session ended before an autosave (dawn or closing).
 The default waits for his call.
+
+**The 6 m strip between the Hales' lot and the Pratts' (owner, 30 Nov).** Left by his re-marking. Keep it ("That may
+be strategic later, although it shouldn't become the game's default state"): newcomers still stake with no gap.
 
 **More between the Pratts and the Hales? (owner, 30 Nov: "Maybe.")** Waiting on what he sees in his sim.
 

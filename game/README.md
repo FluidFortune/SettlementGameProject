@@ -292,18 +292,24 @@ their quantities neutrally, so switching units changes old entries too.
 Speeds (game day takes): 1 slow = 2 minutes · 2 normal = 24 seconds · 3 fast = 6 seconds · 4 fastest = about 1 second. Starts on normal.
 
 ## Saving
-Autosaves every dawn and when you close the game window. Save / Load / New world buttons are at the bottom of the panel.
-When run from the Godot editor, the save is `saves/settlement_save.json` in this folder (plain JSON you can read).
+Autosaves every dawn, when you close the game window, and the moment the land changes (bounds redrawn or marked,
+land traded). Save / Saves… / New world buttons are at the bottom of the panel.
+**Saves…** names the moment you're at (Save as) and lists saved moments to load: the game you load becomes the one you're
+playing, and what you were playing is kept first ("Before loading…"). The game also keeps the 1st of each month (latest 48)
+and the moment before each load or new world (latest 10); tick the box to see them. Named saves are never removed. A saved
+moment upgrades to the current rules when loaded, so a stretch can be replayed after a change.
+When run from the Godot editor, the save is `saves/settlement_save.json` in this folder (plain JSON you can read), and the
+saved moments are in `saves/states/` with an index, `states.json`. Neither goes in the repository.
 
 ## Tuning
 All numbers (schedule, consumption, needs and health, labor by age, storage, work, skills, default priorities) live in `data/rules/survival.json`.
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (635 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (650 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors.
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)

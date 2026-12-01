@@ -58,6 +58,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("saves"):
+		await _run_saves()
+		return
 	if OS.get_cmdline_user_args().has("step30"):
 		await _run_step30()
 		return
@@ -1977,3 +1980,49 @@ func _step31_shots(shots: Dictionary) -> void:
 		await _shot("114_waiting_at_the_ford")
 		main._hud.set_panel_collapsed(false, false)
 		print("114 ", sim.clock.date_text(), " ", waiting.map(func(x): return x["label"]), " stage ", sim.creek.get("stage", 0))
+
+
+# --- Saved states: the Saves window ----------------------------------------------------
+
+## A real game from the step 28 save: name two moments, open the Saves window, load the earlier one.
+func _run_saves() -> void:
+	sim.states_path = "user://shot_states"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(sim.states_path))
+	for f in DirAccess.get_files_at(sim.states_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(sim.states_path.path_join(f)))
+	if not sim.load_game(STEP28_SAVE):
+		push_error("no step 28 save")
+		quit(1)
+		return
+	await _frames(10)
+	for sec in ["Household", "Animals", "Water", "Household priorities", "Work", "Build", "Projects", "Journal", "Land", "Neighbors"]:
+		main._hud.fold_section(sec, true)
+	main._hud.fold_section("Stores", false)
+	await _settle()
+	await _shot("118_the_ricks_wait_for_the_loft")
+	main._hud.fold_section("Stores", true)
+	main._hud.fold_section("Land", false)
+	sim.save_state("Spring 1826, before the hay is cut")
+	for i in 24 * 40:
+		sim.step_hour()  # the game keeps the 1st of the month itself (main.gd, at dawn)
+	for c in [main._hud._announce, main._hud._request, main._hud._deal]:
+		c.visible = false
+	sim.save_state("Toward the end of May 1826")
+	await _settle()
+	main._hud._open_states()
+	main._hud._st_name.text = "After the Whitcombs' first haying"
+	main._hud._st_show_auto.button_pressed = true
+	await _frames(4)
+	await _shot("115_the_saves_window")
+	var first: Dictionary = sim.list_states().filter(func(e): return str(e["label"]).begins_with("Spring 1826"))[0]
+	main._hud._states_click("load", str(first["file"]))
+	await _frames(4)
+	await _shot("116_sure_load")
+	main._hud._states_click("load", str(first["file"]))
+	await _frames(10)
+	print("after load: ", sim.clock.date_text())
+	main._hud._open_states()
+	main._hud._st_show_auto.button_pressed = true
+	await _frames(4)
+	await _shot("117_after_loading")
+	quit(0)

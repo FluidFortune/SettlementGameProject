@@ -121,6 +121,7 @@ func _ready() -> void:
 	_build_request()
 	_build_deal()
 	_build_land_deal()
+	_build_states()
 	sim.request_made.connect(_on_request)
 	sim.world_loaded.connect(_show_pending_requests)
 	sim.world_loaded.connect(_rebuild_people_list)
@@ -165,7 +166,8 @@ func _pause_for_modal() -> void:
 
 
 func _resume_after_modal() -> void:
-	if _announce.visible or _request.visible or _deal.visible or (_land_deal != null and _land_deal.visible):
+	if _announce.visible or _request.visible or _deal.visible or (_land_deal != null and _land_deal.visible) \
+			or (_states != null and _states.visible):
 		return
 	if _modal_speed >= 0:
 		sim.set_speed(_modal_speed)
@@ -597,6 +599,150 @@ func _land_close() -> void:
 	_resume_after_modal()
 
 
+# --- Saved states: "Save as…" and the list to load from -----------------------------
+
+var _states: PanelContainer
+var _st_name: LineEdit
+var _st_list: VBoxContainer
+var _st_note: Label
+var _st_show_auto: CheckBox
+var _st_armed := ""  # "load:<file>" or "delete:<file>" waiting for the second click
+
+
+func _build_states() -> void:
+	_states = PanelContainer.new()
+	_states.theme = _panel_theme()
+	_states.visible = false
+	add_child(_states)
+	var box := _margin_box(_states)
+	box.add_theme_constant_override("separation", 6)
+	var title := Label.new()
+	title.text = "Saves"
+	title.add_theme_font_size_override("font_size", 22)
+	box.add_child(title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_st_name = LineEdit.new()
+	_st_name.placeholder_text = "Name this moment (e.g. before the Pratts' raising)"
+	_st_name.custom_minimum_size = Vector2(380, 0)
+	_st_name.text_submitted.connect(func(_t: String): _states_save_as())
+	row.add_child(_st_name)
+	var save_as := _button("Save as")
+	save_as.custom_minimum_size = Vector2(100, 32)
+	save_as.pressed.connect(_states_save_as)
+	row.add_child(save_as)
+	box.add_child(row)
+	_st_show_auto = CheckBox.new()
+	_st_show_auto.text = "Also show the ones kept automatically (the 1st of each month, and before each load)"
+	_st_show_auto.focus_mode = Control.FOCUS_NONE
+	_st_show_auto.add_theme_font_size_override("font_size", 13)
+	_st_show_auto.toggled.connect(func(_on: bool): _states_refresh())
+	box.add_child(_st_show_auto)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(560, 330)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	_st_list = VBoxContainer.new()
+	_st_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_st_list.add_theme_constant_override("separation", 4)
+	scroll.add_child(_st_list)
+	_st_note = _wrapping_label(13)
+	_st_note.custom_minimum_size = Vector2(560, 0)
+	box.add_child(_st_note)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	var close := _button("Close")
+	close.custom_minimum_size = Vector2(110, 34)
+	close.pressed.connect(_states_close)
+	buttons.add_child(close)
+	box.add_child(buttons)
+
+
+func _open_states() -> void:
+	_st_name.text = ""
+	_st_armed = ""
+	_st_note.text = "Loading a save makes it the game you're playing; what you were playing is kept first, under \"Before loading…\"."
+	_pause_for_modal()
+	_states.visible = true
+	_states_refresh()
+	_states.reset_size()
+	_states.move_to_front()
+	_states.position = Vector2(12, 96)
+	_st_name.grab_focus()
+
+
+func _states_close() -> void:
+	_st_name.release_focus()
+	_states.visible = false
+	_resume_after_modal()
+
+
+func _states_save_as() -> void:
+	var f := sim.save_state(_st_name.text)
+	if f != "":
+		_st_note.text = "Saved: %s, %s." % [sim.clock.date_text(), sim.clock.time_text()]
+		_st_name.text = ""
+	_states_refresh()
+
+
+const STATE_KIND_TEXT := {"named": "", "monthly": "kept on the 1st", "before": "kept before a load"}
+
+
+func _states_refresh() -> void:
+	for c in _st_list.get_children():
+		c.queue_free()
+	var shown := 0
+	for e in sim.list_states():
+		var kind := str(e.get("kind", "named"))
+		if kind != "named" and not _st_show_auto.button_pressed:
+			continue
+		shown += 1
+		var fname := str(e["file"])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var info := Label.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.custom_minimum_size = Vector2(330, 0)
+		var saved := str(e.get("saved_at", "")).replace("T", " ").substr(0, 16)
+		var k := str(STATE_KIND_TEXT.get(kind, kind))
+		info.text = "%s\n%s, %s%s  ·  saved %s" % [str(e.get("label", fname)), str(e.get("date", "")), str(e.get("time", "")), ("  ·  " + k) if k != "" else "", saved]
+		info.add_theme_font_size_override("font_size", 13)
+		row.add_child(info)
+		var lb := _button("Sure? Load" if _st_armed == "load:" + fname else "Load")
+		lb.custom_minimum_size = Vector2(96, 30)
+		lb.pressed.connect(func(): _states_click("load", fname))
+		row.add_child(lb)
+		var db := _button("Sure? Delete" if _st_armed == "delete:" + fname else "Delete")
+		db.custom_minimum_size = Vector2(96, 30)
+		db.pressed.connect(func(): _states_click("delete", fname))
+		row.add_child(db)
+		_st_list.add_child(row)
+	if shown == 0:
+		var l := Label.new()
+		l.text = "Nothing saved by name yet. Name this moment above and press Save as."
+		l.add_theme_font_size_override("font_size", 13)
+		_st_list.add_child(l)
+
+
+func _states_click(what: String, fname: String) -> void:
+	if _st_armed != what + ":" + fname:
+		_st_armed = what + ":" + fname
+		_states_refresh()
+		return
+	_st_armed = ""
+	if what == "delete":
+		sim.delete_state(fname)
+		_st_note.text = "Deleted."
+		_states_refresh()
+		return
+	if sim.load_state(fname):
+		_states_close()
+	else:
+		_st_note.text = "That save couldn't be loaded."
+		_states_refresh()
+
+
 # --- Announcements: a pop-up that pauses the game ---------------------------------
 
 func _build_announce() -> void:
@@ -955,15 +1101,14 @@ func _build_panel() -> void:
 	# Save / load
 	var save_row := HBoxContainer.new()
 	var save_b := _button("Save")
+	save_b.tooltip_text = "Save the game you're playing (it also saves itself each dawn and when you close it)"
 	save_b.pressed.connect(func(): sim.save_game())
-	var load_b := _button("Load")
-	load_b.pressed.connect(func():
-		if not sim.load_game():
-			sim.log_event("No saved game found.")
-			_refresh())
+	var states_b := _button("Saves…")
+	states_b.tooltip_text = "Save this moment under a name, or go back to an earlier one"
+	states_b.pressed.connect(_open_states)
 	_new_button = _button("New world")
 	_new_button.pressed.connect(_on_new_world)
-	for b in [save_b, load_b, _new_button]:
+	for b in [save_b, states_b, _new_button]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		save_row.add_child(b)
 	box.add_child(save_row)
@@ -1213,6 +1358,7 @@ func _on_new_world() -> void:
 		return
 	_new_armed = false
 	_new_button.text = "New world"
+	sim.save_state("Before a new world", "before")
 	sim.new_world()
 	sim.save_game(true)
 
@@ -1260,7 +1406,13 @@ func _refresh() -> void:
 			var hs: Dictionary = sim.hay_split()
 			var where := "in the barn loft" if sim.building_effect("hay_under_roof") > 0.0 else "stacked by the house"
 			if float(hs["rick_capacity"]) > 0.0:
-				where += ", %s in the ricks" % Units.q("kg", float(hs["ricks"]))
+				if float(hs["ricks"]) > 0.0:
+					where += ", %s in the ricks" % Units.q("kg", float(hs["ricks"]))
+				else:
+					# Hay goes under the roof first (it keeps better there); the ricks take what's over.
+					var first := "loft" if float(hs["roof_capacity"]) > 0.0 else "stack by the house"
+					var left := (float(hs["roof_capacity"]) - float(hs["roof"])) if float(hs["roof_capacity"]) > 0.0 else (float(hs["stack_capacity"]) - float(hs["stack"]))
+					where += "; the ricks stand empty until the %s is full (%s more)" % [first, Units.q("kg", maxf(left, 0.0))]
 			detail = ("%s · %s" % [detail, where]) if sim.daily_use("hay") > 0.0 else "%s · the cow is out at pasture" % where
 			var ho: Dictionary = sim.hay_outlook()
 			if not ho.is_empty():

@@ -3,4 +3,5 @@
 *.import.tmp
 export_presets.cfg
 saves/*.json
+saves/states/
 .DS_Store

@@ -228,6 +228,7 @@ static func propose(sim, nid: String, kind: String, edge: String, m: float, pay:
 	sim.log_event(what)
 	sim.world_changed.emit()
 	sim.changed.emit()
+	sim.save_soon()
 	j["text"] = what
 	return j
 
@@ -301,6 +302,7 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 	sim.log_event(text)
 	sim.world_changed.emit()
 	sim.changed.emit()
+	sim.save_soon()
 
 
 # --- What the panels say -------------------------------------------------------------------

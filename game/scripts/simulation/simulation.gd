@@ -1361,7 +1361,8 @@ func hay_split() -> Dictionary:
 		base = 0.0
 	var roof := minf(hay, roof_cap)
 	var stack := minf(hay - roof, base)
-	return {"roof": roof, "stack": stack, "ricks": maxf(hay - roof - stack, 0.0), "rick_capacity": rick_cap}
+	return {"roof": roof, "stack": stack, "ricks": maxf(hay - roof - stack, 0.0), "rick_capacity": rick_cap,
+		"roof_capacity": roof_cap, "stack_capacity": base}
 
 
 ## Days the cattle are still to be fed hay before the next grass: the rest of this winter
@@ -3827,6 +3828,7 @@ func set_claim(x: float, z: float, width: float, depth: float, rotation_deg: flo
 	old.erase("walkers")
 	world_changed.emit()
 	changed.emit()
+	save_soon()
 	return ""
 
 
@@ -3951,6 +3953,7 @@ func _complete_marking(task: Dictionary, m: Dictionary) -> void:
 	c.erase("walkers")
 	log_event("%s walked the bounds of the claim, blazing trees and setting corner %s." % [who, corners])
 	world_changed.emit()
+	save_soon()
 
 
 # --- Activities ------------------------------------------------------------
@@ -4306,6 +4309,144 @@ func _migrate_from_v1() -> void:
 			_add_birth_history(m)
 			Household.add_history(m, settled, "Settled at the homestead beside the creek")
 	log_event("(Save upgraded: the family now lives as individuals.)")
+
+
+## The game (main.gd) turns this on. When on, the game also saves the moment land changes hands or
+## bounds are redrawn or marked, so a change to the land is never lost to a crash or a Stop in the editor.
+## Tests leave it off, so they never write over the player's save.
+var autosave := false
+
+
+## Saves now if autosave is on (after a change that shouldn't wait for dawn).
+func save_soon() -> void:
+	if autosave:
+		save_game(true)
+
+
+# --- Saved states ("Save as…" and the list to load from) -------------------------------
+# Each is a whole game in saves/states/, with an index (states.json) of what each one is.
+# Kinds: "named" (the player saved it), "monthly" (kept automatically on the 1st of each month),
+# "before" (kept automatically before loading another state or starting a new world).
+# Loading a state makes it the current game; play then autosaves from there.
+
+const STATE_KEEP := {"monthly": 48, "before": 10}
+
+
+## Where saved states go; tests point this elsewhere so they never touch the player's saves.
+var states_path := ""
+
+
+func states_dir() -> String:
+	return states_path if states_path != "" else save_dir().path_join("states")
+
+
+func _states_index_path() -> String:
+	return states_dir().path_join("states.json")
+
+
+func _read_states_index() -> Array:
+	var p := _states_index_path()
+	if not FileAccess.file_exists(p):
+		return []
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+	return (parsed as Array) if parsed is Array else []
+
+
+func _write_states_index(index: Array) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(states_dir()))
+	var f := FileAccess.open(_states_index_path(), FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(index, "  "))
+		f.close()
+
+
+## The saved states, newest game date first (then most recently saved). Each: file, label, kind,
+## date (game date), time (game time), hours (game clock), saved_at (real time), family.
+func list_states() -> Array:
+	var out: Array = []
+	for e in _read_states_index():
+		if e is Dictionary and FileAccess.file_exists(states_dir().path_join(str(e.get("file", "")))):
+			out.append(e)
+	out.sort_custom(func(a, b):
+		if int(a.get("hours", 0)) != int(b.get("hours", 0)):
+			return int(a.get("hours", 0)) > int(b.get("hours", 0))
+		return str(a.get("saved_at", "")) > str(b.get("saved_at", "")))
+	return out
+
+
+## Saves the game as it stands now under a name. Returns the file name, or "" if it couldn't.
+func save_state(label: String, kind := "named") -> String:
+	if clock == null:
+		return ""
+	label = label.strip_edges()
+	if label == "":
+		label = "%s, %s" % [clock.date_text(), clock.time_text()]
+	var now := Time.get_datetime_string_from_system()
+	var stamp := now.replace("-", "").replace(":", "").replace("T", "-")
+	var base := "%04d-%02d-%02d_%02dh_%s_%s" % [clock.year, clock.month, clock.day, clock.hour, kind, stamp]
+	var fname := base + ".json"
+	var k := 2
+	while FileAccess.file_exists(states_dir().path_join(fname)):
+		fname = "%s_%d.json" % [base, k]
+		k += 1
+	var d := to_dict()
+	d["state"] = {"label": label, "kind": kind}
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(states_dir()))
+	var f := FileAccess.open(states_dir().path_join(fname), FileAccess.WRITE)
+	if f == null:
+		log_event("Could not save the state (%s)." % error_string(FileAccess.get_open_error()))
+		return ""
+	f.store_string(JSON.stringify(d, "  "))
+	f.close()
+	var index := _read_states_index()
+	index.append({"file": fname, "label": label, "kind": kind, "date": clock.date_text(), "time": clock.time_text(),
+		"hours": clock.total_hours, "saved_at": now, "family": household.family_name if household != null else ""})
+	# Only so many automatic ones are kept; the oldest go first. Named states are never removed.
+	if STATE_KEEP.has(kind):
+		var mine: Array = index.filter(func(e): return str(e.get("kind", "")) == kind)
+		mine.sort_custom(func(a, b): return str(a.get("saved_at", "")) < str(b.get("saved_at", "")))
+		while mine.size() > int(STATE_KEEP[kind]):
+			var old: Dictionary = mine.pop_front()
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(states_dir().path_join(str(old["file"]))))
+			index.erase(old)
+	_write_states_index(index)
+	if kind == "named":
+		log_event("Saved as \"%s\" (%s)." % [label, clock.date_text()])
+		changed.emit()
+	return fname
+
+
+## Loads a saved state and makes it the current game. What was being played is kept first as a
+## "before" state, so nothing is lost by loading.
+func load_state(fname: String) -> bool:
+	var p := states_dir().path_join(fname)
+	if not FileAccess.file_exists(p):
+		return false
+	var label := fname
+	for e in _read_states_index():
+		if str(e.get("file", "")) == fname:
+			label = str(e.get("label", fname))
+	if clock != null:
+		save_state("Before loading \"%s\"" % label, "before")
+	if not load_game(p):
+		return false
+	save_game(true)  # the current game is now this one, so a restart comes back to it
+	log_event("Loaded \"%s\": %s, %s." % [label, clock.date_text(), clock.time_text()])
+	changed.emit()
+	return true
+
+
+func delete_state(fname: String) -> void:
+	var index := _read_states_index()
+	index = index.filter(func(e): return str(e.get("file", "")) != fname)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(states_dir().path_join(fname)))
+	_write_states_index(index)
+
+
+## Called each dawn by the game: on the 1st of the month, keep a monthly state.
+func monthly_state() -> void:
+	if clock != null and clock.day == 1:
+		save_state(clock.date_text(), "monthly")
 
 
 func save_game(quiet := false, path := "") -> bool:
