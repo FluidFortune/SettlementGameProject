@@ -846,7 +846,15 @@ design document in the usual sense; it's why the game records what it does.
 the second block of land. So I think we're kind of in 0.0.4 extended here.....trade could be a factor. I think by 1828 we
 need to have a school house built. One of the families needs to bring a teacher. 1827 I think will be a year of significant
 growth under the current path." Get through the winter of 1826; more families in spring 1827; a schoolhouse by 1828; the
-beginning of town infrastructure. The teacher (owner): "I think the Ashby wife is the prime candidate to be a teacher and
+beginning of town infrastructure. Owner, later the same evening: possibly rapid, "Could the map support 20 plots?" (measured
+in the step 28 game, spring 1826: 143 acres in the zone, 119 gentle and off the creek, 109 of it unclaimed, 105 also more
+than a metre above the banks; room for a mix of small farms and village lots, not 20 six-acre farms). "In the winter of
+1826, realizing more are coming, Thomas Hale sees the development and starts planning with the others to set up more
+established township" (Thomas is 11 that winter). A trading post in 1826: an individual, no full cabin or large claim, the
+post and his quarters on the wagon trail, the spot negotiated across the trail from the Hale plot; in 1827 perhaps a store
+run by him. The schoolhouse: "Mrs. Ashby commissions the school house. The families work together on it and each
+contribute labor"; the Hales always take part, and it always raises good will toward them ("If they're despised, the
+others become less wary and see another side of Abel Hale"). The teacher (owner): "I think the Ashby wife is the prime candidate to be a teacher and
 establish the school" (Sarah Ashby, b. 1799). Later: "a user could completely stunt the growth path... a thought for later."
 
 **Which way the default home lot lies: decided (step 33).** A 7.5-acre square; 12 acres the cap.
