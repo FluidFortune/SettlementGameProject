@@ -57,6 +57,8 @@ func _initialize() -> void:
 	test_land_deals()
 	test_trail_traffic()
 	test_saved_states()
+	test_learning()
+	test_hay_money()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2823,6 +2825,15 @@ func test_hay_ricks() -> void:
 	check(not sim.rick_thatched(sim.find_building(rid)) and sim.why_not_thatch(sim.find_building(rid)) == "", "after three years the thatch is worn and can be renewed")
 	sim.clock.from_dict({"year": 1828, "month": 1, "day": 10, "hour": 6, "total_hours": 37000})
 	check(sim.why_not_thatch(sim.find_building(rid)) != "", "not in winter")
+	# The hay barrack: from 1828 (owner).
+	sim.clock.from_dict({"year": 1827, "month": 7, "day": 1, "hour": 6, "total_hours": 29000})
+	check(sim.why_not_build("hay_barrack").begins_with("Not until 1828"), "a hay barrack can't be built before 1828")
+	sim.clock.from_dict({"year": 1828, "month": 5, "day": 1, "hour": 6, "total_hours": 35000})
+	check(sim.why_not_build("hay_barrack") == "", "from 1828 it can")
+	var roof0 := float(sim.hay_split()["roof_capacity"])
+	_add_building(sim, "hay_barrack", 150, 70)
+	check(is_equal_approx(float(sim.hay_split()["roof_capacity"]) - roof0, 4000.0), "it holds 4,000 kg under its roof, keeping as well as the loft")
+	sim.buildings = sim.buildings.filter(func(b): return str(b.get("type", "")) != "hay_barrack")
 	sim.clock.from_dict({"year": 1825, "month": 7, "day": 1, "hour": 6, "total_hours": 11000})
 	sim.set_priority("hay", true, 365.0)
 	for i in 3:
@@ -3091,6 +3102,148 @@ func test_land_deals() -> void:
 		"offered hard terms with somewhere else to go, they refuse and rent the Pratts' cabin from the Pratts, by letter, hearing how the Pratts were treated (%.0f)" % sim4.Exchange.regard(a))
 	var al: Dictionary = sim4.Property.active_lease(sim4, str(sim4.Settlers.cabin(pr)["id"]))
 	check(str(al.get("owner", "")) == str(pr["id"]) and sim4.Property.terms_text(sim4, al["terms"]).contains("by letter"), "the lease is the Pratts': %s" % sim4.Property.terms_text(sim4, al.get("terms", {})))
+
+
+func test_hay_money() -> void:
+	print("Money: travellers buy hay from 1826; the merchant takes coin; Thomas watches")
+	var sim := _curing_sim(true)
+	_step_days(sim, 2)
+	sim.Exchange.answer(sim, str(_curing_request(sim)["id"]), "decline")
+	var M = sim.Money
+	_add_building(sim, "barn", 140, 60)
+	sim.stock["hay"] = 5000.0
+	sim.clock.from_dict({"year": 1825, "month": 8, "day": 1, "hour": 6, "total_hours": 11800})
+	M.passer(sim, {"kind": "wagon", "label": "a freight wagon"})
+	check(not sim.requests.any(func(r): return str(r["kind"]) == "hay_sale_first"), "in 1825 nobody stops to buy hay")
+	sim.clock.from_dict({"year": 1826, "month": 8, "day": 1, "hour": 6, "total_hours": 20600})
+	var spare0: float = sim.hay_spare()
+	M.passer(sim, {"kind": "wagon", "label": "a freight wagon"})
+	var first: Dictionary = {}
+	for r in sim.requests:
+		if str(r["kind"]) == "hay_sale_first":
+			first = r
+	check(not first.is_empty() and (first["options"] as Array).size() == 3, "from 1826 the first one asks: going rate, dear, or don't sell (%s kg spare)" % str(roundi(spare0)))
+	M.passer(sim, {"kind": "drover", "label": "a drover with cattle"})
+	check(sim.requests.filter(func(r): return str(r["kind"]) == "hay_sale_first").size() == 1, "only one asks; the answer sets the price for the rest")
+	var thomas: Dictionary = {}
+	for m in sim.household.living():
+		if str(m["name"]).begins_with("Thomas"):
+			thomas = m
+	sim.Exchange.answer(sim, str(first["id"]), "fair")
+	var pu: Dictionary = M.purse(sim)
+	var kg := float(first["amount"])
+	check(int(pu["cents"]) == M.cents_for(sim, kg, "fair") and int(pu["cents"]) > 0, "sold at the going rate: %s for %.0f kg (8 dollars a ton)" % [M.dollars(int(pu["cents"])), kg])
+	check(int((thomas.get("saw", {}) as Dictionary).get("earned", 0)) >= 1 and (thomas["history"] as Array).any(func(h): return str(h["event"]).contains("first money")), "Thomas watched: the first money in the valley")
+	var sales0 := int(pu["sales"])
+	for i in 40:
+		M.passer(sim, {"kind": "drover", "label": "a drover with cattle"})
+	check(int(pu["sales"]) > sales0 + 5 and int(pu["sales"]) < sales0 + 40, "some of those who pass stop and buy, while there's hay to spare (%d of 40)" % (int(pu["sales"]) - sales0))
+	sim.stock["hay"] = 200.0
+	var sales1 := int(pu["sales"])
+	for i in 20:
+		M.passer(sim, {"kind": "drover", "label": "a drover with cattle"})
+	check(int(pu["sales"]) == sales1, "nothing is sold out of the hay the winter needs")
+	M.set_policy(sim, "no")
+	sim.stock["hay"] = 5000.0
+	for i in 20:
+		M.passer(sim, {"kind": "wagon", "label": "a freight wagon"})
+	check(int(pu["sales"]) == sales1, "set to don't sell, nobody buys")
+	# Spending: the merchant takes coin, for the household or for a family that's short.
+	pu["cents"] = 1200
+	var n: Dictionary = sim.neighbors[0]
+	n["stock"]["food"] = sim.Settlers.use_per_day(sim, n, "food") * 8.0
+	var food_n := float(n["stock"]["food"])
+	check(M.spend(sim, 500, true, "flour for the Pratts", "a merchant") and int(pu["spent_others"]) == 500, "coin spent on others is counted")
+	check(M.spend(sim, 500, false, "flour for the household", "a merchant") and int(pu["spent_own"]) == 500 and not M.spend(sim, 500, false, "more", "a merchant"), "and on the household, as far as the purse goes")
+	var saw: Dictionary = thomas["saw"]
+	check(int(saw.get("shared", 0)) >= 1 and int(saw.get("kept", 0)) >= 1, "Thomas saw both")
+	check(M.outlook(thomas).begins_with("What Thomas has seen"), "his card says what he's learning: %s" % M.outlook(thomas))
+	check(M.lines(sim).size() == 1 and str(M.lines(sim)[0]).begins_with("Money:"), "the Stores panel shows the money: %s" % str(M.lines(sim)[0]))
+	var d2 := sim.to_dict()
+	var sim2 := Simulation.new()
+	sim2.from_dict(d2)
+	check(int(sim2.purse["cents"]) == int(pu["cents"]) and str(sim2.purse["policy"]) == "no", "the purse is saved and loaded")
+	assert(food_n >= 0.0)
+
+
+func test_learning() -> void:
+	print("Families learn: year 1 stays hard; lessons from their troubles, from each other; spare hours")
+	var sim := _curing_sim(true)
+	_step_days(sim, 2)
+	sim.Exchange.answer(sim, str(_curing_request(sim)["id"]), "decline")
+	var Lr = sim.Learning
+	var n: Dictionary = sim.neighbors[0]
+	var nid := str(n["id"])
+	n["home"] = str(_pratts_cabin_done(sim, n)["id"])
+	check(Lr.forage_below_days(n) == 14.0 and not Lr.wintered(sim, n), "in their first summer the Pratts forage only below 14 days, and haven't wintered here")
+	# A thin larder and hands to spare in the first year: they offer work for food.
+	sim.add_food("provisions", 400.0)
+	n["stock"]["food"] = sim.Settlers.use_per_day(sim, n, "food") * 18.0
+	sim.requests = sim.requests.filter(func(r): return str(r.get("from", "")) != nid)
+	sim.Exchange.R(sim, "requests", {})["food_short"]["cooldown_days"] = 9999
+	sim.Settlers._plan_day(sim, n)
+	var offer: Dictionary = {}
+	for r in sim.requests:
+		if str(r.get("kind", "")) == "work_offer" and str(r.get("status", "")) == "pending":
+			offer = r
+	check(not offer.is_empty(), "with 18 days of food and time on their hands, Ezra offers the Hales work for food")
+	var food0: float = sim.Exchange.has(sim, nid, "food")
+	if not offer.is_empty():
+		sim.Exchange.answer(sim, str(offer["id"]), "work")
+	check(sim.Exchange.has(sim, nid, "food") > food0 and sim.Exchange.hours_owed(sim, nid, "hales") > 0.0, "taking it: food goes to them, and they owe the Hales the hours")
+	# Their troubles in the first year: asking for food, a cold spell short of wood.
+	# (They asked for food on 9 July and 8 August in the owner's game; here, one ask on the record.)
+	sim.requests.append({"id": "request_t1", "kind": "food_short", "from": nid, "day": sim.Exchange.today(sim), "status": "give"})
+	Lr.trouble(n, "cold")
+	sim.clock.from_dict({"year": 1825, "month": 9, "day": 1, "hour": 6, "total_hours": 12400})
+	Lr.reckon(sim, n)
+	check((n.get("lessons", {}) as Dictionary).is_empty(), "no lessons before they've wintered: year 1 stays hard")
+	n.erase("reckoned_no")
+	# A root cellar at the Hales', for them to see.
+	_add_building(sim, "root_cellar", 130, 70)
+	sim.exchange_rules["learning"]["copy_chance"] = 1.0
+	sim.Exchange._regard(sim, n, 20.0, "test")
+	sim.clock.from_dict({"year": 1826, "month": 4, "day": 15, "hour": 6, "total_hours": 17700})
+	check(Lr.wintered(sim, n), "by April 1826 they've wintered here")
+	Lr.reckon(sim, n)
+	var ls: Dictionary = n.get("lessons", {})
+	check(ls.has("keep_food") and ls.has("bigger_garden") and ls.has("wood_early"), "the spring reckoning: from going short of food and a cold winter (%s)" % str(ls.keys()))
+	check(ls.has("root_cellar") and str(ls["root_cellar"]["from"]).contains("Hales"), "and they copy the Hales' root cellar")
+	check(Lr.forage_below_days(n) == 35.0, "they now forage before the larder runs low (35 days)")
+	var sp: Array = Lr.stockpile(n, [9, 10, 11], 45.0, 4)
+	check((sp[0] as Array).has(8) and float(sp[1]) >= 100.0, "and start the winter woodpile in August, for 100 days")
+	check(sim.Learning.card_lines(sim, n).size() == 1 and str(sim.Learning.card_lines(sim, n)[0]).begins_with("Learned:"), "the Neighbors panel says what they've learned")
+	check((n["history"] as Array).any(func(h): return str(h["event"]).begins_with("Learned to")), "and their history records it")
+	# Building what they copied.
+	var ws: Dictionary = sim.Settlers.woodshed(n)
+	if ws.is_empty():
+		ws = {"id": "%s_woodshed" % nid, "owner": nid, "type": "woodshed", "status": "complete", "position": {"x": float(n["site"]["x"]) + 7.0, "y": 0.0, "z": float(n["site"]["z"]) + 7.0}, "footprint": {"width": 4, "depth": 3}, "history": [], "construction": {}}
+		(n["buildings"] as Array).append(ws)
+	ws["status"] = "complete"
+	sim.clock.from_dict({"year": 1826, "month": 5, "day": 1, "hour": 6, "total_hours": 18000})
+	n["stock"]["food"] = 400.0
+	n["stock"]["firewood"] = 1500.0
+	var days := 0
+	while not Lr.has_built(n, "root_cellar") and days < 60:
+		_step_days(sim, 1)
+		n["stock"]["food"] = maxf(float(n["stock"]["food"]), 300.0)
+		days += 1
+	check(Lr.has_built(n, "root_cellar"), "they dig the root cellar (%d days)" % days)
+	check(is_equal_approx(Lr.food_spoil_factor(n), 0.3), "and their food spoils at a third of the rate")
+	# The bigger garden: dug the next time they break ground for planting.
+	var plan_area := float(sim.Settlers.garden_plan(sim, n).get("bed_area_m2", 70.0))
+	var grec: Dictionary = sim.Settlers.garden_record(n)
+	if not bool(n.get("garden_grown", false)):
+		check(Lr.garden_extra_hours(n) == 16.0, "next spring's digging clears more ground for a bigger garden")
+		Lr.grow_garden(sim, n, grec)
+	check(bool(n.get("garden_grown", false)) and is_equal_approx(float(grec["garden"]["bed_area_m2"]), plan_area * 1.5) and Lr.garden_extra_hours(n) == 0.0,
+		"the garden is half as big again (%.0f m² of beds), once" % float(grec["garden"]["bed_area_m2"]))
+	# Newcomers bring practices of their own.
+	var a: Dictionary = {}
+	for x in sim.Settlers.data(sim).get("arrivals", []):
+		if str(x["id"]) == "household_000003":
+			a = x
+	check((a.get("brings", []) as Array).has("root_cellar"), "the Whitcombs bring a root cellar with them, for the others to copy")
 
 
 func test_saved_states() -> void:

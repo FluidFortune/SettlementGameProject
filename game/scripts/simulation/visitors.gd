@@ -205,6 +205,23 @@ static func _merchant(sim, v: Dictionary, d: Dictionary) -> void:
 		if spare >= cost:
 			opts.append({"id": "salt_%d" % roundi(s_kg), "label": "Trade %s of food for %s of salt" % [sim.tok("kg", cost), sim.tok("kg", s_kg)],
 				"detail": "He takes what keeps best on the road.", "salt": s_kg, "cost": cost})
+	# Coin, once there is some (step 35): for the household, or flour for a family that's short.
+	var cents := int(sim.Money.purse(sim).get("cents", 0))
+	if cents > 0:
+		text += " The %s have %s in coin from the hay." % [sim.household.plural(), sim.Money.dollars(cents)]
+		var sc := roundi(kg * float(d.get("salt_cents_per_kg", 9)))
+		if cents >= sc:
+			opts.append({"id": "coin_salt", "label": "Pay %s for %s of salt" % [sim.Money.dollars(sc), sim.tok("kg", kg)], "detail": "Coin, not food.", "salt": kg, "cents": sc})
+		var fc := int(d.get("flour_barrel_cents", 500))
+		var fk := float(d.get("flour_barrel_kg", 88))
+		if cents >= fc:
+			opts.append({"id": "coin_flour", "label": "Buy a barrel of flour (%s) for the household: %s" % [sim.tok("kg", fk), sim.Money.dollars(fc)], "detail": "For yourselves.", "kg": fk, "cents": fc})
+			for n in sim.neighbors:
+				if n.has("left") or Settlers.living(n).is_empty():
+					continue
+				if Exchange.days_of(sim, str(n["id"]), "food") < 20.0:
+					opts.append({"id": "coin_flour_for:%s" % n["id"], "label": "Buy a barrel of flour for the %s: %s" % [Settlers.plural(n), sim.Money.dollars(fc)],
+						"detail": "They have about %d days of food." % floori(Exchange.days_of(sim, str(n["id"]), "food")), "kg": fk, "cents": fc})
 	opts.append({"id": "decline", "label": "Nothing today", "detail": "He goes on up the valley."})
 	_ask(sim, v, "%s: %s" % [d.get("title", "A merchant"), v["name"]], text, opts)
 
@@ -484,6 +501,22 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 				v["deal"] = {"gave_food": cost, "got_salt": got}
 				sim.log_event("%s traded %s of salt for %s of food, and went on up the valley." % [who, sim.tok("kg", got), sim.tok("kg", cost)])
 				Exchange.witness_label(sim, "a merchant, %s" % who, "traded", "food for salt")
+			elif option_id.begins_with("coin_"):
+				var c := int(opt.get("cents", 0))
+				var for_n: Dictionary = Settlers.find(sim, option_id.get_slice(":", 1)) if option_id.begins_with("coin_flour_for:") else {}
+				var what := "salt" if option_id == "coin_salt" else ("flour for the %s" % Settlers.plural(for_n) if not for_n.is_empty() else "flour for the household")
+				if sim.Money.spend(sim, c, not for_n.is_empty(), what, "a merchant, %s" % who):
+					if option_id == "coin_salt":
+						sim.stock["salt"] = minf(float(sim.stock.get("salt", 0.0)) + float(opt.get("salt", 0.0)), sim.capacity("salt"))
+					elif for_n.is_empty():
+						sim.add_food("provisions", float(opt.get("kg", 0.0)))
+					else:
+						var st: Dictionary = for_n["stock"]
+						st["food"] = float(st.get("food", 0.0)) + float(opt.get("kg", 0.0))
+						Exchange._regard(sim, for_n, minf(float(Exchange.R(sim, "regard", {}).get("gift_max", 12)), 12.0), "The %s bought us flour with their money when we were short" % sim.household.plural())
+						(for_n["history"] as Array).append({"date": sim.clock.date_text(), "event": "The %s bought them a barrel of flour from the merchant" % sim.household.plural()})
+					v["status"] = "traded"
+					sim.log_event("The %s paid %s in coin for %s." % [sim.household.plural(), sim.Money.dollars(c), what])
 			else:
 				v["status"] = "went on"
 				sim.log_event("%s went on up the valley." % who)

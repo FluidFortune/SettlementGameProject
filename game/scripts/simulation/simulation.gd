@@ -50,6 +50,8 @@ const Roads = preload("res://scripts/simulation/roads.gd")
 const Property = preload("res://scripts/simulation/property.gd")
 const Cattle = preload("res://scripts/simulation/cattle.gd")
 const Land = preload("res://scripts/simulation/land.gd")
+const Learning = preload("res://scripts/simulation/learning.gd")
+const Money = preload("res://scripts/simulation/money.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -141,6 +143,7 @@ var roads: Array = []
 var founding: Array = []
 var leases: Array = []
 var easements: Array = []  # rights of way across claims (step 30)
+var purse: Dictionary = {}  # the Hales' money: coin from hay sold on the road (step 35)
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -279,6 +282,7 @@ func new_world() -> void:
 	founding = []
 	leases = []
 	easements = []
+	purse = {}
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
@@ -367,6 +371,7 @@ func step_hour() -> void:
 		Exchange.day_start(self)
 		Visitors.day_start(self)
 		Roads.day_start(self)
+		Money.month_start(self)
 		Property.day_start(self)
 		_hay_warning_day()
 	Settlers.hour(self)
@@ -1050,7 +1055,9 @@ func count_structures(type_id: String) -> int:
 func why_not_build(type_id: String) -> String:
 	var t: Dictionary = structure_types.get(type_id, {})
 	if t.has("max_count") and count_structures(type_id) >= int(t["max_count"]):
-		return "Already built (one per house)."
+		return "Already built (one per house)." if int(t["max_count"]) == 1 else "Already %d, the most there's call for." % int(t["max_count"])
+	if t.has("available_from_year") and clock.year < int(t["available_from_year"]):
+		return str(t.get("locked_reason", "Not until %d." % int(t["available_from_year"])))
 	var need := str(t.get("requires_knowledge", ""))
 	if need != "" and not knowledge.has(need):
 		return str(t.get("locked_reason", "The %s don't know how to build this yet." % household.plural()))
@@ -4196,6 +4203,7 @@ func to_dict() -> Dictionary:
 		"founding": founding.duplicate(true),
 		"leases": leases.duplicate(true),
 		"easements": easements.duplicate(true),
+		"purse": purse.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -4296,6 +4304,10 @@ func from_dict(d: Dictionary) -> bool:
 	founding = (d.get("founding", []) as Array).duplicate(true)
 	leases = (d.get("leases", []) as Array).duplicate(true)
 	easements = (d.get("easements", []) as Array).duplicate(true)
+	purse = (d.get("purse", {}) as Dictionary).duplicate(true)
+	for k in ["cents", "earned", "spent_own", "spent_others", "sales"]:
+		if purse.has(k):
+			purse[k] = int(purse[k])
 	features = (d.get("features", {}) as Dictionary).duplicate(true)
 	compost = (d.get("compost", {"fresh_kg": 0.0, "ready_kg": 0.0}) as Dictionary).duplicate(true)
 	for rq in requests:

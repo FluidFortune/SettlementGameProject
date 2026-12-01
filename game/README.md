@@ -128,7 +128,7 @@ get out of the flood risk.
 sides, and the first homestead sits in the middle. (It was 256 m until 29 Nov; older saves keep everything where it was.)
 
 **Land claims (step 15).** Each family has a claim: a rectangle of 1–12 acres around its house (the Hales start with a 7.5-acre square). New worlds
-start the Hales with about 30 acres across the creek (older saves get a claim fitted around all their buildings). The Land section of the panel shows its size,
+start the Hales with a 7.5-acre square (older saves get a claim fitted around all their buildings); 12 acres is the most. The Land section of the panel shows its size,
 creek frontage, trees, rocks and buildings, and how much of the valley is still unclaimed.
 - **Mark the bounds:** the claim starts out stepped out with stakes. Marking it means walking each side, blazing trees on
   the line and setting a stone at each corner (160 kg from the stone heap, or oak posts if there isn't enough). The four
@@ -245,6 +245,18 @@ four) holds another 2,500 kg in the open; with ricks the Hay priority can aim pa
 beyond the winter ahead can go in a deal. Hay goes in the barn loft first, then the stack by the house, then the ricks
 (they stand empty until the loft is full, and the Stores panel says so). Past 365 days the Hay priority steps to a year
 and a half, two years, then all there's room for, to make a surplus to trade; its line says how much is spare.
+Hay keeps about 95% a year under a roof, 75% in an open stack or plain rick, 90% in a thatched rick: thatch a rick from
+its card (a day's work, lasts three years, not in winter). From 1828 a hay barrack can be built (4,000 kg under a roof
+that slides up its posts).
+**Families learn (step 34).** The first year stays hard. Each 15 April a family that has wintered here takes lessons from
+going hungry or cold, or asking the Hales for food, firewood or hay: a bigger food store and garden, the woodpile from
+August, more hay. They copy a root cellar or rain barrel they've seen working next door (the Whitcombs bring a cellar,
+the Ashbys a rain barrel). In their first year, a family with a thin larder and time to spare offers the Hales work for
+food. The Neighbors panel lists what each has learned.
+**Hay for coin (step 35).** From 1826 travellers on the road buy hay from what's spare beyond the winter, paid in coin;
+the first asks, and your answer sets the price (going rate $8 a ton, dear, or not at all; change it in Stores). The
+merchant takes coin for salt or flour, for the household or for a family that's short. Thomas watches where the money
+goes; his card says what he's learning.
 The Whitcombs' cattle graze from late April and eat about 36 kg of hay a day in winter. Through the haying window they
 reckon what the winter takes (counting what the open stack loses to the weather, plus a margin) and put people on haying
 at the rate that gets it in by mid-September. If the hay runs out they cut browse (it feeds about half; the cattle lose
@@ -308,7 +320,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (654 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (695 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save).

@@ -2,6 +2,10 @@
   "note": "Visitors before (and after) the Pratts. From the Early-Game Expansion document (owner with Peter, 29 Nov 2026), sections 5, 11, 12 and 13. Visitors are occasional, not constant; each one comes to the player as a request and pauses the game until it is answered (owner). Salt is valued in food-kg (1 kg of salt = salt_value kg of food).",
   "salt_value": 3.0,
   "merchant": {
+    "coin_note": "Step 35: once the Hales have coin from hay, the merchant takes it too. Salt about 4 cents a pound; flour about 5 dollars a barrel (88 kg).",
+    "salt_cents_per_kg": 9,
+    "flour_barrel_kg": 88,
+    "flour_barrel_cents": 500,
     "name": "Jonas Reed",
     "title": "A traveling merchant",
     "windows": [[6, 8, 6, 26], [9, 12, 9, 30]],

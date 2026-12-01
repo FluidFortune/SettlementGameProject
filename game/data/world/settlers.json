@@ -144,6 +144,8 @@
       "claim_size_note": "Owner, 29 Nov: the third family comes in spring 1826 under the first agreement (one side of the creek, a public way to the water between claims) and builds its own cabin as the Pratts did; they come before the wagon trail, up the unimproved tracks.",
       "claim_rule": "under the first agreement: one side of the creek (the Hales' side), a public way to the water between it and the next claim, and running back from the creek no farther than the line the valley trail takes",
       "builds": "log_cabin",
+      "brings": ["root_cellar"],
+      "brings_note": "Owner, 30 Nov: families learn from incoming families. The Whitcombs come from an older farm and dig a root cellar once they're settled; the others may copy it.",
       "garden": {
         "width": 20,
         "depth": 15,
@@ -330,6 +332,8 @@
       "claim_size_note": "Owner, 29 Nov: the fourth family arrives in autumn 1826, too late to build reliably before winter, so they lease the old cabin while they build. They stake a claim under the first agreement like the Whitcombs and build their own cabin in the spring.",
       "claim_rule": "under the first agreement: one side of the creek (the Hales' side), a public way to the water between it and the next claim, and running back from the creek no farther than the line the valley trail takes",
       "builds": "log_cabin",
+      "brings": ["rain_barrel"],
+      "brings_note": "The Ashbys set a rain barrel under the eaves once they have a house of their own; the others may copy it.",
       "asks_lodging": true,
       "lodging_note": "Owner, 29 Nov: \"we'll set rent for them, with several options from 'free' (probably not a good idea because of the resource use) to 'reasonable' (overall positive impact) to 'we're taking advantage of these people' (essentially a winter of practically slave labor and a huge chunk of their first harvest, this obviously creates an unfavorable position for them but they're not in much of a position to negotiate and the other two claimants are not in a position to take them in so this option should be offered although it would create serious negative reaction.)\" Rents: data/rules/property.json lodging_rents.",
       "garden": {

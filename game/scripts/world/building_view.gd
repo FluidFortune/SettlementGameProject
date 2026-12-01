@@ -46,6 +46,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 	match str(record.get("type", "residential")):
 		"hay_rick":
 			_hay_rick(w, d, built, float(extra.get("hay_kg", 0.0)), bool(extra.get("thatched", false)))
+		"hay_barrack":
+			_hay_barrack(w, d, built, float(extra.get("hay_kg", 0.0)))
 		"woodshed":
 			_woodshed(w, d, built, firewood_fraction if complete else 0.0)
 		"root_cellar":
@@ -493,6 +495,47 @@ func _hay_rick(w: float, d: float, built: float, kg: float, thatched := false) -
 		ci.material_override = _mat("thatch", Color(0.48, 0.42, 0.26))
 		ci.position = Vector3(0, top + 0.2, 0)
 		add_child(ci)
+
+
+## A hay barrack: four tall posts and a hipped roof that rides on pegs above the hay.
+func _hay_barrack(w: float, d: float, built: float, kg: float) -> void:
+	var wood := _mat("rick_pole", Color(0.42, 0.32, 0.22))
+	var post_h := 6.0
+	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for i in 4:
+		if float(i) / 4.0 > built * 1.3:
+			break
+		var post := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.22, post_h * minf(built * 1.5, 1.0), 0.22)
+		post.mesh = pm
+		post.material_override = wood
+		post.position = Vector3(corners[i].x * w * 0.45, pm.size.y / 2.0, corners[i].y * d * 0.45)
+		add_child(post)
+	if built < 1.0:
+		return
+	# The hay, square to the posts; the roof sits just above it (and never below head height).
+	var hay_h := clampf(kg / 4000.0 * (post_h - 1.2), 0.0, post_h - 1.2)
+	if kg >= 30.0:
+		var hm := BoxMesh.new()
+		hm.size = Vector3(w * 0.82, hay_h, d * 0.82)
+		var hi := MeshInstance3D.new()
+		hi.mesh = hm
+		hi.material_override = _mat("hay", Color(0.72, 0.62, 0.32))
+		hi.position = Vector3(0, hay_h / 2.0, 0)
+		add_child(hi)
+	var roof_y := maxf(hay_h + 0.4, 2.2)
+	var roof := CylinderMesh.new()
+	roof.radial_segments = 4
+	roof.top_radius = 0.05
+	roof.bottom_radius = maxf(w, d) * 0.72
+	roof.height = 1.4
+	var ri := MeshInstance3D.new()
+	ri.mesh = roof
+	ri.material_override = _mat("thatch", Color(0.48, 0.42, 0.26))
+	ri.rotation_degrees = Vector3(0, 45, 0)
+	ri.position = Vector3(0, roof_y + 0.7, 0)
+	add_child(ri)
 
 
 ## Hay stacked by the house (before there's a barn to put it in).

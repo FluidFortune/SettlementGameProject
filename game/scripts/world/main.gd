@@ -300,6 +300,10 @@ func _sync_buildings() -> void:
 				"stone_kg": float(sim.stock.get("stone", 0.0)) if id == sim.household.home else 0.0,
 				"hay_kg": float(sim.hay_split()["stack"]) if id == sim.household.home else 0.0,
 				"is_home": id == sim.household.home}
+		if str(record.get("type", "")) == "hay_barrack" and str(record.get("status", "")) == "complete":
+			# Its share of the hay under roof (with the barn loft).
+			var hb: Dictionary = sim.hay_split()
+			extra = {"hay_kg": float(hb["roof"]) * 4000.0 / maxf(float(hb["roof_capacity"]), 1.0)}
 		if str(record.get("type", "")) == "hay_rick":
 			extra = {"hay_kg": float(sim.rick_loads().get(id, 0.0)), "thatched": sim.rick_thatched(record)} if str(record.get("status", "")) == "complete" else {}
 		var owner_n: Dictionary = sim.Settlers.find(sim, str(record.get("owner", "")))

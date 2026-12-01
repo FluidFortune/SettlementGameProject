@@ -60,6 +60,9 @@ var _card_garden_for := ""
 var _card_animal_box: HBoxContainer
 var _card_move: Button
 var _card_thatch: Button
+var _money_label: Label
+var _money_row: HBoxContainer
+var _money_buttons := {}
 var _animals_box: VBoxContainer
 var _animal_buttons := {}
 var _animal_list_key := ""
@@ -980,6 +983,24 @@ func _build_panel() -> void:
 		var bar := _bar()
 		box.add_child(bar)
 		_stock_bars[r] = bar
+	# Money from hay sold on the road (step 35), and the price the Hales ask.
+	_money_label = _wrapping_label(13)
+	box.add_child(_money_label)
+	_money_row = HBoxContainer.new()
+	var ml := Label.new()
+	ml.text = "Hay to travellers"
+	ml.add_theme_font_size_override("font_size", 12)
+	_money_row.add_child(ml)
+	var mg := ButtonGroup.new()
+	for choice in [["fair", "Going rate"], ["dear", "Dear"], ["no", "Don't sell"]]:
+		var mb := _button(choice[1])
+		mb.toggle_mode = true
+		mb.button_group = mg
+		mb.add_theme_font_size_override("font_size", 12)
+		mb.pressed.connect(func(): sim.Money.set_policy(sim, choice[0]))
+		_money_row.add_child(mb)
+		_money_buttons[choice[0]] = mb
+	box.add_child(_money_row)
 
 	# Priorities
 	box.add_child(_heading("Household priorities"))
@@ -1238,6 +1259,13 @@ func _build_card() -> void:
 		_card_id = "")
 	top.add_child(close)
 	box.add_child(top)
+	# At the top, so it's there without scrolling (step 33).
+	_card_thatch = _button("Thatch the rick (a day's work)")
+	_card_thatch.visible = false
+	_card_thatch.pressed.connect(func():
+		if sim.request_thatch(_card_id):
+			_refresh_card())
+	box.add_child(_card_thatch)
 
 	_card_info = Label.new()
 	_card_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1264,12 +1292,6 @@ func _build_card() -> void:
 		if sim.move_home(_card_id):
 			_refresh())
 	box.add_child(_card_move)
-	_card_thatch = _button("Thatch the rick (a day's work)")
-	_card_thatch.visible = false
-	_card_thatch.pressed.connect(func():
-		if sim.request_thatch(_card_id):
-			_refresh_card())
-	box.add_child(_card_thatch)
 
 	for key in ["health", "hydration", "nourishment"]:
 		var l := Label.new()
@@ -1471,7 +1493,8 @@ func _refresh() -> void:
 		var why := sim.why_not_build(type_id)
 		_build_buttons[type_id].disabled = why != ""
 		_build_buttons[type_id].tooltip_text = why if why != "" else str(_build_buttons[type_id].get_meta("tip", ""))
-		_build_buttons[type_id].visible = not (why != "" and sim.structure_types.get(type_id, {}).has("requires_knowledge"))
+		var tt: Dictionary = sim.structure_types.get(type_id, {})
+		_build_buttons[type_id].visible = not (why != "" and (tt.has("requires_knowledge") or (tt.has("available_from_year") and sim.clock.year < int(tt["available_from_year"]))))
 
 	_garden_check.set_pressed_no_signal(bool(sim.priorities.get("garden", {}).get("enabled", false)))
 	for key in _animal_checks:
@@ -1480,6 +1503,13 @@ func _refresh() -> void:
 	_refresh_land()
 	_refresh_neighbors()
 	_refresh_water()
+	var mlines: Array = sim.Money.lines(sim)
+	_money_label.visible = not mlines.is_empty()
+	_money_label.text = Units.render("\n".join(PackedStringArray(mlines)))
+	var pol := str(sim.Money.purse(sim).get("policy", ""))
+	_money_row.visible = pol != ""
+	for k in _money_buttons:
+		_money_buttons[k].set_pressed_no_signal(k == pol)
 	for r in Simulation.RESOURCES:
 		if not _priority_checks.has(r):
 			continue
@@ -1651,6 +1681,9 @@ func _refresh_card() -> void:
 			info += "\nWork today: %s of %s h" % [Simulation.fmt(float(m["labor_used_today"])), Simulation.fmt(labor)]
 		else:
 			info += "\nToo young to work"
+		var ol: String = sim.Money.outlook(m)
+		if ol != "" and not neighbour:
+			info += "\n" + ol
 	else:
 		var died: Dictionary = m.get("died", {})
 		info = "%s\nDied %s, %s, aged %d" % [born_text,
@@ -1808,6 +1841,7 @@ func _refresh_neighbors() -> void:
 				if not pigs.is_empty():
 					lines.append("Pigs: " + ", ".join(PackedStringArray(pigs)))
 				lines.append_array(sim.Cattle.card_lines(sim, n))
+				lines.append_array(sim.Learning.card_lines(sim, n))
 				var recent: Array = sim.Exchange.recent_ledger(sim, str(n["id"]), 3)
 				if not recent.is_empty():
 					lines.append("Lately: " + "; ".join(PackedStringArray(recent)))

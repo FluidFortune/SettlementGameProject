@@ -774,6 +774,58 @@ automatically collect excess for selling/trading"): `priority_day_steps_hay` in 
 gives `hay_spare()` as spare to trade. Not changed: ricks lose 0.15%/day (~42% a year), so long-kept trade hay wastes;
 no buyers come for hay yet (neighbours ask when short; the Hales can offer it in a deal); the meadow has no cap.
 
+## Ricks, the starting lot and the hay barrack (30 Nov, step 33)
+
+Owner: "Can't the ricks be improved to minimize the rot? Or is that just not invented yet in 1825?" It was: thatched
+ricks on raised bases were standard, and hay barracks (posts with a roof that slides up and down) had been built in
+New York and New England since the 1700s. Owner: "Let's improve the ricks." Rot was too harsh (barn ~17%/yr, open
+~42%/yr). Now per day: barn 0.00014 (~5%/yr), open stack or plain rick 0.0008 (~25%), thatched rick 0.0003 (~10%),
+from modern storage studies (~4% inside, ~26% outside on the ground, ~8% covered and raised). Thatching: the rick's card,
+a day's work (`thatch_rick`, kind "thatch"), lasts three years, not Dec-Mar; thatched ricks fill first (`rick_loads`,
+`hay_ricks`); a thatch cap is drawn. The hay barrack (owner: "an addition available in 1828"): 4,000 kg under roof,
+10 logs, 36 h, up to three, `available_from_year` 1828 (hidden in Build until then).
+The starting lot (owner: "Make the starting lot a 7.5 acre square. The player decides to change the size, potentially
+expand, and by how much, although I think a cap at 12 acres is reasonable"): `default_claim` 174.2 x 174.2 m;
+`max_acres` 12 (was 40). His own lot (10.04 acres, re-marked) is unchanged: a save keeps its lot.
+
+## Families learn (30 Nov, step 34)
+
+Owner, on the Pratts in September 1825 ("one cabin, one garden, and one woodshed... reliant on the Hales"): "Year 1
+should be intentionally hard on the Pratts (not harder than it is, but the shortcomings should stay, the learning comes
+Year 2. This makes them less likely to leave unless the Hales practically force them to freeze to death.)" Yes to
+learning from each other and to putting spare hours to use. `learning.gd`:
+- Troubles: going hungry or cold (counted daily), and asking the Hales for food, firewood or hay (read from the requests,
+  so older saves have them too).
+- The spring reckoning (15 April), only for a family that has wintered here: hunger or asking for food -> keep_food
+  (forage below 35 days, not 14; hunt below 60 in autumn and winter, not 30) and bigger_garden (16 more hours of
+  digging, beds half as big again, this spring if not yet dug); cold or asking for wood -> wood_early (stockpile from
+  August, 100 days, up to 6 chops); asking for hay -> more_hay (the Whitcombs plan 30% more).
+- From each other: a root cellar or rain barrel that's working next door is copied (70% a spring) if they think well
+  enough of whoever has it (regard >= 0 for the Hales). Newcomers bring practices: the Whitcombs a root cellar, the
+  Ashbys a rain barrel (`brings` in settlers.json). Root cellar: food spoils at 0.3x and +600 kg room; rain barrel: rain
+  fills it.
+- Spare hours: in the first year, a family with 10-25 days of food and hands to spare offers the Hales work for food
+  ("work_offer": food now, hours owed); once they've learned, spare hours lay in wood and food ahead.
+- The Neighbors panel lists what each family has learned; their history records it.
+Hands-off runs still lose families (the Hales there decline whenever they can't spare food); learning shortens the
+hungry spells but doesn't rescue a family the Hales keep turning away, which is the owner's intent.
+
+## Hay for coin: the first money (30 Nov, step 35)
+
+Owner: "Starting in 1826, passers-by purchase hay. This could actually be the start of currency. This gives the Hales
+potential profit motive and gives young Thomas Hale a view of what his father does with gained wealth from surplus...
+does he distribute it to help others, or use it for his own prosperity only... or some mix of both?" `money.gd`:
+- From 1826, on the open trail, travellers with animals (wagons 60-120 kg, drovers 150-300, emigrants 80-160, riders
+  10-25) may stop to buy hay, only from `hay_spare()`. The first asks: the going rate ($8 a ton; hay went for about
+  $6-12 a ton in New York then), dear ($12, fewer stop), or don't sell. The answer sets the policy; the Stores panel
+  can change it. Coin goes in `purse` (cents; saved).
+- The merchant takes coin: salt (9 cents a kg), a barrel of flour (88 kg, $5) for the household, or flour for a family
+  that's short (under 20 days of food).
+- Thomas watches: the first money; each month's takings; coin spent on the household ("kept") or on others ("shared").
+  His card says what he's seen and what he's learning (sharing, keeping, fair trade, or a mix).
+Later: the second plot as a meadow that becomes farmland as it's cleared (owner: "a good later pivot point"; not decided
+when); a meadow limit seems tough for now ("there is plenty of hay to make"). A standalone app: "eventually", not yet.
+
 ## Thinking Forward: the landscape across generations (30 Nov)
 
 The owner's study *Thinking Forward: Transportation & Historical Geography* (on the site under Design docs). His framing:
@@ -790,19 +842,12 @@ design document in the usual sense; it's why the game records what it does.
 
 ## Considering (not built yet — shape later steps around these)
 
-**Which way the default home lot lies (owner, 30 Nov; open).** His lot redrew: since the 29 Nov cut
-from 30 acres to 7.5 (`default_claim` 160 x 190 m in land.json), the default lot lies 190 m along the creek
-and 160 m back, the reverse of how he draws it (short frontage, long swath away from the water). The Pratts
-stake against the Hales' downstream edge, so they moved too. Flipping it back moves the Pratts and the valley
-trail (it runs along the back of the claims, ~220 m further back), and breaks the Pratt-frontage test, so it
-was tried and reverted. He re-marked his own on 31 May 1825 at ~10 acres (135.5 m along the creek, 300 m back). An earlier ~10-acre redraw
-was lost: it was never in the save (no history entry), so the session ended before an autosave (dawn or closing).
-The default waits for his call.
+**Which way the default home lot lies: decided (step 33).** A 7.5-acre square; 12 acres the cap.
 
 **The 6 m strip between the Hales' lot and the Pratts' (owner, 30 Nov).** Left by his re-marking. Keep it ("That may
 be strategic later, although it shouldn't become the game's default state"): newcomers still stake with no gap.
 
-**More between the Pratts and the Hales? (owner, 30 Nov: "Maybe.")** Waiting on what he sees in his sim.
+**More between the Pratts and the Hales? (owner, 30 Nov: "Maybe.")** Partly answered in step 34: work offered for food, learning from the Hales' ways.
 
 **Traffic on the wagon trail (owner, 29 Nov; built in step 31).** (1) Travellers are seen
 coming and going along the trail (along the old tracks before it's cut). (2) Wagons cross at a ford, which can't be

@@ -1,0 +1,305 @@
+## Families learn (owner, 30 Nov).
+##
+## "Year 1 should be intentionally hard on the Pratts (not harder than it is, but the
+## shortcomings should stay, the learning comes Year 2)." So:
+## - Their troubles are counted from the day they arrive: asking for food, firewood or hay,
+##   going hungry, going cold.
+## - Each spring (15 April), a family that has wintered in the valley takes its lessons from
+##   them, and plans by them from then on: a bigger food reserve and a bigger garden, the
+##   woodpile started in August, more hay put up.
+## - They learn from each other: what's working next door (a root cellar, a rain barrel) is
+##   copied, if they think well enough of whoever has it. Newcomers bring practices of their own.
+## - Spare hours are put to use. In the first year, a family with a thin larder and hands to
+##   spare offers the Hales work for food. Once they've learned, spare hours go to laying in
+##   wood and food ahead, and clearing ground.
+extends RefCounted
+
+const Household = preload("res://scripts/simulation/household.gd")
+const WorldData = preload("res://scripts/persistence/world_data.gd")
+const Settlers = preload("res://scripts/simulation/settlers.gd")
+
+const HALES := "hales"
+
+## What each lesson is, in their words (for the panel and the journal).
+const LESSON_TEXT := {
+	"keep_food": "keep a bigger store of food, foraging before the larder runs low",
+	"bigger_garden": "dig a bigger garden",
+	"wood_early": "start the winter woodpile in August, and lay in more",
+	"more_hay": "put up more hay than they think they'll need",
+	"root_cellar": "dig a root cellar, so food keeps",
+	"rain_barrel": "set a barrel under the eaves to catch the rain",
+}
+
+
+static func L(sim) -> Dictionary:
+	return sim.Exchange.R(sim, "learning", {})
+
+
+static func knows(n: Dictionary, lesson: String) -> bool:
+	return (n.get("lessons", {}) as Dictionary).has(lesson)
+
+
+## A trouble the family had (counted toward next spring's lessons).
+static func trouble(n: Dictionary, kind: String) -> void:
+	var t: Dictionary = n.get("troubles", {})
+	t[kind] = int(t.get(kind, 0)) + 1
+	n["troubles"] = t
+
+
+## Has the family wintered in the valley (arrived before the last 1 November)?
+static func wintered(sim, n: Dictionary) -> bool:
+	var y: int = sim.clock.year if sim.clock.month >= 11 else sim.clock.year - 1
+	return int(n.get("arrived_no", 0)) < Settlers._day_no(y, 11, 1)
+
+
+static func learn(sim, n: Dictionary, lesson: String, from: String) -> bool:
+	if knows(n, lesson):
+		return false
+	var ls: Dictionary = n.get("lessons", {})
+	ls[lesson] = {"date": sim.clock.date_text(), "from": from}
+	n["lessons"] = ls
+	var what := str(LESSON_TEXT.get(lesson, lesson))
+	var line := ("Learned to %s (%s)" % [what, from])
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": line})
+	return true
+
+
+## Each day: count troubles, and in spring take the lessons.
+static func day_end(sim, n: Dictionary) -> void:
+	if n.has("left") or Settlers.living(n).is_empty():
+		return
+	var short: Dictionary = n.get("short", {})
+	if short.has("food"):
+		trouble(n, "hungry")
+	if short.has("firewood") and (sim.is_cold_now() or float(sim.weather.get("temp_c", 10.0)) < 5.0):
+		trouble(n, "cold")
+	# Rain in their barrel.
+	if bool(n.get("rain_barrel", false)) and str(sim.weather.get("type", "")).ends_with("rain"):
+		var t: Dictionary = sim.structure_types.get("rain_barrel", {}).get("effects", {})
+		var litres := float(sim.weather.get("precip_mm", 0.0)) * float(t.get("rain_catch_m2", 38)) * float(t.get("rain_catch_efficiency", 0.8))
+		var st: Dictionary = n["stock"]
+		st["water"] = minf(float(st.get("water", 0.0)) + litres, float(n["capacity"].get("water", 200)))
+	var day: Array = L(sim).get("reckoning_day", [4, 15])
+	if sim.clock.month == int(day[0]) and sim.clock.day == int(day[1]):
+		reckon(sim, n)
+
+
+## The spring reckoning: what last year taught them, and what they've seen work for others.
+static func reckon(sim, n: Dictionary) -> void:
+	if not wintered(sim, n):
+		return  # the first year stays hard: they learn once they've been through a winter
+	var t: Dictionary = (n.get("troubles", {}) as Dictionary).duplicate()
+	# What they asked the Hales for since they came (or since last spring) counts too; read from the
+	# requests themselves, so a save from before this step still has its troubles.
+	var since := int(n.get("reckoned_no", n.get("arrived_no", 0)))
+	for r in sim.requests:
+		if str(r.get("from", "")) == str(n["id"]) and int(r.get("day", 0)) >= since:
+			var k := {"food_short": "asked_food", "firewood_short": "asked_wood", "hay_short": "asked_hay"}.get(str(r.get("kind", "")), "") as String
+			if k != "":
+				t[k] = int(t.get(k, 0)) + 1
+	n["reckoned_no"] = sim.Exchange.today(sim)
+	var learned: Array = []
+	if int(t.get("asked_food", 0)) + int(t.get("hungry", 0)) > 0:
+		for l in ["keep_food", "bigger_garden"]:
+			if learn(sim, n, l, "from going short of food"):
+				learned.append(l)
+	if int(t.get("asked_wood", 0)) + int(t.get("cold", 0)) > 0:
+		if learn(sim, n, "wood_early", "from a cold winter"):
+			learned.append("wood_early")
+	if int(t.get("asked_hay", 0)) > 0:
+		if learn(sim, n, "more_hay", "from running short of hay"):
+			learned.append("more_hay")
+	n["troubles"] = {}
+	# If this spring's garden isn't dug yet, the bigger one starts now.
+	if learned.has("bigger_garden") and str(n["garden"].get("state", "")) == "none":
+		n["garden"]["hours"] = float(n["garden"].get("hours", 0.0)) - garden_extra_hours(n)
+	# From each other: a practice they've seen working, from a family they think well enough of.
+	for practice in ["root_cellar", "rain_barrel"]:
+		if knows(n, practice) or has_built(n, practice):
+			continue
+		var model := _who_has(sim, n, practice)
+		if model == "":
+			continue
+		if sim.rng.randf() < float(L(sim).get("copy_chance", 0.7)):
+			if learn(sim, n, practice, "from the %s" % model):
+				learned.append(practice)
+	if learned.is_empty():
+		return
+	var texts: Array = learned.map(func(l): return "to " + str(LESSON_TEXT.get(l, l)))
+	sim.log_event("The %s have taken their lessons from the year: %s." % [Settlers.plural(n), "; ".join(PackedStringArray(texts))])
+
+
+## Who in the valley has this working (a family the learners think well enough of), or "".
+static func _who_has(sim, n: Dictionary, practice: String) -> String:
+	var min_regard := float(L(sim).get("copy_min_regard", 0.0))
+	if sim.buildings.any(func(b): return str(b.get("type", "")) == practice and str(b.get("status", "complete")) == "complete"):
+		if sim.Exchange.regard(n) >= min_regard:
+			return sim.household.plural()
+	for o in sim.neighbors:
+		if str(o["id"]) == str(n["id"]) or o.has("left"):
+			continue
+		if has_built(o, practice):
+			return Settlers.plural(o)
+	return ""
+
+
+static func has_built(n: Dictionary, type: String) -> bool:
+	return (n.get("buildings", []) as Array).any(func(b): return str(b.get("type", "")) == type and str(b.get("status", "complete")) == "complete")
+
+
+static func _join(a: Array) -> String:
+	if a.size() <= 1:
+		return "".join(PackedStringArray(a))
+	return ", ".join(PackedStringArray(a.slice(0, a.size() - 1))) + " and " + str(a[a.size() - 1])
+
+
+# --- What the lessons change in their planning (settlers.gd asks) ---------------------
+
+## Forage when food falls below this many days (14 before they've learned).
+static func forage_below_days(n: Dictionary) -> float:
+	return 35.0 if knows(n, "keep_food") else 14.0
+
+
+## Hunt in autumn and winter when food falls below this many days (30 before they've learned).
+static func hunt_below_days(n: Dictionary) -> float:
+	return 60.0 if knows(n, "keep_food") else 30.0
+
+
+## The months they lay in for winter, and how many days' worth.
+static func stockpile(n: Dictionary, months: Array, days: float, max_chops: int) -> Array:
+	if knows(n, "wood_early"):
+		return [[8, 9, 10, 11], maxf(days, 100.0), maxi(max_chops, 6)]
+	return [months, days, max_chops]
+
+
+## Extra margin on the hay they plan to put up.
+static func hay_margin(n: Dictionary) -> float:
+	return 1.3 if knows(n, "more_hay") else 1.0
+
+
+## Food spoils more slowly with a root cellar.
+static func food_spoil_factor(n: Dictionary) -> float:
+	return 0.3 if bool(n.get("root_cellar", false)) else 1.0
+
+
+## Practices a family should build now (copied or brought with them), once their cabin and woodshed stand.
+static func to_build(n: Dictionary) -> Array:
+	var out: Array = []
+	for p in ["root_cellar", "rain_barrel"]:
+		if (knows(n, p) or (n.get("brings", []) as Array).has(p)) and not has_built(n, p):
+			out.append(p)
+	return out
+
+
+## Finished: what it does for them.
+static func built(sim, n: Dictionary, type: String) -> void:
+	var eff: Dictionary = sim.structure_types.get(type, {}).get("effects", {})
+	for r in (eff.get("storage_capacity", {}) as Dictionary):
+		n["capacity"][r] = float(n["capacity"].get(r, 0.0)) + float(eff["storage_capacity"][r])
+		n["home_capacity"][r] = float(n["home_capacity"].get(r, 0.0)) + float(eff["storage_capacity"][r])
+	if type == "root_cellar":
+		n["root_cellar"] = true
+	if type == "rain_barrel":
+		n["rain_barrel"] = true
+
+
+## The garden: once they've learned, the next spring's digging clears more ground.
+static func garden_extra_hours(n: Dictionary) -> float:
+	return 16.0 if knows(n, "bigger_garden") and not bool(n.get("garden_grown", false)) else 0.0
+
+
+static func grow_garden(sim, n: Dictionary, rec: Dictionary) -> void:
+	if not knows(n, "bigger_garden") or bool(n.get("garden_grown", false)) or not rec.has("garden"):
+		return
+	var k := float(L(sim).get("garden_growth", 1.5))
+	rec["garden"]["bed_area_m2"] = float(rec["garden"].get("bed_area_m2", 70.0)) * k
+	rec["footprint"]["depth"] = float(rec["footprint"].get("depth", 15.0)) * k
+	n["garden_grown"] = true
+	(rec["history"] as Array).append({"date": sim.clock.date_text(), "event": "Dug half as big again"})
+	sim.log_event("The %s have dug a bigger garden this spring." % Settlers.plural(n))
+
+
+# --- Spare hours ----------------------------------------------------------------------
+
+## After their own work is planned: what the hours left over go to.
+static func plan_spare(sim, n: Dictionary, add: Callable) -> void:
+	var cab: Dictionary = Settlers.cabin(n)
+	if cab.is_empty() or str(cab.get("status", "")) != "complete":
+		return
+	var st: Dictionary = n["stock"]
+	var cap: Dictionary = n["capacity"]
+	if not wintered(sim, n):
+		_maybe_offer_work(sim, n)
+		return
+	# Once they've learned: lay in ahead while there's daylight to spare.
+	var season: String = sim.clock.season()
+	if knows(n, "wood_early") and float(st.get("firewood", 0)) < float(cap.get("firewood", 600)) * 0.9 and season != "winter":
+		add.call("wood", 3.0, 14, Settlers._wood_spot(sim, n), "Laying in firewood ahead")
+	if knows(n, "keep_food") and float(st.get("food", 0)) < float(cap.get("food", 400)) * 0.8 and season in ["summer", "autumn"]:
+		add.call("forage", 4.0, 8, n["forage_spot"], "Fishing and drying food for the winter")
+
+
+## In the first year: hands to spare and a thin larder, so they offer the Hales work for food.
+static func _maybe_offer_work(sim, n: Dictionary) -> void:
+	var q: Dictionary = L(sim).get("work_offer", {})
+	var X = sim.Exchange
+	var nid := str(n["id"])
+	if X.days_of(sim, nid, "food") >= float(q.get("when_food_days_below", 25)):
+		return
+	if X.days_of(sim, nid, "food") < float(X.R(sim, "requests", {}).get("food_short", {}).get("when_food_days_below", 10)):
+		return  # that's an ask for food outright
+	if sim.requests.any(func(r): return str(r.get("from", "")) == nid and str(r.get("status", "")) == "pending"):
+		return
+	var last := -100000
+	for r in sim.requests:
+		if str(r.get("from", "")) == nid and str(r.get("kind", "")) == "work_offer":
+			last = maxi(last, int(r.get("day", 0)))
+	if X.today(sim) - last < int(q.get("cooldown_days", 21)):
+		return
+	var spare: float = X.spare(sim, HALES, "food")
+	var kg := snappedf(minf(float(q.get("food_kg", 40)), spare), 5.0)
+	if kg < 10.0:
+		return
+	var hours: float = ceilf(X.value_of(sim, "food", kg) / float(X.R(sim, "values", {}).get("hours", 2.0)))
+	var head: Dictionary = X._head(n)
+	var who := str(head.get("name", "Their head of household"))
+	var text := "%s comes by with his hat in his hand. \"We've hands to spare and a thin larder, %s. Is there work we could do for you, for some food?\" They have %s of food, about %d days." % [
+		who, sim.household.family_name, sim.tok("kg", X.has(sim, nid, "food")), floori(X.days_of(sim, nid, "food"))]
+	var options: Array = [
+		{"id": "work", "label": "Take the work: %s of food for %d hours" % [sim.tok("kg", kg), int(hours)], "detail": "They come and work for you over the next weeks."},
+		{"id": "decline", "label": "Not now", "detail": "No work to give them."}]
+	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "work_offer", "from": nid, "date": sim.clock.date_text(), "day": X.today(sim),
+		"title": "%s offers work for food" % who, "text": text, "options": options, "status": "pending", "amount": kg, "hours": hours}
+	X._ask(sim, req)
+
+
+static func answer(sim, req: Dictionary, option_id: String) -> void:
+	var X = sim.Exchange
+	var n: Dictionary = Settlers.find(sim, str(req["from"]))
+	if n.is_empty():
+		return
+	req["status"] = option_id
+	req["answered"] = sim.clock.date_text()
+	var who := Settlers.plural(n)
+	if option_id == "work":
+		var moved: float = X.transfer(sim, HALES, str(n["id"]), "food", float(req.get("amount", 0.0)), "Food for work, to the %s" % who)
+		var h := float(req.get("hours", 0.0))
+		X.add_debt(sim, str(n["id"]), HALES, "hours", h, int(X.R(sim, "hours_due_days", 21)) + 14, "work offered for food")
+		X._regard(sim, n, "trade", "The %s took our work for food" % sim.household.plural())
+		X.witness(sim, n, "traded", "The %s took the %s' work for food" % [sim.household.plural(), who])
+		sim.log_event("The %s took the %s' offer: %s of food for %d hours of work." % [sim.household.plural(), who, sim.tok("kg", moved), int(h)])
+	else:
+		sim.log_event("The %s had no work to give the %s." % [sim.household.plural(), who])
+	sim.changed.emit()
+
+
+## For the Neighbors panel.
+static func card_lines(sim, n: Dictionary) -> Array:
+	var out: Array = []
+	var ls: Dictionary = n.get("lessons", {})
+	if not ls.is_empty():
+		var texts: Array = []
+		for l in ls:
+			texts.append("%s (%s)" % [str(LESSON_TEXT.get(l, l)), str(ls[l].get("from", ""))])
+		out.append("Learned: " + "; ".join(PackedStringArray(texts)))
+	return out

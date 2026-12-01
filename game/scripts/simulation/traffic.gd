@@ -177,6 +177,8 @@ static func day_start(sim) -> void:
 			p["status"] = "waiting"
 			p["start"] = -1
 		waiting.append(p)
+		# From 1826 those with animals to feed may stop to buy hay (step 35).
+		sim.Money.passer(sim, p)
 	# Wagons that waited at the ford go on when the water is down.
 	var held := 0
 	for p in waiting:

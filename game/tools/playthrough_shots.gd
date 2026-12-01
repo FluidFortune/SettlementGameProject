@@ -58,6 +58,12 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("exchange"):
 		await _run_exchange()
 		return
+	if OS.get_cmdline_user_args().has("step33"):
+		await _run_step33()
+		return
+	if OS.get_cmdline_user_args().has("learning"):
+		await _run_learning()
+		return
 	if OS.get_cmdline_user_args().has("saves"):
 		await _run_saves()
 		return
@@ -2034,4 +2040,192 @@ func _run_saves() -> void:
 	main._hud._st_show_auto.button_pressed = true
 	await _frames(4)
 	await _shot("117_after_loading")
+	quit(0)
+
+
+# --- Step 33: families learn -------------------------------------------------------------
+
+## A new world played hands-off (the step 25 answers; work offers taken) to autumn 1827,
+## printing what the families learn and do.
+func _run_learning() -> void:
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var home: Vector3 = main.homestead_position
+	sim.priorities["hay"]["days"] = 365.0
+	for i in 26:
+		sim.step_hour()
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	sim.place_structure("root_cellar", home.x - 8.0, home.z + 6.0, 0.0)
+	var keys := ["lesson", "offers", "work for food", "root cellar", "rain barrel", "asks for", "left the valley", "leaving", "bigger garden", "Laying in", "turned down", "lent the", "gave the", "settled down"]
+	sim.logged.connect(func(line: String):
+		for k in keys:
+			if line.contains(k):
+				print("  ", sim.clock.date_text(), " | ", line)
+				break)
+	while not (sim.clock.year == 1827 and sim.clock.month == 11 and sim.clock.day == 1):
+		sim.step_hour()
+		if sim.clock.hour == 0:
+			await process_frame  # let freed nodes go
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		_answer_all_step25(picks)
+	for n in sim.neighbors:
+		print("== ", n["family_name"], " lessons ", (n.get("lessons", {}) as Dictionary).keys(), " buildings ", (n["buildings"] as Array).map(func(b): return "%s:%s" % [b["type"], b.get("status", "complete")]),
+			" food ", roundi(float(n["stock"].get("food", 0))), " wood ", roundi(float(n["stock"].get("firewood", 0))), " left ", n.get("left", "-"), " ", n.get("left_why", ""),
+			" regard ", roundi(sim.Exchange.regard(n)), " garden_grown ", n.get("garden_grown", false))
+		print("   history: ", (n["history"] as Array).slice(-8).map(func(h): return "%s %s" % [h["date"], h["event"]]))
+	quit(0)
+
+
+# --- Steps 33 to 35: the ricks and the lot; families learn; hay for coin ---------------------
+
+func _fold_all_but(open_sec: String) -> void:
+	for sec in ["Household", "Neighbors", "Animals", "Land", "Water", "Stores", "Household priorities", "Work", "Build", "Projects", "Journal"]:
+		main._hud.fold_section(sec, sec != open_sec)
+
+
+func _run_step33() -> void:
+	# The square starting lot, on a new world (as a new player gets it).
+	var c0: Dictionary = sim.my_claim()
+	print("new lot ", c0["width"], " x ", c0["depth"], " = ", snappedf(sim.claim_area_m2(c0) / 4046.86, 0.01), " acres")
+	_fold_all_but("Land")
+	await _settle()
+	_look(Vector3(float(c0["x"]), 0, float(c0["z"])), 150.0, -55.0, 200.0)
+	await _shot("120_the_starting_lot_a_square")
+	# The rest from the step 28 game, at 12 April 1826.
+	if not sim.load_game(STEP28_SAVE):
+		push_error("no step 28 save")
+		quit(1)
+		return
+	await _frames(10)
+	print("loaded ", sim.clock.date_text())
+	var picks := {"merchant": "decline", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var rick: Dictionary = {}
+	for b in sim.buildings:
+		if str(b.get("type", "")) == "hay_rick" and str(b.get("status", "")) == "complete":
+			rick = b
+	_fold_all_but("Stores")
+	if not rick.is_empty():
+		var rp := WorldData.vec3(rick["position"])
+		for i in 11:
+			sim.step_hour()  # to the middle of the morning, for the light
+		_look(rp + Vector3(-6, 0, 0), 18.0, -24.0, 200.0)
+		main._hud.show_building(str(rick["id"]))
+		await _settle()
+		await _shot("121_a_rick_not_thatched")
+		print("thatch ", sim.request_thatch(str(rick["id"])))
+		var g := 0
+		while not sim.rick_thatched(rick) and g < 24 * 5:
+			sim.step_hour()
+			g += 1
+		print("thatched ", sim.clock.date_text(), " after ", g, " h")
+		main._hud.show_building(str(rick["id"]))
+		await _settle()
+		await _shot("122_the_thatched_rick")
+		main._hud._card.visible = false
+	var shots := {}
+	var thomas_id := ""
+	for m in sim.household.living():
+		if str(m["name"]).begins_with("Thomas"):
+			thomas_id = str(m["id"])
+	var barrack := ""
+	while not (sim.clock.year == 1828 and sim.clock.month == 8 and sim.clock.day == 1) and not shots.has("barrack"):
+		sim.step_hour()
+		if sim.clock.hour == 0:
+			await process_frame  # let freed nodes go; a year without frames runs out of memory
+		if sim.clock.hour == 0 and sim.clock.year == 1827 and sim.clock.month == 4 and sim.clock.day == 16 and not shots.has("learned27"):
+			shots["learned27"] = true
+			for n in sim.neighbors:
+				print("1827 lessons ", n["family_name"], " ", (n.get("lessons", {}) as Dictionary).keys(), " left ", n.get("left", "-"))
+		if barrack == "" and sim.clock.year == 1828 and sim.clock.month == 5 and sim.clock.hour == 8:
+			# The first spring it can be built: a hay barrack beside the barn.
+			var home: Vector3 = WorldData.vec3(sim.find_building(sim.household.home)["position"])
+			for off in [Vector3(-14, 0, 10), Vector3(14, 0, 10), Vector3(-14, 0, -12), Vector3(0, 0, 22), Vector3(20, 0, -6)]:
+				barrack = sim.place_structure("hay_barrack", home.x + off.x, home.z + off.z, 0.0)
+				if barrack != "":
+					sim.move_project(barrack, -5)
+					break
+			print("barrack ", barrack, " ", sim.clock.date_text())
+		if barrack != "" and str(sim.find_building(barrack).get("status", "")) == "complete" and sim.clock.hour == 12:
+			shots["barrack"] = true
+			var bp := WorldData.vec3(sim.find_building(barrack)["position"])
+			_look(bp, 20.0, -20.0, 200.0)
+			main._hud.show_building(barrack)
+			await _settle()
+			await _shot("130_the_hay_barrack")
+			print("barrack done ", sim.clock.date_text())
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 12 and sim.clock.month == 4 and sim.clock.day == 15 and sim.clock.year == 1826 and not shots.has("learned"):
+			shots["learned"] = true
+			_fold_all_but("Neighbors")
+			await _settle()
+			await _shot("123_the_pratts_learned")
+		for r in sim.requests.duplicate():
+			if str(r["status"]) != "pending":
+				continue
+			var kind := str(r["kind"])
+			if kind == "work_offer":
+				if not shots.has("offer"):
+					shots["offer"] = true
+					main._hud._show_pending_requests()
+					await _settle()
+					await _shot("124_an_offer_of_work_for_food")
+				main._hud._answer_request(str(r["id"]), "work")
+				print("work offer taken ", sim.clock.date_text(), " ", r["title"])
+			elif kind == "hay_sale_first":
+				main._hud._show_pending_requests()
+				await _settle()
+				await _shot("125_a_traveller_asks_to_buy_hay")
+				main._hud._answer_request(str(r["id"]), "fair")
+				print("first sale ", sim.clock.date_text())
+			elif kind == "visit_merchant" and int(sim.Money.purse(sim).get("cents", 0)) > 0:
+				var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+				var pick := "decline"
+				for o in ids:
+					if str(o).begins_with("coin_flour_for:"):
+						pick = str(o)
+				if pick == "decline" and ids.has("coin_flour"):
+					pick = "coin_flour"
+				if pick == "decline" and ids.has("coin_salt"):
+					pick = "coin_salt"
+				if not shots.has("merchant") and pick != "decline":
+					shots["merchant"] = true
+					main._hud._show_pending_requests()
+					await _settle()
+					await _shot("127_the_merchant_takes_coin")
+				main._hud._answer_request(str(r["id"]), pick)
+				print("merchant ", sim.clock.date_text(), " -> ", pick)
+		_answer_all_step25(picks)
+		if not shots.has("money") and int(sim.Money.purse(sim).get("sales", 0)) >= 6 and sim.clock.hour == 12:
+			shots["money"] = true
+			_fold_all_but("Stores")
+			main._hud._panel_scroll.scroll_vertical = 100000
+			await _settle()
+			await _shot("126_the_hay_money")
+			main._hud._panel_scroll.scroll_vertical = 0
+		if shots.has("merchant") and not shots.has("thomas") and sim.clock.hour == 12:
+			shots["thomas"] = true
+			main._hud.show_person(thomas_id)
+			await _settle()
+			await _shot("128_what_thomas_has_seen")
+			main._hud._card.visible = false
+		for n in sim.neighbors:
+			for b in n.get("buildings", []):
+				if str(b.get("type", "")) == "root_cellar" and str(b.get("status", "")) == "complete" and not shots.has("cellar_" + str(n["id"])) and sim.clock.hour == 12:
+					shots["cellar_" + str(n["id"])] = true
+					if not shots.has("cellar_shot"):
+						shots["cellar_shot"] = true
+						var bp := WorldData.vec3(b["position"])
+						# From the far side, away from their cabin and haystack.
+						var away := (bp - Vector3(float(n["site"]["x"]), 0, float(n["site"]["z"]))).normalized()
+						_look(bp + away * 4.0, 16.0, -28.0, rad_to_deg(atan2(away.x, away.z)))
+						main._hud.show_building(str(b["id"]))
+						await _settle()
+						await _shot("129_the_whitcombs_root_cellar")
+						main._hud._card.visible = false
+					print("cellar ", n["family_name"], " ", sim.clock.date_text())
+	for n in sim.neighbors:
+		print("== ", n["family_name"], " lessons ", (n.get("lessons", {}) as Dictionary).keys(), " buildings ", (n["buildings"] as Array).map(func(b): return "%s:%s" % [b["type"], b.get("status", "complete")]))
+	print("purse ", sim.Money.purse(sim))
 	quit(0)

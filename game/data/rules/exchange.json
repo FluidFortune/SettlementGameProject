@@ -121,5 +121,13 @@
     "stockpile_months": [9, 10, 11],
     "stockpile_days": 45,
     "stockpile_max_chops": 4
+  },
+  "learning": {
+    "note": "Owner, 30 Nov: families learn. Year 1 stays hard (the shortcomings stay); the learning comes in year 2, which makes them less likely to leave unless the Hales practically force them to freeze. Each spring (reckoning_day) a family that has wintered here takes lessons from its troubles (asking for food, firewood or hay; going hungry or cold), and copies a practice it has seen working (a root cellar, a rain barrel) from a family it thinks well enough of. Spare hours: in the first year, a family with a thin larder offers the Hales work for food; once they've learned, they lay in ahead.",
+    "reckoning_day": [4, 15],
+    "copy_chance": 0.7,
+    "copy_min_regard": 0,
+    "garden_growth": 1.5,
+    "work_offer": {"when_food_days_below": 25, "cooldown_days": 21, "food_kg": 40}
   }
 }

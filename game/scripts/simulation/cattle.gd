@@ -59,7 +59,7 @@ static func spoil_allowance(sim) -> float:
 
 ## What the family wants in the stack for the winter ahead (planning margin).
 static func hay_wanted(sim, n: Dictionary) -> float:
-	return winter_take(sim, n) * float(C(sim).get("plan_margin", 1.1))
+	return winter_take(sim, n) * float(C(sim).get("plan_margin", 1.1)) * sim.Learning.hay_margin(n)
 
 
 ## What they could part with beyond the winter ahead.

@@ -93,10 +93,23 @@
       "hay_under_roof": 1
     }
   },
+  "hay_barrack": {
+    "label": "Hay barrack",
+    "type": "storage",
+    "description": "Four tall posts with a roof that slides up and down them on pegs: raised as the hay is stacked in, lowered as it's fed out, so the hay is always under cover. Dutch settlers brought them to New York; by the 1820s they're built across the Northeast. Holds [[kg:4000]] of hay, keeping nearly as well as in a barn.",
+    "doing": "Raising a hay barrack",
+    "footprint": {"width": 5, "depth": 5},
+    "timber_logs": 10,
+    "labor_hours": 36,
+    "max_count": 3,
+    "available_from_year": 1828,
+    "locked_reason": "Not until 1828 (owner, 30 Nov: an addition for later, once ricks have shown their limits).",
+    "effects": {"storage_capacity": {"hay": 4000}, "hay_under_roof": 1}
+  },
   "hay_rick": {
     "label": "Hay rick",
     "type": "storage",
-    "description": "A stack yard for hay: a bed of poles to keep the hay off the wet ground, a stake fence against the cattle, and a thatch of coarse grass on top. Each rick holds another [[kg:2500]] of hay. It's open to the weather, so the hay keeps less well than in a barn. Build as many as the hay needs (up to four).",
+    "description": "A stack yard for hay: a bed of poles to keep the hay off the wet ground and a stake fence against the cattle. Each rick holds another [[kg:2500]] of hay. Open to the weather, the hay loses about a quarter a year; thatch its top (a day's work, from the rick's card) and it loses about a tenth. Build as many as the hay needs (up to four).",
     "doing": "Building a hay rick",
     "footprint": {"width": 4, "depth": 4},
     "timber_logs": 4,

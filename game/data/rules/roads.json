@@ -38,6 +38,14 @@
     "family": "a family's wagon"
   },
   "traffic": {
+    "hay_sales": {
+      "note": "Owner, 30 Nov: starting in 1826, passers-by purchase hay; this could be the start of currency, gives the Hales a profit motive, and lets young Thomas see what his father does with wealth from surplus. Prices: hay went for about 6 to 12 dollars a ton in New York in the period; the going rate here is 8, dear is 12. A passer buys hay only from what the Hales have spare beyond the winter.",
+      "from_year": 1826,
+      "ton_kg": 907.2,
+      "price_per_ton": {"fair": 8.0, "dear": 12.0},
+      "stop_chance": {"fair": 0.5, "dear": 0.25},
+      "buy_kg": {"wagon": [60, 120], "drover": [150, 300], "emigrants": [80, 160], "rider": [10, 25], "walker": [0, 0]}
+    },
     "note": "Step 31 (owner, 29 Nov): travellers seen on the trail; a ford for wagons, closed in high water (a substantial bridge once there are more people, target 1830); light wear and shared upkeep (in time a 'highway department', then the real one); more traffic once it's cut, because the valley's cut is one stretch of a longer improved road between two larger cities. The cities' names are placeholders.",
     "cities": {
       "down": "Haldane",
