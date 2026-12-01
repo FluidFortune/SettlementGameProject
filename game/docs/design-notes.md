@@ -765,6 +765,15 @@ design document in the usual sense; it's why the game records what it does.
 
 ## Considering (not built yet — shape later steps around these)
 
+**Which way the default home lot lies (owner, 30 Nov; open).** His lot redrew: since the 29 Nov cut
+from 30 acres to 7.5 (`default_claim` 160 x 190 m in land.json), the default lot lies 190 m along the creek
+and 160 m back, the reverse of how he draws it (short frontage, long swath away from the water). The Pratts
+stake against the Hales' downstream edge, so they moved too. Flipping it back moves the Pratts and the valley
+trail (it runs along the back of the claims, ~220 m further back), and breaks the Pratt-frontage test, so it
+was tried and reverted. He is re-marking his own lot by hand; the default waits for his call.
+
+**More between the Pratts and the Hales? (owner, 30 Nov: "Maybe.")** Waiting on what he sees in his sim.
+
 **Traffic on the wagon trail (owner, 29 Nov; built in step 31).** (1) Travellers are seen
 coming and going along the trail (along the old tracks before it's cut). (2) Wagons cross at a ford, which can't be
 used in high water; a more substantial bridge once there are more people, target 1830. (3) Light wear, shared upkeep;
