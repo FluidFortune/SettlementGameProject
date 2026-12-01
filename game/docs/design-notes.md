@@ -770,7 +770,9 @@ from 30 acres to 7.5 (`default_claim` 160 x 190 m in land.json), the default lot
 and 160 m back, the reverse of how he draws it (short frontage, long swath away from the water). The Pratts
 stake against the Hales' downstream edge, so they moved too. Flipping it back moves the Pratts and the valley
 trail (it runs along the back of the claims, ~220 m further back), and breaks the Pratt-frontage test, so it
-was tried and reverted. He is re-marking his own lot by hand; the default waits for his call.
+was tried and reverted. He re-marked his own on 31 May 1825 at ~10 acres (135.5 m along the creek, 300 m back). An earlier ~10-acre redraw
+was lost: it was never in the save (no history entry), so the session ended before an autosave (dawn or closing).
+The default waits for his call.
 
 **More between the Pratts and the Hales? (owner, 30 Nov: "Maybe.")** Waiting on what he sees in his sim.
 
