@@ -127,14 +127,14 @@ get out of the flood risk.
 **The valley** is 768 m square (about 146 acres): the creek runs its full length with wooded hillsides rising on both
 sides, and the first homestead sits in the middle. (It was 256 m until 29 Nov; older saves keep everything where it was.)
 
-**Land claims (step 15).** Each family has a claim: a rectangle of 1–40 acres around its house (a small farm). New worlds
+**Land claims (step 15).** Each family has a claim: a rectangle of 1–12 acres around its house (the Hales start with a 7.5-acre square). New worlds
 start the Hales with about 30 acres across the creek (older saves get a claim fitted around all their buildings). The Land section of the panel shows its size,
 creek frontage, trees, rocks and buildings, and how much of the valley is still unclaimed.
 - **Mark the bounds:** the claim starts out stepped out with stakes. Marking it means walking each side, blazing trees on
   the line and setting a stone at each corner (160 kg from the stone heap, or oak posts if there isn't enough). The four
   sides are separate jobs (about 1.5 h per 100 m), so several people can share them.
 - **Redraw the claim:** click one corner, then the opposite corner; the thumb wheel or Z / X turns it. It must hold your
-  house, stay within 1–40 acres and the valley, and not overlap another family's claim. Redrawn bounds need marking again.
+  house, stay within 1–12 acres and the valley, and not overlap another family's claim. Redrawn bounds need marking again.
 - **Building:** you can build up to 100 m from the house; outside your claim the preview warns you, but it's allowed.
 - **Show the bounds** draws the claim on the ground as a dashed line (yellow while stepped out, white once marked).
 
