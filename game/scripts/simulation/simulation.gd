@@ -715,6 +715,10 @@ func planning_use(resource: String) -> float:
 	return daily_use(resource)
 
 
+## A priority set this high means "all there's room for" (the last hay step).
+const PRIORITY_FILL_DAYS := 100000.0
+
+
 ## The amount the household tries to keep on hand.
 func priority_target(resource: String) -> float:
 	var p: Dictionary = priorities.get(resource, {})
@@ -737,7 +741,7 @@ func set_priority(resource: String, enabled: bool, days: float) -> void:
 
 ## Day step up/down through the allowed values (1, 2, 3, 5, 7, 10 ...).
 func step_priority_days(resource: String, direction: int) -> void:
-	var steps: Array = rules.get("priority_day_steps", [1, 2, 3, 5, 7, 14, 30])
+	var steps: Array = rules.get("priority_day_steps_" + resource, rules.get("priority_day_steps", [1, 2, 3, 5, 7, 14, 30]))
 	var p: Dictionary = priorities.get(resource, {"enabled": true, "days": 2})
 	var current := float(p.get("days", 2))
 	var i := 0

@@ -2796,6 +2796,16 @@ func test_hay_ricks() -> void:
 	sim.priorities["hay"]["days"] = 365.0
 	check(sim.priority_target("hay") > 2500.0, "with the room, the Hay priority can aim past 2,500 kg (%.0f)" % sim.priority_target("hay"))
 	check(sim.hay_spare() > 0.0, "and what's beyond the winter can be traded (%.0f kg)" % sim.hay_spare())
+	sim.set_priority("hay", true, 365.0)
+	for i in 3:
+		sim.step_priority_days("hay", 1)
+	check(float(sim.priorities["hay"]["days"]) >= Simulation.PRIORITY_FILL_DAYS, "the Hay priority steps past a year (545, 730) to all there's room for (owner: no way past 365 days)")
+	check(is_equal_approx(sim.priority_target("hay"), sim.capacity("hay")), "set to all there's room for, they aim to fill the loft and every rick (%.0f kg)" % sim.priority_target("hay"))
+	sim.step_priority_days("hay", -1)
+	check(is_equal_approx(float(sim.priorities["hay"]["days"]), 730.0), "and one step down is two years")
+	sim.set_priority("firewood", true, 365.0)
+	sim.step_priority_days("firewood", 1)
+	check(is_equal_approx(float(sim.priorities["firewood"]["days"]), 365.0), "other stores still stop at a year")
 
 
 func test_neighbor_cattle() -> void:

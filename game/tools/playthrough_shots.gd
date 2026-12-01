@@ -2001,6 +2001,15 @@ func _run_saves() -> void:
 	await _settle()
 	await _shot("118_the_ricks_wait_for_the_loft")
 	main._hud.fold_section("Stores", true)
+	main._hud.fold_section("Household priorities", false)
+	var was_hay: Dictionary = (sim.priorities["hay"] as Dictionary).duplicate()
+	sim.set_priority("hay", true, 365.0)
+	for i in 3:
+		sim.step_priority_days("hay", 1)  # the owner's clicks past a year: 545, 730, all there's room for
+	await _frames(4)
+	await _shot("119_hay_all_theres_room_for")
+	sim.set_priority("hay", bool(was_hay["enabled"]), float(was_hay["days"]))
+	main._hud.fold_section("Household priorities", true)
 	main._hud.fold_section("Land", false)
 	sim.save_state("Spring 1826, before the hay is cut")
 	for i in 24 * 40:

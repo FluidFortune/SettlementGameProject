@@ -60,6 +60,8 @@
     "butchering": {"enabled": true}
   },
   "priority_day_steps": [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90, 120, 150, 170, 190, 210, 270, 365],
+  "priority_day_steps_hay": [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90, 120, 150, 170, 190, 210, 270, 365, 545, 730, 100000],
+  "priority_day_steps_hay_note": "Owner, 30 Nov: with the ricks there's room past a year's hay, to keep for trade. Past 365 days: a year and a half, two years, then 100000 = all there's room for (the loft and every rick).",
   "max_routine_tasks": 4,
 
   "storage_capacity": {"water": 200, "food": 300, "firewood": 400, "stone": 3000, "hay": 2500, "salt": 100},

@@ -242,7 +242,9 @@ Hales have no milk cow, he offers one of theirs (40 hours, or 120 kg).
 
 **Hay: ricks, the Whitcombs' cattle, and hay in trade (step 28).** A **hay rick** (Build, 4 × 4 m: 4 logs + 12 h, up to
 four) holds another 2,500 kg in the open; with ricks the Hay priority can aim past what the house stack holds, and what's
-beyond the winter ahead can go in a deal. Hay goes in the barn loft first, then the stack by the house, then the ricks.
+beyond the winter ahead can go in a deal. Hay goes in the barn loft first, then the stack by the house, then the ricks
+(they stand empty until the loft is full, and the Stores panel says so). Past 365 days the Hay priority steps to a year
+and a half, two years, then all there's room for, to make a surplus to trade; its line says how much is spare.
 The Whitcombs' cattle graze from late April and eat about 36 kg of hay a day in winter. Through the haying window they
 reckon what the winter takes (counting what the open stack loses to the weather, plus a margin) and put people on haying
 at the rate that gets it in by mid-September. If the hay runs out they cut browse (it feeds about half; the cattle lose
@@ -306,7 +308,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (650 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (654 checks: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, save/load).
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
 (new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save).

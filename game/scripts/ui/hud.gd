@@ -1006,7 +1006,12 @@ func _build_panel() -> void:
 		row.add_child(more)
 		var l := Label.new()
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.clip_text = true
+		if r == "hay":
+			# The hay line carries the most (the winter, the room, what's spare to trade): let it wrap.
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size = Vector2(150, 0)
+		else:
+			l.clip_text = true
 		row.add_child(l)
 		_priority_labels[r] = l
 		box.add_child(row)
@@ -1472,14 +1477,19 @@ func _refresh() -> void:
 		var p: Dictionary = sim.priorities.get(r, {})
 		var on := bool(p.get("enabled", false))
 		_priority_checks[r].set_pressed_no_signal(on)
-		var text := "keep %s days" % Simulation.fmt(float(p.get("days", 0)))
+		var fill := float(p.get("days", 0)) >= Simulation.PRIORITY_FILL_DAYS
+		var text := "keep all there's room for" if fill else "keep %s days" % Simulation.fmt(float(p.get("days", 0)))
 		if on:
 			var winter := ", winter" if (r == "firewood" and c.season() == "autumn") or r == "hay" else ""
 			if r == "hay":
 				winter = "; the cow is fed hay about %d days a winter" % sim.winter_feed_days()
 				var want: float = float(p.get("days", 0)) * sim.planning_use(r)
-				if want > sim.capacity(r) + 1.0:
+				if want > sim.capacity(r) + 1.0 and not fill:
 					winter += "; held to the %s there's room for: build a hay rick for more" % Units.q("kg", sim.capacity(r))
+				var spare := sim.hay_spare()
+				if spare >= 50.0:
+					# hay_spare counts what's needed to the grass while they're on hay, else the whole coming winter.
+					winter += "; %s spare to trade (beyond %s)" % [Units.q("kg", spare), "what's needed to the grass" if sim.daily_use("hay") > 0.0 else "the coming winter"]
 			text += " (%s%s)" % [Units.q(Simulation.UNITS[r], sim.priority_target(r)), winter]
 		else:
 			text = "off — you decide"

@@ -768,6 +768,11 @@ other save states."
 Hay ricks (owner: "do they visually fill up… or are they just kind of there for decoration?"): they fill, but only
 past the loft's 5,500 kg (barn 3,000 + the stack's 2,500 under roof); his July 1825 game had 4,443 kg. The Stores panel
 now says the ricks stand empty until the loft is full, and how much more it takes (`hay_split` gives the capacities).
+Hay past a year (owner: "unless I order them to get more I have no way of taking it past 365 days of storage. No way to
+automatically collect excess for selling/trading"): `priority_day_steps_hay` in survival.json adds 545, 730 and 100000
+(`PRIORITY_FILL_DAYS`, shown as "all there's room for"); the target is still capped at capacity. The hay line wraps and
+gives `hay_spare()` as spare to trade. Not changed: ricks lose 0.15%/day (~42% a year), so long-kept trade hay wastes;
+no buyers come for hay yet (neighbours ask when short; the Hales can offer it in a deal); the meadow has no cap.
 
 ## Thinking Forward: the landscape across generations (30 Nov)
 
