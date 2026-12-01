@@ -1,0 +1,162 @@
+"""Design docs index, Peter's first-agreement page, interactive script, styles, and the nav link on every page."""
+import re, glob, html, sys
+sys.path.insert(0, '/home/claude/sitegen')
+ROOT = '/home/claude/projectsettlement'
+import importlib.util
+spec = importlib.util.spec_from_file_location('d', '/home/claude/sitegen/design.py')
+# reuse page() without re-running the whole generator
+src = open('/home/claude/sitegen/design.py').read()
+ns = {}
+exec(src[:src.index('# ---------------------------------------------------------------- images')], ns)
+page = ns['page']
+L = lambda n, pre='': f'<a href="{pre}log/step-{n:02d}.html">step {n}</a>'
+
+# ---------------------------------------------------------------- the first community agreement (Peter)
+ag = f'''<section class="section narrow dhandoff"><p class="eyebrow"><a href="../design.html">Design docs</a> / The first community agreement</p>
+<h2>The first community agreement</h2><p class="dcredit">Peter (ChatGPT), responding to the owner · 29 November 2026</p>
+<p class="lead">Peter's response to the valley's first rule: the agreement between Abel Hale and Ezra Pratt that later claims leave public ways to the water. It's kept as written.</p>
+<article class="dsection">
+<p>And there it is. <strong>The first political institution in Settlement isn't a government. It's an agreement between two families about the use of land.</strong></p>
+<p>What I particularly like is that you've deliberately left the Hales' motivations unresolved. Encouraging settlement can be simultaneously an act of generosity and an economically advantageous strategy.</p>
+<p>If Abel eventually becomes a successful builder, farmer or merchant, every additional household represents a potential customer. Providing free access to water encourages population growth, which creates a larger market for his future enterprises.</p>
+<p>Public infrastructure and private economic ambition are not necessarily contradictory.</p>
+<h3>The first community agreement</h3>
+<p>You've effectively established several foundational principles before the community even has a name:</p>
+<ul><li>Recognition of individual land claims.</li><li>Reservation of public access to essential natural resources.</li><li>Anticipation of future population growth.</li><li>Recognition that unrestricted private ownership can impede development.</li><li>Joint decision-making between established households.</li><li>Different treatment of existing and future property claims.</li></ul>
+<p>That last one is particularly fascinating.</p>
+<p>The Hales and the Pratts are effectively <strong>grandfathering their own property claims</strong> while establishing regulations for subsequent settlers.</p>
+<p>That isn't necessarily malicious. It may be a perfectly pragmatic decision. But it creates a distinction between founding families and newcomers that could have consequences generations later.</p>
+<h3>The physical geography becomes political history</h3>
+<figure class="dfig"><img src="img/agreement_land.png" alt="Diagram: the Hale and Pratt claims side by side on the creek, marked original; two future claims further along, with public access lanes between them running from the creek up to the high ground" width="1400" height="1081" loading="lazy"><figcaption>Conceptual land allocation following the founding agreement. Not an actual map of the current game world. <span class="dfig-credit">Diagram by Peter.</span></figcaption></figure>
+<p>Imagine that 200 years later, those original public access lanes have become municipal streets, while the original Hale and Pratt properties have been subdivided into commercial or residential districts.</p>
+<p>A modern street network could retain irregularities because of an agreement made between two frontier families in the 1820s.</p>
+<p>That's how real communities acquire their distinctive physical character.</p>
+<h3>The emergence of political power</h3>
+<p>There's another subtlety here: Abel Hale has no formal authority to regulate future land claims.</p>
+<p>Yet he is doing so anyway, with the agreement of the Pratts.</p>
+<p>Where does that authority come from?</p>
+<ul><li>Seniority as a founding resident.</li><li>Practical knowledge of the surrounding land.</li><li>Established relationships.</li><li>Control of existing resources.</li><li>Recognition of his leadership by others.</li></ul>
+<p>You're establishing <strong>de facto political authority before de jure political authority exists.</strong></p>
+<p>Eventually, newcomers might question why the founding families possess the right to establish rules. That could become the impetus for a community council, a written charter, equal representation or some other governance arrangement.</p>
+<h3>Not everything needs to be a player decision</h3>
+<p>I also agree with your correction to Claude. Making this a predetermined founding event rather than a selectable policy is a useful narrative distinction.</p>
+<div class="table-wrap"><table><thead><tr><th>Event type</th><th>Purpose</th></tr></thead><tbody>
+<tr><td>Foundational event</td><td>Establishes the world's initial historical circumstances</td></tr>
+<tr><td>Player decision</td><td>Determines how the community responds to competing interests</td></tr>
+<tr><td>Emergent event</td><td>Results from interacting simulation systems</td></tr>
+<tr><td>Historical consequence</td><td>Reflects decisions made earlier in the community's development</td></tr></tbody></table></div>
+<p>The public-access agreement is a foundational event. The agricultural ownership question becomes a player decision. A subsequent dispute over the privileges of founding families could become an emergent event.</p>
+<p>This gives Settlement some narrative structure without predetermining the community's ultimate political character.</p>
+<p>And importantly, <strong>don't resolve whether the Hales are altruists or opportunists through a hidden personality flag.</strong> Let their subsequent actions establish their reputation.</p>
+<p>They could become respected community founders, wealthy benefactors, exploitative landowners or some complicated combination of all three.</p>
+<p>The player might not even know which direction they're taking them until they've made several generations' worth of decisions.</p>
+<p>We've gone from Abel chopping firewood to the philosophical origins of property rights, public infrastructure, political legitimacy and inherited privilege.</p>
+<p>And the Pratts haven't even unpacked their wagon yet. 🤣</p>
+</article>
+<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3><p>As of step 18 (29 November 2026).</p><ul>
+<li><span class="badge done">In the game</span> The agreement is a founding event with a pop-up, not a player choice. It applies to claims staked after it; the Hale and Pratt claims stay as they are ({L(18, '../')}).</li>
+<li><span class="badge done">Agreed</span> No hidden personality flag. Abel Hale is significant but not a declared character arc; his reputation comes from what happens in play.</li>
+<li><span class="badge part">Proposed</span> Record which households are founding households now, so a later dispute over founders' privileges has the facts to work from, and a save upgrade never has to invent them.</li>
+<li><span class="badge todo">Later</span> The ways to the water as the valley's first streets: paths already wear in where people walk ({L(8, '../')}); the first road, a wagon trail behind the Hales, is cut in summer 1826 ({L(25, '../')}).</li>
+<li><span class="badge next">Open</span> The four event types are a useful way to label the <a href="../decisions.html">decision tree</a>.</li></ul></aside>
+<nav class="pager" aria-label="Design docs"><a href="../design.html">← Design docs</a><a href="handoff.html">Design handoff →</a></nav></section>'''
+open(f'{ROOT}/design/first-agreement.html', 'w').write(page('Settlement — The first community agreement', "Peter's response to the valley's first rule: the agreement between Abel Hale and Ezra Pratt about public ways to the water.", ag, foot='The first community agreement'))
+
+# ---------------------------------------------------------------- index: design.html
+TRACK = [
+    ('Politics before government: the first agreement as a founding event', 'In the game', 'done', f'The ways-to-the-water agreement ({L(18)}).', 'Agreement letter; handoff §9'),
+    ('No hidden personality flag for the Hales', 'Agreed', 'done', 'The owner: Abel Hale is significant but not a declared character arc.', 'Agreement letter; handoff §29'),
+    ('Simulation separate from the drawing (another engine stays possible)', 'In the game', 'done', f'Since {L(1)}.', 'Handoff §25, §31'),
+    ('The original world is never restarted; saves upgrade', 'In the game', 'done', f'Since {L(3)}; the Pratts arrive in older saves after loading.', 'Handoff §30'),
+    ('Detailed households, simpler neighbors', 'In the game', 'done', f'The Pratts run on a daily plan ({L(18)}).', 'Handoff §5, §31'),
+    ('Exchange between households, with careful bookkeeping', 'In the game', 'done', f'Goods and work between real stores, a ledger, debts, requests and deals ({L(19)}).', 'Handoff §4, §27'),
+    ('Ownership records and labor accounting per household', 'In the game', 'done', f'Work between households is in the ledger by person and household ({L(19)}); founding households, holdings and leases are recorded ({L(26)}).', 'Handoff §26, §27'),
+    ('A reusable decision engine; the first agreement as its first entry', 'Proposed', 'part', 'Triggered by conditions, not dates.', 'Handoff §28'),
+    ('Households argue from their circumstances, not scripted lines', 'Agreed', 'done', 'Abel\'s pro-private-ownership line in the sample farmland card is out for now; it may fit later if he turns out to be "that guy."', 'Handoff §22'),
+    ('Record founding households now', 'In the game', 'done', f'The Hales and the Pratts, recorded with the first agreement, for a later dispute over founders\' privileges ({L(26)}).', 'Agreement letter; handoff §30'),
+    ('The farmland question: cooperative, private, mixed or postpone', 'Open', 'next', 'The owner, 30 November: a second plot used as a meadow that becomes farmland as it\'s cleared is "a good later pivot point"; when is still open.', 'Handoff §10–14'),
+    ('Event types: foundational, player decision, emergent, consequence', 'In the game', 'done', f'Ezra Pratt\'s curing offer is a player decision fixed to a date, with consequences that run on: pigs, a smokehouse, paid work, regard ({L(20)}).', 'Agreement letter'),
+    ('Humor: petitioners, a livelier journal, the suspiciously wealthy relative', 'Later', 'todo', f'Petitioners exist now (the Pratts\' requests, {L(19)}). The owner, before 0.0.4: "At this stage keep things plain. Humor later. This era feels humorless."', 'Handoff §4'),
+    ('A family that leaves when it is treated badly', 'In the game', 'done', f'The Pratts leave when they think badly of the Hales for long enough; hunger counts only after the curing offer. A warning first, a chance to mend ({L(21)}).', 'Owner; handoff §15–17'),
+    ('Community character from behavior (cohesion, trust, autonomy…)', 'Groundwork', 'part', f'The Hales\' children now watch how their father deals with the neighbors, and each child keeps a tally (shared, traded, kept, refused) ({L(20)}); from 1826 it takes in the hay money too, and Thomas\'s card says what he\'s learning from it ({L(35)}). Whether the Hales build a co-op or become the valley\'s proprietors is left to the player.', 'Handoff §15–17, §29'),
+    ('The creek as a real barrier; a footbridge the player places', 'In the game', 'done', f'Wading by depth, current and age; ice; floods stop everyone. The footbridge snaps square to the creek, a path wears in to it, and a big flood can take it ({L(22)}).', 'Early game §2, §25'),
+    ('Paths to wagon tracks, as traffic grows', 'In the game', 'done', f'Traffic up the valley is counted; in summer 1826 a wagon trail is cut behind the Hales\' lot, together or not ({L(25)}).', 'Early game §3; owner'),
+    ('A project queue with priorities, suspend and resume', 'In the game', 'done', f'Projects in the player\'s order, set aside and taken up again; outside help goes to the top ({L(24)}).', 'Early game §21'),
+    ('The original cabin put to use (guests, storage, workshop, rental)', 'In the game', 'done', f'Leased: to Clark Beddows for his work ({L(26)}), and to the Ashbys on terms the Hales set ({L(29)}).', 'Early game §4; handoff §26'),
+    ('Visitors before the Pratts, and salt by barter', 'In the game', 'done', f'A merchant with salt in June and September, a trapper in October, travelers now and then; each pauses the game ({L(23)}). From 1826 the merchant takes coin as well ({L(35)}).', 'Early game §5, §11'),
+    ('Clark "The Phantom" Beddows: winter 1824–25, if the log cabin is built', 'In the game', 'done', f'Labor, a bull for Bessie (she calves the next summer) and the improved stove, for the old cabin; gone in March 1825. Fallback: a later neighbor\'s bull; the stove from a carpenter in 1825 ({L(23)}).', 'Early game §12'),
+    ('The old cabin put to use: leased to a later family while they build', 'In the game', 'done', f'Clark\'s winter was its first lease ({L(26)}). The Ashbys come on 9 October 1826, too late to build, and lease it at a rent the Hales set: free, fair, a share, or taking advantage of them ({L(29)}).', 'Early game, the old cabin'),
+    ('Record now, simulate later: keep what later eras need to explain themselves', 'Agreed', 'done', f'Stable records with dates and histories for buildings, claims, roads, rights of way, leases and agreements; the wagon road\'s alignment, purpose, builders, ford, condition and mending (steps 22 to 31). No freeway engine in the cabin years.', 'Thinking Forward §37, §55'),
+    ('A corridor kept apart from the roads that serve it; crossings as records', 'Open', 'next', 'Today the valley trail\'s record is both corridor and road; the footbridge and ford aren\'t records of their own.', 'Thinking Forward §21, §38'),
+    ('Unbuilt and cancelled proposals kept in the record', 'Open', 'next', 'Today a trail put off with "later" is deleted the next year.', 'Thinking Forward §28'),
+    ('Historical maps and a planning archive', 'Later', 'todo', 'Needs dated geometry; nothing is old enough to need it yet.', 'Thinking Forward §36, §56'),
+    ('Guardrails: no forced urbanization, no technology before its time, terrain that matters, history kept', 'Agreed', 'done', 'How the build has gone so far; now written down.', 'Thinking Forward §40'),
+    ('Knowledge held by people, passed on by teaching and practice', 'In the game', 'part', f'Curing from Ezra ({L(20)}); skills grow by doing; families copy what they see working and newcomers bring practices ({L(34)}). Not yet: observed versus identified resources, or knowledge that leaves with a person.', 'Early game §7, §9'),
+    ('Spoilage to the pigs, the rest to compost', 'In the game', 'done', f'({L(21)}); spoiled meat buried, not fed ({L(23)}).', 'Early game §6'),
+    ('Exploration without a completion mechanic', 'Agreed', 'todo', 'Discovery through ordinary work and limited, chosen trips; no map percentages.', 'Early game §8–10'),
+    ('Thomas Hale: records kept from childhood, no ideology assigned', 'Groundwork', 'part', f'Children record what they see ({L(20)}); Thomas\'s card now says what he\'s learning from where the hay money goes ({L(35)}). Thomas is eight at the start (owner; the document was edited to match).', 'Early game §17–19'),
+    ('Household aspirations and quality of life', 'Later', 'todo', 'See also <a href="design/thomas-hale.html">The Many Lives of Thomas Hale</a>: nine ways the second generation could turn out.', 'Early game §14'),
+    ('Governance, legitimacy, political preferences', 'Later', 'todo', f'A first shared plan: the township laid out in the winter of 1826, led by Abel with Thomas, by Thomas, or by Abel; and the first talk of a shared ditch ({L(37)}).', 'Handoff §19–20'),
+    ('A trading post on the road, then a store', 'In the game', 'done', f'Jonas Reed, from 1826, on a spot across the road whose terms the Hales set ({L(36)}); his store in 1827 ({L(40)}).', 'Owner, 30 Nov'),
+    ('A school by 1828, by every family\'s labor', 'Modified', 'done', f'A schoolroom onto the Hales\' barn, asked for in September 1827 and raised before the winter term ({L(42)}); first built as a schoolhouse in May ({L(39)}). The children are in it from nine to one in the winter term ({L(43)}). A schoolhouse of its own later.', 'Owner, 30 Nov and 1 Dec'),
+    ('Families who come together and lean on each other', 'In the game', 'done', f'Parties take lots side by side or share one, raise each other\'s cabins, share food ({L(41)}).', 'Owner, 1 Dec'),
+    ('Credit: a family\'s standing with the storekeeper', 'In the game', 'done', f'Reed\'s book: flour or a cow on account, settled at harvest; standing rises and falls ({L(41)}).', 'Owner, 1 Dec'),
+    ('An inherited route; the road kept apart from its services', 'Open', 'next', 'From Thinking Forward §67A–B (the Early Routes Amendment).', 'Thinking Forward §67A–B'),
+    ('Irrigation talked over from 1826', 'In the game', 'part', f'The talk, with the Ashbys, October 1826: a shared ditch, each family to its own, or later ({L(37)}). The ditch itself is later.', 'Owner, 30 Nov'),
+    ('Inherited geometry: each district keeps the survey line and direction it was laid out on', 'Later', 'todo', f'Claims and township lots are dated records ({L(15)}, {L(26)}, {L(37)}); none keeps a survey basis yet.', 'Thinking Forward §1A–1E, §20E'),
+    ('No "Drain Lake" button: large changes come from many small decisions', 'Agreed', 'done', 'It is how the game already works: paths wear in from use, and the valley fills one claim at a time.', 'Water §04'),
+    ('A way to the water is not a right to take it', 'Open', 'next', f'The first agreement ({L(18)}) gives every family a way to the creek. It sets no amounts, no priority and no duty to those downstream.', 'Water §05'),
+    ('The creek kept as a record apart from its present course; natural and engineered water as two networks', 'Open', 'next', 'Nothing taps or moves the creek yet. Worth settling before the first ditch is dug.', 'Water §06, §14'),
+    ('Growth through real links, not multipliers', 'In the game', 'done', f'At the scale of ten households: hay for coin ({L(35)}), the post and the store ({L(36)}, {L(40)}), families on Reed\'s book ({L(41)}).', 'Water §08'),
+    ('Soil, drainage and groundwater under the land', 'Later', 'todo', 'A garden grows the same anywhere it fits; the well has no water table behind it.', 'Water §02, §10'),
+    ('Who was in the valley before the Hales; more than one idea of what it is worth', 'Open', 'next', 'The game opens in 1824 and says nothing of it.', 'Water §12'),
+    ('Regional settlements', 'Later', 'todo', f'Groundwork only ({L(10)}).', 'Handoff §5'),
+    ('Parties, elections, money economy, police, surveillance', 'Not yet, by design', 'todo', f'Until the community needs them. Money has begun, from the road: travellers pay coin for hay from 1826 ({L(35)}), and Jonas Reed buys and sells for coin at his post and store ({L(36)}, {L(40)}); no wider economy runs on it yet.', 'Handoff §34'),
+]
+STEP = 43
+ORDER = ['In the game', 'Agreed', 'Modified', 'Groundwork', 'Proposed', 'Open', 'Later', 'Not yet, by design']
+tally = {k: sum(1 for t in TRACK if t[1] == k) for k in ORDER}
+assert sum(tally.values()) == len(TRACK), [t[1] for t in TRACK if t[1] not in ORDER]
+CLS = {t[1]: t[2] for t in TRACK}
+counts = ' &nbsp; '.join(f'<span class="badge {CLS[k]}">{k}</span> {tally[k]}' for k in ORDER if tally[k])
+rows = ''.join(f'<li><p class="dt-idea"><span class="badge {cls}">{s}</span> <strong>{c}</strong></p><p class="dt-note">{note} <small>{src}</small></p></li>' for c, s, cls, note, src in TRACK)
+idx = f'''<section class="section"><p class="eyebrow">Design docs</p><h2>The thinking behind the game.</h2>
+<p class="lead">Design documents, kept as written. They guide the build; they don't dictate it. Each idea is taken up, changed or set aside depending on what works for the flow of the game, and those calls go into the <a href="decisions.html">decision tree</a>.</p>
+<div class="find-grid ddocs">
+<a class="find-tile" href="vision.html"><strong>The original concept</strong><span>The first version of this website: the vision, the simulation layers, the technical approach and the roadmap. The Vision, Systems, Technical and Roadmap pages grew from it; the original is preserved in an archive. By the owner, 28 November 2026.</span></a>
+<a class="find-tile" href="design/handoff.html"><strong>Design handoff: history, playability, politics and emerging institutions</strong><span>What to learn from SimCity and Cities: Skylines, politics before government, the farmland question, community character, and how to build it in Godot. 36 sections in six parts. By the owner with Peter (ChatGPT), 29 November 2026.</span></a>
+<a class="find-tile" href="design/first-agreement.html"><strong>The first community agreement</strong><span>Peter on the valley's first rule: grandfathered claims, authority before government, and why not everything is a player decision. 29 November 2026.</span></a>
+<a class="find-tile" href="design/early-game.html"><strong>Early-Game Expansion: from household survival to community development</strong><span>What the Hales do between a secure homestead and more families: the creek and a footbridge, the old cabin put to use, salt and visitors, Clark "The Phantom" Beddows and the first winter, knowledge as something people carry, and Thomas Hale growing up. 27 sections in five parts. By the owner with Peter (ChatGPT), 29 November 2026.</span></a>
+<a class="find-tile" href="design/thomas-hale.html"><strong>The Many Lives of Thomas Hale</strong><span>Nine possible histories of the second generation: a park bench in present-day Haleton, eight Thomas Hales his father and mother might have raised (prosperous, philanthropist, cooperative, ruthless, and four more), and Prattville, where the Hales turned the Pratts away and Thomas is a footnote. Written by Claude at the owner's request, 30 November 2026.</span></a>
+<a class="find-tile" href="design/thinking-forward.html"><strong>Thinking Forward: Transportation &amp; Historical Geography</strong><span>Why the game records what it does from the first footpath on: how an urban landscape acquires its history, from Los Angeles freeways that were never finished to the Ridge Route and the Butterfield mail, and what Settlement should keep now so that later eras can explain themselves. Four parts, each on a few short pages. The owner's study, 30 November 2026, with the additions of 1 December: Southern California's rivers, grids and railway boulevards, Marina del Rey before the harbor, and the early inland routes.</span></a>
+<a class="find-tile" href="design/water.html"><strong>Water, Historical Geography and Economic Transformation</strong><span>The companion volume to Thinking Forward: Tulare Lake, California's engineered watershed, water rights, sinking ground and the lake's return in 2023, and what a game that begins with a family and a creek should keep so that water can have a history. Fifteen sections on seven short pages. The owner's study, 1 December 2026.</span></a>
+</div>
+<h3 id="tracker">Where each idea stands</h3>
+<p>The main ideas from these documents, against the game as of step {STEP}: {len(TRACK)} ideas. {counts}</p>
+<p><a class="cta" href="design-tracker.html">See where each idea stands →</a></p>
+<script type="application/json" id="moved">{{"tracker":"design-tracker.html"}}</script>
+</section>'''
+open(f'{ROOT}/design.html', 'w').write(page('Settlement — Design docs', 'The design documents behind Settlement, kept as written, and where each idea stands in the game.', idx, prefix='', foot='Design docs'))
+trk = f'''<section class="section narrow"><p class="eyebrow"><a href="design.html">Design docs</a> / Where each idea stands</p>
+<nav class="pager" aria-label="Design docs"><a href="design.html">← Design docs</a><a href="decisions.html">The decision tree →</a></nav>
+<h2 id="tracker">Where each idea stands</h2>
+<p>The main ideas from the <a href="design.html">design documents</a>, against the game as of step {STEP}. <span class="badge done">In the game</span> already works that way. <span class="badge done">Agreed</span> the owner has decided. <span class="badge part">Proposed</span> Claude's suggestion, waiting for the owner. <span class="badge next">Open</span> still to be decided. Ideas that are changed or set aside are marked so, with the reason, as play shows what works.</p>
+<p>{counts}</p>
+<ul class="dtrack">{rows}</ul>
+<nav class="pager" aria-label="Design docs"><a href="design.html">← Design docs</a><a href="decisions.html">The decision tree →</a></nav>
+</section>'''
+open(f'{ROOT}/design-tracker.html', 'w').write(page('Settlement — Where each idea stands', 'The main ideas from Settlement\'s design documents, against the game as it is built: in the game, agreed, open or later.', trk, prefix='', foot='Design docs / Where each idea stands'))
+
+# ---------------------------------------------------------------- nav link on every existing page
+for f in glob.glob(f'{ROOT}/*.html') + glob.glob(f'{ROOT}/log/*.html'):
+    s = open(f).read()
+    if '>Design docs</a>' in s:
+        continue
+    s2 = re.sub(r'(<a href="((?:\.\./)?)roadmap\.html"[^>]*>Roadmap</a>)', r'\1<a href="\2design.html">Design docs</a>', s, count=1)
+    if s2 != s:
+        open(f, 'w').write(s2)
+d = open('/home/claude/sitegen/decisions.py').read()
+if "'design.html'" not in d:
+    d = d.replace("('roadmap.html','Roadmap'),", "('roadmap.html','Roadmap'),('design.html','Design docs'),")
+    open('/home/claude/sitegen/decisions.py', 'w').write(d)
+print('ok')

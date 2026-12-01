@@ -19,7 +19,6 @@ const WorldData = preload("res://scripts/persistence/world_data.gd")
 const SETTLERS_PATH := "res://data/world/settlers.json"
 const WORK_START := 7
 const WORK_END := 19
-const MEAL_HOURS := [12]
 
 
 static func data(sim) -> Dictionary:
@@ -214,7 +213,8 @@ static func _pigs_day(sim, n: Dictionary) -> void:
 		var cap: float = sim.pig_cap(p)
 		var was := float(p.get("weight_kg", 0))
 		w = minf(w, maxf(cap, was)) if was <= cap else maxf(cap, was - 0.3)
-		p["weight_kg"] = snappedf(maxf(w, 1.0), 0.1)
+		# To a hundredth: a tenth put every day's 0.35 kg on a rounding midpoint, to fall either way.
+		p["weight_kg"] = snappedf(maxf(w, 1.0), 0.01)
 		var fr: Dictionary = r.get("farrow", {})
 		var br: Dictionary = r.get("breeding", {})
 		if str(p.get("sex", "")) != "female" or str(p.get("role", "")) != "breeding":
@@ -280,8 +280,8 @@ static func upgrade_skills(sim) -> void:
 
 static func schedule_late_arrivals(sim) -> void:
 	for a in data(sim).get("arrivals", []):
-		if not find(sim, str(a["id"])).is_empty() or sim.settler_pending.has(str(a["id"])):
-			continue
+		if not find(sim, str(a["id"])).is_empty() or sim.settler_pending.has(str(a["id"])) or bool(a.get("manual", false)):
+			continue  # here already, already expected, or someone who comes by a story of his own (Clark Beddows)
 		var due: Array = arrival_date(sim, a)
 		if today_no(sim) > _day_no(due[0], due[1], due[2]):
 			sim.settler_pending[str(a["id"])] = today_no(sim) + 3
@@ -527,9 +527,7 @@ static func _choose_sites(sim, n: Dictionary, claim: Dictionary) -> void:
 
 static func _near_tree_or_rock(sim, p: Vector3, r: float) -> bool:
 	for tr in sim.trees:
-		if sim.felled_trees.has(int(tr["i"])):
-			continue
-		if Vector2(float(tr["x"]) - p.x, float(tr["z"]) - p.z).length() < r:
+		if Vector2(float(tr["x"]) - p.x, float(tr["z"]) - p.z).length() < r and not sim.is_felled(int(tr["i"])):
 			return true
 	for rk in sim.rocks:
 		if Vector2(float(rk["x"]) - p.x, float(rk["z"]) - p.z).length() < r:
@@ -595,7 +593,8 @@ static func _plan_day(sim, n: Dictionary) -> void:
 	var next_hour := {}
 	for m in live:
 		left[m["id"]] = _hours_today(sim, m)
-		next_hour[m["id"]] = WORK_START
+		# In the winter term the children and the teacher are in the schoolroom till one; their work comes after.
+		next_hour[m["id"]] = maxi(WORK_START, sim.School.ends_at(sim)) if sim.School.goes(sim, m) else WORK_START
 	var add := func(kind: String, hours: float, min_age: int, site: Dictionary, label: String, extra := {}) -> bool:
 		# Youngest able person with time left takes light work; adults take the rest.
 		var pick := {}
@@ -757,29 +756,33 @@ static func _wood_spot(sim, n: Dictionary) -> Dictionary:
 ## land (the common woods, as any settler would). Never on another family's claim.
 static func _nearest_tree_on_claim(sim, n: Dictionary, near: Vector3, reserved: Dictionary) -> Dictionary:
 	var claim := claim_of(sim, n)
+	var reach := _reach(sim, claim)
 	for own in [true, false]:
 		var best := {}
 		var best_d := INF
 		for tr in sim.trees:
-			var i := int(tr["i"])
-			if sim.felled_trees.has(i) or reserved.has(i):
-				continue
-			if not _usable(sim, claim, float(tr["x"]), float(tr["z"]), own):
-				continue
+			# Distance first: only a tree nearer than the best so far is worth the other questions.
 			var d := Vector2(float(tr["x"]) - near.x, float(tr["z"]) - near.z).length_squared()
-			if d < best_d:
-				best_d = d
-				best = tr
+			if d >= best_d:
+				continue
+			var i := int(tr["i"])
+			if sim.is_felled(i) or reserved.has(i):
+				continue
+			if not _usable(sim, claim, float(tr["x"]), float(tr["z"]), own, reach):
+				continue
+			best_d = d
+			best = tr
 		if not best.is_empty():
 			return best
 	return {}
 
 
-## Own claim (own = true), or unclaimed land (own = false).
-static func _usable(sim, claim: Dictionary, x: float, z: float, own: bool) -> bool:
+## Own claim (own = true), or unclaimed land (own = false). `reach` is _reach() for this claim, worked out
+## once by the caller when it has many places to ask about.
+static func _usable(sim, claim: Dictionary, x: float, z: float, own: bool, reach: Dictionary = {}) -> bool:
 	# The creek is in the way for neighbours too: nothing across it that their
 	# grown-ups can't wade to (or reach by a footbridge) today.
-	if not claim.is_empty() and not _reachable(sim, claim, x, z):
+	if not claim.is_empty() and not _reachable(sim, claim, x, z, reach):
 		return false
 	if own:
 		return claim.is_empty() or sim.in_claim(claim, x, z)
@@ -789,13 +792,23 @@ static func _usable(sim, claim: Dictionary, x: float, z: float, own: bool) -> bo
 	return true
 
 
-static func _reachable(sim, claim: Dictionary, x: float, z: float) -> bool:
+## Where the family on this claim sets out from, and whether a grown person can get across the creek today.
+## Every place on the far side has the same answer, so it is worked out once for a whole search.
+static func _reach(sim, claim: Dictionary) -> Dictionary:
+	if claim.is_empty():
+		return {}
 	var home := Vector2(float(claim.get("home_x", claim["x"])), float(claim.get("home_z", claim["z"])))
 	for n in sim.neighbors:
 		if str(n.get("claim", "")) == str(claim.get("id", "")) and n.has("site"):
 			home = Vector2(float(n["site"]["x"]), float(n["site"]["z"]))
-	var c: Dictionary = sim.crossing_for({"born": {"year": sim.clock.year - 30, "month": 1, "day": 1}}, home, Vector2(x, z))
-	return str(c.get("by", "ford")) != "none"
+	var grown := {"born": {"year": sim.clock.year - 30, "month": 1, "day": 1}}
+	return {"home": home, "far": not sim.footbridges().is_empty() or sim.why_cannot_ford(grown) == ""}
+
+
+static func _reachable(sim, claim: Dictionary, x: float, z: float, reach: Dictionary = {}) -> bool:
+	if reach.is_empty():
+		reach = _reach(sim, claim)
+	return bool(reach["far"]) or not sim.crosses_creek(reach["home"], Vector2(x, z))
 
 
 static func cabin(n: Dictionary) -> Dictionary:
@@ -966,18 +979,20 @@ static func _plan_cabin(sim, n: Dictionary, add: Callable, timber_only := false)
 
 static func _nearest_rock_on_claim(sim, n: Dictionary, near: Vector3) -> Dictionary:
 	var claim := claim_of(sim, n)
+	var reach := _reach(sim, claim)
 	for own in [true, false]:
 		var best := {}
 		var best_d := INF
 		for rk in sim.rocks:
+			var d := Vector2(float(rk["x"]) - near.x, float(rk["z"]) - near.z).length_squared()
+			if d >= best_d:
+				continue
 			if sim.rock_stone_left(int(rk["i"])) <= 1.0:
 				continue
-			if not _usable(sim, claim, float(rk["x"]), float(rk["z"]), own):
+			if not _usable(sim, claim, float(rk["x"]), float(rk["z"]), own, reach):
 				continue
-			var d := Vector2(float(rk["x"]) - near.x, float(rk["z"]) - near.z).length_squared()
-			if d < best_d:
-				best_d = d
-				best = rk
+			best_d = d
+			best = rk
 		if not best.is_empty():
 			return best
 	return {}
@@ -1019,6 +1034,10 @@ static func hour(sim) -> void:
 				m["activity"] = "Resting, unwell"
 				m["place"] = "asleep"
 				m["site_pos"] = door
+			elif sim.School.activity(sim, m) != "":
+				m["activity"] = sim.School.activity(sim, m)
+				m["place"] = "school"
+				m["site_pos"] = sim.School.where(sim)
 			elif Household.age_of(m, sim.clock) < 8:
 				m["activity"] = "Playing near the camp" if str(n.get("home", "")) == "" else "Playing near the house"
 				m["place"] = "play"
@@ -1131,7 +1150,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 		"fell":
 			var i := int(j.get("tree", -1))
 			var b := _job_building(n, j)
-			if i >= 0 and not sim.felled_trees.has(i):
+			if i >= 0 and not sim.is_felled(i):
 				sim.felled_trees.append(i)
 				sim.tree_felled.emit(i)
 				if not b.is_empty():

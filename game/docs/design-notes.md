@@ -914,6 +914,58 @@ The owner, 1 December, after the five steps: "You are right that the Hales can g
 - **Thinking Forward, Early Routes Amendment** (§67A El Camino Viejo, §67B the Stockton–Los Angeles Road) on the site.
   Open questions it raises: an inherited route before the 1826 trail; the road, network and service as separate records.
 
+## The code review (1 Dec, step 43)
+The owner: "review and improve all game code." What was done, and what wasn't.
+
+**How it was checked.** Tools over every script: functions nobody calls, constants nobody reads, repeated blocks,
+leftovers; `tools/soak.gd` (years of unattended play from a new world and from the saved 1826 and 1827 games, answering
+every request at random by seed, with checks every midnight); a stopwatch on each part of the hour; a save loaded into
+a second simulation and played beside the first. Read line by line: what those pointed at (the work and site searches,
+paths, the animals' day and the save in `simulation.gd`; the neighbors' planner, searches and deliveries in
+`settlers.gd`; `school.gd`; the request routing in `exchange.gd`; the panel's refresh in `hud.gd`; the scene's syncing
+in `main.gd`). Not read line by line: `visitors.gd`, `roads.gd`, `traffic.gd`, `property.gd`, `money.gd`, `trader.gd`,
+`township.gd`, `drover.gd`, `cattle.gd`, `land.gd`, and the views. They came through the soak runs with no problems.
+
+**Slow.** With sixteen households (October 1827) an hour of game time took 68 ms and some mornings froze for two
+seconds. Why: the side panel was rewritten after every simulated hour (24 ms each time); every search for the nearest
+tree or rock asked about every tree in the valley (is it felled: a walk down the list of stumps; is it on someone's
+land: every claim, a Basis built for each; can we get there: every member of the household) before looking at the
+distance; every neighbor's errand that ended redrew every building. Now: the panel and the scene are brought up to
+date once a frame (the panel ten times a second at the two fast speeds); searches look at distance first and ask the
+rest only of a candidate nearer than the best so far; `is_felled()` is a lookup; `in_claim()` is arithmetic; "can we
+reach the far side today" is asked once. 8 ms an hour, the worst morning 0.2 s. The same seeds end in the same game,
+part for part: the speed-ups changed no outcome.
+
+**Wrong.**
+- A heifer milked like a cow until the game was saved and loaded, and was then "dry", with a calving date of March
+  1824, before she was born. `cow_lactation` treated "never calved" as "in full milk", and loading gave any cow with
+  no calving date Bessie's. Now a heifer gives no milk until her first calf; only the wagon cow gets the old-save date;
+  a save that already holds the mistake is mended on loading.
+- Children were never in the schoolroom. `School.at_school` was written at step 39 and nothing called it: a child was
+  counted as attending while a planned job had him somewhere else, and the Hale children's cards said "Playing near
+  the house". Now, nine to one in the winter term, pupils and the teacher are in the schoolroom, their cards say so,
+  and the neighbors' planner starts their other work at one (Claude's call; the owner to confirm).
+- Pigs' weights were rounded to a tenth after a day's gain of 0.35 kg: a midpoint every day, falling up or down by
+  the last bit of a float. To a hundredth now.
+- Loading put Clark Beddows on the list of late arrivals (he comes by his own story), so a save changed just by
+  being loaded.
+- Worn ground at full precision was more than half of the save (555 of 955 KB in October 1827). Wear is kept to a
+  thousandth; nothing reads it finer.
+- A land deal of a kind or along an edge that doesn't exist is refused instead of guessed at.
+
+**Left over, removed.** An `if true:` round the field code; three functions nothing called; creek constants in
+`main.gd` from before the terrain moved into `region.json`.
+
+**Known, not changed.**
+- The simulation takes the position of the house door (`home_door`) and the work sites from the scene. A simulation
+  with no scene (the tests) walks nowhere. It should work the door out itself; that changes many checks' numbers, so
+  it wants a step of its own.
+- A save is text, and a number read back can differ in its last digit, which now and then tips a rounding (a load of
+  firewood 51.7 kg, not 51.8). The soak allows drift of that size and reports anything larger.
+- The three "short of food / firewood / hay" answers in `exchange.gd` are the same code three times.
+- The autosave each dawn takes about 40 ms with sixteen households.
+- `n["brings"] = ["store"]` in `trader.gd` reuses the "things a family means to build" list to get the store built.
+
 ## Considering (not built yet — shape later steps around these)
 
 **A finer look (owner, 30 Nov: "Would it be possible to see what the game would look like with a higher quality

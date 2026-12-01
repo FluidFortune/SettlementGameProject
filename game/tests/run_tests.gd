@@ -76,6 +76,7 @@ func _initialize() -> void:
 	test_food_lessons()
 	test_clark_returns()
 	test_visitors()
+	test_review()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -3668,6 +3669,18 @@ func test_school() -> void:
 	sim.clock.from_dict({"year": 1827, "month": 11, "day": 6, "hour": 10, "total_hours": sim.clock.total_hours})
 	var thomas := _person_named(sim, "Thomas Hale")
 	check(sim.School.school_age(sim, thomas) == (Household.age_of(thomas, sim.clock) <= 14), "Thomas goes while he's of school age (%d)" % Household.age_of(thomas, sim.clock))
+	# In school hours the children are in the schoolroom, and their cards say so (step 43: this was written and never used).
+	sim.step_hour()
+	var teacher := _person_named(sim, "Sarah Ashby")
+	check(sim.clock.hour == 11 and str(thomas.get("place", "")) == "school" and str(thomas.get("activity", "")) == "At school, with Mrs. Ashby",
+		"at eleven on a school day Thomas is in the schoolroom: %s" % str(thomas.get("activity", "")))
+	check(str(kid.get("place", "")) == "school" and str(kid.get("activity", "")).begins_with("At school") and kid.get("site_pos", {}) == sim.School.where(sim),
+		"and so is Daniel Ashby: %s" % str(kid.get("activity", "")))
+	check(str(teacher.get("activity", "")) == "Keeping school" and not sim.School.at_school(sim, teacher), "Mrs. Ashby is keeping school, not a pupil")
+	sim.clock.from_dict({"year": 1827, "month": 11, "day": 6, "hour": 14, "total_hours": sim.clock.total_hours})
+	sim.step_hour()
+	check(str(thomas.get("place", "")) != "school" and str(kid.get("place", "")) != "school" and str(teacher.get("activity", "")) != "Keeping school", "by three school is over: Thomas is %s" % str(thomas.get("activity", "")).to_lower())
+	sim.clock.from_dict({"year": 1827, "month": 11, "day": 6, "hour": 10, "total_hours": sim.clock.total_hours})
 	var d := sim.to_dict()
 	var b := Simulation.new()
 	b.from_dict(JSON.parse_string(JSON.stringify(d)))
@@ -3862,3 +3875,156 @@ func test_clark_returns() -> void:
 	var b := Simulation.new()
 	b.from_dict(JSON.parse_string(JSON.stringify(d)))
 	check(not b.Drover.clark(b).is_empty() and b.features.has("clark_returned"), "saved")
+	# A heifer has never calved: no milk until she does, before a save and after it (step 43: she milked like a cow
+	# until the game was saved and loaded, and then was "dry" with a calving date from before she was born).
+	var heifer: Dictionary = sim.living_animals("cow").filter(func(a): return str(a.get("name", "")) in ["Fawn", "Ivy"])[0]
+	var heifer_b: Dictionary = b.living_animals("cow").filter(func(a): return str(a.get("name", "")) == str(heifer["name"]))[0]
+	check(not heifer.has("calved") and is_zero_approx(sim.cow_lactation(heifer)) and sim.animal_summary(heifer).contains("no milk until her first calf"),
+		"%s gives no milk yet: %s" % [str(heifer["name"]), sim.animal_summary(heifer)])
+	check(not heifer_b.has("calved") and is_zero_approx(b.cow_lactation(heifer_b)), "and the same after the game is saved and loaded")
+	var lines0: int = sim.log_lines.size()
+	_step_days(sim, 3)
+	check(not sim.log_lines.slice(lines0).any(func(l): return str(l).contains("gone dry")) and not (heifer["history"] as Array).any(func(h): return str(h["event"]) == "Gone dry"),
+		"nobody says she has gone dry: she was never in milk")
+	var spoiled: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	for a in spoiled["household"]["animals"]:
+		if str(a.get("name", "")) == str(heifer["name"]):
+			a["calved"] = {"year": 1824, "month": 3, "day": 20}
+			a["dry_logged"] = true
+	var mended := Simulation.new()
+	mended.from_dict(spoiled)
+	var hm: Dictionary = mended.living_animals("cow").filter(func(a): return str(a.get("name", "")) == str(heifer["name"]))[0]
+	check(not hm.has("calved") and not hm.has("dry_logged"), "a save that already holds the mistake (calved before she was born) is put right on loading")
+	var bess := _animal(mended, "Bessie")
+	check(bess.has("calved"), "Bessie's own calving date is left alone")
+
+
+# --- Step 43: the code review. The quicker ways of asking must give the old answers. --------------------------
+
+## The claim test as it was written first: the point turned into the claim's own frame with a Basis.
+func _in_claim_reference(c: Dictionary, x: float, z: float) -> bool:
+	var basis := Basis(Vector3.UP, deg_to_rad(float(c.get("rotation_y_degrees", 0.0))))
+	var local: Vector3 = basis.inverse() * Vector3(x - float(c["x"]), 0.0, z - float(c["z"]))
+	return absf(local.x) <= float(c["width"]) / 2.0 and absf(local.z) <= float(c["depth"]) / 2.0
+
+
+## reachable_now as it was written first: each grown member asked in turn.
+func _reachable_reference(sim: Simulation, x: float, z: float) -> bool:
+	for m in sim.household.living():
+		if Household.age_of(m, sim.clock) > int(sim.crossing_rules().get("child_age", 12)) and sim.can_reach(m, {"x": x, "z": z}):
+			return true
+	return false
+
+
+func _nearest_tree_reference(sim: Simulation, near: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	for tr in sim.trees:
+		var i := int(tr["i"])
+		if sim.felled_trees.has(i) or sim.on_others_land(float(tr["x"]), float(tr["z"])) or not _reachable_reference(sim, float(tr["x"]), float(tr["z"])):
+			continue
+		var d := Vector2(float(tr["x"]) - near.x, float(tr["z"]) - near.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+func _nearest_rock_reference(sim: Simulation) -> int:
+	var home := WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
+	var best := -1
+	var best_d := INF
+	for r in sim.rocks:
+		if sim.rock_stone_left(int(r["i"])) < 1.0 or sim.on_others_land(float(r["x"]), float(r["z"])) or not _reachable_reference(sim, float(r["x"]), float(r["z"])):
+			continue
+		var d := Vector2(float(r["x"]) - home.x, float(r["z"]) - home.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = int(r["i"])
+	return best
+
+
+func test_review() -> void:
+	print("the code review (step 43): quicker, and the same answers")
+	var r := RandomNumberGenerator.new()
+	r.seed = 43
+	var wrong := 0
+	for k in 4000:
+		var c := {"x": r.randf_range(-200.0, 400.0), "z": r.randf_range(-200.0, 400.0), "width": r.randf_range(5.0, 240.0), "depth": r.randf_range(5.0, 240.0),
+			"rotation_y_degrees": [0.0, 0.0, 90.0, r.randf_range(-180.0, 180.0)][k % 4]}
+		var x := float(c["x"]) + r.randf_range(-200.0, 200.0)
+		var z := float(c["z"]) + r.randf_range(-200.0, 200.0)
+		if Simulation.in_claim(c, x, z) != _in_claim_reference(c, x, z):
+			wrong += 1
+	check(wrong == 0, "a point is inside a claim by plain arithmetic exactly when the Basis says so (4,000 claims and points, any rotation)")
+	# A valley with neighbors, their claims, a few hundred stumps, and work done on the rocks.
+	var sim := _fourth_family_sim()
+	_world_trees(sim)
+	_water_sites(sim)
+	for i in range(0, sim.trees.size(), 4):
+		sim.felled_trees.append(i)
+	for i in range(0, sim.rocks.size(), 3):
+		sim.quarried[str(i)] = float(sim.rocks[i]["kg"])
+	check(range(sim.trees.size()).all(func(i): return sim.is_felled(i) == sim.felled_trees.has(i)), "is_felled agrees with the saved list of stumps (%d of %d trees down)" % [sim.felled_trees.size(), sim.trees.size()])
+	sim.felled_trees.append(1)
+	check(sim.is_felled(1), "and sees a tree the moment it is added")
+	sim.felled_trees = [5, 7]
+	check(sim.is_felled(7) and not sim.is_felled(1) and not sim.is_felled(0), "and a list put in its place (a save loaded)")
+	for i in range(0, sim.trees.size(), 4):
+		sim.felled_trees.append(i)
+	var home := WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
+	# The creek as it comes: wadeable, then in flood, then in flood with a footbridge.
+	var states: Array = ["wadeable", "in flood", "in flood, with a footbridge"]
+	for st in states:
+		if st != "wadeable":
+			sim.creek["flooding"] = true
+		if st == "in flood, with a footbridge":
+			var zb := home.z
+			var fb := _add_building(sim, "footbridge", sim.terrain.creek_x(zb), zb)
+			fb["footprint"] = {"width": 8.0, "depth": 1.6}
+		var off := 0
+		for k in 300:
+			var x := r.randf_range(-250.0, 510.0)
+			var z := r.randf_range(-250.0, 510.0)
+			if sim.reachable_now(x, z) != _reachable_reference(sim, x, z):
+				off += 1
+		check(off == 0, "creek %s: a place can be reached today exactly when some grown Hale could get there (300 places)" % st)
+		var same := true
+		for near in [home, home + Vector3(120, 0, -60), home + Vector3(-200, 0, 150), Vector3(-240, 0, -240), Vector3(500, 0, 500)]:
+			var got: Dictionary = sim._nearest_free_tree(near)
+			if int(got.get("i", -1)) != _nearest_tree_reference(sim, near):
+				same = false
+		check(same, "creek %s: the nearest standing tree the Hales may cut is the one the slow search finds (5 places)" % st)
+		check(int(sim._nearest_rock_with_stone().get("i", -1)) == _nearest_rock_reference(sim), "creek %s: and the nearest rock with stone in it" % st)
+	# The neighbors' own searches: nearest tree on their claim, else on unclaimed land.
+	var n: Dictionary = sim.neighbors[0]
+	var claim: Dictionary = sim.Settlers.claim_of(sim, n)
+	var near_n := Vector3(float(n["site"]["x"]), 0, float(n["site"]["z"]))
+	var ref := -1
+	for own in [true, false]:
+		var best_d := INF
+		for tr in sim.trees:
+			var i := int(tr["i"])
+			if sim.felled_trees.has(i) or not sim.Settlers._usable(sim, claim, float(tr["x"]), float(tr["z"]), own):
+				continue
+			var d := Vector2(float(tr["x"]) - near_n.x, float(tr["z"]) - near_n.z).length_squared()
+			if d < best_d:
+				best_d = d
+				ref = i
+		if ref >= 0:
+			break
+	check(int(sim.Settlers._nearest_tree_on_claim(sim, n, near_n, {}).get("i", -1)) == ref and ref >= 0, "the %s' nearest tree is the one the slow search finds" % sim.Settlers.plural(n))
+	# Paths: only the cells worn to a trail are drawn.
+	sim.path_wear = {}
+	for k in 3000:
+		sim.path_wear["%d,%d" % [r.randi_range(-200, 400), r.randi_range(-200, 400)]] = r.randf_range(0.5, 200.0)
+	var want := 0
+	for key in sim.path_wear:
+		if sim.path_level_index(float(sim.path_wear[key])) > 0:
+			want += 1
+	var cells: Array = sim.visible_path_cells()
+	var road_cells: int = sim.Roads.cells(sim).size()
+	check(cells.size() - road_cells == want and cells.all(func(c): return int(c[2]) >= 1), "of 3,000 worn cells the %d worn to a trail are drawn, each at its level" % want)
+	# A deal nobody could make is refused, not guessed at.
+	check(not bool(sim.Land.judge(sim, str(n["id"]), "borrow", "back", 10.0, {"food": 50.0})["ok"]) and not bool(sim.Land.judge(sim, str(n["id"]), "buy", "middle", 10.0, {"food": 50.0})["ok"]),
+		"a land deal of a kind or along an edge that doesn't exist is refused")

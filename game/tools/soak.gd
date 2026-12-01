@@ -1,0 +1,388 @@
+extends SceneTree
+## A long unattended run, to find what a short test can't: slow hours, growing saves, stores that go wrong.
+##
+##   godot --headless --path game -s res://tools/soak.gd -- [from=<save in user://>] [years=2] [seed=1] [profile] [roundtrip]
+##
+## Starts a new world (or loads a save), then plays hour by hour. Every request that comes up is answered with one
+## of its options, picked by a seeded random number, so different seeds take the valley different ways. Each game
+## day it checks things that must always hold (see _check_day) and counts every engine error. At the end it prints
+## how long the hours took, how big the save has grown, and what failed.
+##
+##   profile     times each part of the hourly step (a copy of Simulation.step_hour with a stopwatch round each call)
+##   roundtrip   every 90 days: save, load the save into a second simulation, give both the same answers for three
+##               days, and compare them. A loaded game must play on exactly as the one it was saved from.
+
+const Simulation = preload("res://scripts/simulation/simulation.gd")
+
+var main: Node3D
+var sim: Simulation
+var rng := RandomNumberGenerator.new()
+var problems: Array = []
+var seen: Dictionary = {}
+var answered: Dictionary = {}
+var spent: Dictionary = {}
+var worst_hour_usec := 0
+var worst_hour_when := ""
+var twin: Simulation  # the loaded copy, while a round trip is being played out
+var twin_hours := 0
+var round_trips := 0
+
+
+func _arg(name: String, fallback: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(name + "="):
+			return a.substr(name.length() + 1)
+	return fallback
+
+
+func _initialize() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for i in 3:
+		await process_frame
+	sim = main.sim
+	var from := _arg("from", "")
+	if from != "":
+		if not sim.load_game("user://" + from):
+			push_error("no such save: " + from)
+			quit(1)
+			return
+	else:
+		sim.new_world()
+	sim.set_speed(0)
+	rng.seed = int(_arg("seed", "1"))
+	var years := float(_arg("years", "2"))
+	var profile := OS.get_cmdline_user_args().has("profile")
+	var roundtrip := OS.get_cmdline_user_args().has("roundtrip")
+	if from == "":
+		_first_days()
+	var hours := int(years * 365.0 * 24.0)
+	var t0 := Time.get_ticks_usec()
+	var year_t0 := t0
+	var start := sim.clock.date_text()
+	print("soak from %s for %.1f years, seed %d%s%s" % [start, years, rng.seed, ", profiled" if profile else "", ", with round trips" if roundtrip else ""])
+	for h in hours:
+		var a := Time.get_ticks_usec()
+		if profile:
+			_step_profiled()
+		else:
+			sim.step_hour()
+		var took := Time.get_ticks_usec() - a
+		if took > worst_hour_usec:
+			worst_hour_usec = took
+			worst_hour_when = "%s %02d:00" % [sim.clock.date_text(), sim.clock.hour]
+		if twin != null:
+			twin.home_door = sim.home_door  # the scene tells the simulation where the door is; the twin has no scene
+			twin.step_hour()
+		_answer_everything()
+		if twin != null:
+			twin_hours -= 1
+			if twin_hours <= 0:
+				_compare_twin()
+		if sim.clock.hour == 0:
+			_check_day()
+			if roundtrip and twin == null and (h / 24) % 90 == 45:
+				_round_trip()
+			if sim.clock.month == 1 and sim.clock.day == 1:
+				var now := Time.get_ticks_usec()
+				print("  %d: the year before took %.1f s; save %d KB; %d path cells; %d requests; %d ledger lines; %d households" % [sim.clock.year,
+					(now - year_t0) / 1e6, JSON.stringify(sim.to_dict()).length() / 1024, sim.path_wear.size(), sim.requests.size(), sim.ledger.size(), sim.neighbors.size() + 1])
+				year_t0 = now
+			if (h / 24) % 30 == 0:
+				await process_frame
+		if sim.household.living().is_empty():
+			print("  the Hales are all dead on %s; stopping" % sim.clock.date_text())
+			break
+	var total := (Time.get_ticks_usec() - t0) / 1e6
+	print("ended %s after %.1f s (%.2f ms an hour); slowest hour %.1f ms at %s" % [sim.clock.date_text(), total, total * 1000.0 / hours, worst_hour_usec / 1000.0, worst_hour_when])
+	var s0 := Time.get_ticks_usec()
+	var text := JSON.stringify(sim.to_dict())
+	print("save: %d KB, %.0f ms to write as text" % [text.length() / 1024, (Time.get_ticks_usec() - s0) / 1000.0])
+	if profile:
+		var keys := spent.keys()
+		keys.sort_custom(func(x, y): return int(spent[x]) > int(spent[y]))
+		var sum := 0
+		for k in keys:
+			sum += int(spent[k])
+		print("where the time went:")
+		for k in keys:
+			print("  %-40s %6.1f s  %4.1f%%" % [k, int(spent[k]) / 1e6, 100.0 * int(spent[k]) / maxf(1.0, float(sum))])
+	var kinds := answered.keys()
+	kinds.sort()
+	print("requests answered: ", ", ".join(PackedStringArray(kinds.map(func(k): return "%s x%d" % [k, int(answered[k])]))))
+	print("alive: Hales %d; neighbors %d households, %d gone" % [sim.household.living().size(), sim.neighbors.filter(func(n): return not n.has("left")).size(),
+		sim.neighbors.filter(func(n): return n.has("left")).size()])
+	# A fingerprint of where the game ended, part by part: two builds that play the same end the same.
+	var end: Dictionary = sim.to_dict()
+	var parts := {}
+	for k in end:
+		if k != "saved_at":  # the wall-clock time of the save, not part of the game
+			parts[k] = JSON.stringify(end[k]).md5_text()
+	var label := _arg("label", "")
+	if label != "":
+		var f := FileAccess.open("user://soak_%s.json" % label, FileAccess.WRITE)
+		f.store_string(JSON.stringify(parts, "  "))
+		f.close()
+	print("fingerprint: ", JSON.stringify(parts).md5_text())
+	if roundtrip:
+		print("round trips played out: %d" % round_trips)
+	if problems.is_empty():
+		print("no problems")
+	else:
+		print("%d problems:" % problems.size())
+		for p in problems:
+			print("  ", p)
+	quit(1 if not problems.is_empty() else 0)
+
+
+## What a player does in the first week, so the run isn't a family that never builds: a garden and a woodshed.
+func _first_days() -> void:
+	for i in 26:
+		sim.step_hour()
+	var home: Vector3 = main.homestead_position
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+
+
+func _answer_everything() -> void:
+	for r in sim.requests.duplicate():
+		if str(r["status"]) != "pending":
+			continue
+		var opts: Array = r.get("options", [])
+		if opts.is_empty():
+			_problem("a request with no options: %s" % str(r["kind"]))
+			continue
+		var pick := str(opts[rng.randi() % opts.size()]["id"])
+		var kind := str(r["kind"])
+		answered[kind] = int(answered.get(kind, 0)) + 1
+		if not sim.Exchange.answer(sim, str(r["id"]), pick):
+			_problem("%s: answering '%s' with '%s' was refused" % [sim.clock.date_text(), kind, pick])
+		elif str(r["status"]) == "pending":
+			_problem("%s: '%s' is still pending after answering '%s'" % [sim.clock.date_text(), kind, pick])
+		if twin != null:
+			twin.Exchange.answer(twin, str(r["id"]), pick)
+	sim.set_speed(0)
+
+
+func _problem(text: String) -> void:
+	var key := text.substr(text.find(": ") + 2) if text.contains(": ") else text
+	key = key.left(60)
+	if seen.has(key):
+		seen[key] = int(seen[key]) + 1
+		return
+	seen[key] = 1
+	problems.append(text)
+
+
+func _bad(x) -> bool:
+	return typeof(x) == TYPE_FLOAT and (is_nan(x) or is_inf(x))
+
+
+## Things that must hold at every midnight.
+func _check_day() -> void:
+	var day := sim.clock.date_text()
+	for r in sim.RESOURCES:
+		var v := float(sim.stock.get(r, 0.0))
+		if _bad(v) or v < -0.01:
+			_problem("%s: the Hales' %s is %s" % [day, r, str(v)])
+	var lots := 0.0
+	for k in sim.food_lots:
+		var kg := float(sim.food_lots[k])
+		if _bad(kg) or kg < -0.01:
+			_problem("%s: food lot %s is %s" % [day, k, str(kg)])
+		lots += kg
+	if absf(lots - float(sim.stock["food"])) > 0.5:
+		_problem("%s: food lots add to %.1f kg but the store says %.1f" % [day, lots, float(sim.stock["food"])])
+	for m in sim.household.members:
+		for k in ["health", "hunger", "thirst", "cold"]:
+			if m.has(k) and _bad(float(m[k])):
+				_problem("%s: %s's %s is not a number" % [day, str(m["name"]), k])
+	var ids := {}
+	for b in sim.all_buildings():
+		var id := str(b["id"])
+		if ids.has(id):
+			_problem("%s: two buildings share the id %s" % [day, id])
+		ids[id] = true
+	for t in sim.tasks:
+		if t.has("building") and str(t["building"]) != "" and not ids.has(str(t["building"])):
+			_problem("%s: a %s task points at a building that is gone (%s)" % [day, str(t.get("action", "?")), str(t["building"])])
+	for n in sim.neighbors:
+		var who := str(n.get("family", n.get("id", "?")))
+		var stores: Dictionary = n.get("stores", {})
+		for k in stores:
+			if typeof(stores[k]) == TYPE_FLOAT or typeof(stores[k]) == TYPE_INT:
+				var v2 := float(stores[k])
+				if _bad(v2) or v2 < -0.01:
+					_problem("%s: the %s household's %s is %s" % [day, who, k, str(v2)])
+		if _bad(float(n.get("regard", {}).get("value", 0.0))) if typeof(n.get("regard")) == TYPE_DICTIONARY else false:
+			_problem("%s: the %s household's regard is not a number" % [day, who])
+		if n.has("coin") and (_bad(float(n["coin"])) or float(n["coin"]) < -0.005):
+			_problem("%s: the %s household's coin is %s" % [day, who, str(n["coin"])])
+	var purse := float(sim.purse.get("cents", sim.purse.get("coin", 0.0))) if not sim.purse.is_empty() else 0.0
+	if _bad(purse) or purse < -0.5:
+		_problem("%s: the Hales' purse is %s" % [day, str(purse)])
+	for c in sim.claims:
+		if float(c.get("width", 1.0)) <= 0.0 or float(c.get("depth", 1.0)) <= 0.0:
+			_problem("%s: a claim with no size (%s)" % [day, str(c.get("id", "?"))])
+	for d in sim.debts:
+		for k in ["hours", "amount", "kg"]:
+			if d.has(k) and (_bad(float(d[k])) or float(d[k]) < -0.01):
+				_problem("%s: a debt with %s = %s" % [day, k, str(d[k])])
+
+
+## A save, loaded back, must hold everything, and must play on exactly as the game it was saved from.
+func _round_trip() -> void:
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	twin = Simulation.new()
+	twin.sites = sim.sites
+	twin.trees = sim.trees
+	twin.rocks = sim.rocks
+	twin.home_door = sim.home_door
+	if not twin.from_dict(d):
+		_problem("%s: a save would not load back" % sim.clock.date_text())
+		twin.free()
+		twin = null
+		return
+	var again: Dictionary = JSON.parse_string(JSON.stringify(twin.to_dict()))
+	var diff := _differences(d, again, "")
+	if not diff.is_empty():
+		_problem("%s: saved, loaded and saved again differs at %s" % [sim.clock.date_text(), ", ".join(PackedStringArray(diff.slice(0, 6)))])
+	twin_hours = 72
+	round_trips += 1
+
+
+func _compare_twin() -> void:
+	var a: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var b: Dictionary = JSON.parse_string(JSON.stringify(twin.to_dict()))
+	a.erase("saved_at")
+	b.erase("saved_at")
+	var diff := _differences(a, b, "")
+	if not diff.is_empty():
+		_problem("%s: three days after loading, the loaded game differs from the one it was saved from at %s" % [sim.clock.date_text(), ", ".join(PackedStringArray(diff.slice(0, 8)))])
+	twin.free()
+	twin = null
+
+
+func _differences(a, b, path: String) -> Array:
+	var out: Array = []
+	if typeof(a) != typeof(b):
+		return [path + " (type)"]
+	if typeof(a) == TYPE_DICTIONARY:
+		for k in a:
+			if not b.has(k):
+				out.append("%s.%s (lost)" % [path, k])
+			else:
+				out.append_array(_differences(a[k], b[k], "%s.%s" % [path, k]))
+		for k in b:
+			if not a.has(k):
+				out.append("%s.%s (new)" % [path, k])
+	elif typeof(a) == TYPE_ARRAY:
+		if a.size() != b.size():
+			out.append("%s (size %d -> %d)" % [path, a.size(), b.size()])
+		else:
+			for i in a.size():
+				out.append_array(_differences(a[i], b[i], "%s[%d]" % [path, i]))
+	elif typeof(a) == TYPE_FLOAT:
+		# A save is text, and a number read back from text can differ in its last digit. Now and then that tips a
+		# rounding the other way (a load of firewood weighed at 51.7 kg, not 51.8). Drift of that size is allowed;
+		# anything more is something the save lost.
+		if absf(a - b) > maxf(0.25, 0.01 * absf(a)):
+			out.append("%s (%s -> %s)" % [path, str(a), str(b)])
+	elif typeof(a) == TYPE_STRING:
+		# The same sentence with a figure a hair different is the same drift.
+		var digits := RegEx.create_from_string("[0-9.]+")
+		if digits.sub(a, "#", true) != digits.sub(b, "#", true):
+			out.append("%s (%s -> %s)" % [path, str(a).left(90), str(b).left(90)])
+	elif a != b:
+		out.append("%s (%s -> %s)" % [path, str(a).left(90), str(b).left(90)])
+	return out.slice(0, 12)
+
+
+func _who(o: Object) -> String:
+	if o == null:
+		return "?"
+	var sc: Script = o.get_script()
+	return sc.resource_path.get_file().get_basename() if sc != null else o.get_class()
+
+
+func _t(key: String, since: int) -> int:
+	var now := Time.get_ticks_usec()
+	spent[key] = int(spent.get(key, 0)) + now - since
+	return now
+
+
+## Simulation.step_hour, part by part, with a stopwatch. Keep it in step with the real one.
+func _step_profiled() -> void:
+	var s := sim
+	var t := Time.get_ticks_usec()
+	var crossed: Dictionary = s.clock.advance_hour()
+	var is_dawn: bool = s.clock.hour == int(s.schedule().get("wake_hour", 6))
+	if is_dawn:
+		for m in s.household.members:
+			m["labor_used_today"] = 0.0
+		s.walked_today = 0.0
+		s.walk_saved_today = 0.0
+		s.rain_caught_today = 0.0
+	if crossed["day"]:
+		s._new_weather_day(false)
+		s._creek_day(false)
+		t = _t("weather, creek (day)", t)
+	s._consume_hour()
+	s._catch_rain()
+	s._update_health()
+	t = _t("consume, health", t)
+	s._work_hour()
+	t = _t("work", t)
+	s._plan_work()
+	t = _t("plan work", t)
+	s._assign_tasks()
+	t = _t("assign tasks", t)
+	s._update_activities()
+	s._garden_hour()
+	t = _t("activities, garden", t)
+	if is_dawn:
+		s.Settlers.day_start(s)
+		t = _t("settlers day start", t)
+		s.Exchange.day_start(s)
+		t = _t("exchange day start", t)
+		s.Visitors.day_start(s)
+		s.Roads.day_start(s)
+		t = _t("visitors, roads", t)
+		s.Money.month_start(s)
+		s.Trader.day_start(s)
+		s.Township.day_start(s)
+		s.School.day_start(s)
+		s.Drover.day_start(s)
+		s.Property.day_start(s)
+		s._hay_warning_day()
+		t = _t("town (day start)", t)
+	s.Settlers.hour(s)
+	t = _t("settlers hour", t)
+	if crossed["day"]:
+		s.Settlers.day_end(s)
+		t = _t("settlers day end", t)
+		s.School.day_end(s)
+		s._check_birthdays()
+		s._garden_day()
+		s._animals_day()
+		s._compost_day()
+		s._water_day()
+		t = _t("garden, animals (day)", t)
+		s._paths_day()
+		t = _t("paths (day)", t)
+	if crossed["season"]:
+		s.log_event("%s has begun." % s.clock.season().capitalize())
+	# the listeners one by one, so the stopwatch can tell them apart
+	for c in s.changed.get_connections():
+		var cb: Callable = c["callable"]
+		cb.call()
+		t = _t("changed -> %s.%s" % [_who(cb.get_object()), cb.get_method()], t)
+	if is_dawn:
+		for c in s.day_started.get_connections():
+			var cb2: Callable = c["callable"]
+			cb2.call()
+			t = _t("day started -> %s.%s" % [_who(cb2.get_object()), cb2.get_method()], t)

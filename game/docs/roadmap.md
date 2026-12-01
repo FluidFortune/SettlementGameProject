@@ -129,6 +129,12 @@ households in 1827 (ten, 38), the schoolhouse (39), the store (40). Owner: "We'l
 Still open: a user who stunts the growth path; the second block of land (a meadow that becomes farmland); Jonas Reed's
 family (may or may not happen, by game outcome); the ditch itself, if the families plan one.
 
+## The code review (owner, 1 Dec) — step 43
+"Review and improve all game code." Done with tools over every script and a long unattended run (`tools/soak.gd`); see
+design notes. The game with sixteen households plays an hour in 8 ms where it took 68; a heifer no longer milks before
+her first calf; the children are in the schoolroom in school hours. Known and left: the simulation still takes the
+door's position from the scene.
+
 ## Hardware note
 The site lists a Fedora laptop and an M1 Mac Mini. The owner currently plays on a MacBook Air (lid closed, external display,
 Logitech MX Master 3S). Treat the MacBook Air as the baseline machine for performance and memory.

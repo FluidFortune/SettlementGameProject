@@ -19,14 +19,10 @@ const Terrain = preload("res://scripts/simulation/terrain.gd")
 const AnimalView = preload("res://scripts/world/animal_view.gd")
 const ClaimView = preload("res://scripts/world/claim_view.gd")
 const TravellerView = preload("res://scripts/world/traveller_view.gd")
-const GRASS := Color(0.36, 0.5, 0.26)
 const SNOW := Color(0.92, 0.93, 0.96)
 
 const WORLD_SIZE := 256.0
 const WORLD_SEED := 1824
-const CREEK_BASE_X := 110.0
-const CREEK_AMPLITUDE := 15.0
-const CREEK_WAVELENGTH := 30.0
 const CREEK_WIDTH := 3.5
 const TREE_COUNT := 180
 const ROCK_COUNT := 45
@@ -82,7 +78,6 @@ var _weather_view: WeatherView
 var _sky_mat: ProceduralSkyMaterial
 var _sky_top: Color
 var _sky_horizon: Color
-var _ground_mat: StandardMaterial3D
 var _shown_weather := ""
 var terrain: Terrain
 var _terrain_view: TerrainView
@@ -98,6 +93,9 @@ var _ghost_reason := ""
 var _ghost_mat_ok: StandardMaterial3D
 var _ghost_mat_bad: StandardMaterial3D
 var _hud: Hud
+var _scene_stale := true  # the simulation has changed since the scene was last brought up to date
+var _claims_stale := true  # and a claim, a lot or a building may have, too
+var _paths_drawn := -1  # a fingerprint of the path cells last drawn
 var _rig: CameraRig
 
 
@@ -137,14 +135,15 @@ func _ready() -> void:
 	sim.world_loaded.connect(_sync_buildings)
 	sim.world_loaded.connect(_rebuild_people)
 	sim.world_loaded.connect(_apply_felled)
-	sim.world_changed.connect(_sync_buildings)
-	sim.changed.connect(_sync_buildings)
-	sim.changed.connect(_sync_people)
-	sim.changed.connect(_sync_animals)
+	# The simulation says "changed" after every hour it plays, and at the faster speeds it plays several hours
+	# between two drawn frames. The scene is brought up to date once a frame (in _process), not once an hour.
+	sim.changed.connect(func(): _scene_stale = true)
 	sim.world_loaded.connect(_rebuild_animals)
-	sim.world_changed.connect(_sync_animals)
-	sim.world_changed.connect(_sync_claims)
-	sim.world_changed.connect(_sync_people)
+	# "World changed" (a building, a claim, an animal bought) can be said many times in an hour, once for every
+	# neighbor's errand that ends: the same once-a-frame rule, with the claims drawn again as well.
+	sim.world_changed.connect(func():
+		_scene_stale = true
+		_claims_stale = true)
 	sim.world_loaded.connect(_sync_claims)
 	sim.tree_felled.connect(func(i: int): _set_stump(i, true))
 	sim.paths_changed.connect(_redraw_paths)
@@ -216,6 +215,14 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _scene_stale:
+		_scene_stale = false
+		_sync_buildings()
+		_sync_people()
+		_sync_animals()
+		if _claims_stale:
+			_claims_stale = false
+			_sync_claims()
 	_update_daylight()
 	_update_ghost()
 	_update_claim_preview()
@@ -335,9 +342,17 @@ func _sync_buildings() -> void:
 			gone.queue_free()
 
 
+## Paths fade a little every night, but which cells show as a trail changes on few days: the patches are laid
+## out again only when the cells to draw are different from the ones last drawn.
 func _redraw_paths() -> void:
-	if _paths and _paths.multimesh:
-		_paths.redraw(sim.visible_path_cells())
+	if not (_paths and _paths.multimesh):
+		return
+	var cells: Array = sim.visible_path_cells()
+	var mark := hash(cells)
+	if mark == _paths_drawn:
+		return
+	_paths_drawn = mark
+	_paths.redraw(cells)
 
 
 # --- Rocks -------------------------------------------------------------------
@@ -361,7 +376,7 @@ func _apply_quarried() -> void:
 
 func _apply_felled() -> void:
 	for i in _tree_nodes.size():
-		_set_stump(i, sim.felled_trees.has(i))
+		_set_stump(i, sim.is_felled(i))
 
 
 ## A felled tree leaves a stump.
@@ -387,7 +402,7 @@ func _set_stump(i: int, stump: bool) -> void:
 
 
 func _tree_standing(i: int) -> bool:
-	return not sim.felled_trees.has(i)
+	return not sim.is_felled(i)
 
 
 # --- Build mode --------------------------------------------------------------
@@ -736,6 +751,9 @@ func _sync_people() -> void:
 				target = _house_point(house, Vector3(0.0, 0.0, 3.2))
 			"play":
 				target = _near_house(house, i, 6.0, 12.0)
+			"school":
+				var sw: Dictionary = sim.School.where(sim)
+				target = Vector3(float(sw.get("x", homestead_position.x)), 0.0, float(sw.get("z", homestead_position.z)))
 			"refuge":
 				# Gathered together on high ground, a little apart from each other.
 				var r: Dictionary = sim.refuge
@@ -1129,10 +1147,6 @@ func _pick(screen_pos: Vector2, layer: int, meta: String) -> String:
 		return ""
 	var collider: Object = hit["collider"]
 	return str(collider.get_meta(meta, "")) if collider.has_meta(meta) else ""
-
-
-func _person_at(screen_pos: Vector2) -> String:
-	return _pick(screen_pos, PersonView.PICK_LAYER, "person_id")
 
 
 func _follow(person_id: String) -> void:

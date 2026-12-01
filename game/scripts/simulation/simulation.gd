@@ -186,6 +186,9 @@ var walk_saved_today := 0.0
 var food_lots: Dictionary = {}
 ## Indices of trees cut down (saved: the land remembers).
 var felled_trees: Array = []
+var _felled_lookup: Dictionary = {}  # the same trees, for is_felled(); rebuilt whenever the list changes
+var _felled_seen: Array = []
+var _felled_count := -1
 ## Field rocks the world offers for stone: Array of {"i", "x", "z", "kg"}.
 ## Set by the world; not saved. What's been taken is saved (quarried).
 var rocks: Array = []
@@ -830,15 +833,20 @@ func _routine_count() -> int:
 ## The 12 standing trees nearest home that aren't on another family's land.
 func _firewood_trees_off_others_land() -> Array:
 	var home := WorldData.vec3(find_building(household.home).get("position", {})) if household else Vector3.ZERO
-	var cands: Array = []
+	# Nearest first, and stop at twelve: the questions about land and the creek are asked of a few dozen trees,
+	# not of every tree in the valley.
+	var by_distance: Array = []
 	for tr in trees:
-		if felled_trees.has(int(tr["i"])) or on_others_land(float(tr["x"]), float(tr["z"])) or not reachable_now(float(tr["x"]), float(tr["z"])):
-			continue
-		cands.append(tr)
-	cands.sort_custom(func(a, b): return Vector2(float(a["x"]) - home.x, float(a["z"]) - home.z).length_squared() < Vector2(float(b["x"]) - home.x, float(b["z"]) - home.z).length_squared())
+		by_distance.append([Vector2(float(tr["x"]) - home.x, float(tr["z"]) - home.z).length_squared(), int(tr["i"]), tr])
+	by_distance.sort()
 	var out: Array = []
-	for tr in cands.slice(0, 12):
+	for e in by_distance:
+		var tr: Dictionary = e[2]
+		if is_felled(int(tr["i"])) or on_others_land(float(tr["x"]), float(tr["z"])) or not reachable_now(float(tr["x"]), float(tr["z"])):
+			continue
 		out.append({"x": float(tr["x"]) + 1.3, "z": float(tr["z"])})
+		if out.size() >= 12:
+			break
 	return out
 
 
@@ -1030,7 +1038,7 @@ func _assign_tasks() -> void:
 		for m in household.living():
 			if int(m["task"]) != 0 or m["condition"] == "sick" or not can_do(m, task["action"]):
 				continue
-			if School.in_term(self) and School.school_age(self, m) and clock.hour < int((School.R(self).get("school_hours", [9, 13]) as Array)[1]):
+			if School.school_not_over(self, m):
 				continue  # at school this morning (step 39)
 			if household.person_labor_left(m, clock, rules) < float(task["hours"]):
 				continue
@@ -1715,6 +1723,29 @@ func on_others_land(x: float, z: float) -> bool:
 	return false
 
 
+## Is this tree down? The list of felled trees is what is saved; with hundreds of stumps and every tree in the
+## valley asked about, looking through the list each time was the slowest thing in a morning.
+func is_felled(i: int) -> bool:
+	if _felled_count != felled_trees.size() or not is_same(_felled_seen, felled_trees):
+		_felled_lookup = {}
+		for t in felled_trees:
+			_felled_lookup[int(t)] = true
+		_felled_seen = felled_trees
+		_felled_count = felled_trees.size()
+	return _felled_lookup.has(i)
+
+
+## Can the household get to ground across the creek today (by a footbridge, or because a grown member can wade)?
+## Every place on the far side has the same answer, so searches ask this once instead of once for each tree.
+func far_side_reachable() -> bool:
+	var bridged := not footbridges().is_empty()
+	var child_age := int(crossing_rules().get("child_age", 12))
+	for m in household.living():
+		if Household.age_of(m, clock) > child_age and (bridged or why_cannot_ford(m) == ""):
+			return true
+	return false
+
+
 func _nearest_free_tree(near: Vector3) -> Dictionary:
 	var reserved := {}
 	for t in tasks:
@@ -1723,13 +1754,15 @@ func _nearest_free_tree(near: Vector3) -> Dictionary:
 	var best := {}
 	var best_d := INF
 	for tr in trees:
-		var i := int(tr["i"])
-		if felled_trees.has(i) or reserved.has(i) or on_others_land(float(tr["x"]), float(tr["z"])) or not reachable_now(float(tr["x"]), float(tr["z"])):
-			continue
+		# Distance first: only a tree nearer than the best so far is worth the other questions.
 		var d := Vector2(float(tr["x"]) - near.x, float(tr["z"]) - near.z).length_squared()
-		if d < best_d:
-			best_d = d
-			best = tr
+		if d >= best_d:
+			continue
+		var i := int(tr["i"])
+		if is_felled(i) or reserved.has(i) or on_others_land(float(tr["x"]), float(tr["z"])) or not reachable_now(float(tr["x"]), float(tr["z"])):
+			continue
+		best_d = d
+		best = tr
 	return best
 
 
@@ -1738,7 +1771,7 @@ func _complete_felling(task: Dictionary, m: Dictionary) -> void:
 	var i := int(task.get("tree", -1))
 	tasks.erase(task)
 	m["task"] = 0
-	if i >= 0 and not felled_trees.has(i):
+	if i >= 0 and not is_felled(i):
 		felled_trees.append(i)
 		tree_felled.emit(i)
 	if b.is_empty():
@@ -2403,8 +2436,12 @@ func can_reach(m: Dictionary, site: Dictionary) -> bool:
 func reachable_now(x: float, z: float) -> bool:
 	if home_door.is_empty() or terrain == null:
 		return true
+	# This side of the creek: any grown member can walk there. The far side: the same answer for every place on it.
+	if crosses_creek(Vector2(float(home_door["x"]), float(home_door["z"])), Vector2(x, z)):
+		return far_side_reachable()
+	var child_age := int(crossing_rules().get("child_age", 12))
 	for m in household.living():
-		if Household.age_of(m, clock) > int(crossing_rules().get("child_age", 12)) and can_reach(m, {"x": x, "z": z}):
+		if Household.age_of(m, clock) > child_age:
 			return true
 	return false
 
@@ -2468,8 +2505,10 @@ func _maybe_name_route(route: String, a: Vector2, b: Vector2) -> void:
 ## Grass creeps back over paths that aren't walked.
 func _paths_day() -> void:
 	var decay := float(path_rules().get("decay_per_day", 0.02))
+	# Wear is kept to a thousandth. Nothing reads it finer than that (a trail starts at 20), and with ten
+	# households the worn cells run to twenty thousand: at full precision they were more than half of every save.
 	for key in path_wear.keys():
-		var w := float(path_wear[key]) * (1.0 - decay)
+		var w := snappedf(float(path_wear[key]) * (1.0 - decay), 0.001)
 		if w < 0.5:
 			path_wear.erase(key)
 		else:
@@ -2484,12 +2523,16 @@ func visible_path_cells() -> Array:
 	var out: Array = []
 	for c in Roads.cells(self):
 		out.append([float(c[0]), float(c[1]), 4])
+	# Most worn cells are still grass (thousands of them, with ten households walking about): one comparison
+	# passes over those, and only the cells worn to a trail are worked out.
+	var levels: Array = path_rules().get("levels", [])
+	var trail_at := float(levels[1]["min_wear"]) if levels.size() > 1 else INF
 	for key in path_wear:
-		var idx := path_level_index(float(path_wear[key]))
-		if idx <= 0:
+		var wear := float(path_wear[key])
+		if wear < trail_at:
 			continue
 		var parts := str(key).split(",")
-		out.append([(float(parts[0]) + 0.5) * size, (float(parts[1]) + 0.5) * size, idx])
+		out.append([(float(parts[0]) + 0.5) * size, (float(parts[1]) + 0.5) * size, path_level_index(wear)])
 	return out
 
 
@@ -2872,18 +2915,24 @@ func _garden_day() -> void:
 
 # --- Stone -----------------------------------------------------------------------
 
-func rock_stone_left(i: int) -> float:
+## The rock numbered i (rocks are listed in number order, so this is usually one step).
+func _rock(i: int) -> Dictionary:
+	if i >= 0 and i < rocks.size() and int(rocks[i]["i"]) == i:
+		return rocks[i]
 	for r in rocks:
 		if int(r["i"]) == i:
-			return maxf(float(r["kg"]) - float(quarried.get(str(i), 0.0)), 0.0)
-	return 0.0
+			return r
+	return {}
+
+
+func rock_stone_left(i: int) -> float:
+	var r := _rock(i)
+	return 0.0 if r.is_empty() else maxf(float(r["kg"]) - float(quarried.get(str(i), 0.0)), 0.0)
 
 
 func rock_fraction_left(i: int) -> float:
-	for r in rocks:
-		if int(r["i"]) == i:
-			return clampf(rock_stone_left(i) / maxf(float(r["kg"]), 1.0), 0.0, 1.0)
-	return 1.0
+	var r := _rock(i)
+	return 1.0 if r.is_empty() else clampf(rock_stone_left(i) / maxf(float(r["kg"]), 1.0), 0.0, 1.0)
 
 
 ## The rock nearest the house that still has stone in it.
@@ -2892,12 +2941,13 @@ func _nearest_rock_with_stone() -> Dictionary:
 	var best := {}
 	var best_d := INF
 	for r in rocks:
+		var d := Vector2(float(r["x"]) - home.x, float(r["z"]) - home.z).length_squared()
+		if d >= best_d:
+			continue
 		if rock_stone_left(int(r["i"])) < 1.0 or on_others_land(float(r["x"]), float(r["z"])) or not reachable_now(float(r["x"]), float(r["z"])):
 			continue
-		var d := Vector2(float(r["x"]) - home.x, float(r["z"]) - home.z).length_squared()
-		if d < best_d:
-			best_d = d
-			best = r
+		best_d = d
+		best = r
 	return best
 
 
@@ -3229,7 +3279,7 @@ func _animals_day() -> void:
 				else:
 					mf = maxf(mf - float(r.get("missed_milking_drop", 0.15)), 0.2)
 				a["milk_factor"] = mf
-				if cow_lactation(a) <= 0.0 and not bool(a.get("dry_logged", false)):
+				if a.has("calved") and cow_lactation(a) <= 0.0 and not bool(a.get("dry_logged", false)):
 					a["dry_logged"] = true
 					a["history"].append({"date": clock.date_text(), "event": "Gone dry"})
 					if a.has("in_calf"):
@@ -3252,7 +3302,8 @@ func _animals_day() -> void:
 					w = maxf(old, cap)  # full grown: no more gain
 				if old > cap:
 					w = maxf(cap, old - 0.3)  # over the cap (owner set Rose's at 350 lb): she slims to it
-				a["weight_kg"] = snappedf(maxf(w, 1.0), 0.1)
+				# To a hundredth: a tenth put every day's 0.35 kg on a rounding midpoint, to fall either way.
+				a["weight_kg"] = snappedf(maxf(w, 1.0), 0.01)
 				var fr: Dictionary = r.get("farrow", {})
 				if str(a.get("role", "")) == "breeding" and str(a.get("sex", "")) == "female" and bool(a.get("in_pig", false)) \
 						and clock.month == int(fr.get("month", 4)) and clock.day == int(fr.get("day", 20)):
@@ -3380,7 +3431,7 @@ func _breed_sow(sow: Dictionary, _br: Dictionary) -> void:
 func cow_lactation(cow: Dictionary) -> float:
 	var calved: Dictionary = cow.get("calved", {})
 	if calved.is_empty():
-		return 1.0
+		return 0.0  # a heifer: no milk until her first calf
 	var lr: Dictionary = species_rules("cow").get("lactation", {})
 	var days := float(_days_between(int(calved["year"]), int(calved["month"]), int(calved["day"]), clock.year, clock.month, clock.day))
 	var full := float(lr.get("full_days", 200))
@@ -3449,6 +3500,8 @@ func animal_summary(a: Dictionary) -> String:
 		"cow":
 			var state := "out at pasture" if not is_housed("cow") else ("in the barn" if has_shelter("cow") else "kept by the house")
 			var milk_txt := "dry" if cow_lactation(a) <= 0.0 else "milk %d%%" % roundi(100.0 * float(a.get("milk_factor", 1.0)) * cow_lactation(a))
+			if not a.has("calved") and str(a.get("sex", "female")) == "female":
+				milk_txt = "a heifer: no milk until her first calf"
 			if str(a.get("role", "")) == "calf":
 				return "%s, %s calf, %s · %s" % [a["name"], "heifer" if str(a.get("sex", "")) == "female" else "bull", animal_age_text(a), state]
 			var ic: Dictionary = a.get("in_calf", {})
@@ -3831,12 +3884,20 @@ func home_side() -> int:
 	return 1 if h.x >= terrain.creek_x(h.z) else -1
 
 
+## Asked thousands of times a day (every tree and rock against every claim), so it is plain arithmetic:
+## the point turned back by the claim's rotation, then compared with half the width and depth.
 static func in_claim(c: Dictionary, x: float, z: float) -> bool:
 	if c.is_empty():
 		return false
-	var basis := Basis(Vector3.UP, deg_to_rad(float(c.get("rotation_y_degrees", 0.0))))
-	var local: Vector3 = basis.inverse() * Vector3(x - float(c["x"]), 0.0, z - float(c["z"]))
-	return absf(local.x) <= float(c["width"]) / 2.0 and absf(local.z) <= float(c["depth"]) / 2.0
+	var dx := x - float(c["x"])
+	var dz := z - float(c["z"])
+	var rot := float(c.get("rotation_y_degrees", 0.0))
+	if rot == 0.0:
+		return absf(dx) <= float(c["width"]) / 2.0 and absf(dz) <= float(c["depth"]) / 2.0
+	var a := deg_to_rad(rot)
+	var ca := cos(a)
+	var sa := sin(a)
+	return absf(dx * ca - dz * sa) <= float(c["width"]) / 2.0 and absf(dx * sa + dz * ca) <= float(c["depth"]) / 2.0
 
 
 func claim_perimeter_m(c: Dictionary) -> float:
@@ -3862,11 +3923,11 @@ func claim_frontage_m(c: Dictionary) -> float:
 func claim_contents(c: Dictionary) -> Dictionary:
 	var trees_n := 0
 	for t in trees:
-		if not felled_trees.has(int(t["i"])) and in_claim(c, float(t["x"]), float(t["z"])):
+		if in_claim(c, float(t["x"]), float(t["z"])) and not is_felled(int(t["i"])):
 			trees_n += 1
 	var rocks_n := 0
 	for r in rocks:
-		if rock_stone_left(int(r["i"])) > 0.0 and in_claim(c, float(r["x"]), float(r["z"])):
+		if in_claim(c, float(r["x"]), float(r["z"])) and rock_stone_left(int(r["i"])) > 0.0:
 			rocks_n += 1
 	var b_n := 0
 	for b in buildings:
@@ -4130,6 +4191,10 @@ func _update_activities() -> void:
 		elif m["condition"] == "sick":
 			activity = "Resting, unwell"
 			place = "asleep"
+		elif School.activity(self, m) != "" and not flooding and not storm:
+			# In the schoolroom from nine to one in the winter term (step 39); they eat what they carried.
+			activity = School.activity(self, m)
+			place = "school"
 		elif meals.has(clock.hour) or meals.has(float(clock.hour)):
 			activity = "Eating"
 			place = "home"
@@ -4186,10 +4251,6 @@ static func save_dir() -> String:
 
 static func default_save_path() -> String:
 	return save_dir().path_join(SAVE_FILE)
-
-
-func has_save(path := "") -> bool:
-	return FileAccess.file_exists(path if path != "" else default_save_path())
 
 
 func to_dict() -> Dictionary:
@@ -4375,8 +4436,14 @@ func from_dict(d: Dictionary) -> bool:
 			if str(a.get("sex", "")) == "female" and str(a.get("role", "")) == "breeding" and not a.has("in_pig"):
 				# She came in pig in spring 1824; any later litter needs a boar.
 				a["in_pig"] = _day_number(clock.year, clock.month, clock.day) < _day_number(1824, 4, 20)
-		if str(a.get("species", "")) == "cow" and not a.has("calved"):
+		# Saves from before calving was recorded: Bessie calved on the journey. Only the cow that came with the
+		# wagon: a heifer bought since has never calved, and must not be given a calving date from before she was born.
+		if str(a.get("species", "")) == "cow" and not a.has("calved") and str(a.get("id", "")) == "animal_000001":
 			a["calved"] = {"year": 1824, "month": 3, "day": 20}
+		if str(a.get("species", "")) == "cow" and a.has("calved") and a.has("born") \
+				and _day_number(int(a["calved"]["year"]), int(a["calved"]["month"]), int(a["calved"]["day"])) < _day_number(int(a["born"]["year"]), int(a["born"]["month"]), int(a["born"]["day"])):
+			a.erase("calved")  # that mistake, already in a save
+			a.erase("dry_logged")
 	# Saves from before the boar: Duke came with the wagon (owner's choice: a boar, no bull).
 	if pigs_before_breeding and boar().is_empty():
 		for start_a in animal_rules.get("start", {}).get("animals", []):

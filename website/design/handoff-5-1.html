@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Design handoff: history, playability, politics and emerging institutions. Part V: Technical implementation in Godot."><title>Settlement — Design handoff, Part V: Technical implementation in Godot: Sections 25–27</title><link rel="stylesheet" href="../style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="../index.html"><span class="mark">◈</span> SETTLEMENT <small>DESIGN JOURNAL</small></a><button id="menu" aria-expanded="false" aria-controls="nav">Contents ☰</button><nav id="nav" aria-label="Contents"><a href="../index.html">Home</a><a href="../vision.html">Vision</a><a href="../systems.html">Systems</a><a href="../technical.html">Technical</a><a href="../roadmap.html">Roadmap</a><a href="../design.html" aria-current="true">Design docs</a><a href="../design/thomas-hale.html">Thomas Hale</a><a href="../decisions.html">Decisions</a><a href="../buildlog.html">Build log</a><a href="../fieldnotes.html">Field notes</a></nav></header><main id="main"><section class="section narrow dhandoff"><p class="eyebrow"><a href="../design.html">Design docs</a> / <a href="handoff.html">Design handoff</a> / <a href="handoff-5.html">Part V</a> / Sections 25–27</p><nav class="pager" aria-label="Parts"><a href="handoff-5.html">← Part V: contents</a><a href="handoff-5-2.html">Sections 28–31 →</a></nav><h2>Part V<br><span class="dpart-title">Technical implementation in Godot</span> <span class="dpage-no">Sections 25–27</span></h2><p class="dcredit">Written by the project owner with Peter (ChatGPT) · 29 November 2026</p><p class="dsections"><a href="#s25">25. Keep the political simulation independent of the graphical engine</a> · <a href="#s26">26. Proposed simulation entities</a> · <a href="#s27">27. Economic accounting requirements</a></p><article class="dsection" id="s25"><h3>25. Keep the political simulation independent of the graphical engine</h3><p>Settlement is currently being developed in Godot 4.</p>
+<p>The eventual transition to Unreal Engine remains a possibility, particularly for more sophisticated graphics and immersive environments.</p>
+<p>The political and socioeconomic simulation should therefore be implemented independently of engine-specific scene representations wherever practical.</p>
+<figure class="dfig" id="figure-25"><img src="img/fig25.png" alt="The simulation connects households, properties and institutions to persistent world state and the decision engine. Godot presents the resulting world." width="1600" height="902" loading="lazy"><figcaption><span class="dfig-no">Figure 25</span> <strong>Simulation architecture</strong>. The simulation connects households, properties and institutions to persistent world state and the decision engine. Godot presents the resulting world. <span class="dfig-credit">Diagram drawn for the design handoff.</span></figcaption></figure>
+<p>The simulation should recognize properties, households, ownership arrangements and political decisions regardless of how those objects are rendered.</p>
+<p>A farm should exist as a simulation entity before it exists as a detailed graphical asset.</p></article><article class="dsection" id="s26"><h3>26. Proposed simulation entities</h3><p>The following data structures represent recommended extensions to the existing simulation architecture.</p>
+<p>These are conceptual schemas. Claude should inspect the current Godot repository and integrate equivalent functionality into existing systems rather than blindly creating duplicate classes.</p>
+<h4>Household</h4>
+<pre class="dcode"><code>{
+  &quot;id&quot;: &quot;household_hale&quot;,
+  &quot;name&quot;: &quot;Hale&quot;,
+  &quot;members&quot;: [
+    &quot;person_abel&quot;,
+    &quot;person_martha&quot;,
+    &quot;person_thomas&quot;,
+    &quot;person_ruth&quot;
+  ],
+  &quot;assets&quot;: {
+    &quot;currency&quot;: 0,
+    &quot;property_ids&quot;: [&quot;property_001&quot;],
+    &quot;livestock_ids&quot;: [],
+    &quot;resource_inventory&quot;: {}
+  },
+  &quot;institution_memberships&quot;: [],
+  &quot;agreements&quot;: [],
+  &quot;political_preferences&quot;: {},
+  &quot;relationships&quot;: {}
+}</code></pre>
+<h4>Property</h4>
+<pre class="dcode"><code>{
+  &quot;id&quot;: &quot;property_002&quot;,
+  &quot;name&quot;: &quot;Creekside Agricultural Zone&quot;,
+  &quot;zone_id&quot;: &quot;zone_002&quot;,
+  &quot;classification&quot;: &quot;agricultural&quot;,
+  &quot;ownership&quot;: {
+    &quot;type&quot;: &quot;cooperative&quot;,
+    &quot;owner_id&quot;: &quot;institution_farm_coop&quot;,
+    &quot;ownership_shares&quot;: [
+      {
+        &quot;household_id&quot;: &quot;household_hale&quot;,
+        &quot;share&quot;: 0.5
+      },
+      {
+        &quot;household_id&quot;: &quot;household_second&quot;,
+        &quot;share&quot;: 0.5
+      }
+    ]
+  },
+  &quot;production&quot;: {
+    &quot;resource_outputs&quot;: {},
+    &quot;operating_requirements&quot;: {},
+    &quot;labor_requirements&quot;: {}
+  },
+  &quot;history&quot;: []
+}</code></pre>
+<h4>Institution</h4>
+<pre class="dcode"><code>{
+  &quot;id&quot;: &quot;institution_farm_coop&quot;,
+  &quot;name&quot;: &quot;Creekside Agricultural Cooperative&quot;,
+  &quot;type&quot;: &quot;cooperative&quot;,
+  &quot;established_date&quot;: &quot;1825-04-01&quot;,
+  &quot;members&quot;: [
+    &quot;household_hale&quot;,
+    &quot;household_second&quot;
+  ],
+  &quot;governance&quot;: {
+    &quot;decision_method&quot;: &quot;household_consensus&quot;,
+    &quot;membership_rules&quot;: &quot;negotiated&quot;
+  },
+  &quot;distribution&quot;: {
+    &quot;method&quot;: &quot;labor_based&quot;,
+    &quot;reserve_requirement&quot;: 0.2
+  },
+  &quot;owned_properties&quot;: [&quot;property_002&quot;],
+  &quot;history&quot;: []
+}</code></pre>
+<h4>Political decision</h4>
+<pre class="dcode"><code>{
+  &quot;id&quot;: &quot;decision_agricultural_ownership&quot;,
+  &quot;type&quot;: &quot;property_governance&quot;,
+  &quot;date_presented&quot;: &quot;1825-04-01&quot;,
+  &quot;status&quot;: &quot;pending&quot;,
+  &quot;affected_zone&quot;: &quot;zone_002&quot;,
+  &quot;participants&quot;: [
+    &quot;household_hale&quot;,
+    &quot;household_second&quot;
+  ],
+  &quot;options&quot;: [
+    &quot;cooperative_ownership&quot;,
+    &quot;private_ownership&quot;,
+    &quot;mixed_ownership&quot;,
+    &quot;defer&quot;
+  ],
+  &quot;selected_option&quot;: null,
+  &quot;resolved_date&quot;: null,
+  &quot;resulting_events&quot;: []
+}</code></pre>
+<p>The exact field names, dates and ownership shares above are illustrative. They are not declarations of existing save-file contents.</p></article><article class="dsection" id="s27"><h3>27. Economic accounting requirements</h3><p>Ownership will become meaningless unless the simulation tracks who benefits from productive activity.</p>
+<p>The farm&#x27;s physical inventory should remain distinct from household inventories.</p>
+<p>The production process should account for inputs, operating requirements, labor and outputs before determining the distributable surplus.</p>
+<figure class="dfig" id="figure-26"><img src="img/fig26.png" alt="After operating requirements, surplus supports labor compensation, ownership returns and community obligations." width="1600" height="817" loading="lazy"><figcaption><span class="dfig-no">Figure 26</span> <strong>Agricultural production and distribution</strong>. After operating requirements, surplus supports labor compensation, ownership returns and community obligations. <span class="dfig-credit">Diagram drawn for the design handoff.</span></figcaption></figure>
+<p>The precise order of allocations should depend on the institution&#x27;s agreements. In particular, promised labor compensation should not silently disappear simply because production is insufficient.</p>
+<p>Shortfalls should become recorded obligations, renegotiations, shortages or defaults.</p>
+<h4>Accounting principles</h4>
+<p>Resources should not be duplicated when transferred between households.</p>
+<p>Ownership of productive assets should remain distinct from possession of consumable inventory.</p>
+<p>Labor contributions should be recorded and attributed to the participating individuals and households.</p>
+<p>Changes in wealth should be traceable to production, consumption, transfers, investments, inheritance or losses.</p>
+<p>The political system should determine rights and obligations. The economic system should execute the associated transactions.</p></article><p class="dnote"><small>Sections 25–27, page 1 of 2 of Part V. Where the game stands against this part is on <a href="handoff-5.html#stands-h">its contents page</a>.</small></p><nav class="pager" aria-label="Parts"><a href="handoff-5.html">← Part V: contents</a><a href="handoff-5-2.html">Sections 28–31 →</a></nav></section></main><footer><span>SETTLEMENT / Design documents</span><span>Design documents are plans and thinking, kept as written. What was actually built is in the <a href="../buildlog.html" style="color:#e6eadf">build log</a>.</span><span>A <a href="https://fluidfortune.com" style="color:#e6eadf">FluidFortune Game Labs</a> project</span></footer><script src="../script.js" defer></script></body></html>

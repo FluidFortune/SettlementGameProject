@@ -247,17 +247,57 @@ static func school_age(sim, m: Dictionary) -> bool:
 	return a >= int(ages[0]) and a <= int(ages[1])
 
 
-## Is this child at school this hour?
-static func at_school(sim, m: Dictionary) -> bool:
-	if not in_term(sim) or not school_age(sim, m) or not Household.is_alive(m):
+## Is school keeping this hour?
+static func keeping(sim) -> bool:
+	if not in_term(sim):
 		return false
 	var hrs: Array = R(sim).get("school_hours", [9, 13])
 	return sim.clock.hour >= int(hrs[0]) and sim.clock.hour < int(hrs[1])
 
 
-## Hours of a school day a child spends at school (for neighbours' plans).
+## Is this child at school this hour? (The teacher isn't a pupil, whatever her age.)
+static func at_school(sim, m: Dictionary) -> bool:
+	return keeping(sim) and school_age(sim, m) and Household.is_alive(m) and str(m.get("id", "")) != str(teacher(sim).get("id", "-"))
+
+
+## Is this the teacher, with school keeping?
+static func teaching(sim, m: Dictionary) -> bool:
+	return keeping(sim) and str(m.get("id", "")) == str(teacher(sim).get("id", "-"))
+
+
+## Does this person spend the school hours in the schoolroom this term: a child of school age, or the teacher?
+static func goes(sim, m: Dictionary) -> bool:
+	return in_term(sim) and (school_age(sim, m) or str(m.get("id", "")) == str(teacher(sim).get("id", "-")))
+
+
+## The hour school lets out.
+static func ends_at(sim) -> int:
+	return int((R(sim).get("school_hours", [9, 13]) as Array)[1])
+
+
+## Pupils and the teacher aren't sent to other work until school is over for the day.
+static func school_not_over(sim, m: Dictionary) -> bool:
+	return goes(sim, m) and sim.clock.hour < ends_at(sim)
+
+
+## What a card says of someone in the schoolroom this hour, or "" if they aren't there.
+static func activity(sim, m: Dictionary) -> String:
+	if teaching(sim, m):
+		return "Keeping school"
+	if at_school(sim, m):
+		var t := teacher(sim)
+		return "At school, with %s" % ("Mrs. Ashby" if str(t.get("name", "")) == "Sarah Ashby" else ("their mother" if str(t.get("name", "")) == "Martha Hale" else "the teacher"))
+	return ""
+
+
+## Where the schoolroom stands.
+static func where(sim) -> Dictionary:
+	return sim.school.get("site", {})
+
+
+## Hours of a school day a child, or the teacher, spends at school (for neighbours' plans).
 static func school_hours(sim, m: Dictionary) -> float:
-	if not in_term(sim) or not school_age(sim, m):
+	if not goes(sim, m):
 		return 0.0
 	var hrs: Array = R(sim).get("school_hours", [9, 13])
 	return float(int(hrs[1]) - int(hrs[0]))

@@ -338,7 +338,7 @@ static func _finish(sim, r: Dictionary) -> void:
 	var felled := 0
 	for tr in sim.trees:
 		var i := int(tr["i"])
-		if sim.felled_trees.has(i):
+		if sim.is_felled(i):
 			continue
 		for k in range(pts.size() - 1):
 			if Geometry2D.get_closest_point_to_segment(Vector2(float(tr["x"]), float(tr["z"])), Vector2(float(pts[k][0]), float(pts[k][1])), Vector2(float(pts[k + 1][0]), float(pts[k + 1][1]))).distance_to(Vector2(float(tr["x"]), float(tr["z"]))) < within:

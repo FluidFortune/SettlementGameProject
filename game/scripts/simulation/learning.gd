@@ -154,12 +154,6 @@ static func has_built(n: Dictionary, type: String) -> bool:
 	return (n.get("buildings", []) as Array).any(func(b): return str(b.get("type", "")) == type and str(b.get("status", "complete")) == "complete")
 
 
-static func _join(a: Array) -> String:
-	if a.size() <= 1:
-		return "".join(PackedStringArray(a))
-	return ", ".join(PackedStringArray(a.slice(0, a.size() - 1))) + " and " + str(a[a.size() - 1])
-
-
 # --- What the lessons change in their planning (settlers.gd asks) ---------------------
 
 ## Forage when food falls below this many days (14 before they've learned).
@@ -238,19 +232,19 @@ static func grow_garden(sim, n: Dictionary, rec: Dictionary) -> void:
 
 ## The field's beds go into this year's garden (and its first time, the plot grows and a crib goes up).
 static func add_field(sim, n: Dictionary, rec: Dictionary) -> void:
-	if true:
-		for c in FIELD_BEDS:
-			(rec["garden"]["beds"] as Array).append({"plan": c, "crop": "", "state": "empty", "planted_at": 0, "ready_at": 0, "last_tended": 0, "condition": 1.0})
-		if not bool(n.get("field_grown", false)):
-			n["field_grown"] = true
-			rec["footprint"]["width"] = float(rec["footprint"].get("width", 20.0)) * 2.0
-			var crib := float(L(sim).get("field_crib_kg", 700))
-			n["home_capacity"]["food"] = float(n["home_capacity"].get("food", 900)) + crib
-			if str(n.get("home", "")) != "":
-				n["capacity"]["food"] = float(n["capacity"].get("food", 900)) + crib
-			(rec["history"] as Array).append({"date": sim.clock.date_text(), "event": "A field cleared beside it for corn, potatoes and beans"})
-			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Cleared a field and built a corn crib"})
-			sim.log_event("The %s have cleared a field beside their garden, for corn, potatoes and beans, and built a crib to keep the harvest." % Settlers.plural(n))
+	for c in FIELD_BEDS:
+		(rec["garden"]["beds"] as Array).append({"plan": c, "crop": "", "state": "empty", "planted_at": 0, "ready_at": 0, "last_tended": 0, "condition": 1.0})
+	if bool(n.get("field_grown", false)):
+		return
+	n["field_grown"] = true
+	rec["footprint"]["width"] = float(rec["footprint"].get("width", 20.0)) * 2.0
+	var crib := float(L(sim).get("field_crib_kg", 700))
+	n["home_capacity"]["food"] = float(n["home_capacity"].get("food", 900)) + crib
+	if str(n.get("home", "")) != "":
+		n["capacity"]["food"] = float(n["capacity"].get("food", 900)) + crib
+	(rec["history"] as Array).append({"date": sim.clock.date_text(), "event": "A field cleared beside it for corn, potatoes and beans"})
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Cleared a field and built a corn crib"})
+	sim.log_event("The %s have cleared a field beside their garden, for corn, potatoes and beans, and built a crib to keep the harvest." % Settlers.plural(n))
 
 
 static func _grow_bigger(sim, n: Dictionary, rec: Dictionary) -> void:

@@ -121,7 +121,7 @@ func set_state(place: String, target_pos: Vector3, is_working: bool, alive: bool
 		_label.text = grave_text
 		_label.position.y = 1.2
 		return
-	_indoors = place == "asleep"
+	_indoors = place == "asleep" or place == "school"  # in the house, or in the schoolroom
 
 
 func set_body_size(size: float) -> void:

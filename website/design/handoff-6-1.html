@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Design handoff: history, playability, politics and emerging institutions. Part VI: Immediate development handoff."><title>Settlement — Design handoff, Part VI: Immediate development handoff: Sections 32–33</title><link rel="stylesheet" href="../style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="../index.html"><span class="mark">◈</span> SETTLEMENT <small>DESIGN JOURNAL</small></a><button id="menu" aria-expanded="false" aria-controls="nav">Contents ☰</button><nav id="nav" aria-label="Contents"><a href="../index.html">Home</a><a href="../vision.html">Vision</a><a href="../systems.html">Systems</a><a href="../technical.html">Technical</a><a href="../roadmap.html">Roadmap</a><a href="../design.html" aria-current="true">Design docs</a><a href="../design/thomas-hale.html">Thomas Hale</a><a href="../decisions.html">Decisions</a><a href="../buildlog.html">Build log</a><a href="../fieldnotes.html">Field notes</a></nav></header><main id="main"><section class="section narrow dhandoff"><p class="eyebrow"><a href="../design.html">Design docs</a> / <a href="handoff.html">Design handoff</a> / <a href="handoff-6.html">Part VI</a> / Sections 32–33</p><nav class="pager" aria-label="Parts"><a href="handoff-6.html">← Part VI: contents</a><a href="handoff-6-2.html">Sections 34–36 →</a></nav><h2>Part VI<br><span class="dpart-title">Immediate development handoff</span> <span class="dpage-no">Sections 32–33</span></h2><p class="dcredit">Written by the project owner with Peter (ChatGPT) · 29 November 2026</p><p class="dsections"><a href="#s32">32. Recommended next implementation milestone</a> · <a href="#s33">33. Acceptance criteria</a></p><article class="dsection" id="s32"><h3>32. Recommended next implementation milestone</h3><p>The immediate goal is not to construct an extensive municipal political simulator.</p>
+<p>The next goal is to establish the first meaningful relationship between multiple households, productive property and political decision-making.</p>
+<h4>Proposed development checklist</h4>
+<ul class="dcheck">
+<li>Review existing Godot household, zone, resource and persistence systems.</li>
+<li>Implement or extend ownership records for agricultural property.</li>
+<li>Establish a second household with an independent resource inventory.</li>
+<li>Track labor contributions by household.</li>
+<li>Define the second agricultural zone as a productive asset.</li>
+<li>Implement cooperative and private ownership arrangements.</li>
+<li>Implement basic production and surplus accounting.</li>
+<li>Implement a contextual farmland ownership decision.</li>
+<li>Allow selection of an initial distribution or compensation agreement.</li>
+<li>Record the decision in the historical journal.</li>
+<li>Preserve existing Hale household data through save migration.</li>
+<li>Test resource conservation, ownership and economic differentiation.</li>
+<li>Document implementation and gameplay findings on the Settlement website.</li>
+</ul>
+<p>The mixed ownership arrangement can be introduced immediately if the underlying architecture supports it without substantial additional complexity.</p>
+<p>Otherwise, the first playable implementation may concentrate on cooperative and private ownership while retaining the architectural flexibility for mixed arrangements.</p></article><article class="dsection" id="s33"><h3>33. Acceptance criteria</h3><p>The next development milestone should be considered successful when:</p>
+<div class="table-wrap"><table><thead><tr><th>Requirement</th><th>Expected result</th></tr></thead><tbody><tr><td>Multiple households</td><td>Independent household identities, needs and inventories</td></tr><tr><td>Agricultural zone</td><td>Productive property exists independently of its visual representation</td></tr><tr><td>Cooperative ownership</td><td>Participating households can jointly benefit from agricultural production</td></tr><tr><td>Private ownership</td><td>An individual household can accumulate wealth from agricultural production</td></tr><tr><td>Labor accounting</td><td>Contributions and compensation are recorded</td></tr><tr><td>Resource conservation</td><td>Production and transfers do not duplicate resources</td></tr><tr><td>Political decision</td><td>The player can make a meaningful ownership choice</td></tr><tr><td>Economic differentiation</td><td>Different arrangements can produce different household wealth outcomes</td></tr><tr><td>Historical persistence</td><td>Ownership decisions appear in the community&#x27;s history</td></tr><tr><td>Save compatibility</td><td>The original Hale world remains playable</td></tr><tr><td>Playability</td><td>The mechanic is understandable without extensive administration</td></tr><tr><td>Documentation</td><td>The website records the decision and its development rationale</td></tr></tbody></table></div>
+<h4>Suggested tests</h4>
+<ol>
+<li>Identical production under different ownership arrangements distributes resources correctly.</li>
+<li>Cooperative ownership does not automatically imply equal distribution.</li>
+<li>Private ownership does not automatically imply unfair labor compensation.</li>
+<li>A household with limited labor capacity remains eligible for participation under appropriate rules.</li>
+<li>Production shortfalls do not generate negative physical inventories or duplicate resources.</li>
+<li>Ownership records remain consistent after saving and loading.</li>
+<li>The political decision cannot be accidentally applied multiple times.</li>
+<li>An older save migrates without losing existing household or historical information.</li>
+<li>Different ownership arrangements can be reversed or modified through future decisions.</li>
+<li>Graphical frame rate does not affect economic outcomes.</li>
+</ol></article><p class="dnote"><small>Sections 32–33, page 1 of 2 of Part VI. Where the game stands against this part is on <a href="handoff-6.html#stands-h">its contents page</a>.</small></p><nav class="pager" aria-label="Parts"><a href="handoff-6.html">← Part VI: contents</a><a href="handoff-6-2.html">Sections 34–36 →</a></nav></section></main><footer><span>SETTLEMENT / Design documents</span><span>Design documents are plans and thinking, kept as written. What was actually built is in the <a href="../buildlog.html" style="color:#e6eadf">build log</a>.</span><span>A <a href="https://fluidfortune.com" style="color:#e6eadf">FluidFortune Game Labs</a> project</span></footer><script src="../script.js" defer></script></body></html>

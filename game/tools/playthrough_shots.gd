@@ -67,6 +67,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("look"):
 		await _run_look()
 		return
+	if OS.get_cmdline_user_args().has("review"):
+		await _run_review()
+		return
 	if OS.get_cmdline_user_args().has("learning"):
 		await _run_learning()
 		return
@@ -2588,3 +2591,57 @@ func _run_look() -> void:
 		await _frames(10)
 		await _shot("look_%s_%s" % [sc[0], tag])
 	quit(0)
+
+
+## Step 43 (the code review): a school morning in the valley of 1827. Loads the game the town run saved on
+## 15 October 1827 (user://town_1827.json) and plays on to 6 November.
+func _run_review() -> void:
+	if not sim.load_game("user://town_1827.json"):
+		push_error("no town_1827.json: run the town mode first")
+		quit(1)
+		return
+	await _frames(10)
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var t0 := Time.get_ticks_msec()
+	var hours := 0
+	while not (sim.clock.month == 11 and sim.clock.day == 6 and sim.clock.hour == 10):
+		sim.step_hour()
+		hours += 1
+		_answer_all_step25(picks)
+		if sim.clock.hour == 0:
+			await process_frame
+	print("played %d hours to %s %d:00 in %.1f s, with %d households" % [hours, sim.clock.date_text(), sim.clock.hour, (Time.get_ticks_msec() - t0) / 1000.0, sim.neighbors.size() + 1])
+	var k := 0
+	while main._hud._announce.visible and k < 8:
+		main._hud._close_announce()
+		k += 1
+	print("school: ", sim.School.land_lines(sim), " in term ", sim.School.in_term(sim))
+	for m in sim.household.living():
+		print("  ", sim.person_summary(m), " | ", m.get("place", ""))
+	for n in sim.neighbors:
+		for m in sim.Settlers.living(n):
+			if str(m.get("place", "")) == "school":
+				print("  ", m.get("name", ""), ": ", m.get("activity", ""))
+	var thomas := ""
+	for m in sim.household.living():
+		if str(m.get("name", "")) == "Thomas Hale":
+			thomas = str(m["id"])
+	var sw: Dictionary = sim.School.where(sim)
+	var at := Vector3(float(sw.get("x", main.homestead_position.x)), 0.0, float(sw.get("z", main.homestead_position.z)))
+	_look(at, 46.0, -30.0, 205.0)
+	main._hud.show_person(thomas)
+	await _settle()
+	await _frames(12)
+	await _shot("156_a_school_morning")
+	main._hud._card.visible = false
+	await _aerial("157_the_schoolroom_at_ten", at, 30.0, -24.0, 205.0)
+	for i in 4:
+		sim.step_hour()
+	_answer_all_step25(picks)
+	await _aerial("158_after_school_at_two", at, 30.0, -24.0, 205.0)
+	_look(main.homestead_position + Vector3(60, 0, 40), 330.0, -52.0, 180.0)
+	main._hud.set_panel_collapsed(false, false)
+	await _settle()
+	await _frames(12)
+	await _shot("159_the_valley_november_1827")
+	quit()

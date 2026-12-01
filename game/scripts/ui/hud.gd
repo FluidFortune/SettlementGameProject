@@ -111,6 +111,9 @@ var _card_bar_labels := {}
 var _card_skills: Label
 var _card_history: Label
 var _card_life_heading: Label
+const REFRESH_EVERY := 0.1  # seconds between rewrites of the panel at the fast speeds
+var _stale := true  # the simulation has changed since the panel was last written
+var _refresh_wait := 0.0
 
 
 func _ready() -> void:
@@ -119,7 +122,10 @@ func _ready() -> void:
 	_build_placing_label()
 	_build_panel()
 	_build_card()
-	sim.changed.connect(_refresh)
+	# The panel is rewritten once a frame at most, however many hours the simulation played in between; at the
+	# two fast speeds, ten times a second (see _process). Rewriting it every simulated hour took more time than
+	# the simulation itself once the valley had ten households.
+	sim.changed.connect(func(): _stale = true)
 	sim.announced.connect(_on_announced)
 	_build_announce()
 	_build_request()
@@ -132,6 +138,12 @@ func _ready() -> void:
 	sim.world_loaded.connect(_rebuild_people_list)
 	_rebuild_people_list()
 	_refresh()
+
+
+func _process(delta: float) -> void:
+	_refresh_wait -= delta
+	if _stale and (_refresh_wait <= 0.0 or sim.speed < 3):
+		_refresh()
 
 
 func show_person(person_id: String) -> void:
@@ -1495,6 +1507,8 @@ func _on_new_world() -> void:
 func _refresh() -> void:
 	if sim.clock == null:
 		return
+	_stale = false
+	_refresh_wait = REFRESH_EVERY
 	var c := sim.clock
 	var wx := Units.render(sim.weather_text())
 	_date_label.text = "%s  ·  %s\n%s%s" % [c.time_text(), c.date_text(), c.season().capitalize(), ("  ·  " + wx) if wx != "" else ""]

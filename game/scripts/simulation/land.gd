@@ -114,6 +114,8 @@ static func describe(sim, nid: String, kind: String, edge: String, m: float) -> 
 
 ## Would the neighbour agree? pay is what the Hales give (buy, way_get) or get (sell, way_give).
 static func judge(sim, nid: String, kind: String, edge: String, m: float, pay: Dictionary) -> Dictionary:
+	if not KINDS.has(kind) or not EDGES.has(edge):
+		return {"ok": false, "reason": "That isn't a deal anyone could make."}
 	var n: Dictionary = Settlers.find(sim, nid)
 	if n.is_empty() or n.has("left") or Settlers.living(n).is_empty():
 		return {"ok": false, "reason": "There's no one there to deal with."}
