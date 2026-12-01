@@ -2119,10 +2119,16 @@ func _run_step33() -> void:
 			sim.step_hour()
 			g += 1
 		print("thatched ", sim.clock.date_text(), " after ", g, " h")
+		while sim.clock.hour != 11:
+			sim.step_hour()  # the next morning, for the light
+		_look(rp, 12.0, -22.0, 110.0)
 		main._hud.show_building(str(rick["id"]))
 		await _settle()
 		await _shot("122_the_thatched_rick")
 		main._hud._card.visible = false
+	if OS.get_cmdline_user_args().has("rick_only"):
+		quit(0)
+		return
 	var shots := {}
 	var thomas_id := ""
 	for m in sim.household.living():
@@ -2139,9 +2145,21 @@ func _run_step33() -> void:
 				print("1827 lessons ", n["family_name"], " ", (n.get("lessons", {}) as Dictionary).keys(), " left ", n.get("left", "-"))
 		if barrack == "" and sim.clock.year == 1828 and sim.clock.month == 5 and sim.clock.hour == 8:
 			# The first spring it can be built: a hay barrack beside the barn.
-			var home: Vector3 = WorldData.vec3(sim.find_building(sim.household.home)["position"])
-			for off in [Vector3(-14, 0, 10), Vector3(14, 0, 10), Vector3(-14, 0, -12), Vector3(0, 0, 22), Vector3(20, 0, -6)]:
-				barrack = sim.place_structure("hay_barrack", home.x + off.x, home.z + off.z, 0.0)
+			# Beside the rick, on open ground (clear of every other building by 8 m).
+			var near: Vector3 = WorldData.vec3(rick["position"]) if not rick.is_empty() else WorldData.vec3(sim.find_building(sim.household.home)["position"])
+			for off in [Vector3(9, 0, 0), Vector3(-9, 0, 0), Vector3(0, 0, 9), Vector3(0, 0, -9), Vector3(9, 0, 9), Vector3(-9, 0, -9), Vector3(14, 0, 0), Vector3(0, 0, 14)]:
+				var at: Vector3 = near + off
+				var clear := true
+				for b in sim.buildings:
+					if WorldData.vec3(b["position"]).distance_to(at) < 8.0:
+						clear = false
+				for n in sim.neighbors:
+					for b in n.get("buildings", []):
+						if WorldData.vec3(b["position"]).distance_to(at) < 8.0:
+							clear = false
+				if not clear:
+					continue
+				barrack = sim.place_structure("hay_barrack", at.x, at.z, 0.0)
 				if barrack != "":
 					sim.move_project(barrack, -5)
 					break
@@ -2226,6 +2244,10 @@ func _run_step33() -> void:
 						main._hud._card.visible = false
 					print("cellar ", n["family_name"], " ", sim.clock.date_text())
 	for n in sim.neighbors:
-		print("== ", n["family_name"], " lessons ", (n.get("lessons", {}) as Dictionary).keys(), " buildings ", (n["buildings"] as Array).map(func(b): return "%s:%s" % [b["type"], b.get("status", "complete")]))
+		print("== ", n["family_name"], " lessons ", (n.get("lessons", {}) as Dictionary).keys(), " buildings ", (n["buildings"] as Array).map(func(b): return "%s:%s" % [b["type"], b.get("status", "complete")]),
+			" left ", n.get("left", "-"), " ", n.get("left_why", ""), " regard ", roundi(sim.Exchange.regard(n)))
 	print("purse ", sim.Money.purse(sim))
+	for m in sim.household.living():
+		if str(m["name"]).begins_with("Thomas"):
+			print("thomas ", sim.Money.outlook(m))
 	quit(0)
