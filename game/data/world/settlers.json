@@ -144,7 +144,9 @@
       "claim_size_note": "Owner, 29 Nov: the third family comes in spring 1826 under the first agreement (one side of the creek, a public way to the water between claims) and builds its own cabin as the Pratts did; they come before the wagon trail, up the unimproved tracks.",
       "claim_rule": "under the first agreement: one side of the creek (the Hales' side), a public way to the water between it and the next claim, and running back from the creek no farther than the line the valley trail takes",
       "builds": "log_cabin",
-      "brings": ["root_cellar"],
+      "brings": [
+        "root_cellar"
+      ],
       "brings_note": "Owner, 30 Nov: families learn from incoming families. The Whitcombs come from an older farm and dig a root cellar once they're settled; the others may copy it.",
       "garden": {
         "width": 20,
@@ -311,11 +313,12 @@
         "day": 9
       },
       "from": "up the valley, late in the year, with what they could carry in one small wagon",
-      "announcement": "A small wagon comes up the valley with the leaves already turning: the Ashbys, Josiah and Sarah, with Daniel, seven, and little Abigail. They left the east late and the season has caught them. There's no time to raise a cabin before the cold, and the other families have no room. They've heard the Hales have an empty cabin by the creek.",
+      "announcement": "A small wagon comes up the valley with the leaves already turning: the Ashbys, Josiah and Sarah, with Daniel, seven, and little Abigail. They left the east late and the season has caught them. There's no time to raise a cabin before the cold, and the other families have no room. A cow and a young bull walk behind. They've heard the Hales have an empty cabin by the creek.",
       "stock": {
         "water": 60,
         "food": 240,
-        "firewood": 40
+        "firewood": 40,
+        "hay": 300
       },
       "camp_capacity": {
         "water": 160,
@@ -332,7 +335,9 @@
       "claim_size_note": "Owner, 29 Nov: the fourth family arrives in autumn 1826, too late to build reliably before winter, so they lease the old cabin while they build. They stake a claim under the first agreement like the Whitcombs and build their own cabin in the spring.",
       "claim_rule": "under the first agreement: one side of the creek (the Hales' side), a public way to the water between it and the next claim, and running back from the creek no farther than the line the valley trail takes",
       "builds": "log_cabin",
-      "brings": ["rain_barrel"],
+      "brings": [
+        "rain_barrel"
+      ],
       "brings_note": "The Ashbys set a rain barrel under the eaves once they have a house of their own; the others may copy it.",
       "asks_lodging": true,
       "lodging_note": "Owner, 29 Nov: \"we'll set rent for them, with several options from 'free' (probably not a good idea because of the resource use) to 'reasonable' (overall positive impact) to 'we're taking advantage of these people' (essentially a winter of practically slave labor and a huge chunk of their first harvest, this obviously creates an unfavorable position for them but they're not in much of a position to negotiate and the other two claimants are not in a position to take them in so this option should be offered although it would create serious negative reaction.)\" Rents: data/rules/property.json lodging_rents.",
@@ -348,7 +353,7 @@
         ],
         "note": "A potato patch sized for what it feeds: three 70 m2 beds of potatoes (about 525 kg) and one of turnips (about 140 kg), planted in their seasons and lifted when ripe, using the same crop rules as the Hales' garden (data/rules/crops.json)."
       },
-      "skills_note": "Josiah was a cooper back east and is handy with wood; Sarah spins and keeps a garden. They have little: one wagon, no animals, a few weeks of food.",
+      "skills_note": "Josiah was a cooper back east and is handy with wood; Sarah spins, keeps a garden, and taught school before she married (owner, 30 Nov: 'the Ashby wife is the prime candidate to be a teacher and establish the school'). They have little: one wagon, a cow and a young bull walking behind, a few weeks of food.",
       "members": [
         {
           "id": "person_000301",
@@ -412,7 +417,1179 @@
           "role": "child",
           "skills": {}
         }
-      ]
+      ],
+      "animals": [
+        {
+          "id": "household_000004_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Clover",
+          "born": {
+            "year": 1821,
+            "month": 4,
+            "day": 2
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "calved": {
+            "year": 1826,
+            "month": 4,
+            "day": 20
+          },
+          "owner": "household_000004"
+        },
+        {
+          "id": "household_000004_bull",
+          "species": "cow",
+          "sex": "male",
+          "role": "bull",
+          "name": "Duke",
+          "born": {
+            "year": 1825,
+            "month": 3,
+            "day": 15
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000004"
+        }
+      ],
+      "cattle_note": "Owner, 30 Nov: 'if they have animals then those could mingle with the Hales' if they live on the land and this may be another way Bessie breeds and gives more milk.' A cow and a young bull; while the Ashbys lodge on the Hales' land their cattle run with the Hales', and an open Bessie may be bred by Duke (exchange.gd mingle).",
+      "winter_note": "Owner, 30 Nov: while they lodge for the winter they stake their claim soon after arriving and work toward building: felling and hauling the cabin timber, a woodshed, breaking ground for the garden before the frost. The walls go up in the spring."
+    },
+    {
+      "id": "household_000006",
+      "family_name": "Whitlock",
+      "arrive": {
+        "year_offset": 3,
+        "month": 3,
+        "day": 28
+      },
+      "from": "from the river towns downstream, on the new road",
+      "announcement": "The first wagon of the year comes up the new road before the mud has dried: the Whitlocks, Henry and Prudence, with Anna, John and little Mary. They heard downriver that the valley has laid out lots, and they mean to have the first pick.",
+      "members": [
+        {
+          "id": "person_000601",
+          "name": "Henry Whitlock",
+          "sex": "male",
+          "born": {
+            "year": 1792,
+            "month": 5,
+            "day": 4
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.5,
+            "build": 0.5,
+            "chop_firewood": 0.5,
+            "plant_bed": 0.6,
+            "tend_bed": 0.6,
+            "harvest_bed": 0.6
+          }
+        },
+        {
+          "id": "person_000602",
+          "name": "Prudence Whitlock",
+          "sex": "female",
+          "born": {
+            "year": 1796,
+            "month": 8,
+            "day": 19
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000603",
+          "name": "Anna Whitlock",
+          "sex": "female",
+          "born": {
+            "year": 1816,
+            "month": 2,
+            "day": 7
+          },
+          "role": "child",
+          "skills": {
+            "fetch_water": 0.4,
+            "tend_bed": 0.4
+          }
+        },
+        {
+          "id": "person_000604",
+          "name": "John Whitlock",
+          "sex": "male",
+          "born": {
+            "year": 1819,
+            "month": 11,
+            "day": 30
+          },
+          "role": "child",
+          "skills": {
+            "tend_bed": 0.2
+          }
+        },
+        {
+          "id": "person_000605",
+          "name": "Mary Whitlock",
+          "sex": "female",
+          "born": {
+            "year": 1823,
+            "month": 6,
+            "day": 14
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 2800
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      }
+    },
+    {
+      "id": "household_000007",
+      "family_name": "Kemble",
+      "arrive": {
+        "year_offset": 3,
+        "month": 4,
+        "day": 9
+      },
+      "from": "from a forge town in the east",
+      "announcement": "A heavy wagon grinds up the road, an anvil lashed in the bed: the Kembles, Jacob and Esther, with Nathan and Clara. Jacob is a blacksmith, and a valley with a road and a store will want one.",
+      "members": [
+        {
+          "id": "person_000606",
+          "name": "Jacob Kemble",
+          "sex": "male",
+          "born": {
+            "year": 1795,
+            "month": 1,
+            "day": 22
+          },
+          "role": "head",
+          "skills": {
+            "build": 0.6,
+            "fell_timber": 0.5,
+            "chop_firewood": 0.6
+          }
+        },
+        {
+          "id": "person_000607",
+          "name": "Esther Kemble",
+          "sex": "female",
+          "born": {
+            "year": 1799,
+            "month": 10,
+            "day": 3
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000608",
+          "name": "Nathan Kemble",
+          "sex": "male",
+          "born": {
+            "year": 1820,
+            "month": 4,
+            "day": 11
+          },
+          "role": "child",
+          "skills": {
+            "tend_bed": 0.2
+          }
+        },
+        {
+          "id": "person_000609",
+          "name": "Clara Kemble",
+          "sex": "female",
+          "born": {
+            "year": 1824,
+            "month": 9,
+            "day": 1
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 3600
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      },
+      "trade": "blacksmith"
+    },
+    {
+      "id": "household_000008",
+      "family_name": "Foss",
+      "arrive": {
+        "year_offset": 3,
+        "month": 4,
+        "day": 20
+      },
+      "from": "from the hill farms to the north",
+      "announcement": "The Fosses come up the road with two wagons and four children, Jonah, Hiram, Betsy and Rhoda. Amos Foss gave up a thin hill farm in the north for the bottom land he heard about.",
+      "members": [
+        {
+          "id": "person_000610",
+          "name": "Amos Foss",
+          "sex": "male",
+          "born": {
+            "year": 1788,
+            "month": 7,
+            "day": 9
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.5,
+            "build": 0.5,
+            "chop_firewood": 0.5,
+            "plant_bed": 0.6,
+            "tend_bed": 0.6,
+            "harvest_bed": 0.6
+          }
+        },
+        {
+          "id": "person_000611",
+          "name": "Lucy Foss",
+          "sex": "female",
+          "born": {
+            "year": 1790,
+            "month": 3,
+            "day": 26
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000612",
+          "name": "Jonah Foss",
+          "sex": "male",
+          "born": {
+            "year": 1810,
+            "month": 12,
+            "day": 2
+          },
+          "role": "child",
+          "skills": {
+            "fetch_water": 0.4,
+            "tend_bed": 0.4,
+            "fell_timber": 0.4,
+            "build": 0.35,
+            "chop_firewood": 0.45
+          }
+        },
+        {
+          "id": "person_000613",
+          "name": "Hiram Foss",
+          "sex": "male",
+          "born": {
+            "year": 1814,
+            "month": 5,
+            "day": 17
+          },
+          "role": "child",
+          "skills": {
+            "fetch_water": 0.4,
+            "tend_bed": 0.4
+          }
+        },
+        {
+          "id": "person_000614",
+          "name": "Betsy Foss",
+          "sex": "female",
+          "born": {
+            "year": 1817,
+            "month": 1,
+            "day": 28
+          },
+          "role": "child",
+          "skills": {
+            "fetch_water": 0.4,
+            "tend_bed": 0.4
+          }
+        },
+        {
+          "id": "person_000615",
+          "name": "Rhoda Foss",
+          "sex": "female",
+          "born": {
+            "year": 1821,
+            "month": 8,
+            "day": 8
+          },
+          "role": "child",
+          "skills": {
+            "tend_bed": 0.2
+          }
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 1900
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      },
+      "plural": "Fosses"
+    },
+    {
+      "id": "household_000009",
+      "family_name": "Merrow",
+      "arrive": {
+        "year_offset": 3,
+        "month": 5,
+        "day": 3
+      },
+      "from": "from the coast",
+      "announcement": "A young couple, William and Phoebe Merrow, come up the road with a baby, Isaac, and everything they own in one cart.",
+      "members": [
+        {
+          "id": "person_000616",
+          "name": "William Merrow",
+          "sex": "male",
+          "born": {
+            "year": 1800,
+            "month": 2,
+            "day": 19
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.5,
+            "build": 0.5,
+            "chop_firewood": 0.5,
+            "plant_bed": 0.6,
+            "tend_bed": 0.6,
+            "harvest_bed": 0.6
+          }
+        },
+        {
+          "id": "person_000617",
+          "name": "Phoebe Merrow",
+          "sex": "female",
+          "born": {
+            "year": 1803,
+            "month": 7,
+            "day": 1
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000618",
+          "name": "Isaac Merrow",
+          "sex": "male",
+          "born": {
+            "year": 1825,
+            "month": 10,
+            "day": 12
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 1500
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      }
+    },
+    {
+      "id": "household_000010",
+      "family_name": "Pell",
+      "arrive": {
+        "year_offset": 3,
+        "month": 5,
+        "day": 15
+      },
+      "from": "from the river towns downstream",
+      "announcement": "The Pells, Elias and Sophia, with George and Harriet, come up the road behind a yoke of oxen they hired down the valley.",
+      "members": [
+        {
+          "id": "person_000619",
+          "name": "Elias Pell",
+          "sex": "male",
+          "born": {
+            "year": 1797,
+            "month": 6,
+            "day": 6
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.5,
+            "build": 0.5,
+            "chop_firewood": 0.5,
+            "plant_bed": 0.6,
+            "tend_bed": 0.6,
+            "harvest_bed": 0.6
+          }
+        },
+        {
+          "id": "person_000620",
+          "name": "Sophia Pell",
+          "sex": "female",
+          "born": {
+            "year": 1800,
+            "month": 11,
+            "day": 15
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000621",
+          "name": "George Pell",
+          "sex": "male",
+          "born": {
+            "year": 1821,
+            "month": 3,
+            "day": 3
+          },
+          "role": "child",
+          "skills": {
+            "tend_bed": 0.2
+          }
+        },
+        {
+          "id": "person_000622",
+          "name": "Harriet Pell",
+          "sex": "female",
+          "born": {
+            "year": 1823,
+            "month": 12,
+            "day": 24
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 2200
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      }
+    },
+    {
+      "id": "household_000011",
+      "family_name": "Dunning",
+      "arrive": {
+        "year_offset": 3,
+        "month": 5,
+        "day": 30
+      },
+      "from": "from the county seat",
+      "announcement": "Ira Dunning comes up the road with his family, Margaret, Silas and Eliza, and a surveyor's chain and compass in the wagon. He has run lines for the county, and the valley's lots were laid out by eye.",
+      "members": [
+        {
+          "id": "person_000623",
+          "name": "Ira Dunning",
+          "sex": "male",
+          "born": {
+            "year": 1790,
+            "month": 9,
+            "day": 13
+          },
+          "role": "head",
+          "skills": {
+            "build": 0.4,
+            "fell_timber": 0.4
+          }
+        },
+        {
+          "id": "person_000624",
+          "name": "Margaret Dunning",
+          "sex": "female",
+          "born": {
+            "year": 1794,
+            "month": 4,
+            "day": 4
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000625",
+          "name": "Silas Dunning",
+          "sex": "male",
+          "born": {
+            "year": 1815,
+            "month": 6,
+            "day": 21
+          },
+          "role": "child",
+          "skills": {
+            "fetch_water": 0.4,
+            "tend_bed": 0.4
+          }
+        },
+        {
+          "id": "person_000626",
+          "name": "Eliza Dunning",
+          "sex": "female",
+          "born": {
+            "year": 1818,
+            "month": 2,
+            "day": 16
+          },
+          "role": "child",
+          "skills": {
+            "tend_bed": 0.2
+          }
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 4200
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      },
+      "trade": "surveyor"
+    },
+    {
+      "id": "household_000012",
+      "family_name": "Tuttle",
+      "arrive": {
+        "year_offset": 3,
+        "month": 6,
+        "day": 18
+      },
+      "from": "from a mill town in the east",
+      "announcement": "The Tuttles come up the road in June: Gideon, a carpenter with a chest of planes and saws, Deborah, and Joel and Susan.",
+      "members": [
+        {
+          "id": "person_000627",
+          "name": "Gideon Tuttle",
+          "sex": "male",
+          "born": {
+            "year": 1793,
+            "month": 10,
+            "day": 27
+          },
+          "role": "head",
+          "skills": {
+            "build": 0.8,
+            "fell_timber": 0.6,
+            "chop_firewood": 0.5
+          }
+        },
+        {
+          "id": "person_000628",
+          "name": "Deborah Tuttle",
+          "sex": "female",
+          "born": {
+            "year": 1797,
+            "month": 5,
+            "day": 9
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000629",
+          "name": "Joel Tuttle",
+          "sex": "male",
+          "born": {
+            "year": 1818,
+            "month": 8,
+            "day": 30
+          },
+          "role": "child",
+          "skills": {
+            "tend_bed": 0.2
+          }
+        },
+        {
+          "id": "person_000630",
+          "name": "Susan Tuttle",
+          "sex": "female",
+          "born": {
+            "year": 1822,
+            "month": 1,
+            "day": 5
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 3000
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      },
+      "trade": "carpenter"
+    },
+    {
+      "id": "household_000013",
+      "family_name": "Latham",
+      "arrive": {
+        "year_offset": 3,
+        "month": 7,
+        "day": 10
+      },
+      "from": "from the river towns downstream",
+      "announcement": "The Lathams, Robert and Charlotte, with Edward and the baby Emily, come up the road in high summer, late for a garden but in time to build.",
+      "members": [
+        {
+          "id": "person_000631",
+          "name": "Robert Latham",
+          "sex": "male",
+          "born": {
+            "year": 1798,
+            "month": 12,
+            "day": 12
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.5,
+            "build": 0.5,
+            "chop_firewood": 0.5,
+            "plant_bed": 0.6,
+            "tend_bed": 0.6,
+            "harvest_bed": 0.6
+          }
+        },
+        {
+          "id": "person_000632",
+          "name": "Charlotte Latham",
+          "sex": "female",
+          "born": {
+            "year": 1801,
+            "month": 3,
+            "day": 18
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000633",
+          "name": "Edward Latham",
+          "sex": "male",
+          "born": {
+            "year": 1822,
+            "month": 7,
+            "day": 7
+          },
+          "role": "child",
+          "skills": {}
+        },
+        {
+          "id": "person_000634",
+          "name": "Emily Latham",
+          "sex": "female",
+          "born": {
+            "year": 1826,
+            "month": 5,
+            "day": 29
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 1700
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      }
+    },
+    {
+      "id": "household_000014",
+      "family_name": "Orcutt",
+      "arrive": {
+        "year_offset": 3,
+        "month": 8,
+        "day": 21
+      },
+      "from": "from the coast",
+      "announcement": "Levi Orcutt, a cooper, comes up the road with Naomi, Walter and Polly, and a wagon of staves and hoops. Every family in the valley needs barrels.",
+      "members": [
+        {
+          "id": "person_000635",
+          "name": "Levi Orcutt",
+          "sex": "male",
+          "born": {
+            "year": 1796,
+            "month": 4,
+            "day": 20
+          },
+          "role": "head",
+          "skills": {
+            "build": 0.6,
+            "fell_timber": 0.5
+          }
+        },
+        {
+          "id": "person_000636",
+          "name": "Naomi Orcutt",
+          "sex": "female",
+          "born": {
+            "year": 1799,
+            "month": 9,
+            "day": 9
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000637",
+          "name": "Walter Orcutt",
+          "sex": "male",
+          "born": {
+            "year": 1820,
+            "month": 1,
+            "day": 31
+          },
+          "role": "child",
+          "skills": {
+            "tend_bed": 0.2
+          }
+        },
+        {
+          "id": "person_000638",
+          "name": "Polly Orcutt",
+          "sex": "female",
+          "born": {
+            "year": 1824,
+            "month": 6,
+            "day": 2
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 2600
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      },
+      "trade": "cooper"
+    },
+    {
+      "id": "household_000015",
+      "family_name": "Holbrook",
+      "arrive": {
+        "year_offset": 3,
+        "month": 9,
+        "day": 25
+      },
+      "from": "from the hill farms to the north",
+      "announcement": "The last wagon of the year: the Holbrooks, Thaddeus and Temperance, with Moses, Ellen and Benjamin, nearly grown. They're late, and the lots left are the far ones, but they'll take what's there.",
+      "members": [
+        {
+          "id": "person_000639",
+          "name": "Thaddeus Holbrook",
+          "sex": "male",
+          "born": {
+            "year": 1785,
+            "month": 11,
+            "day": 1
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.5,
+            "build": 0.5,
+            "chop_firewood": 0.5,
+            "plant_bed": 0.6,
+            "tend_bed": 0.6,
+            "harvest_bed": 0.6
+          }
+        },
+        {
+          "id": "person_000640",
+          "name": "Temperance Holbrook",
+          "sex": "female",
+          "born": {
+            "year": 1789,
+            "month": 2,
+            "day": 22
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000641",
+          "name": "Moses Holbrook",
+          "sex": "male",
+          "born": {
+            "year": 1809,
+            "month": 4,
+            "day": 15
+          },
+          "role": "child",
+          "skills": {
+            "fetch_water": 0.4,
+            "tend_bed": 0.4,
+            "fell_timber": 0.4,
+            "build": 0.35,
+            "chop_firewood": 0.45
+          }
+        },
+        {
+          "id": "person_000642",
+          "name": "Ellen Holbrook",
+          "sex": "female",
+          "born": {
+            "year": 1813,
+            "month": 10,
+            "day": 10
+          },
+          "role": "child",
+          "skills": {
+            "fetch_water": 0.4,
+            "tend_bed": 0.4
+          }
+        },
+        {
+          "id": "person_000643",
+          "name": "Benjamin Holbrook",
+          "sex": "male",
+          "born": {
+            "year": 1816,
+            "month": 7,
+            "day": 4
+          },
+          "role": "child",
+          "skills": {
+            "fetch_water": 0.4,
+            "tend_bed": 0.4
+          }
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 2400
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      }
     }
   ],
   "first_agreement": {
@@ -458,6 +1635,13 @@
       "decline_cooldown_days": 90,
       "min_regard": -15,
       "hours_due_days": 60
+    },
+    "mingle": {
+      "note": "Owner, 30 Nov: a lodging family's cattle run with the Hales'; an open cow of the Hales' may be bred by their bull.",
+      "chance_per_day": 0.05,
+      "bull_min_age_years": 1.25,
+      "min_days_after_calving": 60
     }
-  }
+  },
+  "growth_1827_note": "Owner, 30 Nov: '1827 will be a year of significant growth under the current path'; '8–12 households'; lots taken in arrival order, early comers to the lower land and larger lots, later comers farther from the creek. Ten households come up the new road between late March and late September 1827, with more provisions and some coin than the first families had. Four are tradesmen (a blacksmith, a surveyor, a carpenter, a cooper) and take village lots along the road."
 }

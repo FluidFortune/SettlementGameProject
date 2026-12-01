@@ -16,6 +16,13 @@ var passes := 0
 
 
 func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("only="):
+			for t in arg.substr(5).split(","):
+				call(t)
+			print("\n%d passed, %d failed" % [passes, failures])
+			quit(1 if failures > 0 else 0)
+			return
 	test_clock()
 	test_household()
 	test_consumption()
@@ -59,6 +66,11 @@ func _initialize() -> void:
 	test_saved_states()
 	test_learning()
 	test_hay_money()
+	test_ashby_winter()
+	test_trader()
+	test_township()
+	test_town_growth()
+	test_school()
 	test_visitors()
 	test_save_roundtrip()
 	test_save_file()
@@ -2966,7 +2978,7 @@ func test_fourth_family() -> void:
 	_step_days(sim, 15)
 	check(float(l["paid"]["hours"]) >= 60.0, "30 hours of their work a week fall due (%.0f in two weeks)" % float(l["paid"]["hours"]))
 	var cab: Dictionary = sim.Settlers.cabin(a)
-	check(cab.is_empty() or sim.construction_progress(cab) == 0.0, "lodging through the winter, they don't start their own cabin yet")
+	check(cab.is_empty() or float(cab["construction"]["labor_done"]) == 0.0, "lodging through the winter, they don't raise their own cabin's walls yet")
 	var door: Dictionary = sim.Settlers.door_of(a)
 	check(absf(float(door["x"]) - float(oc["position"]["x"])) < 0.1, "they live at the old cabin's door")
 	a["discontent"] = 50.0
@@ -3349,3 +3361,305 @@ func test_trail_traffic() -> void:
 	sim.visits.append({"id": "visit_t", "kind": "traveler", "name": "Asa Brook", "date": sim.clock.date_text(), "day": X.today(sim), "status": "went on"})
 	sim.clock.hour = 8
 	check(X.on_road(sim).any(func(t): return str(t["label"]) == "Asa Brook"), "a traveler on his way to the door at eight in the morning is on the road")
+
+
+# --- 0.0.4 extended (steps 36-40): the Ashbys' winter, the trader, the township, 1827, the schoolhouse ---------
+
+func _person_named(sim: Simulation, name: String) -> Dictionary:
+	for m in sim.household.living():
+		if str(m["name"]) == name:
+			return m
+	for n in sim.neighbors:
+		for m in n["members"]:
+			if str(m["name"]) == name:
+				return m
+	return {}
+
+
+func _pending_kind(sim: Simulation, kind: String) -> Dictionary:
+	for r in sim.requests:
+		if str(r["kind"]) == kind and str(r["status"]) == "pending":
+			return r
+	return {}
+
+
+func _answer_kind(sim: Simulation, kind: String, option: String) -> bool:
+	var r := _pending_kind(sim, kind)
+	if r.is_empty():
+		return false
+	sim.Exchange.answer(sim, str(r["id"]), option)
+	return true
+
+
+func test_ashby_winter() -> void:
+	print("The Ashbys' winter (owner, 30 Nov): timber and a woodshed while they lodge; their bull and Bessie; talk of irrigation")
+	var sim := _fourth_family_sim()
+	var a := _ashbys(sim)
+	var names: Array = (a.get("animals", []) as Array).map(func(x): return str(x["name"]))
+	check(names.has("Clover") and names.has("Duke"), "they bring a cow and a young bull: %s" % str(names))
+	sim.Exchange.answer(sim, str(_lodging_request(sim)["id"]), "fair")
+	for c in sim.living_animals("cow"):
+		c.erase("in_calf")
+		c["calved"] = {"year": 1825, "month": 3, "day": 1}
+	sim.Settlers.data(sim)["cattle_trade"]["mingle"]["chance_per_day"] = 1.0
+	_step_days(sim, 12)
+	var bred := sim.living_animals("cow").filter(func(c): return str(c.get("in_calf", {}).get("by", "")).contains("Duke"))
+	check(not bred.is_empty(), "their cattle run with the Hales'; an open cow is bred by Duke (%s)" % str(sim.living_animals("cow").map(func(c): return str(c.get("in_calf", {}).get("by", "open")))))
+	var cab: Dictionary = sim.Settlers.cabin(a)
+	check(not cab.is_empty() and float(cab["construction"]["timber_delivered"]) > 0.0 and float(cab["construction"]["labor_done"]) == 0.0,
+		"they fell and haul their cabin timber in the winter, and leave the walls for spring (%s logs)" % str(cab.get("construction", {}).get("timber_delivered", 0)))
+	check(not sim.Settlers.woodshed(a).is_empty(), "and stake a woodshed")
+	check(float(a["garden"].get("broken", 0.0)) > 0.0, "and break ground for next year's garden before the frost (%.0f hours)" % float(a["garden"].get("broken", 0.0)))
+	var irr := _pending_kind(sim, "irrigation_talk")
+	check(not irr.is_empty() and (irr["options"] as Array).map(func(o): return str(o["id"])) == ["shared", "each", "later"], "with the fourth family come, the talk turns to irrigation: %s" % str(irr.get("title", "no talk")))
+	var r0: float = sim.Exchange.regard(a)
+	sim.Exchange.answer(sim, str(irr["id"]), "shared")
+	check(str(sim.township.get("irrigation", {}).get("choice", "")) == "shared" and sim.Exchange.regard(a) > r0, "a shared ditch planned; the families think the better of the Hales for it")
+	check(sim.Township.land_lines(sim).any(func(l): return str(l).begins_with("Irrigation")), "the Land panel says so")
+
+
+func _trader_sim(option := "share") -> Simulation:
+	var sim := _curing_sim(true)
+	_step_days(sim, 2)
+	sim.Exchange.answer(sim, str(_curing_request(sim)["id"]), "decline")
+	_moved_in(sim)
+	sim.clock.from_dict({"year": 1826, "month": 9, "day": 30, "hour": 6, "total_hours": 21500})
+	_step_days(sim, 2)
+	if option != "":
+		_answer_kind(sim, "trader_spot", option)
+	return sim
+
+
+func test_trader() -> void:
+	print("Jonas Reed's trading post (step 36)")
+	var sim := _trader_sim("")
+	var q := _pending_kind(sim, "trader_spot")
+	check((q.get("options", []) as Array).map(func(o): return str(o["id"])) == ["free", "coin", "goods", "share", "refuse"], "by October 1826 Jonas Reed asks the Hales for a spot across the road: %s" % str((q.get("options", []) as Array).map(func(o): return str(o["label"]))))
+	sim.Exchange.answer(sim, str(q["id"]), "share")
+	var T = sim.Trader
+	var n: Dictionary = T.trader(sim)
+	var jonas: Dictionary = n["members"][0] if not n.is_empty() else {}
+	check(not n.is_empty() and str(jonas.get("name", "")) == "Jonas Reed" and Household.age_of(jonas, sim.clock) >= 25 and Household.age_of(jonas, sim.clock) <= 32,
+		"he settles: Jonas Reed, %d, on his own (old enough to keep a business, young enough for a family later)" % Household.age_of(jonas, sim.clock))
+	var claim: Dictionary = sim.Settlers.claim_of(sim, n)
+	var mine: Dictionary = sim.my_claim()
+	var side := float(sim.Roads.plan_line(sim).get("side", 1.0))
+	var home := WorldData.vec3(sim.find_building(sim.household.home)["position"])
+	check(not claim.is_empty() and str(claim.get("lot", "")) == "trader" and sim.claim_area_m2(claim) < 4046.86, "a small lot, not a farm (%s)" % sim.tok("land", sim.claim_area_m2(claim)))
+	check(signf(float(claim["x"]) - float(home.x)) == side or absf(float(claim["z"]) - home.z) < 200.0, "across the road from the Hales")
+	check(not sim.claims_overlap(claim, mine), "clear of the Hales' lot")
+	check(int(n.get("share_percent", 0)) == 10, "for a tenth of his takings")
+	check(T.open(sim) and not T.offers(sim).is_empty(), "he trades from his wagon while the post goes up")
+	_step_days(sim, 3)
+	var cab: Dictionary = sim.Settlers.cabin(n)
+	check(str(cab.get("type", "")) == "trading_post", "he starts his post: %s" % str(cab.get("name", "nothing")))
+	cab["construction"]["timber_delivered"] = cab["construction"]["timber_needed"]
+	sim.Settlers._finish_cabin(sim, n, cab)
+	check(not T.post(sim).is_empty() and str(n.get("home", "")) == str(cab["id"]) and not T.has_store(sim), "the trading post opens, with his room behind the counter")
+	# Trade at his counter.
+	sim.stock["firewood"] = 1500.0
+	var pu: Dictionary = sim.Money.purse(sim)
+	var c0 := int(pu.get("cents", 0))
+	var msg: String = T.trade(sim, "sell_firewood")
+	check(int(pu["cents"]) > c0 and msg.begins_with("Sold"), "the Hales sell him firewood for coin: %s" % msg)
+	pu["cents"] = 3000
+	var food0 := float(sim.stock.get("food", 0.0))
+	msg = T.trade(sim, "buy_flour")
+	check(float(sim.stock.get("food", 0.0)) > food0 and int(pu["cents"]) < 3000, "and buy a barrel of flour: %s" % msg)
+	var tk0 := int(n["ledger"]["takings"])
+	for i in 20:
+		T.passer(sim, {})
+	check(int(n["ledger"]["takings"]) > tk0, "travellers on the road stop at the post (%s taken)" % sim.Money.dollars(int(n["ledger"]["takings"]) - tk0))
+	# The Hales' tenth, on the first of the month.
+	n["ledger"]["month"]["1826-10"] = 1000
+	sim.clock.from_dict({"year": 1826, "month": 10, "day": 31, "hour": 6, "total_hours": sim.clock.total_hours})
+	var c1 := int(pu["cents"])
+	_step_days(sim, 1)
+	check(int(pu["cents"]) - c1 >= 100, "on the first of the month he pays the Hales their tenth (%s)" % sim.Money.dollars(int(pu["cents"]) - c1))
+	check(T.lines(sim).size() >= 2, "the Land panel shows his post and terms: %s" % str(T.lines(sim)))
+	# The store, 1827.
+	sim.clock.from_dict({"year": 1827, "month": 8, "day": 1, "hour": 4, "total_hours": sim.clock.total_hours})
+	_step_days(sim, 1)
+	var sq := _pending_kind(sim, "store_raising")
+	check(not sq.is_empty() and n.has("store_planned"), "in 1827, with the newcomers, he stakes a store beside the post and asks for hands")
+	sim.Exchange.answer(sim, str(sq["id"]), "help")
+	check(sim.tasks.any(func(t): return str(t["action"]) == "help_neighbor" and str(t.get("for", "")) == str(n["id"])), "the Hales put in hours on it")
+	var st: Dictionary = {}
+	for b in n["buildings"]:
+		if str(b["type"]) == "store":
+			st = b
+	st["construction"]["timber_delivered"] = st["construction"]["timber_needed"]
+	var c2 := int(pu["cents"])
+	T.help_hours(sim, 400.0, "the Hales")
+	check(T.has_store(sim) and int(pu["cents"]) - c2 == 150, "the store opens, and the Hales' credit is paid (%s)" % sim.Money.dollars(int(pu["cents"]) - c2))
+	pu["cents"] = 2000
+	check(T.offers(sim).any(func(o): return str(o["id"]) == "buy_tools"), "the store sells tools")
+	msg = T.trade(sim, "buy_tools")
+	check(sim.knowledge.has("good_tools"), "good tools bought: %s" % msg)
+	# A short family buys flour on credit at the store.
+	var p: Dictionary = sim.neighbors[0]
+	p["stock"]["food"] = 5.0
+	p["stock"]["coin"] = 0
+	check(T.buy_flour_for(sim, p) and int(p.get("store_debt", 0)) > 0, "a family short of food and coin buys flour on credit at the store")
+	# Refused: he goes farther up the road, and remembers.
+	var sim2 := _trader_sim("refuse")
+	var n2: Dictionary = sim2.Trader.trader(sim2)
+	var c2claim: Dictionary = sim2.Settlers.claim_of(sim2, n2)
+	var home2 := WorldData.vec3(sim2.find_building(sim2.household.home)["position"])
+	var c1claim: Dictionary = sim.Settlers.claim_of(sim, n)
+	check(Vector2(float(c2claim["x"]), float(c2claim["z"])).distance_to(Vector2(home2.x, home2.z)) > Vector2(float(c1claim["x"]), float(c1claim["z"])).distance_to(Vector2(home.x, home.z)) + 30.0,
+		"refused, he builds farther up the road")
+	check(sim2.Exchange.regard(n2) < 0.0, "and thinks the less of the Hales (%.0f)" % sim2.Exchange.regard(n2))
+	var sim3 := _trader_sim("free")
+	check(float(sim3.Trader.trader(sim3).get("hales_price", 1.0)) < 1.0 and sim3.Exchange.regard(sim3.Trader.trader(sim3)) > 0.0, "given freely: a better price at his counter, and his good will")
+	# Saved and loaded.
+	var d := sim.to_dict()
+	var b2 := Simulation.new()
+	b2.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(b2.Trader.has_store(b2) and int(b2.Trader.trader(b2).get("share_percent", 0)) == 10, "the post, the store and the terms are saved")
+
+
+func _township_sim() -> Simulation:
+	var sim := _trader_sim("coin")
+	sim.clock.from_dict({"year": 1826, "month": 11, "day": 30, "hour": 6, "total_hours": sim.clock.total_hours})
+	_step_days(sim, 1)
+	return sim
+
+
+func test_township() -> void:
+	print("The township (step 37): who leads, and the lots")
+	var sim := _township_sim()
+	var q := _pending_kind(sim, "township_plan")
+	check((q.get("options", []) as Array).map(func(o): return str(o["id"])) == ["abel_thomas", "thomas", "abel"], "1 December 1826: word of more families, and a choice of who leads the plan: %s" % str((q.get("options", []) as Array).map(func(o): return str(o["label"]))))
+	sim.Exchange.answer(sim, str(q["id"]), "thomas")
+	check(sim.Township.planned(sim) and str(sim.township["led_by"]) == "thomas", "the township is laid out, Thomas leading")
+	var thomas := _person_named(sim, "Thomas Hale")
+	check((thomas.get("history", []) as Array).any(func(h): return str(h["event"]).begins_with("Led the families")), "and it's in Thomas's history")
+	var lots: Array = sim.township["lots"]
+	var by_tier := {}
+	for l in lots:
+		by_tier[str(l["tier"])] = int(by_tier.get(str(l["tier"]), 0)) + 1
+	check(int(by_tier.get("school", 0)) == 1, "a site kept for the school")
+	check(lots.size() - 1 >= 10, "room for the newcomers: %s" % str(by_tier))
+	var overlap := false
+	for i in lots.size():
+		for j in range(i + 1, lots.size()):
+			if sim.claims_overlap(lots[i], lots[j]):
+				overlap = true
+		for c in sim.claims:
+			if sim.claims_overlap(lots[i], c):
+				overlap = true
+	check(not overlap, "no lot overlaps another, or anyone's claim")
+	var mean := func(tier: String, f: Callable) -> float:
+		var xs: Array = lots.filter(func(l): return str(l["tier"]) == tier).map(f)
+		var t := 0.0
+		for x in xs:
+			t += float(x)
+		return t / maxf(float(xs.size()), 1.0)
+	var near := func(l): return absf(float(l["x"]) - sim.terrain.creek_x(float(l["z"])))
+	var acres := func(l): return float(l["acres"])
+	check(mean.call("farm", near) < mean.call("small farm", near), "the first lots are lower, nearer the creek (%.0f m against %.0f m)" % [mean.call("farm", near), mean.call("small farm", near)])
+	check(mean.call("farm", acres) > mean.call("small farm", acres) and mean.call("small farm", acres) > mean.call("village lot", acres), "and larger: %.1f, %.1f and %.1f acres" % [mean.call("farm", acres), mean.call("small farm", acres), mean.call("village lot", acres)])
+	check(not sim.Township.land_lines(sim).is_empty(), "the Land panel shows the plan: %s" % str(sim.Township.land_lines(sim)))
+	var d := sim.to_dict()
+	var b := Simulation.new()
+	b.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check((b.township.get("lots", []) as Array).size() == lots.size(), "the plan is saved")
+
+
+func test_town_growth() -> void:
+	print("1827: the families take up the lots (step 38)")
+	var sim := _township_sim()
+	_answer_kind(sim, "township_plan", "abel_thomas")
+	var arrivals: Array = sim.Settlers.data(sim)["arrivals"].filter(func(a): return bool(a.get("lot", false)))
+	check(arrivals.size() >= 8 and arrivals.size() <= 12, "%d households come in 1827" % arrivals.size())
+	var trades: Array = arrivals.filter(func(a): return a.has("trade")).map(func(a): return str(a["trade"]))
+	check(trades.size() >= 3, "some are tradesmen: %s" % str(trades))
+	var firsts := {}
+	for n in sim.neighbors:
+		for m in n["members"]:
+			firsts[Household.first_name(m)] = true
+	for m in sim.household.members:
+		firsts[Household.first_name(m)] = true
+	var dup := []
+	for a in arrivals:
+		for m in a["members"]:
+			var f := str(m["name"]).get_slice(" ", 0)
+			if firsts.has(f):
+				dup.append(f)
+			firsts[f] = true
+	check(dup.is_empty(), "no two people in the valley share a first name %s" % str(dup))
+	sim.clock.from_dict({"year": 1827, "month": 3, "day": 28, "hour": 6, "total_hours": sim.clock.total_hours})
+	for a in arrivals:
+		sim.Settlers._arrive(sim, a)
+	var got := sim.neighbors.filter(func(n): return bool(n.get("township_family", false)))
+	check(got.size() == arrivals.size(), "each takes up a lot (%d of %d)" % [got.size(), arrivals.size()])
+	var tier_of := func(n: Dictionary) -> String:
+		var c: Dictionary = sim.Settlers.claim_of(sim, n)
+		for l in sim.township["lots"]:
+			if str(l["id"]) == str(c.get("lot", "")):
+				return str(l["tier"])
+		return ""
+	var first: Dictionary = got[0]
+	var last: Dictionary = got[got.size() - 1]
+	check(tier_of.call(first) == "farm", "the first to come gets a farm lot by the creek (the %s)" % sim.Settlers.plural(first))
+	check(tier_of.call(last) != "farm", "the last gets what's left, farther back (the %s: %s)" % [sim.Settlers.plural(last), tier_of.call(last)])
+	var smith: Array = got.filter(func(n): return str(n.get("trade", "")) == "blacksmith")
+	check(not smith.is_empty() and tier_of.call(smith[0]) == "village lot", "the blacksmith takes a village lot on the road")
+	_step_days(sim, 2)
+	check(got.all(func(n): return not n.has("left") and str(n.get("site", {}).get("x", "")) != ""), "they camp on their lots and set to work")
+
+
+func test_school() -> void:
+	print("The schoolhouse (step 39): Mrs. Ashby commissions it; every family gives labor")
+	var sim := _fourth_family_sim()
+	sim.Exchange.answer(sim, str(_lodging_request(sim)["id"]), "hard")
+	sim.Township.make_plan(sim, "abel_thomas")
+	var a := _ashbys(sim)
+	var w: Dictionary = sim.neighbors.filter(func(n): return str(n["family_name"]) == "Whitcomb")[0]
+	w["regard"] = {"value": 40.0, "history": []}
+	var r_ash: float = sim.Exchange.regard(a)
+	sim.clock.from_dict({"year": 1827, "month": 4, "day": 30, "hour": 6, "total_hours": sim.clock.total_hours})
+	a.erase("lodging")
+	_step_days(sim, 1)
+	var q := _pending_kind(sim, "school_raising")
+	check(not q.is_empty() and str(q["text"]).contains("Sarah Ashby"), "1 May 1827: Sarah Ashby asks every family to give labor to a schoolhouse")
+	var r_w: float = sim.Exchange.regard(w)
+	sim.Exchange.answer(sim, str(q["id"]), "share")
+	check(sim.Exchange.regard(a) - r_ash >= 13.0, "the Ashbys, who had every reason to despise Abel Hale, see another side of him (%.0f → %.0f)" % [r_ash, sim.Exchange.regard(a)])
+	check(sim.Exchange.regard(w) - r_w >= 3.0 and sim.Exchange.regard(w) - r_w < 13.0, "the Whitcombs, who already liked the Hales, a little more (%.0f → %.0f)" % [r_w, sim.Exchange.regard(w)])
+	check(sim.tasks.any(func(t): return str(t["action"]) == "school_work"), "the Hales' share is in the work list")
+	for i in 40:
+		_step_days(sim, 1)
+		if sim.School.built(sim):
+			break
+	check(sim.School.built(sim), "the schoolhouse is raised (%s; %s)" % [str(sim.school.get("completed", "not yet")), str(sim.School.land_lines(sim))])
+	var by: Dictionary = sim.school.get("by", {})
+	check(float(by.get("hales", 0.0)) > 0.0 and by.keys().size() >= 3, "by every family: %s" % str(by))
+	check(sim.all_buildings().any(func(b): return str(b.get("type", "")) == "schoolhouse"), "it stands on the school site")
+	# Winter school.
+	sim.clock.from_dict({"year": 1827, "month": 11, "day": 5, "hour": 6, "total_hours": sim.clock.total_hours})
+	var kid := _person_named(sim, "Daniel Ashby")
+	_step_days(sim, 1)
+	check(sim.School.in_term(sim) and int(kid.get("school_days", 0)) >= 1, "school keeps in November; Daniel Ashby goes")
+	check((kid.get("history", []) as Array).any(func(h): return str(h["event"]).begins_with("First day at the schoolhouse")), "his first day, in his history")
+	sim.clock.from_dict({"year": 1827, "month": 11, "day": 6, "hour": 10, "total_hours": sim.clock.total_hours})
+	var thomas := _person_named(sim, "Thomas Hale")
+	check(sim.School.school_age(sim, thomas) == (Household.age_of(thomas, sim.clock) <= 14), "Thomas goes while he's of school age (%d)" % Household.age_of(thomas, sim.clock))
+	var d := sim.to_dict()
+	var b := Simulation.new()
+	b.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(b.School.built(b) and b.all_buildings().any(func(x): return str(x.get("type", "")) == "schoolhouse"), "the schoolhouse is saved")
+	# Owing hours to every family must not cost the Hales their water (the first playthrough: all four died of thirst).
+	var sim2 := _fourth_family_sim()
+	sim2.Exchange.answer(sim2, str(_lodging_request(sim2)["id"]), "fair")
+	for n in sim2.neighbors:
+		sim2.Exchange.queue_hales_help(sim2, n, 24.0, "raising")
+	sim2.Township.make_plan(sim2, "abel")
+	sim2.clock.from_dict({"year": 1827, "month": 4, "day": 30, "hour": 6, "total_hours": sim2.clock.total_hours})
+	_step_days(sim2, 1)
+	_answer_kind(sim2, "school_raising", "lead")
+	sim2.stock["water"] = 2.0
+	_step_days(sim2, 4)
+	var all_well := sim2.household.living().size() == sim2.household.members.size() and sim2.household.living().all(func(m): return float(m["health"]) > 50.0)
+	check(all_well and float(sim2.stock["water"]) > 10.0, "owing hours to every family and the schoolhouse, the Hales still fetch their water first (%.0f L, health %s)" % [float(sim2.stock["water"]), str(sim2.household.living().map(func(m): return roundi(float(m["health"]))))])

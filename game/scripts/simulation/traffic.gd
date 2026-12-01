@@ -264,7 +264,10 @@ static func _maybe_upkeep(sim, r: Dictionary) -> void:
 		parties.append(str(n["id"]))
 	r["upkeep"] = {"since": sim.clock.date_text(), "since_no": today(sim), "hours_needed": hours, "hours_done": 0.0, "by": {}, "by_party": {},
 		"parties": parties, "families": families, "from_condition": snappedf(float(r["condition"]), 0.1)}
-	var who := " and ".join(PackedStringArray(families.map(func(f): return "the " + str(f))))
+	var names: Array = families.map(func(f): return "the " + str(f))
+	var who := " and ".join(PackedStringArray(names)) if names.size() <= 2 else ", ".join(PackedStringArray(names.slice(0, names.size() - 1))) + " and " + str(names[names.size() - 1])
+	if names.size() > 5:
+		who = "%s, %s and %d other families" % [str(names[0]), str(names[1]), names.size() - 2]
 	var text := "%s is rutted and washed out in places. %s share the mending, about %d hours of work between them: filling holes, cutting drains, laying brush in the soft places." % [
 		str(r["name"]), who.substr(0, 1).to_upper() + who.substr(1), int(hours)]
 	(r["history"] as Array).append({"date": sim.clock.date_text(), "event": "Needs mending (condition %d of 100); %s share the work" % [roundi(float(r["condition"])), who]})

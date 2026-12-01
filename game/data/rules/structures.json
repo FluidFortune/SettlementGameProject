@@ -98,24 +98,39 @@
     "type": "storage",
     "description": "Four tall posts with a roof that slides up and down them on pegs: raised as the hay is stacked in, lowered as it's fed out, so the hay is always under cover. Dutch settlers brought them to New York; by the 1820s they're built across the Northeast. Holds [[kg:4000]] of hay, keeping nearly as well as in a barn.",
     "doing": "Raising a hay barrack",
-    "footprint": {"width": 5, "depth": 5},
+    "footprint": {
+      "width": 5,
+      "depth": 5
+    },
     "timber_logs": 10,
     "labor_hours": 36,
     "max_count": 3,
     "available_from_year": 1828,
     "locked_reason": "Not until 1828 (owner, 30 Nov: an addition for later, once ricks have shown their limits).",
-    "effects": {"storage_capacity": {"hay": 4000}, "hay_under_roof": 1}
+    "effects": {
+      "storage_capacity": {
+        "hay": 4000
+      },
+      "hay_under_roof": 1
+    }
   },
   "hay_rick": {
     "label": "Hay rick",
     "type": "storage",
     "description": "A stack yard for hay: a bed of poles to keep the hay off the wet ground and a stake fence against the cattle. Each rick holds another [[kg:2500]] of hay. Open to the weather, the hay loses about a quarter a year; thatch its top (a day's work, from the rick's card) and it loses about a tenth. Build as many as the hay needs (up to four).",
     "doing": "Building a hay rick",
-    "footprint": {"width": 4, "depth": 4},
+    "footprint": {
+      "width": 4,
+      "depth": 4
+    },
     "timber_logs": 4,
     "labor_hours": 12,
     "max_count": 4,
-    "effects": {"storage_capacity": {"hay": 2500}}
+    "effects": {
+      "storage_capacity": {
+        "hay": 2500
+      }
+    }
   },
   "chicken_coop": {
     "label": "Chicken coop",
@@ -182,39 +197,54 @@
     "label": "Smokehouse",
     "type": "utility",
     "description": "A small log house with a fire pit, where meat hangs in slow hardwood smoke until it's dry. Cures meat without salt; costs firewood. Built by the line with the Pratts, who know how.",
-    "footprint": {"width": 2.4, "depth": 2.4},
+    "footprint": {
+      "width": 2.4,
+      "depth": 2.4
+    },
     "labor_hours": 36,
     "timber_logs": 8,
     "doing": "Building the smokehouse",
     "max_count": 1,
     "requires_knowledge": "curing",
     "locked_reason": "The Hales don't know how to smoke-cure meat. Someone would have to show them.",
-    "effects": {"smoking": 1}
+    "effects": {
+      "smoking": 1
+    }
   },
   "improved_stove": {
     "label": "Improved stove",
     "type": "utility",
     "attach": "home",
     "description": "A better-drawing hearth with a stone-and-clay stove built into it, the way Clark Beddows showed Abel: more of the heat stays in the room. The house burns about a quarter less firewood.",
-    "footprint": {"width": 1.4, "depth": 1.0},
+    "footprint": {
+      "width": 1.4,
+      "depth": 1.0
+    },
     "labor_hours": 20,
     "stone_kg": 250,
     "doing": "Building the improved stove",
     "max_count": 1,
     "requires_knowledge": "improved_stove",
     "locked_reason": "No one has shown the Hales how to build an improved stove.",
-    "effects": {"firewood_saving": 0.25}
+    "effects": {
+      "firewood_saving": 0.25
+    }
   },
   "footbridge": {
     "label": "Footbridge",
     "type": "infrastructure",
     "description": "Two log stringers across the creek with split planks pinned on top and a handrail. Anyone can cross it, whatever the water is doing, until a big flood takes it. Point at the creek where you want it; it turns itself square to the water.",
-    "footprint": {"width": 6.0, "depth": 1.4},
+    "footprint": {
+      "width": 6.0,
+      "depth": 1.4
+    },
     "labor_hours": 24,
     "timber_logs": 5,
     "doing": "Building the footbridge",
     "spans_creek": true,
-    "effects": {"crossing": 1}
+    "effects": {
+      "crossing": 1
+    }
   },
   "privy": {
     "label": "Privy",
@@ -247,5 +277,65 @@
     "effects": {
       "well": 1
     }
+  },
+  "trading_post": {
+    "label": "Trading post",
+    "type": "commerce",
+    "description": "Jonas Reed's trading post on the valley road: a small log building with the counter and shelves in front and his room behind. He buys hay, food and firewood for coin, and sells flour, salt and what the wagons bring up from Haldane.",
+    "footprint": {
+      "width": 6,
+      "depth": 5,
+      "wall_height": 2.4
+    },
+    "labor_hours": 180,
+    "timber_logs": 36,
+    "stone_kg": 400,
+    "phases": [
+      {
+        "until": 0.1,
+        "label": "Laying the stone footing"
+      },
+      {
+        "until": 0.5,
+        "label": "Notching and laying the walls"
+      },
+      {
+        "until": 0.68,
+        "label": "Raising the upper walls",
+        "needs_crew": 2
+      },
+      {
+        "until": 1.0,
+        "label": "Roof, counter and shelves"
+      }
+    ],
+    "occupancy_capacity": 1
+  },
+  "store": {
+    "label": "Store",
+    "type": "commerce",
+    "description": "Reed's store: a frame building with a porch on the valley road, a counter, shelves and a back room. Flour, salt, tools, nails, cloth and what the wagons bring; hay, food and firewood bought for coin or credit on the books.",
+    "footprint": {
+      "width": 8,
+      "depth": 6,
+      "wall_height": 3.0
+    },
+    "labor_hours": 200,
+    "timber_logs": 30,
+    "stone_kg": 300,
+    "occupancy_capacity": 1
+  },
+  "schoolhouse": {
+    "label": "Schoolhouse",
+    "type": "civic",
+    "description": "The valley's schoolhouse, raised by every family together at Sarah Ashby's asking: one room of logs, benches, a stove and a bell. School keeps in the winter months, when the children can be spared.",
+    "footprint": {
+      "width": 7,
+      "depth": 5.5,
+      "wall_height": 2.6
+    },
+    "labor_hours": 160,
+    "timber_logs": 0,
+    "stone_kg": 0
   }
 }

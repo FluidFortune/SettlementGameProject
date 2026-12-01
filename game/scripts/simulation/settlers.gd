@@ -57,7 +57,7 @@ static func living(n: Dictionary) -> Array:
 
 
 static func plural(n: Dictionary) -> String:
-	return str(n["family_name"]) + "s"
+	return str(n.get("plural", str(n["family_name"]) + "s"))
 
 
 # --- Arrival -------------------------------------------------------------------
@@ -297,6 +297,8 @@ static func _arrive(sim, a: Dictionary) -> void:
 		"history": [{"date": sim.clock.date_text(), "event": "Came %s" % str(a.get("from", "up the valley"))}],
 		"builds": str(a.get("builds", "log_cabin")),
 	}
+	if a.has("plural"):
+		n["plural"] = str(a["plural"])
 	if bool(a.get("asks_lodging", false)):
 		n["asks_lodging"] = true
 	# Practices they bring with them, to build once settled; the others may copy them (step 33).
@@ -312,9 +314,14 @@ static func _arrive(sim, a: Dictionary) -> void:
 		n["animals"] = (a["animals"] as Array).duplicate(true)
 		for an in n["animals"]:
 			(an["history"] as Array).append({"date": sim.clock.date_text(), "event": "Came to the valley with the %s" % plural(n)})
+	if a.has("trade"):
+		n["trade"] = str(a["trade"])
 	sim.neighbors.append(n)
 	sim.settler_pending.erase(str(a["id"]))
-	if sim.agreements.is_empty():
+	if bool(a.get("lot", false)) and sim.Township.take_lot(sim, n):
+		# The township's newcomers take its lots, first come nearest the creek (step 38).
+		n["township_family"] = true
+	elif sim.agreements.is_empty():
 		_stake_claim(sim, n, allowed_acres(sim, a), float(a.get("claim_frontage_m", 110)))
 	else:
 		_stake_claim_under_rule(sim, n, allowed_acres(sim, a), sim.agreements[0])
@@ -570,7 +577,7 @@ static func use_per_day(sim, n: Dictionary, resource: String) -> float:
 static func _hours_today(sim, m: Dictionary) -> float:
 	if not Household.is_alive(m) or m.has("illness") or str(m.get("condition", "")) == "sick":
 		return 0.0
-	return Household.labor_for_age(Household.age_of(m, sim.clock), sim.rules)
+	return maxf(Household.labor_for_age(Household.age_of(m, sim.clock), sim.rules) - sim.School.school_hours(sim, m), 0.0)
 
 
 ## Builds today's plan: jobs with a person, start hour, length, kind and place.
@@ -648,12 +655,17 @@ static func _plan_day(sim, n: Dictionary) -> void:
 				break
 	# Work they owe the Hales (exchange.gd), before their own building.
 	sim.Exchange.plan_neighbor_help(sim, n, add)
+	# Their share of the schoolhouse (step 39).
+	sim.School.plan_neighbor(sim, n, add)
 	# The garden: dug in spring, tended through the summer, lifted in autumn.
 	var g: Dictionary = n["garden"]
 	var month: int = sim.clock.month
 	if str(g["state"]) == "none" and month >= 4 and month <= 6:
 		add.call("garden", 4.0, 14, _garden_site(n), "Digging a garden", {})
 		add.call("garden", 4.0, 14, _garden_site(n), "Digging a garden", {})
+	elif str(g["state"]) == "none" and str(n.get("lodging", "")) != "" and (month == 10 or month == 11) and float(g.get("broken", 0.0)) < 24.0 and sim.clock.season() != "winter":
+		# Lodging over the winter: break the ground for next year's garden before the frost (owner, 30 Nov).
+		add.call("garden", 4.0, 14, _garden_site(n), "Breaking ground for next year's garden", {"break": true})
 	elif str(g["state"]) == "planted" and month >= 5 and month <= 9:
 		add.call("garden", 1.0, 8, _garden_site(n), "Weeding the garden", {"tend": true})
 	# Their cattle: browse if the hay's gone, and haying through the window (step 28).
@@ -670,9 +682,19 @@ static func _plan_day(sim, n: Dictionary) -> void:
 			if not add.call("trail", float(sim.Roads.T().get("neighbor_hours_per_day", 4)), 16, sim.Roads.work_site(sim, road), "Mending the valley trail" if str(road.get("status", "")) == "complete" else "Cutting the wagon trail"):
 				break
 	if str(n.get("home", "")) == "":
-		# Lodging over the winter: their own cabin waits for the spring (step 29).
+		# Lodging over the winter (step 29): the walls wait for the spring, but winter is the time to fell and
+		# haul the timber, and to put up a woodshed (owner, 30 Nov).
 		if str(n.get("lodging", "")) == "" or not month_in(sim, sim.Property.LD().get("winter_months", [10, 11, 12, 1, 2, 3])):
 			_plan_cabin(sim, n, add)
+		else:
+			_plan_cabin(sim, n, add, true)
+			if str(woodshed(n).get("status", "")) != "complete":
+				_plan_woodshed(sim, n, add)
+	elif str(n.get("kind", "")) == "trader":
+		# Jonas Reed's store, once he's staked it (step 40).
+		for b in n["buildings"]:
+			if str(b.get("type", "")) == "store" and str(b.get("status", "")) != "complete":
+				_plan_practice(sim, n, "store", add)
 	# Then, before winter, a woodshed (once the cabin stands).
 	elif month_in(sim, wr.get("woodshed_months", [6, 7, 8, 9, 10, 11])) and str(woodshed(n).get("status", "")) != "complete":
 		_plan_woodshed(sim, n, add)
@@ -767,7 +789,7 @@ static func _reachable(sim, claim: Dictionary, x: float, z: float) -> bool:
 
 static func cabin(n: Dictionary) -> Dictionary:
 	for b in n["buildings"]:
-		if str(b.get("type", "")) == "log_cabin":
+		if str(b.get("type", "")) in ["log_cabin", "trading_post"]:
 			return b
 	return {}
 
@@ -893,12 +915,13 @@ static func _finish_woodshed(sim, n: Dictionary, b: Dictionary) -> void:
 	sim.world_changed.emit()
 
 
-static func _plan_cabin(sim, n: Dictionary, add: Callable) -> void:
+static func _plan_cabin(sim, n: Dictionary, add: Callable, timber_only := false) -> void:
 	var b := cabin(n)
 	if b.is_empty():
 		var t: Dictionary = sim.structure_types.get(str(n.get("builds", "log_cabin")), {})
-		b = {"id": "%s_cabin" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "log_cabin", "name": "The %s' cabin" % plural(n),
-			"status": "under_construction", "position": {"x": n["site"]["x"], "y": 0.0, "z": n["site"]["z"]}, "rotation_y_degrees": 0.0,
+		var btype := str(n.get("builds", "log_cabin"))
+		b = {"id": "%s_cabin" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": btype, "name": ("Reed's trading post" if btype == "trading_post" else "The %s' cabin" % plural(n)),
+			"status": "under_construction", "position": {"x": n["site"]["x"], "y": 0.0, "z": n["site"]["z"]}, "rotation_y_degrees": float(n.get("face_deg", 0.0)),
 			"footprint": (t.get("footprint", {}) as Dictionary).duplicate(),
 			"construction": {"labor_needed": float(t.get("labor_hours", 420)), "labor_done": 0.0, "timber_needed": float(t.get("timber_logs", 60)),
 				"timber_delivered": 0.0, "stone_needed": float(t.get("stone_kg", 1200)), "stone_delivered": 0.0, "builders": [], "started": sim.clock.date_text()},
@@ -924,7 +947,9 @@ static func _plan_cabin(sim, n: Dictionary, add: Callable) -> void:
 			if not add.call("quarry", 4.0, 16, {"x": float(rock["x"]), "z": float(rock["z"])}, "Breaking stone for the cabin", {"rock": int(rock["i"])}):
 				break
 		else:
-			if not add.call("build", 3.0, 14, site, "Raising their cabin"):
+			if timber_only:
+				break  # the walls wait for the spring
+			if not add.call("build", 3.0, 14, site, "Raising their cabin" if str(b.get("type", "")) != "trading_post" else "Building the trading post"):
 				break
 
 
@@ -951,7 +976,7 @@ static func _nearest_rock_on_claim(sim, n: Dictionary, near: Vector3) -> Diction
 
 ## Who's where, and jobs that finish this hour deliver.
 ## The skill each kind of job practises (the same skills the Hales have).
-const JOB_SKILL := {"trail": "cut_trail", "water": "fetch_water", "wood": "chop_firewood", "forage": "forage", "hunt": "hunt",
+const JOB_SKILL := {"school": "build", "trail": "cut_trail", "water": "fetch_water", "wood": "chop_firewood", "forage": "forage", "hunt": "hunt",
 	"garden": "tend_bed", "mark": "mark_bounds", "fell": "fell_timber", "quarry": "quarry_stone", "build": "build"}
 
 
@@ -1042,9 +1067,13 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 					for bed in gr["garden"]["beds"]:
 						if str(bed["state"]) in ["growing", "ready"]:
 							bed["last_tended"] = sim.clock.total_hours
+			elif bool(j.get("break", false)):
+				if not g.has("broken"):
+					(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Began breaking ground for next year's garden"})
+				g["broken"] = float(g.get("broken", 0.0)) + float(j["hours"])
 			else:
 				g["hours"] = float(g.get("hours", 0.0)) + float(j["hours"])
-				if float(g["hours"]) >= 40.0 and str(g["state"]) == "none":
+				if float(g["hours"]) >= 40.0 - float(g.get("broken", 0.0)) and str(g["state"]) == "none":
 					g["state"] = "planted"
 					g["planted"] = sim.clock.date_text()
 					g["hours"] = 0.0
@@ -1064,6 +1093,8 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 					_garden_beds_day(sim, n)
 		"help_hales":
 			sim.Exchange.neighbor_help_done(sim, n, j, m)
+		"school":
+			sim.School.add_hours(sim, float(j["hours"]), str(n["id"]), Household.first_name(m))
 		"hay", "browse":
 			sim.Cattle.deliver(sim, n, j, m)
 		"trail":
@@ -1098,7 +1129,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 				c2["stone_delivered"] = minf(float(c2["stone_delivered"]) + got, float(c2["stone_needed"]))
 		"build":
 			var b3 := _job_building(n, j)
-			if not b3.is_empty() and str(b3.get("status", "")) != "complete" and str(b3.get("type", "")) in ["woodshed", "root_cellar", "rain_barrel"]:
+			if not b3.is_empty() and str(b3.get("status", "")) != "complete" and str(b3.get("type", "")) in ["woodshed", "root_cellar", "rain_barrel", "store"]:
 				var cw: Dictionary = b3["construction"]
 				cw["labor_done"] = float(cw["labor_done"]) + float(j["hours"])
 				var bn: Array = cw.get("builders", [])
@@ -1108,6 +1139,8 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 				if float(cw["labor_done"]) >= float(cw["labor_needed"]):
 					if str(b3["type"]) == "woodshed":
 						_finish_woodshed(sim, n, b3)
+					elif str(b3["type"]) == "store":
+						sim.Trader.finish(sim, n, b3)
 					else:
 						_finish_practice(sim, n, b3)
 			elif not b3.is_empty() and str(b3.get("status", "")) != "complete":
@@ -1133,6 +1166,9 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 
 
 static func _finish_cabin(sim, n: Dictionary, b: Dictionary) -> void:
+	if str(b.get("type", "")) == "trading_post":
+		sim.Trader.finish(sim, n, b)
+		return
 	b["status"] = "complete"
 	b["completed"] = sim.clock.date_text()
 	b["construction_year"] = sim.clock.year

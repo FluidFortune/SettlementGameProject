@@ -66,7 +66,7 @@ static func learn(sim, n: Dictionary, lesson: String, from: String) -> bool:
 
 ## Each day: count troubles, and in spring take the lessons.
 static func day_end(sim, n: Dictionary) -> void:
-	if n.has("left") or Settlers.living(n).is_empty():
+	if n.has("left") or Settlers.living(n).is_empty() or str(n.get("kind", "")) == "trader":
 		return
 	var short: Dictionary = n.get("short", {})
 	if short.has("food"):
@@ -223,6 +223,8 @@ static func grow_garden(sim, n: Dictionary, rec: Dictionary) -> void:
 
 ## After their own work is planned: what the hours left over go to.
 static func plan_spare(sim, n: Dictionary, add: Callable) -> void:
+	if str(n.get("kind", "")) == "trader":
+		return
 	var cab: Dictionary = Settlers.cabin(n)
 	if cab.is_empty() or str(cab.get("status", "")) != "complete":
 		return

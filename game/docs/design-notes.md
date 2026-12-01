@@ -840,9 +840,55 @@ design document in the usual sense; it's why the game records what it does.
   (footbridge, ford) as their own records (§21, §38); unbuilt proposals kept, not deleted (§28; today `roads.gd` erases a
   deferred trail proposal the next year); dated geometry for historical maps (§36), later.
 
+## 0.0.4 extended: Jonas Reed, the township, 1827, the schoolhouse, the store (30 Nov, steps 36-40)
+
+Owner: "Jonas Reed has sort of been setting himself up for the role, solo wanderer. Jonas should be old enough to have
+some maturity to start a business, but young enough that he may eventually start a family... Go ahead and build out all
+5 steps of the plan into the game. We'll plug holes once that's built." Rules in `data/rules/town.json`.
+- **The trader** (`trader.gd`). Jonas Reed, born September 1798 (27 in 1826), a household of one (`kind: trader`). He
+  comes 10 days after the trail is cut, May-October 1826, or by 1 October. He asks the Hales for a spot across the road:
+  free (regard +15; the Hales pay 10% less at his counter), $5, a barrel of flour, a tenth of his takings monthly, or
+  refuse (regard -15, 25% dearer, and he builds a third of the road away). A small lot (40 by 45 m); the post is a
+  log building 6 by 5 m with his room behind the counter, which he builds himself (the "cabin" for his household).
+  He buys hay ($8 a ton), food (2.5 cents a kg) and firewood, and sells flour (6 cents a kg) and salt (9). Travellers
+  stop at his post (10-80 cents, half of them; double with the store). On the 1st: his wagon from Haldane, families
+  with over 75 days of food sell him a tenth, families under 15 days buy a barrel if they have coin.
+- **The township** (`township.gd`). On 1 December 1826: who leads (Abel with Thomas, Thomas, or Abel with Thomas next
+  time; in Thomas's history). Lots by tier, scored and fitted on an 8 m grid: the school site (1 acre) by the trail, then
+  4 farms of 4.5 acres nearest the creek, 4 small farms of 2.5 acres, 6 village lots of 0.6 acres nearest the trail.
+  Every lot one side of the creek, off the floodplain, not too steep, 10 m (a public way) from every claim and lot.
+- **Irrigation** (owner: "discussion of irrigation needs to start in 1826 when the Ashbys come"). Ten days after the
+  Ashbys come: a shared ditch planned (regard +2 with every family), each to its own, or again on 1 April 1827.
+  The ditch itself is for later.
+- **The Ashbys' winter** (owner: "they should stake their claim shortly after arrival and start building when
+  reasonable... a garden, a wood shed"). Lodging, they fell the cabin's timber and haul its stone, build a woodshed and
+  break up to 24 hours of ground for the garden in October-November (taken off the spring's 40); the walls wait for
+  April. They bring a cow (Clover) and a young bull (Duke, born March 1825) and 300 kg of hay. While they lodge on the
+  Hales' land, the cattle run together: an open cow of the Hales' is bred by Duke (5% a day once he's 15 months old).
+- **1827** (`settlers.json`). Ten households, 28 March to 25 September, with more food and some coin ($15-42): the
+  Whitlocks, Kembles (blacksmith), Fosses, Merrows, Pells, Dunnings (surveyor), Tuttles (carpenter), Lathams, Orcutts
+  (cooper), Holbrooks. No first name repeats in the valley. They take lots in the order they come; tradesmen take
+  village lots first.
+- **The schoolhouse** (`school.gd`). 1 May 1827, Sarah Ashby (Martha Hale if the Ashbys have gone): every family gives a
+  share of 480 hours; the Hales give theirs or lead (twice). Regard: +14 where they were despised (and discontent
+  halved), +9 where cool, +4 where liked, +2 more if they lead, +3 when it's raised. Hales' share as tasks for the
+  adults; families 4 hours a day until their share is in, and anyone after 21 days. Winter school November-March,
+  9 to 1, ages 6-14: Hales' children aren't given work those mornings; neighbours' children work 4 hours less.
+- **The store**. Once four newcomer families have come or by 1 August 1827: a frame store (8 by 6 m) beside the post.
+  Jonas asks for 24 hours (for $1.50 of credit, or as neighbours, or not). It sells good tools ($6; felling, building
+  and chopping 10% faster) and gives credit to families short of food and coin.
+Holes to plug, the owner's call: no trader family yet; the store's accounts aren't collected; nothing stunts growth yet.
+
 ## Considering (not built yet — shape later steps around these)
 
-**0.0.4 extended: 1827 and the schoolhouse (owner, 30 Nov).** "There needs to be more development before we can get to
+**A finer look (owner, 30 Nov: "Would it be possible to see what the game would look like with a higher quality
+rendering").** A preview only, `scripts/world/fine_look.gd`, applied by `tools/playthrough_shots.gd -- look` to the same
+moment as the plain look: varied ground colour (noise over metres and tens of metres, dry patches, rock on the steep),
+three-tier conifers each with its own shade, MSAA, 4-split soft shadows to 420 m, filmic tone mapping, light glow, a
+richer sky, a clearer creek. All in GL Compatibility. Forward+ runs (Vulkan, software) and adds SSAO and SSIL, but untuned
+it looked flatter. Bigger gains would come from art (textures, models), not settings. The default look is unchanged.
+
+**0.0.4 extended: 1827 and the schoolhouse (owner, 30 Nov). Built in steps 36-40 (above).** "There needs to be more development before we can get to
 the second block of land. So I think we're kind of in 0.0.4 extended here.....trade could be a factor. I think by 1828 we
 need to have a school house built. One of the families needs to bring a teacher. 1827 I think will be a year of significant
 growth under the current path." Get through the winter of 1826; more families in spring 1827; a schoolhouse by 1828; the

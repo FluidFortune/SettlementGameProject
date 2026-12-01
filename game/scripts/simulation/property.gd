@@ -72,7 +72,7 @@ static func founding_text(sim) -> String:
 	for f in sim.founding:
 		var n: Dictionary = Settlers.find(sim, str(f["household"]))
 		var gone := (" (since left)" if not n.is_empty() and n.has("left") else "")
-		parts.append("the %ss (%s)%s" % [str(f["family_name"]), str(f.get("arrived", "")), gone])
+		parts.append("the %s (%s)%s" % [str(f.get("plural", str(f["family_name"]) + "s")), str(f.get("arrived", "")), gone])
 	return "Founding households: %s, recorded with the first agreement, %s" % [" and ".join(PackedStringArray(parts)), str(sim.founding[0].get("recorded", ""))]
 
 

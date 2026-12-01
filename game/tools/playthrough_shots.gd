@@ -61,6 +61,12 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("step33"):
 		await _run_step33()
 		return
+	if OS.get_cmdline_user_args().has("town"):
+		await _run_town()
+		return
+	if OS.get_cmdline_user_args().has("look"):
+		await _run_look()
+		return
 	if OS.get_cmdline_user_args().has("learning"):
 		await _run_learning()
 		return
@@ -2250,4 +2256,278 @@ func _run_step33() -> void:
 	for m in sim.household.living():
 		if str(m["name"]).begins_with("Thomas"):
 			print("thomas ", sim.Money.outlook(m))
+	quit(0)
+
+
+# --- Steps 36 to 40: Jonas Reed's post, the township, 1827, the schoolhouse, the store -----------
+# One game from 1 March 1824 (played headless to 12 April 1826 as in step 28, then on with screenshots to
+# January 1828). The player's choices are listed in TOWN_PICKS; everything else the simulation does itself.
+
+const TOWN_PICKS := {"trader_spot": "share", "township_plan": "abel_thomas", "irrigation_talk": "shared", "school_raising": "share",
+	"store_raising": "help", "lease_lodging": "fair"}
+
+
+func _play_to_spring_1826() -> void:
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var home: Vector3 = main.homestead_position
+	var side := signf(home.x - sim.terrain.creek_x(home.z))
+	sim.priorities["hay"]["days"] = 365.0
+	for i in 26:
+		sim.step_hour()
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	var cid: String = sim.place_structure("log_cabin", home.x + side * 26.0, home.z - 14.0, 0.0)
+	sim.move_project(cid, -2)
+	var barn_placed := false
+	var moved := false
+	var stove := false
+	var rick_placed := false
+	while not (sim.clock.year == 1826 and sim.clock.month == 4 and sim.clock.day == 12):
+		sim.step_hour()
+		if not moved and str(sim.find_building(cid).get("status", "")) == "complete":
+			moved = sim.move_home(cid)
+		if moved and not barn_placed:
+			barn_placed = true
+			var bx: Vector3 = home + Vector3(side * 12.0, 0, 16.0)
+			sim.place_structure("barn", bx.x, bx.z, 0.0)
+		if not rick_placed and sim.clock.year == 1825 and sim.clock.month == 5:
+			rick_placed = true
+			var rx: Vector3 = home + Vector3(side * 24.0, 0, 18.0)
+			sim.place_structure("hay_rick", rx.x, rx.z, 0.0)
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		_answer_all_step25(picks)
+		if sim.knowledge.has("improved_stove") and not stove:
+			stove = true
+			var house: Node3D = main._building_views.get(sim.household.home)
+			var spot := house.to_global(Vector3(3.6, 0.0, 1.9)) if house else home
+			sim.place_structure("improved_stove", spot.x, spot.z, 0.0)
+		if sim.clock.hour == 0:
+			await process_frame
+	sim.save_game(true, STEP28_SAVE)
+	print("saved ", sim.clock.date_text())
+
+
+func _answer_town() -> Array:
+	var asked: Array = []
+	for r in sim.requests.duplicate():
+		if str(r["status"]) != "pending" or not TOWN_PICKS.has(str(r["kind"])):
+			continue
+		asked.append(r)
+	return asked
+
+
+func _town_card(name: String, r: Dictionary) -> void:
+	await _settle()
+	await _frames(8)
+	await _shot(name)
+	print(name, " ", sim.clock.date_text(), ": ", r["title"], " | ", (r["options"] as Array).map(func(o): return o["label"]))
+	main._hud._answer_request(str(r["id"]), str(TOWN_PICKS[str(r["kind"])]))
+	print("  -> ", TOWN_PICKS[str(r["kind"])])
+	sim.set_speed(0)
+
+
+func _aerial(name: String, at: Vector3, dist: float, pitch: float, yaw: float) -> void:
+	await _settle()
+	main._hud.set_panel_collapsed(true, false)
+	_look(at, dist, pitch, yaw)
+	await _frames(14)
+	await _shot(name)
+	main._hud.set_panel_collapsed(false, false)
+
+
+func _run_town() -> void:
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	if OS.get_cmdline_user_args().has("from_save") and sim.load_game(STEP28_SAVE):
+		await _frames(10)
+		print("loaded ", sim.clock.date_text())
+	else:
+		await _play_to_spring_1826()
+	var keys := ["Jonas", "Reed", "township", "irrigation", "ditch", "schoolhouse", "school", "have arrived", "bred", "lot", "store", "woodshed", "garden"]
+	sim.logged.connect(func(line: String):
+		for k in keys:
+			if line.contains(k):
+				print("  ", sim.clock.date_text(), " | ", line)
+				break)
+	var shots := {}
+	var cards := {"trader_spot": "130_jonas_reed_asks_for_a_spot", "irrigation_talk": "135_talk_of_irrigation", "township_plan": "136_laying_out_the_township",
+		"school_raising": "140_mrs_ashby_asks_for_a_schoolhouse", "store_raising": "144_reed_asks_for_hands_at_his_store", "lease_lodging": "_"}
+	var home: Vector3 = WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
+	_fold_all_but("Neighbors")
+	while not (sim.clock.year == 1828 and sim.clock.month == 1 and sim.clock.day == 20):
+		sim.step_hour()
+		if main._hud._announce.visible:
+			print("announce ", sim.clock.date_text(), ": ", main._hud._announce_title.text)
+			main._hud._close_announce()
+		for r in _answer_town():
+			var nm := str(cards.get(str(r["kind"]), "_"))
+			if nm == "_" or shots.has(nm):
+				main._hud._answer_request(str(r["id"]), str(TOWN_PICKS[str(r["kind"])]))
+				sim.set_speed(0)
+				print("answer ", r["kind"], " -> ", TOWN_PICKS[str(r["kind"])])
+				continue
+			shots[nm] = true
+			await _town_card(nm, r)
+		_answer_all_step25(picks)
+		var n: Dictionary = sim.Trader.trader(sim)
+		if sim.clock.hour == 11:
+			if not n.is_empty():
+				var cab: Dictionary = sim.Settlers.cabin(n)
+				var cp := WorldData.vec3(cab.get("position", n.get("site", {}))) if not cab.is_empty() else Vector3(float(n["site"]["x"]), 0, float(n["site"]["z"]))
+				if not shots.has("131") and not cab.is_empty() and sim.construction_progress(cab) >= 0.45 and str(cab.get("status", "")) != "complete":
+					shots["131"] = true
+					await _aerial("131_the_trading_post_going_up", cp, 26.0, -26.0, 200.0)
+					print("131 ", sim.clock.date_text(), " ", roundi(100.0 * sim.construction_progress(cab)), "%")
+				if not shots.has("132") and not sim.Trader.post(sim).is_empty():
+					shots["132"] = true
+					await _aerial("132_reeds_trading_post_across_the_road", (cp + home) / 2.0, 70.0, -38.0, 200.0)
+					await _aerial("132b_reeds_trading_post", cp, 20.0, -18.0, 90.0)
+					await _aerial("132c_reeds_trading_post", cp, 20.0, -18.0, 270.0)
+					_fold_all_but("Stores")
+					main._hud._open_trade()
+					await _frames(10)
+					await _shot("133_trading_at_reeds")
+					for o in sim.Trader.offers(sim):
+						if str(o["id"]) == "sell_hay" and bool(o["ok"]):
+							print("133 ", sim.Trader.trade(sim, "sell_hay"))
+							main._hud._trade_refresh()
+							await _frames(6)
+							await _shot("133b_sold_hay_at_reeds")
+					main._hud._trade_close()
+					sim.set_speed(0)
+					_fold_all_but("Neighbors")
+				if not shots.has("145") and sim.Trader.has_store(sim):
+					shots["145"] = true
+					var sp := cp
+					for b in n["buildings"]:
+						if str(b["type"]) == "store":
+							sp = WorldData.vec3(b["position"])
+					await _aerial("145_reeds_store", sp + Vector3(0, 0, -4), 28.0, -18.0, 90.0)
+					await _aerial("145b_reeds_store", sp + Vector3(0, 0, -4), 28.0, -18.0, 270.0)
+			var ash: Dictionary = sim.Settlers.find(sim, "household_000004")
+			if not shots.has("134") and not ash.is_empty() and sim.clock.year == 1826 and sim.clock.month == 11 and sim.clock.day >= 20:
+				shots["134"] = true
+				var ws: Dictionary = sim.Settlers.woodshed(ash)
+				var at := WorldData.vec3(ws.get("position", {})) if not ws.is_empty() else Vector3(float(ash["site"]["x"]), 0, float(ash["site"]["z"]))
+				await _aerial("134_the_ashbys_winter_work_on_their_claim", at, 30.0, -30.0, 200.0)
+				print("134 ", sim.clock.date_text(), " woodshed ", ws.get("status", "-"), " cabin timber ", sim.Settlers.cabin(ash).get("construction", {}).get("timber_delivered", 0), " garden broken ", ash["garden"].get("broken", 0))
+			if not shots.has("137") and sim.Township.planned(sim):
+				shots["137"] = true
+				var lots: Array = sim.township["lots"]
+				var cen := Vector3.ZERO
+				for l in lots:
+					cen += Vector3(float(l["x"]), 0, float(l["z"]))
+				cen /= maxf(float(lots.size()), 1.0)
+				await _aerial("137_the_township_staked_out", cen, 190.0, -58.0, 200.0)
+				_fold_all_but("Land")
+				await _frames(8)
+				await _shot("138_the_township_in_the_land_panel")
+				_fold_all_but("Neighbors")
+				print("137 ", sim.Township.land_lines(sim))
+			var tf := sim.neighbors.filter(func(x): return bool(x.get("township_family", false)))
+			if not shots.has("139") and tf.size() >= 3:
+				shots["139"] = true
+				var f0: Dictionary = tf[0]
+				await _aerial("139_the_first_newcomers_on_their_lots", Vector3(float(f0["site"]["x"]), 0, float(f0["site"]["z"])), 60.0, -34.0, 200.0)
+				print("139 ", sim.clock.date_text(), " ", tf.map(func(x): return "%s %s" % [x["family_name"], sim.Settlers.claim_of(sim, x).get("lot", "")]))
+			if sim.school.has("building"):
+				var sb: Dictionary = sim.school["building"]
+				var spos := WorldData.vec3(sb["position"])
+				if not shots.has("141") and sim.construction_progress(sb) >= 0.4 and not sim.School.built(sim):
+					shots["141"] = true
+					await _aerial("141_raising_the_schoolhouse", spos, 24.0, -24.0, 200.0)
+					print("141 ", sim.clock.date_text(), " ", sim.School.land_lines(sim))
+				if not shots.has("142") and sim.School.built(sim):
+					shots["142"] = true
+					await _aerial("142_the_schoolhouse", spos, 20.0, -16.0, 160.0)
+					await _aerial("142b_the_schoolhouse", spos, 20.0, -16.0, 340.0)
+					print("142 ", sim.clock.date_text(), " ", sim.school.get("by", {}))
+			if not shots.has("146") and sim.clock.year == 1827 and sim.clock.month == 10 and sim.clock.day >= 15:
+				shots["146"] = true
+				var c2 := Vector3.ZERO
+				for l in sim.township.get("lots", []):
+					c2 += Vector3(float(l["x"]), 0, float(l["z"]))
+				c2 /= maxf(float((sim.township.get("lots", []) as Array).size()), 1.0)
+				await _aerial("146_the_valley_in_october_1827", c2, 230.0, -50.0, 200.0)
+				_fold_all_but("Land")
+				await _frames(8)
+				await _shot("147_the_land_panel_october_1827")
+				_fold_all_but("Neighbors")
+				sim.save_game(true, "user://town_1827.json")
+			if not shots.has("148") and sim.School.in_term(sim) and sim.clock.month == 11 and sim.clock.day >= 12:
+				shots["148"] = true
+				var kid: Dictionary = {}
+				for m in sim.household.living():
+					if str(m["name"]).begins_with("Thomas"):
+						kid = m
+				main._hud.show_person(str(kid.get("id", "")))
+				await _frames(10)
+				await _shot("148_thomas_at_winter_school")
+				main._hud._card.visible = false
+				print("148 ", (kid.get("history", []) as Array).slice(-6).map(func(h): return "%s %s" % [h["date"], h["event"]]))
+		if sim.clock.hour == 0:
+			await process_frame
+	print("end ", sim.clock.date_text())
+	for nb in sim.neighbors:
+		print(nb["family_name"], " arrived ", nb.get("arrived", ""), " left ", nb.get("left", "-"), " lot ", sim.Settlers.claim_of(sim, nb).get("lot", "-"), " home ", sim.Settlers.cabin(nb).get("status", "-"),
+			" regard ", roundi(sim.Exchange.regard(nb)), " food ", roundi(float(nb["stock"].get("food", 0))), " coin ", nb["stock"].get("coin", 0), " debt ", nb.get("store_debt", 0))
+	print("purse ", sim.Money.purse(sim))
+	print("trader ", sim.Trader.lines(sim))
+	print("school ", sim.school.get("by", {}), " ", sim.School.land_lines(sim))
+	print("township ", sim.Township.land_lines(sim))
+	print("cows ", sim.living_animals("cow").map(func(a): return sim.animal_summary(a)))
+	sim.save_game(true, "user://town_1828.json")
+	quit(0)
+
+
+# --- A finer look (owner, 30 Nov): the same moments, as the game draws them now and with scripts/world/fine_look.gd ---
+
+const FineLook = preload("res://scripts/world/fine_look.gd")
+
+
+func _run_look() -> void:
+	var save := "user://town_1827.json"
+	if not sim.load_game(save):
+		push_error("no town save")
+		quit(1)
+		return
+	await _frames(10)
+	print("loaded ", sim.clock.date_text(), " ", sim.clock.time_text())
+	# A clear morning (the save is a clear 11 o'clock; the next mornings may not be).
+	var tries := 0
+	while not (sim.clock.hour == 10 and str(sim.weather.get("type", "")) == "clear") and tries < 24 * 20:
+		sim.step_hour()
+		tries += 1
+		if sim.clock.hour == 0:
+			await process_frame
+	print("look at ", sim.clock.date_text(), " ", sim.clock.time_text(), " ", sim.weather.get("type", ""))
+	main._hud.set_panel_collapsed(true, false)
+	main._hud.visible = false  # the picture only: the panels are the same either way
+	var home := WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
+	var scenes: Array = [["a_homestead", home + Vector3(0, 0, 4), 34.0, -22.0, 205.0]]
+	var n: Dictionary = sim.Trader.trader(sim)
+	for b in n.get("buildings", []):
+		if str(b["type"]) == "store":
+			scenes.append(["b_reeds_store", WorldData.vec3(b["position"]) + Vector3(0, 0, -5), 30.0, -16.0, 160.0])
+	if sim.school.has("building"):
+		scenes.append(["c_schoolhouse", WorldData.vec3(sim.school["building"]["position"]), 24.0, -14.0, 150.0])
+	var tf := sim.neighbors.filter(func(x): return bool(x.get("township_family", false)))
+	if not tf.is_empty():
+		var f0: Dictionary = tf[0]
+		scenes.append(["d_farm_lots", Vector3(float(f0["site"]["x"]), 0, float(f0["site"]["z"])), 90.0, -30.0, 215.0])
+	scenes.append(["e_the_valley", home + Vector3(0, 0, 60), 330.0, -24.0, 200.0])
+	var tag := "forward" if RenderingServer.get_rendering_device() != null else "fine"
+	if not OS.get_cmdline_user_args().has("fine_only"):
+		for sc in scenes:
+			_look(sc[1], sc[2], sc[3], sc[4])
+			await _settle()
+			await _frames(10)
+			await _shot("look_%s_plain" % sc[0])
+	FineLook.apply(main)
+	await _frames(10)
+	for sc in scenes:
+		_look(sc[1], sc[2], sc[3], sc[4])
+		await _settle()
+		await _frames(10)
+		await _shot("look_%s_%s" % [sc[0], tag])
 	quit(0)

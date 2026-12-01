@@ -959,6 +959,19 @@ func _sync_claims() -> void:
 			_claims_root.add_child(ev)
 			_claim_views[eid] = ev
 		ev.show_claim(Simulation.claim_corners(e), "easement", "", show_bounds)
+	# The township's lots not yet taken up, and the school site (step 37).
+	for l in sim.township.get("lots", []):
+		if str(l.get("taken_by", "")) != "":
+			continue
+		var lid := "plat_" + str(l["id"])
+		seen[lid] = true
+		var lv: ClaimView = _claim_views.get(lid)
+		if lv == null:
+			lv = ClaimView.new()
+			lv.ground = terrain.height
+			_claims_root.add_child(lv)
+			_claim_views[lid] = lv
+		lv.show_claim(Simulation.claim_corners(l), "plat_school" if str(l["tier"]) == "school" else "plat", "", show_bounds)
 	for id in _claim_views.keys():
 		if not seen.has(id):
 			_claim_views[id].queue_free()

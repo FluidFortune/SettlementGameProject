@@ -257,6 +257,31 @@ food. The Neighbors panel lists what each has learned.
 the first asks, and your answer sets the price (going rate $8 a ton, dear, or not at all; change it in Stores). The
 merchant takes coin for salt or flour, for the household or for a family that's short. Thomas watches where the money
 goes; his card says what he's learning.
+**Jonas Reed's post (step 36).** After the wagon trail is cut in 1826 (or by 1 October), Jonas Reed, the merchant, comes
+to stay and asks for a spot across the road from your lot: give it freely (a better price at his counter), for $5, for a
+barrel of flour, for a tenth of his takings paid monthly, or refuse (he builds farther up the road, and remembers). He
+trades from his wagon while his post goes up, then from the post: he buys hay, food and firewood for coin and sells
+flour and salt ("Trade at Reed's…" in Stores, or in Neighbors). Travellers stop at his post; families short of food buy
+flour there if they have coin; families with plenty sell to him.
+**The township (step 37).** On 1 December 1826 word comes of families wintering down the valley, and the families lay out
+lots for them. Who leads is your choice: Abel with Thomas at his side, Thomas, or Abel now and Thomas the next round.
+Four 4.5-acre farm lots on the low ground by the creek, four 2.5-acre small farms farther back, six village lots on the
+road, a site for a school, and public ways between. Untaken lots are staked on the ground.
+**Talk of irrigation (step 37).** Ten days after the Ashbys come (October 1826), the families talk about water: plan a
+shared ditch along the back of the lots, each family to its own, or talk again in the spring.
+**The Ashbys' winter.** While they lodge, they fell and haul their cabin timber, build a woodshed and break ground for
+next year's garden; the walls go up in spring. Their cow and young bull run with your cattle, and an open Bessie may be
+bred by their bull.
+**1827 (step 38).** Ten households come up the road between late March and late September 1827 and take the lots in the
+order they come: the first the farm lots by the creek, the last what's left farther back. Four are tradesmen (a
+blacksmith, a surveyor, a carpenter, a cooper) and take village lots on the road.
+**The schoolhouse (step 39).** On 1 May 1827 Sarah Ashby (Martha Hale if the Ashbys have gone) asks every family to give
+labor to a schoolhouse on the township's school site: your share, or lead the raising. Whatever the families thought of
+the Hales, it raises their good will, most where it was worst. School keeps from November to March, 9 to 1, for
+children six to fourteen; they work less those mornings.
+**Reed's store (step 40).** In 1827, once four newcomer families have come (or by 1 August), Jonas builds a store beside
+his post and asks for hands: for credit at his counter, as neighbours, or not. The store sells tools (10% faster felling,
+building and chopping) and keeps accounts for families who pay at harvest.
 The Whitcombs' cattle graze from late April and eat about 36 kg of hay a day in winter. Through the haying window they
 reckon what the winter takes (counting what the open stack loses to the weather, plus a margin) and put people on haying
 at the rate that gets it in by mid-September. If the hay runs out they cut browse (it feeds about half; the cattle lose

@@ -126,6 +126,7 @@ func _ready() -> void:
 	_build_deal()
 	_build_land_deal()
 	_build_states()
+	_build_trade()
 	sim.request_made.connect(_on_request)
 	sim.world_loaded.connect(_show_pending_requests)
 	sim.world_loaded.connect(_rebuild_people_list)
@@ -171,7 +172,7 @@ func _pause_for_modal() -> void:
 
 func _resume_after_modal() -> void:
 	if _announce.visible or _request.visible or _deal.visible or (_land_deal != null and _land_deal.visible) \
-			or (_states != null and _states.visible):
+			or (_states != null and _states.visible) or (_trade != null and _trade.visible):
 		return
 	if _modal_speed >= 0:
 		sim.set_speed(_modal_speed)
@@ -379,9 +380,9 @@ func _deal_refresh() -> void:
 		return
 	for c in _deal.get_child(0).get_child(0).get_children():
 		if c is Label and c.has_meta("deal_title"):
-			(c as Label).text = "A deal with the %ss" % str(n["family_name"])
+			(c as Label).text = "A deal with the %s" % sim.Settlers.plural(n)
 	var X = sim.Exchange
-	var info := "The %ss have %s of food (%d days) and %s of firewood. They think the %s are %s." % [str(n["family_name"]),
+	var info := "The %s have %s of food (%d days) and %s of firewood. They think the %s are %s." % [sim.Settlers.plural(n),
 		Simulation.tok("kg", X.has(sim, _deal_for, "food")), floori(X.days_of(sim, _deal_for, "food")),
 		Simulation.tok("kg", X.has(sim, _deal_for, "firewood")), sim.household.plural(), X.regard_label(sim, n)]
 	if not sim.Cattle.herd(n).is_empty():
@@ -537,7 +538,7 @@ func _open_land_deal() -> void:
 	for n in sim.neighbors:
 		if n.has("left") or sim.Settlers.living(n).is_empty():
 			continue
-		_ld_who.add_item("The %ss" % str(n["family_name"]))
+		_ld_who.add_item("The %s" % sim.Settlers.plural(n))
 		_ld_who.set_item_metadata(_ld_who.item_count - 1, str(n["id"]))
 	if _ld_who.item_count == 0:
 		return
@@ -601,6 +602,88 @@ func _land_close() -> void:
 	_land_deal.visible = false
 	land_preview.emit([])
 	_resume_after_modal()
+
+
+# --- Trade at Jonas Reed's counter (step 36) ---------------------------------------------
+
+var _trade: PanelContainer
+var _tr_list: VBoxContainer
+var _tr_note: Label
+var _tr_head: Label
+var _trade_button: Button
+
+
+func _build_trade() -> void:
+	_trade = PanelContainer.new()
+	_trade.theme = _panel_theme()
+	_trade.visible = false
+	add_child(_trade)
+	var box := _margin_box(_trade)
+	box.add_theme_constant_override("separation", 6)
+	var title := Label.new()
+	title.text = "Reed's"
+	title.add_theme_font_size_override("font_size", 22)
+	box.add_child(title)
+	_tr_head = _wrapping_label(13)
+	_tr_head.custom_minimum_size = Vector2(520, 0)
+	box.add_child(_tr_head)
+	_tr_list = VBoxContainer.new()
+	_tr_list.add_theme_constant_override("separation", 4)
+	box.add_child(_tr_list)
+	_tr_note = _wrapping_label(13)
+	_tr_note.custom_minimum_size = Vector2(520, 0)
+	box.add_child(_tr_note)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	var close := _button("Close")
+	close.custom_minimum_size = Vector2(110, 34)
+	close.pressed.connect(_trade_close)
+	buttons.add_child(close)
+	box.add_child(buttons)
+
+
+func _open_trade() -> void:
+	_tr_note.text = ""
+	_pause_for_modal()
+	_trade.visible = true
+	_trade_refresh()
+	_trade.reset_size()
+	_trade.move_to_front()
+	_trade.position = Vector2(12, 96)
+
+
+func _trade_close() -> void:
+	_trade.visible = false
+	_resume_after_modal()
+
+
+func _trade_refresh() -> void:
+	for c in _tr_list.get_children():
+		_tr_list.remove_child(c)
+		c.queue_free()
+	var head: Array = sim.Trader.lines(sim)
+	head.append("The %s' purse: %s" % [sim.household.plural(), sim.Money.dollars(int(sim.Money.purse(sim).get("cents", 0)))])
+	_tr_head.text = Units.render("\n".join(PackedStringArray(head)))
+	for o in sim.Trader.offers(sim):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var info := Label.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.custom_minimum_size = Vector2(380, 0)
+		info.text = Units.render("%s\n%s" % [str(o["label"]), str(o.get("detail", ""))])
+		info.add_theme_font_size_override("font_size", 13)
+		row.add_child(info)
+		var b := _button("Sell" if str(o["id"]).begins_with("sell_") else "Buy")
+		b.custom_minimum_size = Vector2(80, 30)
+		b.disabled = not bool(o.get("ok", false))
+		var oid := str(o["id"])
+		b.pressed.connect(func():
+			_tr_note.text = Units.render(sim.Trader.trade(sim, oid))
+			_trade_refresh())
+		row.add_child(b)
+		_tr_list.add_child(row)
+	_trade.reset_size()
 
 
 # --- Saved states: "Save as…" and the list to load from -----------------------------
@@ -1001,6 +1084,11 @@ func _build_panel() -> void:
 		_money_row.add_child(mb)
 		_money_buttons[choice[0]] = mb
 	box.add_child(_money_row)
+	_trade_button = _button("Trade at Reed's…")
+	_trade_button.tooltip_text = "Jonas Reed buys hay, food and firewood for coin, and sells flour and salt (and tools, once he has his store)."
+	_trade_button.pressed.connect(_open_trade)
+	_trade_button.visible = false
+	box.add_child(_trade_button)
 
 	# Priorities
 	box.add_child(_heading("Household priorities"))
@@ -1506,6 +1594,8 @@ func _refresh() -> void:
 	var mlines: Array = sim.Money.lines(sim)
 	_money_label.visible = not mlines.is_empty()
 	_money_label.text = Units.render("\n".join(PackedStringArray(mlines)))
+	_trade_button.visible = sim.Trader.open(sim)
+	_trade_button.text = "Trade at Reed's store…" if sim.Trader.has_store(sim) else "Trade at Reed's…"
 	var pol := str(sim.Money.purse(sim).get("policy", ""))
 	_money_row.visible = pol != ""
 	for k in _money_buttons:
@@ -1789,10 +1879,15 @@ func _refresh_neighbors() -> void:
 			_neighbor_trade[str(n["id"])] = trade
 			if n.has("left"):
 				continue
-			var deal := _button("Make a deal with the %ss…" % str(n["family_name"]))
+			if str(n.get("kind", "")) == "trader":
+				var tb := _button("Trade at Reed's…")
+				tb.pressed.connect(_open_trade)
+				_neighbors_box.add_child(tb)
+				continue
+			var deal := _button("Make a deal with the %s…" % sim.Settlers.plural(n))
 			deal.pressed.connect(_open_deal.bind(str(n["id"])))
 			_neighbors_box.add_child(deal)
-			var ask := _button("Ask the %ss for food…" % str(n["family_name"]))
+			var ask := _button("Ask the %s for food…" % sim.Settlers.plural(n))
 			ask.tooltip_text = "Opens a deal: food from them, paid in your work. Change it before you ask."
 			ask.pressed.connect(_ask_for_food.bind(str(n["id"])))
 			ask.visible = false  # only when the Hales are running short
@@ -1803,7 +1898,7 @@ func _refresh_neighbors() -> void:
 		if head:
 			var cab: Dictionary = {}
 			for bld in n["buildings"]:
-				if str(bld.get("type", "")) == "log_cabin":
+				if str(bld.get("type", "")) in ["log_cabin", "trading_post"]:
 					cab = bld
 			var state := "camped on their claim"
 			if str(n.get("lodging", "")) != "":
@@ -1846,11 +1941,21 @@ func _refresh_neighbors() -> void:
 				if not recent.is_empty():
 					lines.append("Lately: " + "; ".join(PackedStringArray(recent)))
 				tl.text = Units.render("\n".join(PackedStringArray(lines)))
-			head.text = Units.render("The %ss · arrived %s · %s%s\n%s · food %s · water %s%s" % [n["family_name"], str(n["arrived"]),
+			head.text = Units.render("The %s · arrived %s · %s%s\n%s · food %s · water %s%s" % [sim.Settlers.plural(n), str(n["arrived"]),
 				("claim " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no claim yet", "", state,
 				Simulation.tok("kg", float(st.get("food", 0))), Simulation.tok("L", float(st.get("water", 0))), worry])
+			if str(n.get("kind", "")) == "trader":
+				var p: Dictionary = sim.Trader.post(sim)
+				var where := "trading from his wagon while his post goes up"
+				if not cab.is_empty() and str(cab.get("status", "")) != "complete":
+					where = "building his trading post (%d%%), trading from his wagon" % roundi(100.0 * float(cab["construction"]["labor_done"]) / maxf(float(cab["construction"]["labor_needed"]), 1.0))
+				if not p.is_empty():
+					where = "keeping %s on the road" % str(p.get("name", "his post"))
+				head.text = Units.render("Jonas Reed, trader · settled %s · %s\n%s · coin %s" % [str(n["arrived"]), ("lot " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no lot", where, sim.Money.dollars(int(st.get("coin", 0)))])
+			elif str(n.get("trade", "")) != "":
+				head.text = head.text.replace("The %s ·" % sim.Settlers.plural(n), "The %s (%s) ·" % [sim.Settlers.plural(n), str(n["trade"])])
 			if n.has("left"):
-				head.text = "The %ss · arrived %s · left the valley %s. %s. Their cabin stands empty." % [n["family_name"], str(n["arrived"]), str(n["left"]), str(n.get("left_why", ""))]
+				head.text = "The %s · arrived %s · left the valley %s. %s. Their cabin stands empty." % [sim.Settlers.plural(n), str(n["arrived"]), str(n["left"]), str(n.get("left_why", ""))]
 		for m in n["members"]:
 			var b: Button = _neighbor_buttons.get(str(m["id"]))
 			if b:
@@ -1879,6 +1984,8 @@ func _refresh_land() -> void:
 	for line in sim.Roads.land_lines(sim):
 		lines.append(Units.render(str(line)))
 	for line in sim.Land.land_lines(sim):
+		lines.append(Units.render(str(line)))
+	for line in sim.Township.land_lines(sim) + sim.School.land_lines(sim) + sim.Trader.lines(sim):
 		lines.append(Units.render(str(line)))
 	var zone_m2 := pow(float(sim.zone().get("size_m", 256)), 2.0)
 	var claimed := 0.0
@@ -2151,7 +2258,7 @@ func _refresh_building_card() -> void:
 func _refresh_neighbor_building_card(b: Dictionary, n: Dictionary) -> void:
 	var fp: Dictionary = b.get("footprint", {})
 	var complete := str(b.get("status", "complete")) == "complete"
-	var fam := "%ss" % str(n["family_name"])
+	var fam := sim.Settlers.plural(n)
 	_card_name.text = str(b.get("name", "Building"))
 	var lines: Array[String] = []
 	lines.append("%s · %s × %s %s" % [str(b.get("type", "")).capitalize(), Units.num(Units.to_display("ft", float(fp.get("width", 0)))),

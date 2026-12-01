@@ -56,7 +56,8 @@ static func day_start(sim) -> void:
 	_maybe_clark(sim)
 	if _pending(sim):
 		return
-	_maybe_windowed(sim, "merchant")
+	if sim.Trader.trader(sim).is_empty():
+		_maybe_windowed(sim, "merchant")  # once Jonas Reed keeps his post, he no longer comes round with packs (step 36)
 	if _pending(sim):
 		return
 	_maybe_windowed(sim, "trapper")

@@ -52,6 +52,9 @@ const Cattle = preload("res://scripts/simulation/cattle.gd")
 const Land = preload("res://scripts/simulation/land.gd")
 const Learning = preload("res://scripts/simulation/learning.gd")
 const Money = preload("res://scripts/simulation/money.gd")
+const Township = preload("res://scripts/simulation/township.gd")
+const Trader = preload("res://scripts/simulation/trader.gd")
+const School = preload("res://scripts/simulation/school.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -144,6 +147,9 @@ var founding: Array = []
 var leases: Array = []
 var easements: Array = []  # rights of way across claims (step 30)
 var purse: Dictionary = {}  # the Hales' money: coin from hay sold on the road (step 35)
+var town_rules: Dictionary = {}  # data/rules/town.json, loaded on first use
+var township: Dictionary = {}  # the lots laid out in the winter of 1826 (step 37)
+var school: Dictionary = {}  # the schoolhouse Sarah Ashby commissions (step 39)
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -283,6 +289,8 @@ func new_world() -> void:
 	leases = []
 	easements = []
 	purse = {}
+	township = {}
+	school = {}
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
@@ -372,11 +380,15 @@ func step_hour() -> void:
 		Visitors.day_start(self)
 		Roads.day_start(self)
 		Money.month_start(self)
+		Trader.day_start(self)
+		Township.day_start(self)
+		School.day_start(self)
 		Property.day_start(self)
 		_hay_warning_day()
 	Settlers.hour(self)
 	if crossed["day"]:
 		Settlers.day_end(self)
+		School.day_end(self)
 		_check_birthdays()
 		_garden_day()
 		_animals_day()
@@ -894,6 +906,8 @@ func _work_hour() -> void:
 		if task.is_empty() or site_flooded(task):
 			continue
 		var rate := work_rate(m) * weather_work_rate()
+		if knowledge.has("good_tools") and str(task["action"]) in ["fell_timber", "build", "chop_firewood"]:
+			rate *= float(Trader.R(self).get("store", {}).get("tools_rate", 1.1))  # good tools from Reed's store (step 40)
 		if task["action"] == "fetch_water" and bool(creek.get("frozen", false)):
 			rate *= float(creek_rules.get("ice_work_rate", 0.7))
 		task["done"] = float(task["done"]) + rate
@@ -925,6 +939,13 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 			return
 		"thatch":
 			_complete_thatching(task, m)
+			return
+		"school":
+			tasks.erase(task)
+			m["task"] = 0
+			School.add_hours(self, float(task["hours"]), "hales", Household.first_name(m))
+			if not (m.get("history", []) as Array).any(func(h): return str(h.get("event", "")).begins_with("Worked on the schoolhouse")):
+				Household.add_history(m, clock.date_text(), "Worked on the schoolhouse with the other families")
 			return
 		"trail":
 			_complete_trail_work(task, m)
@@ -976,6 +997,8 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 ## work (sowing, weeding, harvest, haying, butchering), which won't wait;
 ## then building, which can.
 func task_rank(task: Dictionary) -> int:
+	if str(task.get("action", "")) in ["help_neighbor", "school_work"]:
+		return 2  # what the Hales owe others waits on their own water, food and animals (step 39: with every family raising, they died of thirst)
 	if not bool(task.get("routine", false)):
 		return 0
 	if _is_construction_task(task):
@@ -1005,6 +1028,8 @@ func _assign_tasks() -> void:
 		for m in household.living():
 			if int(m["task"]) != 0 or m["condition"] == "sick" or not can_do(m, task["action"]):
 				continue
+			if School.in_term(self) and School.school_age(self, m) and clock.hour < int((School.R(self).get("school_hours", [9, 13]) as Array)[1]):
+				continue  # at school this morning (step 39)
 			if household.person_labor_left(m, clock, rules) < float(task["hours"]):
 				continue
 			if not can_reach(m, task.get("site", {})):
@@ -1037,6 +1062,8 @@ func find_any_building(building_id: String) -> Dictionary:
 		for nb in n.get("buildings", []):
 			if str(nb.get("id", "")) == building_id:
 				return nb
+	if school.has("building") and str(school["building"].get("id", "")) == building_id:
+		return school["building"]
 	return {}
 
 
@@ -1177,6 +1204,8 @@ func all_buildings() -> Array:
 	var out: Array = buildings.duplicate()
 	for n in neighbors:
 		out.append_array(n["buildings"])
+	if school.has("building"):
+		out.append(school["building"])
 	return out
 
 
@@ -4204,6 +4233,8 @@ func to_dict() -> Dictionary:
 		"leases": leases.duplicate(true),
 		"easements": easements.duplicate(true),
 		"purse": purse.duplicate(true),
+		"township": township.duplicate(true),
+		"school": school.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -4305,6 +4336,10 @@ func from_dict(d: Dictionary) -> bool:
 	leases = (d.get("leases", []) as Array).duplicate(true)
 	easements = (d.get("easements", []) as Array).duplicate(true)
 	purse = (d.get("purse", {}) as Dictionary).duplicate(true)
+	township = (d.get("township", {}) as Dictionary).duplicate(true)
+	school = (d.get("school", {}) as Dictionary).duplicate(true)
+	if school.has("started_no"):
+		school["started_no"] = int(school["started_no"])
 	for k in ["cents", "earned", "spent_own", "spent_others", "sales"]:
 		if purse.has(k):
 			purse[k] = int(purse[k])

@@ -28,7 +28,7 @@ func show_claim(corners: Array, kind: String, corner_kind := "", show_line := tr
 	_key = key
 	_line.visible = show_line
 	if show_line:
-		_line.mesh = _dashed(corners, 2.0, 0.7 if kind == "ok" or kind == "bad" else 0.45)
+		_line.mesh = _dashed(corners, 2.0, 0.7 if kind == "ok" or kind == "bad" else (1.1 if kind.begins_with("plat") else 0.45))
 		_line.material_override = _line_material(kind)
 	for c in _corners.get_children():
 		_corners.remove_child(c)
@@ -90,6 +90,10 @@ func _line_material(kind: String) -> StandardMaterial3D:
 			m.albedo_color = Color(0.35, 1.0, 0.45, 0.85)
 		"easement":
 			m.albedo_color = Color(0.85, 0.45, 1.0, 0.8)
+		"plat":
+			m.albedo_color = Color(1.0, 0.95, 0.75, 0.75)
+		"plat_school":
+			m.albedo_color = Color(1.0, 0.95, 0.55, 0.8)
 		"bad":
 			m.albedo_color = Color(1.0, 0.3, 0.25, 0.85)
 		_:

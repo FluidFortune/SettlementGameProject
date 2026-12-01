@@ -1,0 +1,180 @@
+{
+  "notes": "The beginning of a town (owner, 30 Nov 2026): a trading post in 1826 (Jonas Reed), the township planned in the winter of 1826, 8 to 12 households over 1827, the schoolhouse Sarah Ashby commissions, and a store in 1827.",
+  "trader": {
+    "note": "Owner: \"Some time in 1826 there should be a trading post set up. The trading post won't be a family, it will be an individual. He won't require a full cabin or a large claim. The post and the man's residence should be set up on the wagon trail that gets built in 1826 and the negotiation for a spot should be across the trail from the Hale plot.\" Jonas Reed, the merchant who has come through twice a year, settles. Prices: flour about $5 a barrel (88 kg), salt about 4 cents a pound, hay $6-12 a ton.",
+    "id": "household_000005",
+    "person_id": "person_000501",
+    "name": "Jonas Reed",
+    "born": {
+      "year": 1798,
+      "month": 9,
+      "day": 17
+    },
+    "arrive_after_trail_days": 10,
+    "months": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "fallback": {
+      "month": 10,
+      "day": 1
+    },
+    "lot_m": {
+      "frontage": 40,
+      "depth": 45
+    },
+    "across_trail_m": 8,
+    "stock": {
+      "water": 40,
+      "food": 160,
+      "firewood": 80,
+      "coin": 6000,
+      "salt": 60,
+      "flour": 400
+    },
+    "capacity": {
+      "water": 120,
+      "food": 600,
+      "firewood": 400
+    },
+    "terms": {
+      "free": {
+        "regard": 15,
+        "hales_price": 0.9
+      },
+      "coin": {
+        "cents": 500,
+        "regard": 2,
+        "hales_price": 1.0
+      },
+      "goods": {
+        "flour_kg": 44,
+        "regard": 4,
+        "hales_price": 1.0
+      },
+      "share": {
+        "percent": 10,
+        "regard": -4,
+        "hales_price": 1.0
+      },
+      "refuse": {
+        "regard": -15,
+        "hales_price": 1.25
+      }
+    },
+    "prices": {
+      "hay_cents_per_ton": 800,
+      "food_cents_per_kg": 2.5,
+      "firewood_cents_per_100kg": 12,
+      "flour_cents_per_kg": 6,
+      "salt_cents_per_kg": 9,
+      "tools_cents": 600
+    },
+    "post_revenue_per_passer_cents": [
+      10,
+      80
+    ],
+    "post_revenue_chance": 0.5,
+    "restock": {
+      "flour": 250,
+      "salt": 40,
+      "flour_cap": 900,
+      "salt_cap": 200,
+      "cost_share": 0.7
+    },
+    "neighbor_sell_above_days": 75,
+    "neighbor_buy_below_days": 15,
+    "store": {
+      "note": "1827: the post becomes a store once the newcomers start coming (four households, or 1 August 1827).",
+      "after_households": 4,
+      "by": {
+        "month": 8,
+        "day": 1
+      },
+      "help_hours": 24,
+      "help_credit_cents": 150,
+      "tools_note": "A set of good tools from the store (felling axe, broadaxe, auger, a crosscut saw): the household works 10% faster at felling, building and chopping.",
+      "tools_rate": 1.1
+    }
+  },
+  "township": {
+    "note": "Owner: \"in the winter of 1826, realizing more are coming, Thomas Hale sees the development and starts planning with the others to set up more established township.\" Who leads is a choice in the game. Lots: \"early comers getting first access to the lower lands and larger plots and later comers being forced further from the creek.\" Between lots, public ways the first rule's width.",
+    "ask": {
+      "month": 12,
+      "day": 1
+    },
+    "lots": [
+      {
+        "tier": "farm",
+        "acres": 4.5,
+        "count": 4,
+        "along_m": 100
+      },
+      {
+        "tier": "small farm",
+        "acres": 2.5,
+        "count": 4,
+        "along_m": 75
+      },
+      {
+        "tier": "village lot",
+        "acres": 0.6,
+        "count": 6,
+        "along_m": 40
+      }
+    ],
+    "school_site_acres": 1.0,
+    "gap_m": 10,
+    "grid_m": 8,
+    "max_fall_per_10m": 1.6
+  },
+  "school": {
+    "note": "Owner: \"Mrs. Ashby commissions the school house. The families work together on it and each contribute labor. Even in scenarios where the Hales are disliked by some or all neighbors, this is something they agree to participate in and even in worst-case scenarios it increases good will between the Hales and the others.\"",
+    "ask": {
+      "year": 1827,
+      "month": 5,
+      "day": 1
+    },
+    "labor_hours": 480,
+    "school_hours": [
+      9,
+      13
+    ],
+    "share_days": 21,
+    "neighbor_hours_per_day": 4,
+    "goodwill": {
+      "despised_below": -5,
+      "despised": 14,
+      "cool_below": 15,
+      "cool": 9,
+      "liked": 4,
+      "finished": 3
+    },
+    "term_months": [
+      11,
+      12,
+      1,
+      2,
+      3
+    ],
+    "ages": [
+      6,
+      14
+    ],
+    "labor_note": "A log schoolhouse of one room: felling and hauling the logs, notching, the roof, a puncheon floor, benches and a stove. About 480 hours, shared among the families."
+  },
+  "irrigation": {
+    "note": "Owner, 30 Nov: the talk of irrigation starts in 1826 when the Ashbys come, as it becomes clear more are coming.",
+    "with_family": "household_000004",
+    "days_after_arrival": 10,
+    "again": {
+      "year": 1827,
+      "month": 4,
+      "day": 1
+    }
+  }
+}

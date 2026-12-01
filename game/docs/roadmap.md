@@ -21,7 +21,7 @@ Bump `config/version` in project.godot when a milestone is reached.
 | 0.0.1 | Terrain, creek, first house, persistent world | **Done** — real terrain and a living creek added 28 Nov; checklist 13/13 |
 | 0.0.2 | Survival and resource management | **Done**: individual needs, health, death; priorities; spoilage; storage |
 | 0.0.3 | Second household and exchange | **Done** 29 Nov: the Pratts (step 18); exchange of goods and work, ledger, debts, requests, regard (step 19) |
-| 0.0.4 | Paths, movement, land ownership | **Under way**: paths and informal claims (early), the creek and footbridge (step 22), visitors and Clark (step 23), the project queue (step 24), the wagon trail (step 25), claims as property (step 26), the third family (step 27), hay (step 28), the fourth family (step 29), land deals (step 30), traffic on the trail (step 31), saved states (step 32), ricks and the square lot (step 33), families learn (step 34), hay for coin (step 35); the plan is done |
+| 0.0.4 | Paths, movement, land ownership | **Under way**: paths and informal claims (early), the creek and footbridge (step 22), visitors and Clark (step 23), the project queue (step 24), the wagon trail (step 25), claims as property (step 26), the third family (step 27), hay (step 28), the fourth family (step 29), land deals (step 30), traffic on the trail (step 31), saved states (step 32), ricks and the square lot (step 33), families learn (step 34), hay for coin (step 35); **0.0.4 extended** (30 Nov): Jonas Reed's trading post (step 36), the township and talk of irrigation (step 37), ten households in 1827 (step 38), the schoolhouse (step 39), Reed's store (step 40); holes to plug next |
 | 0.0.5 | Agriculture and occupations | Garden **done** early (crops, seasons, frost); livestock **done** early (cow, pigs, chickens, hay, butchering, hunting); fields, occupations not started |
 | 0.1.0 | Functioning settlement | — |
 | 0.2.0 | Commerce and communal buildings | — |
@@ -121,6 +121,13 @@ cited Pink Floyd's "Another Brick in the Wall, Part 2" as the science).
 
 **Possible conflict to resolve:** the site says settlements in a region "grow at different rates" (SimCity 4). With one shared
 clock (decided for now), they still can — growth rate isn't time — but no settlement's calendar runs ahead of another's.
+
+## 0.0.4 extended (owner, 30 Nov) — built as steps 36–40
+The owner: "We're kind of in 0.0.4 extended here"; 1827 a year of growth; a schoolhouse by 1828; the beginning of town
+infrastructure. Built 30 Nov: the trader and his post (36), the township plan and the first talk of irrigation (37), 8–12
+households in 1827 (ten, 38), the schoolhouse (39), the store (40). Owner: "We'll plug holes once that's built."
+Still open: a user who stunts the growth path; the second block of land (a meadow that becomes farmland); Jonas Reed's
+family (may or may not happen, by game outcome); the ditch itself, if the families plan one.
 
 ## Hardware note
 The site lists a Fedora laptop and an M1 Mac Mini. The owner currently plays on a MacBook Air (lid closed, external display,

@@ -41,6 +41,11 @@ static func name_of(sim, party: String) -> String:
 	return "the %s" % Settlers.plural(n) if not n.is_empty() else party
 
 
+## "the Reed household" → "The Reed household" (String.capitalize() would capitalize every word).
+static func _cap(t: String) -> String:
+	return t.substr(0, 1).to_upper() + t.substr(1)
+
+
 static func today(sim) -> int:
 	return Settlers.today_no(sim)
 
@@ -290,7 +295,10 @@ static func _apply_work_to_neighbor(sim, n: Dictionary, hours: float) -> String:
 		c["helpers"] = builders
 		if float(c["labor_done"]) >= float(c["labor_needed"]):
 			Settlers._finish_cabin(sim, n, cab)
-		return "on their cabin"
+		return "on their cabin" if str(cab.get("type", "")) != "trading_post" else "on the trading post"
+	if str(n.get("kind", "")) == "trader":
+		sim.Trader.help_hours(sim, hours, sim.household.plural())
+		return "on Reed's store"
 	var g: Dictionary = n.get("garden", {})
 	if str(g.get("state", "")) == "none" and sim.clock.month >= 4 and sim.clock.month <= 6:
 		g["hours"] = float(g.get("hours", 0.0)) + hours
@@ -391,7 +399,7 @@ static func _settle(sim, d: Dictionary) -> void:
 		if not n.is_empty():
 			_regard(sim, n, "hales_paid", "The %s paid what they owed" % sim.household.plural())
 	else:
-		sim.log_event("%s have paid what they owed (%s)." % [name_of(sim, debtor).capitalize(), _amount_text(sim, str(d["good"]), float(d["amount"]))])
+		sim.log_event("%s have paid what they owed (%s)." % [_cap(name_of(sim, debtor)), _amount_text(sim, str(d["good"]), float(d["amount"]))])
 
 
 static func _amount_text(sim, good: String, amount: float) -> String:
@@ -459,11 +467,15 @@ static func day_start(sim) -> void:
 	for n in sim.neighbors:
 		if Settlers.living(n).is_empty():
 			continue
+		if str(n.get("kind", "")) == "trader":
+			_maybe_raising_request(sim, n)  # Jonas restocks from Haldane; he only asks for hands at his raising
+			continue
 		_maybe_curing_offer(sim, n)
 		_maybe_curing_work(sim, n)
 		_maybe_food_request(sim, n)
 		_maybe_firewood_request(sim, n)
 		_maybe_hay_request(sim, n)
+		_mingle(sim, n)
 		_maybe_bull_service(sim, n)
 		_maybe_cow_trade(sim, n)
 		_maybe_raising_request(sim, n)
@@ -497,7 +509,7 @@ static func _debts_day(sim) -> void:
 					_regard(sim, n, "hales_default", "The %s didn't pay what they owed" % sim.household.plural())
 				sim.log_event("The %s couldn't pay the %s what they owed (%s)." % [sim.household.plural(), Settlers.plural(n) if not n.is_empty() else "?", _amount_text(sim, good, owed(d))])
 			else:
-				sim.log_event("%s haven't paid what they owe (%s). It's long overdue." % [name_of(sim, debtor).capitalize(), _amount_text(sim, good, owed(d))])
+				sim.log_event("%s haven't paid what they owe (%s). It's long overdue." % [_cap(name_of(sim, debtor)), _amount_text(sim, good, owed(d))])
 
 
 static func _harvest_soon(sim, n: Dictionary, within: int) -> bool:
@@ -666,6 +678,30 @@ static func _hales_open_cow(sim, min_days: int) -> Dictionary:
 	return {}
 
 
+## A lodging family's cattle run with the Hales' (owner, 30 Nov): an open cow may be bred by their bull, unasked.
+static func _mingle(sim, n: Dictionary) -> void:
+	if str(n.get("lodging", "")) == "" or str(n.get("home", "")) != "":
+		return
+	var q: Dictionary = Settlers.data(sim).get("cattle_trade", {}).get("mingle", {})
+	var min_days := roundi(float(q.get("bull_min_age_years", 1.25)) * 365.25)
+	var bulls := _cattle(n, "bull").filter(func(b): return today(sim) - Settlers._day_no(int(b["born"]["year"]), int(b["born"]["month"]), int(b["born"]["day"])) >= min_days)
+	if bulls.is_empty():
+		return
+	var cow := _hales_open_cow(sim, int(q.get("min_days_after_calving", 60)))
+	if cow.is_empty():
+		return
+	var rng: RandomNumberGenerator = sim.Roads.Traffic._rng(sim)
+	if rng.randf() >= float(q.get("chance_per_day", 0.05)):
+		return
+	var bull: Dictionary = bulls[0]
+	var gest := int(sim.species_rules("cow").get("lactation", {}).get("gestation_days", 283))
+	var by := "the %s' bull, %s" % [Settlers.plural(n), str(bull.get("name", ""))]
+	cow["in_calf"] = {"bred_no": today(sim), "due_no": today(sim) + gest, "by": by, "noted": false}
+	(cow["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bred by %s, running with the herd while the %s lodged" % [by, Settlers.plural(n)]})
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "%s ran with the %s' cattle and bred %s" % [str(bull.get("name", "Their bull")), sim.household.plural(), str(cow.get("name", "their cow"))]})
+	sim.log_event("The %s' bull, %s, running with the %s' herd, has bred %s. She should calve next year." % [Settlers.plural(n), str(bull.get("name", "")), sim.household.plural(), str(cow.get("name", "the cow"))])
+
+
 static func _maybe_bull_service(sim, n: Dictionary) -> void:
 	var q: Dictionary = Settlers.data(sim).get("cattle_trade", {}).get("service", {})
 	if _cattle(n, "bull").is_empty() or today(sim) - int(n.get("arrived_no", 0)) < 3:
@@ -770,8 +806,10 @@ static func _maybe_raising_request(sim, n: Dictionary) -> void:
 	var back := float(q.get("return_hours", 16))
 	var who := str(_head(n).get("name", "Their head of household"))
 	var text := "%s has the walls of their cabin up to the height where the heavy logs go on. A raising goes faster and safer with more hands. He asks if someone from the %s can come and help for a couple of days." % [who, sim.household.plural()]
+	if str(n.get("kind", "")) == "trader":
+		text = "Jonas Reed has the walls of his trading post up to the height where the heavy logs go on, and he's on his own. He asks if someone from the %s can come and help for a couple of days." % sim.household.plural()
 	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "raising_help", "from": str(n["id"]), "date": sim.clock.date_text(), "day": today(sim),
-		"title": "A cabin raising at the %s'" % Settlers.plural(n), "text": text, "status": "pending", "hours": hours, "return_hours": back,
+		"title": ("A raising at Jonas Reed's trading post" if str(n.get("kind", "")) == "trader" else "A cabin raising at the %s'" % Settlers.plural(n)), "text": text, "status": "pending", "hours": hours, "return_hours": back,
 		"options": [
 			{"id": "trade", "label": "Send help, %d hours; they help you back" % int(hours), "detail": "They owe you %d hours of work, at haying or building." % int(back)},
 			{"id": "give", "label": "Send help as good neighbors", "detail": "%d hours of your work, nothing asked in return." % int(hours)},
@@ -810,6 +848,18 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 		return true
 	if str(req["kind"]).begins_with("land_"):
 		sim.Land.answer(sim, req, option_id)
+		return true
+	if str(req["kind"]) == "trader_spot":
+		sim.Trader.answer(sim, req, option_id)
+		return true
+	if str(req["kind"]) == "store_raising":
+		sim.Trader.answer_store(sim, req, option_id)
+		return true
+	if str(req["kind"]) in ["township_plan", "irrigation_talk"]:
+		sim.Township.answer(sim, req, option_id)
+		return true
+	if str(req["kind"]) == "school_raising":
+		sim.School.answer(sim, req, option_id)
 		return true
 	if str(req["kind"]) == "hay_sale_first":
 		sim.Money.answer(sim, req, option_id)

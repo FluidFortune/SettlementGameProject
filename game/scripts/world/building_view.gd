@@ -69,6 +69,19 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		"log_cabin":
 			var fp2: Dictionary = record.get("footprint", {})
 			_log_cabin(w, d, float(fp2.get("wall_height", 2.6)), built)
+		"trading_post":
+			var fp3: Dictionary = record.get("footprint", {})
+			_log_cabin(w, d, float(fp3.get("wall_height", 2.4)), built)
+			if built >= 1.0:
+				_porch(w, d, float(fp3.get("wall_height", 2.4)) + 0.35)
+				_signboard(Vector3(w / 2.0 + 0.9, 0.0, d / 2.0 + 1.6), Color(0.78, 0.7, 0.5))
+		"store":
+			_store(w, d, built)
+		"schoolhouse":
+			var fp4: Dictionary = record.get("footprint", {})
+			_log_cabin(w, d, float(fp4.get("wall_height", 2.6)), built)
+			if built >= 1.0:
+				_belfry(float(fp4.get("wall_height", 2.6)) + 0.35)
 		"garden_plot":
 			if record.has("garden"):
 				_garden_beds(w, d, record["garden"]["beds"], extra.get("growth", []), extra.get("crops", {}))
@@ -308,6 +321,85 @@ func _log_cabin(w: float, d: float, wall_h: float, built: float) -> void:
 	if built >= 0.97:
 		_box(Vector3(0.95, 1.9, 0.08), Vector3(-0.6, base + 0.95, d / 2.0 + 0.02), _mat("door", Color(0.2, 0.13, 0.08)))
 		_box(Vector3(0.7, 0.6, 0.06), Vector3(1.4, base + 1.4, d / 2.0 + 0.02), _mat("window", Color(0.25, 0.3, 0.32)))
+
+
+## A plank porch roof on posts along the front (the trading post, the store).
+func _porch(w: float, d: float, eave: float) -> void:
+	var timber := _mat("timber", Color(0.5, 0.36, 0.22))
+	for k in 3:
+		var x := -w / 2.0 + 0.3 + k * (w - 0.6) / 2.0
+		_box(Vector3(0.16, eave, 0.16), Vector3(x, eave / 2.0, d / 2.0 + 1.6), timber)
+	_box(Vector3(w + 0.4, 0.1, 1.9), Vector3(0, eave + 0.05, d / 2.0 + 0.85), _mat("shakes", Color(0.36, 0.27, 0.19)), Vector3(-8.0, 0, 0))
+	_box(Vector3(w, 0.12, 1.7), Vector3(0, 0.3, d / 2.0 + 0.85), _mat("planks", Color(0.55, 0.42, 0.28)))
+
+
+## A painted board on two posts by the road.
+func _signboard(pos: Vector3, color: Color) -> void:
+	var timber := _mat("timber", Color(0.5, 0.36, 0.22))
+	for s in [-1.0, 1.0]:
+		_box(Vector3(0.1, 2.2, 0.1), pos + Vector3(s * 0.7, 1.1, 0.0), timber)
+	_box(Vector3(1.7, 0.55, 0.06), pos + Vector3(0.0, 1.85, 0.0), _mat("sign_%s" % color.to_html(), color))
+	_box(Vector3(1.3, 0.12, 0.07), pos + Vector3(0.0, 1.88, 0.0), _mat("sign_letters", Color(0.18, 0.12, 0.08)))
+
+
+## A small open bell cot on the ridge (the schoolhouse).
+func _belfry(ridge_base: float) -> void:
+	var timber := _mat("timber", Color(0.5, 0.36, 0.22))
+	var y := ridge_base + 1.8
+	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_box(Vector3(0.1, 0.9, 0.1), Vector3(c.x * 0.35, y + 0.45, c.y * 0.35), timber)
+	var cap := PrismMesh.new()
+	cap.size = Vector3(1.0, 0.5, 1.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = cap
+	mi.material_override = _mat("shakes", Color(0.36, 0.27, 0.19))
+	mi.position = Vector3(0, y + 1.15, 0)
+	add_child(mi)
+	var bell := CylinderMesh.new()
+	bell.top_radius = 0.1
+	bell.bottom_radius = 0.2
+	bell.height = 0.3
+	var bi := MeshInstance3D.new()
+	bi.mesh = bell
+	bi.material_override = _mat("bell", Color(0.42, 0.33, 0.18))
+	bi.position = Vector3(0, y + 0.6, 0)
+	add_child(bi)
+
+
+## Reed's store: a frame building, sawn boards painted, a porch and a sign (step 40).
+func _store(w: float, d: float, built: float) -> void:
+	var stone := _mat("stone", Color(0.5, 0.5, 0.48))
+	var foot := clampf(built / 0.1, 0.0, 1.0)
+	_box(Vector3(w, 0.4 * foot, d), Vector3(0, 0.2 * foot, 0), stone)
+	if built <= 0.1:
+		return
+	var wall_h := 3.2
+	var timber := _mat("timber", Color(0.5, 0.36, 0.22))
+	var frame := clampf((built - 0.1) / 0.3, 0.0, 1.0)
+	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(0, -1), Vector2(0, 1)]:
+		_box(Vector3(0.15, wall_h * frame, 0.15), Vector3(c.x * (w / 2.0 - 0.1), 0.4 + wall_h * frame / 2.0, c.y * (d / 2.0 - 0.1)), timber)
+	if built < 0.4:
+		return
+	var boards := clampf((built - 0.4) / 0.35, 0.0, 1.0)
+	var h := wall_h * boards
+	_box(Vector3(w, h, d), Vector3(0, 0.4 + h / 2.0, 0), _mat("clapboard", Color(0.86, 0.82, 0.72)))
+	if built < 0.75:
+		return
+	var roof_mesh := PrismMesh.new()
+	roof_mesh.size = Vector3(w + 0.7, 1.9, d + 0.7)
+	var roof := MeshInstance3D.new()
+	roof.mesh = roof_mesh
+	roof.material_override = _mat("shakes", Color(0.36, 0.27, 0.19))
+	roof.position.y = 0.4 + wall_h + 0.95
+	add_child(roof)
+	if built >= 1.0:
+		# A false front facing the road, the porch, door and windows.
+		_box(Vector3(w, 1.2, 0.12), Vector3(0, 0.4 + wall_h + 0.6, d / 2.0 + 0.06), _mat("clapboard", Color(0.86, 0.82, 0.72)))
+		_box(Vector3(w * 0.7, 0.5, 0.06), Vector3(0, 0.4 + wall_h + 0.6, d / 2.0 + 0.14), _mat("sign_store", Color(0.22, 0.3, 0.22)))
+		_porch(w, d, 0.4 + wall_h - 0.2)
+		_box(Vector3(1.1, 2.1, 0.08), Vector3(0, 0.4 + 1.05, d / 2.0 + 0.03), _mat("door", Color(0.2, 0.13, 0.08)))
+		for s in [-1.0, 1.0]:
+			_box(Vector3(1.1, 1.2, 0.06), Vector3(s * w / 3.2, 0.4 + 1.6, d / 2.0 + 0.03), _mat("window", Color(0.25, 0.3, 0.32)))
 
 
 ## A settler family's camp: the covered wagon, a lean-to and a fire ring.
