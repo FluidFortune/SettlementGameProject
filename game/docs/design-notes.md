@@ -854,7 +854,10 @@ established township" (Thomas is 11 that winter). A trading post in 1826: an ind
 post and his quarters on the wagon trail, the spot negotiated across the trail from the Hale plot; in 1827 perhaps a store
 run by him. The schoolhouse: "Mrs. Ashby commissions the school house. The families work together on it and each
 contribute labor"; the Hales always take part, and it always raises good will toward them ("If they're despised, the
-others become less wary and see another side of Abel Hale"). The teacher (owner): "I think the Ashby wife is the prime candidate to be a teacher and
+others become less wary and see another side of Abel Hale"). Owner's answers: 8-12 households over 1827; plots a split
+between village lots and small farms, "early comers getting first access to the lower lands and larger plots and later
+comers being forced further from the creek"; the trader negotiates with the Hales; who plans the township is an in-game
+choice (Abel with Thomas at his side, the owner's pick; Thomas leading; or Thomas leading a later round). The teacher (owner): "I think the Ashby wife is the prime candidate to be a teacher and
 establish the school" (Sarah Ashby, b. 1799). Later: "a user could completely stunt the growth path... a thought for later."
 
 **Which way the default home lot lies: decided (step 33).** A 7.5-acre square; 12 acres the cap.
