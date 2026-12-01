@@ -846,7 +846,8 @@ design document in the usual sense; it's why the game records what it does.
 the second block of land. So I think we're kind of in 0.0.4 extended here.....trade could be a factor. I think by 1828 we
 need to have a school house built. One of the families needs to bring a teacher. 1827 I think will be a year of significant
 growth under the current path." Get through the winter of 1826; more families in spring 1827; a schoolhouse by 1828; the
-beginning of town infrastructure. Later: "a user could completely stunt the growth path... a thought for later."
+beginning of town infrastructure. The teacher (owner): "I think the Ashby wife is the prime candidate to be a teacher and
+establish the school" (Sarah Ashby, b. 1799). Later: "a user could completely stunt the growth path... a thought for later."
 
 **Which way the default home lot lies: decided (step 33).** A 7.5-acre square; 12 acres the cap.
 
