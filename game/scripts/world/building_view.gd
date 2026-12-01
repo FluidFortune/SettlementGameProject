@@ -77,7 +77,7 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 				_signboard(Vector3(w / 2.0 + 0.9, 0.0, d / 2.0 + 1.6), Color(0.78, 0.7, 0.5))
 		"store":
 			_store(w, d, built)
-		"schoolhouse":
+		"schoolhouse", "schoolroom":
 			var fp4: Dictionary = record.get("footprint", {})
 			_log_cabin(w, d, float(fp4.get("wall_height", 2.6)), built)
 			if built >= 1.0:

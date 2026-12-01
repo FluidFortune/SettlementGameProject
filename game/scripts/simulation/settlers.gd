@@ -66,7 +66,7 @@ static func plural(n: Dictionary) -> String:
 static func day_start(sim) -> void:
 	var d := data(sim)
 	for a in d.get("arrivals", []):
-		if not find(sim, str(a["id"])).is_empty():
+		if not find(sim, str(a["id"])).is_empty() or bool(a.get("manual", false)):
 			continue
 		var due: Array = arrival_date(sim, a)
 		var due_no := _day_no(due[0], due[1], due[2])
@@ -90,6 +90,7 @@ static func day_start(sim) -> void:
 		if n.has("left"):
 			continue
 		_pigs_day(sim, n)
+		_party_share_food(sim, n)
 		sim.Property.maybe_ask_lodging(sim, n)
 		_plan_day(sim, n)
 
@@ -301,6 +302,9 @@ static func _arrive(sim, a: Dictionary) -> void:
 		n["plural"] = str(a["plural"])
 	if bool(a.get("asks_lodging", false)):
 		n["asks_lodging"] = true
+	for k in ["party", "share_lot"]:
+		if a.has(k):
+			n[k] = a[k]
 	# Practices they bring with them, to build once settled; the others may copy them (step 33).
 	if a.has("brings"):
 		n["brings"] = (a["brings"] as Array).duplicate()
@@ -321,6 +325,7 @@ static func _arrive(sim, a: Dictionary) -> void:
 	if bool(a.get("lot", false)) and sim.Township.take_lot(sim, n):
 		# The township's newcomers take its lots, first come nearest the creek (step 38).
 		n["township_family"] = true
+		sim.Trader.outfit(sim, n)
 	elif sim.agreements.is_empty():
 		_stake_claim(sim, n, allowed_acres(sim, a), float(a.get("claim_frontage_m", 110)))
 	else:
@@ -657,6 +662,8 @@ static func _plan_day(sim, n: Dictionary) -> void:
 	sim.Exchange.plan_neighbor_help(sim, n, add)
 	# Their share of the schoolhouse (step 39).
 	sim.School.plan_neighbor(sim, n, add)
+	# A party member's raising, before their own work (owner, 1 Dec: families who came together co-op).
+	_plan_party_help(sim, n, add)
 	# The garden: dug in spring, tended through the summer, lifted in autumn.
 	var g: Dictionary = n["garden"]
 	var month: int = sim.clock.month
@@ -668,6 +675,10 @@ static func _plan_day(sim, n: Dictionary) -> void:
 		add.call("garden", 4.0, 14, _garden_site(n), "Breaking ground for next year's garden", {"break": true})
 	elif str(g["state"]) == "planted" and month >= 5 and month <= 9:
 		add.call("garden", 1.0, 8, _garden_site(n), "Weeding the garden", {"tend": true})
+		# Learned this spring, after the garden was already dug: the field goes in now, in time for corn (owner, 1 Dec).
+		if sim.Learning.knows(n, "plant_field") and not bool(n.get("field_grown", false)) and month >= 4 and month <= 5:
+			add.call("garden", 4.0, 14, _garden_site(n), "Clearing a field beside the garden", {"field": true})
+			add.call("garden", 4.0, 14, _garden_site(n), "Clearing a field beside the garden", {"field": true})
 	# Their cattle: browse if the hay's gone, and haying through the window (step 28).
 	sim.Cattle.plan(sim, n, add)
 	# Marking their claim (once).
@@ -976,7 +987,7 @@ static func _nearest_rock_on_claim(sim, n: Dictionary, near: Vector3) -> Diction
 
 ## Who's where, and jobs that finish this hour deliver.
 ## The skill each kind of job practises (the same skills the Hales have).
-const JOB_SKILL := {"school": "build", "trail": "cut_trail", "water": "fetch_water", "wood": "chop_firewood", "forage": "forage", "hunt": "hunt",
+const JOB_SKILL := {"party_build": "build", "school": "build", "trail": "cut_trail", "water": "fetch_water", "wood": "chop_firewood", "forage": "forage", "hunt": "hunt",
 	"garden": "tend_bed", "mark": "mark_bounds", "fell": "fell_timber", "quarry": "quarry_stone", "build": "build"}
 
 
@@ -1060,7 +1071,12 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 				sim.log_event("%s shot a deer." % str(m["name"]))
 		"garden":
 			var g: Dictionary = n["garden"]
-			if bool(j.get("tend", false)):
+			if bool(j.get("field", false)):
+				g["field_hours"] = float(g.get("field_hours", 0.0)) + float(j["hours"])
+				var fr := garden_record(n)
+				if float(g["field_hours"]) >= 24.0 and not bool(n.get("field_grown", false)) and fr.has("garden"):
+					sim.Learning.add_field(sim, n, fr)
+			elif bool(j.get("tend", false)):
 				g["tended"] = int(g.get("tended", 0)) + 1
 				var gr := garden_record(n)
 				if gr.has("garden"):
@@ -1095,6 +1111,8 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 			sim.Exchange.neighbor_help_done(sim, n, j, m)
 		"school":
 			sim.School.add_hours(sim, float(j["hours"]), str(n["id"]), Household.first_name(m))
+		"party_build":
+			_deliver_party_help(sim, n, j, m)
 		"hay", "browse":
 			sim.Cattle.deliver(sim, n, j, m)
 		"trail":
@@ -1509,3 +1527,123 @@ static func upgrade_gardens(sim) -> void:
 			bed["last_tended"] = t
 			bed["condition"] = 1.0
 		_garden_beds_day(sim, n)
+
+
+
+# --- Families who came together (owner, 1 Dec) ------------------------------------------------
+## "The ten families should be more interdependent on each other. Possibly some arrive together and either share
+## claims or stake claims next to one another deliberately to co-op their new lives."
+
+static func party_of(sim, n: Dictionary) -> Array:
+	var party := str(n.get("party", ""))
+	if party == "":
+		return []
+	return sim.neighbors.filter(func(o): return o != n and str(o.get("party", "")) == party and not o.has("left") and not living(o).is_empty())
+
+
+static func party_names(sim, n: Dictionary) -> String:
+	return " and ".join(PackedStringArray(party_of(sim, n).map(func(o): return "the " + plural(o))))
+
+
+## Hands for a party member's cabin: when it's up to the heavy logs, or whenever they have hours to spare.
+static func _plan_party_help(sim, n: Dictionary, add: Callable) -> void:
+	for o in party_of(sim, n):
+		var b := cabin(o)
+		if b.is_empty() or str(b.get("status", "")) == "complete":
+			continue
+		var c: Dictionary = b["construction"]
+		if float(c.get("timber_delivered", 0.0)) < float(c.get("timber_needed", 0.0)):
+			continue  # the logs come first; the raising is what the hands are for
+		var crew := int(sim.build_phase(b).get("needs_crew", 1)) > 1
+		var mine := cabin(n)
+		var mine_waits := not mine.is_empty() and str(mine.get("status", "")) != "complete" and int(sim.build_phase(mine).get("needs_crew", 1)) <= 1
+		if not crew and not (mine.is_empty() or str(mine.get("status", "")) == "complete" or mine_waits):
+			continue
+		var site := {"x": float(b["position"]["x"]) + 2.0, "z": float(b["position"]["z"]) + 2.0}
+		add.call("party_build", float(data(sim).get("party_help", {}).get("raise_hours_per_day", 4)), 14, site, "Helping the %s raise their cabin" % plural(o), {"for": str(o["id"])})
+		return
+
+
+static func _deliver_party_help(sim, n: Dictionary, j: Dictionary, m: Dictionary) -> void:
+	var o: Dictionary = find(sim, str(j.get("for", "")))
+	if o.is_empty():
+		return
+	var b := cabin(o)
+	if b.is_empty() or str(b.get("status", "")) == "complete":
+		return
+	var c: Dictionary = b["construction"]
+	c["labor_done"] = float(c["labor_done"]) + float(j["hours"])
+	var helpers: Array = c.get("helpers", [])
+	var who := "%s (%s)" % [Household.first_name(m), plural(n)]
+	if not helpers.has(who):
+		helpers.append(who)
+		(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "%s came to help raise the cabin" % str(m.get("name", who))})
+	c["helpers"] = helpers
+	n["party_hours"] = float(n.get("party_hours", 0.0)) + float(j["hours"])
+	if float(c["labor_done"]) >= float(c["labor_needed"]):
+		_finish_cabin(sim, o, b)
+
+
+## Food goes from the one with plenty to the one running short, within a party.
+static func _party_share_food(sim, n: Dictionary) -> void:
+	var ph: Dictionary = data(sim).get("party_help", {})
+	var below := float(ph.get("share_food_below_days", 12))
+	if party_of(sim, n).is_empty() or sim.Exchange.days_of(sim, str(n["id"]), "food") >= below:
+		return
+	for o in party_of(sim, n):
+		var spare: float = (sim.Exchange.days_of(sim, str(o["id"]), "food") - float(ph.get("share_food_above_days", 30))) * use_per_day(sim, o, "food")
+		if spare <= 5.0:
+			continue
+		var want: float = (below * 2.0 - sim.Exchange.days_of(sim, str(n["id"]), "food")) * use_per_day(sim, n, "food")
+		var kg := snappedf(minf(spare, maxf(want, 0.0)), 1.0)
+		if kg <= 0.0:
+			continue
+		o["stock"]["food"] = float(o["stock"]["food"]) - kg
+		n["stock"]["food"] = float(n["stock"].get("food", 0.0)) + kg
+		var line := "The %s shared %s of food with the %s, who came up the road with them" % [plural(o), sim.tok("kg", kg), plural(n)]
+		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "The %s shared %s of food with them" % [plural(o), sim.tok("kg", kg)]})
+		(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Shared %s of food with the %s" % [sim.tok("kg", kg), plural(n)]})
+		n["party_food_kg"] = float(n.get("party_food_kg", 0.0)) + kg
+		sim.log_event(line + ".")
+		return
+
+
+# --- Bartering with passers-by (owner, 1 Dec) --------------------------------------------------------
+
+## A traveller on the road (money.gd calls this for each passer): a family short of food may trade them work or
+## what they have spare for flour or meal.
+static func barter_with(sim, p: Dictionary) -> void:
+	var b: Dictionary = data(sim).get("passer_barter", {})
+	if b.is_empty() or sim.clock.year < int(b.get("from_year", 1826)):
+		return
+	var rng: RandomNumberGenerator = sim.Roads.Traffic._rng(sim)
+	for n in sim.neighbors:
+		if n.has("left") or living(n).is_empty() or str(n.get("kind", "")) == "trader":
+			continue
+		if sim.Exchange.days_of(sim, str(n["id"]), "food") >= float(b.get("below_days", 45)):
+			continue
+		if today_no(sim) - int(n.get("bartered_no", -999)) < int(b.get("cooldown_days", 6)):
+			continue
+		if rng.randf() >= float(b.get("chance", 0.2)):
+			continue
+		var fr: Array = b.get("flour_kg", [15, 40])
+		var kg := float(rng.randi_range(int(fr[0]), int(fr[1])))
+		var st: Dictionary = n["stock"]
+		var what := ""
+		if float(st.get("hay", 0.0)) > 0.0 and sim.Cattle.hay_spare(sim, n) >= 60.0:
+			st["hay"] = float(st["hay"]) - 60.0
+			what = "%s of hay for the team" % sim.tok("kg", 60.0)
+		elif float(st.get("firewood", 0.0)) > 150.0:
+			st["firewood"] = float(st["firewood"]) - 50.0
+			what = "%s of split firewood" % sim.tok("kg", 50.0)
+		else:
+			var wh: Array = b.get("work_hours", [2, 4])
+			var hrs := rng.randi_range(int(wh[0]), int(wh[1]))
+			what = ("%d hours' work on their wagon and team" if bool(p.get("wagon", false)) else "%d hours' work") % hrs
+		st["food"] = float(st.get("food", 0.0)) + kg
+		n["bartered_no"] = today_no(sim)
+		n["bartered_kg"] = float(n.get("bartered_kg", 0.0)) + kg
+		var who := str(p.get("label", p.get("kind", "a traveller")))
+		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Traded %s for %s of flour with %s on the road" % [what, sim.tok("kg", kg), who]})
+		sim.log_event("The %s traded %s for %s of flour with %s on the road." % [plural(n), what, sim.tok("kg", kg), who])
+		return

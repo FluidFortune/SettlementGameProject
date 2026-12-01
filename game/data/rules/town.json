@@ -99,6 +99,49 @@
       "help_credit_cents": 150,
       "tools_note": "A set of good tools from the store (felling axe, broadaxe, auger, a crosscut saw): the household works 10% faster at felling, building and chopping.",
       "tools_rate": 1.1
+    },
+    "credit": {
+      "note": "Owner, 1 Dec: the incoming families 'should not be so wealthy that they decide they can just live without developing the primitive version of a credit score.' Jonas Reed keeps a book: flour on account, settled at harvest (1 October) in coin or in kind; his trust in a family (standing, 0-100) rises when they pay and falls when they don't, and sets how much he'll carry.",
+      "start_standing": 50,
+      "limit_base_cents": 300,
+      "limit_per_point_cents": 12,
+      "post_factor": 0.75,
+      "refuse_below": 25,
+      "collect": {
+        "month": 10,
+        "day": 1
+      },
+      "keep_food_days": 60,
+      "keep_firewood_kg": 400,
+      "paid_full": 15,
+      "paid_most": 0,
+      "paid_little": -10,
+      "paid_none": -20,
+      "carried_year": -10,
+      "labels": [
+        [
+          70,
+          "good"
+        ],
+        [
+          40,
+          "fair"
+        ],
+        [
+          25,
+          "poor"
+        ],
+        [
+          0,
+          "closed"
+        ]
+      ]
+    },
+    "outfit": {
+      "note": "Newcomers with little coin outfit themselves at Reed's on arrival: half a barrel of flour and some salt, paid in coin if they can spare it, otherwise on his book (owner, 1 Dec: 'the primitive version of a credit score').",
+      "flour_kg": 44,
+      "salt_kg": 10,
+      "keep_coin_cents": 250
     }
   },
   "township": {
@@ -136,10 +179,10 @@
     "note": "Owner: \"Mrs. Ashby commissions the school house. The families work together on it and each contribute labor. Even in scenarios where the Hales are disliked by some or all neighbors, this is something they agree to participate in and even in worst-case scenarios it increases good will between the Hales and the others.\"",
     "ask": {
       "year": 1827,
-      "month": 5,
-      "day": 1
+      "month": 9,
+      "day": 10
     },
-    "labor_hours": 480,
+    "labor_hours": 320,
     "school_hours": [
       9,
       13
@@ -165,7 +208,9 @@
       6,
       14
     ],
-    "labor_note": "A log schoolhouse of one room: felling and hauling the logs, notching, the roof, a puncheon floor, benches and a stove. About 480 hours, shared among the families."
+    "labor_note": "A schoolroom onto a barn: one long wall and the roof line already there; logs for three walls, a floor, benches and a stove.",
+    "labor_hours_barn": 240,
+    "barn_note": "Owner, 1 Dec: 'In the website you discussed it not being a full schoolhouse but an addition to the barn (possibly the Hales') and the school house being built later. Maybe a large one room addition to the barn is the route to go, and perhaps the building could come a bit later in the season given that the winter is the time of most teaching.' So: asked on 10 September 1827, after the haying, raised before the winter term; a large room onto the Hales' barn if they have one (it shares a wall and the roof line: about 240 hours), otherwise a one-room schoolroom on the school site (about 320). A schoolhouse of its own on the school site comes later."
   },
   "irrigation": {
     "note": "Owner, 30 Nov: the talk of irrigation starts in 1826 when the Ashbys come, as it becomes clear more are coming.",

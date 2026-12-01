@@ -469,7 +469,7 @@
         "day": 28
       },
       "from": "from the river towns downstream, on the new road",
-      "announcement": "The first wagon of the year comes up the new road before the mud has dried: the Whitlocks, Henry and Prudence, with Anna, John and little Mary. They heard downriver that the valley has laid out lots, and they mean to have the first pick.",
+      "announcement": "The first wagons of the year come up the new road together before the mud has dried: the Whitlocks, Henry and Prudence, with Anna, John and little Mary, and Prudence's sister Lucy with her husband Amos Foss and their four. They heard downriver that the valley has laid out lots, and they mean to take two side by side and work them in common.",
       "members": [
         {
           "id": "person_000601",
@@ -553,7 +553,7 @@
         "water": 80,
         "food": 560,
         "firewood": 90,
-        "coin": 2800
+        "coin": 450
       },
       "camp_capacity": {
         "water": 160,
@@ -581,18 +581,19 @@
           "turnips"
         ],
         "note": "As the other families."
-      }
+      },
+      "party": "river_kin"
     },
     {
       "id": "household_000007",
       "family_name": "Kemble",
       "arrive": {
         "year_offset": 3,
-        "month": 4,
-        "day": 9
+        "month": 6,
+        "day": 18
       },
       "from": "from a forge town in the east",
-      "announcement": "A heavy wagon grinds up the road, an anvil lashed in the bed: the Kembles, Jacob and Esther, with Nathan and Clara. Jacob is a blacksmith, and a valley with a road and a store will want one.",
+      "announcement": "Two heavy wagons grind up the road together, an anvil lashed in one, a chest of planes and saws in the other: Jacob Kemble the blacksmith and Gideon Tuttle the carpenter, with their families. They worked side by side in a mill town in the east and mean to set up shop side by side on the road.",
       "members": [
         {
           "id": "person_000606",
@@ -658,7 +659,7 @@
         "water": 80,
         "food": 560,
         "firewood": 90,
-        "coin": 3600
+        "coin": 600
       },
       "camp_capacity": {
         "water": 160,
@@ -687,18 +688,19 @@
         ],
         "note": "As the other families."
       },
-      "trade": "blacksmith"
+      "trade": "blacksmith",
+      "party": "mechanics"
     },
     {
       "id": "household_000008",
       "family_name": "Foss",
       "arrive": {
         "year_offset": 3,
-        "month": 4,
-        "day": 20
+        "month": 3,
+        "day": 28
       },
       "from": "from the hill farms to the north",
-      "announcement": "The Fosses come up the road with two wagons and four children, Jonah, Hiram, Betsy and Rhoda. Amos Foss gave up a thin hill farm in the north for the bottom land he heard about.",
+      "announcement": "The Fosses, Amos and Lucy, with Jonah, Hiram, Betsy and Rhoda, came up with the Whitlocks: Lucy is Prudence Whitlock's sister. They take the lot beside them.",
       "members": [
         {
           "id": "person_000610",
@@ -803,7 +805,7 @@
         "water": 80,
         "food": 560,
         "firewood": 90,
-        "coin": 1900
+        "coin": 250
       },
       "camp_capacity": {
         "water": 160,
@@ -832,101 +834,8 @@
         ],
         "note": "As the other families."
       },
-      "plural": "Fosses"
-    },
-    {
-      "id": "household_000009",
-      "family_name": "Merrow",
-      "arrive": {
-        "year_offset": 3,
-        "month": 5,
-        "day": 3
-      },
-      "from": "from the coast",
-      "announcement": "A young couple, William and Phoebe Merrow, come up the road with a baby, Isaac, and everything they own in one cart.",
-      "members": [
-        {
-          "id": "person_000616",
-          "name": "William Merrow",
-          "sex": "male",
-          "born": {
-            "year": 1800,
-            "month": 2,
-            "day": 19
-          },
-          "role": "head",
-          "skills": {
-            "fell_timber": 0.5,
-            "build": 0.5,
-            "chop_firewood": 0.5,
-            "plant_bed": 0.6,
-            "tend_bed": 0.6,
-            "harvest_bed": 0.6
-          }
-        },
-        {
-          "id": "person_000617",
-          "name": "Phoebe Merrow",
-          "sex": "female",
-          "born": {
-            "year": 1803,
-            "month": 7,
-            "day": 1
-          },
-          "role": "spouse",
-          "skills": {
-            "plant_bed": 0.7,
-            "tend_bed": 0.7,
-            "harvest_bed": 0.7,
-            "forage": 0.4
-          }
-        },
-        {
-          "id": "person_000618",
-          "name": "Isaac Merrow",
-          "sex": "male",
-          "born": {
-            "year": 1825,
-            "month": 10,
-            "day": 12
-          },
-          "role": "child",
-          "skills": {}
-        }
-      ],
-      "stock": {
-        "water": 80,
-        "food": 560,
-        "firewood": 90,
-        "coin": 1500
-      },
-      "camp_capacity": {
-        "water": 160,
-        "food": 700,
-        "firewood": 300
-      },
-      "home_capacity": {
-        "water": 200,
-        "food": 1000,
-        "firewood": 600
-      },
-      "claim_target_acres": 4.5,
-      "claim_frontage_m": 100,
-      "lot": true,
-      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
-      "builds": "log_cabin",
-      "garden": {
-        "width": 20,
-        "depth": 15,
-        "bed_area_m2": 70,
-        "beds": [
-          "potatoes",
-          "potatoes",
-          "potatoes",
-          "turnips"
-        ],
-        "note": "As the other families."
-      }
+      "plural": "Fosses",
+      "party": "river_kin"
     },
     {
       "id": "household_000010",
@@ -934,10 +843,10 @@
       "arrive": {
         "year_offset": 3,
         "month": 5,
-        "day": 15
+        "day": 3
       },
       "from": "from the river towns downstream",
-      "announcement": "The Pells, Elias and Sophia, with George and Harriet, come up the road behind a yoke of oxen they hired down the valley.",
+      "announcement": "The Pells, Elias and Sophia, with George and Harriet, come up the road behind a hired yoke of oxen, and with them Sophia's young brother William Merrow, his wife Phoebe and their baby. The two families mean to share one lot until the Merrows can afford their own.",
       "members": [
         {
           "id": "person_000619",
@@ -1006,7 +915,7 @@
         "water": 80,
         "food": 560,
         "firewood": 90,
-        "coin": 2200
+        "coin": 300
       },
       "camp_capacity": {
         "water": 160,
@@ -1034,7 +943,105 @@
           "turnips"
         ],
         "note": "As the other families."
-      }
+      },
+      "party": "pell_merrow"
+    },
+    {
+      "id": "household_000009",
+      "family_name": "Merrow",
+      "arrive": {
+        "year_offset": 3,
+        "month": 5,
+        "day": 3
+      },
+      "from": "from the coast",
+      "announcement": "William and Phoebe Merrow, with little Isaac, came with the Pells; they'll build a small cabin on the Pells' lot.",
+      "members": [
+        {
+          "id": "person_000616",
+          "name": "William Merrow",
+          "sex": "male",
+          "born": {
+            "year": 1800,
+            "month": 2,
+            "day": 19
+          },
+          "role": "head",
+          "skills": {
+            "fell_timber": 0.5,
+            "build": 0.5,
+            "chop_firewood": 0.5,
+            "plant_bed": 0.6,
+            "tend_bed": 0.6,
+            "harvest_bed": 0.6
+          }
+        },
+        {
+          "id": "person_000617",
+          "name": "Phoebe Merrow",
+          "sex": "female",
+          "born": {
+            "year": 1803,
+            "month": 7,
+            "day": 1
+          },
+          "role": "spouse",
+          "skills": {
+            "plant_bed": 0.7,
+            "tend_bed": 0.7,
+            "harvest_bed": 0.7,
+            "forage": 0.4
+          }
+        },
+        {
+          "id": "person_000618",
+          "name": "Isaac Merrow",
+          "sex": "male",
+          "born": {
+            "year": 1825,
+            "month": 10,
+            "day": 12
+          },
+          "role": "child",
+          "skills": {}
+        }
+      ],
+      "stock": {
+        "water": 80,
+        "food": 560,
+        "firewood": 90,
+        "coin": 150
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 700,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 1000,
+        "firewood": 600
+      },
+      "claim_target_acres": 4.5,
+      "claim_frontage_m": 100,
+      "lot": true,
+      "claim_rule": "a lot of the township laid out in the winter of 1826: first come, nearer the creek and larger; later, farther back and smaller; tradesmen take village lots along the road",
+      "builds": "log_cabin",
+      "garden": {
+        "width": 20,
+        "depth": 15,
+        "bed_area_m2": 70,
+        "beds": [
+          "potatoes",
+          "potatoes",
+          "potatoes",
+          "turnips"
+        ],
+        "note": "As the other families."
+      },
+      "party": "pell_merrow",
+      "share_lot": true,
+      "party_note": "William Merrow is Sophia Pell's younger brother: the young couple with a baby share the Pells' lot and build their own cabin on it."
     },
     {
       "id": "household_000011",
@@ -1113,7 +1120,7 @@
         "water": 80,
         "food": 560,
         "firewood": 90,
-        "coin": 4200
+        "coin": 550
       },
       "camp_capacity": {
         "water": 160,
@@ -1153,7 +1160,7 @@
         "day": 18
       },
       "from": "from a mill town in the east",
-      "announcement": "The Tuttles come up the road in June: Gideon, a carpenter with a chest of planes and saws, Deborah, and Joel and Susan.",
+      "announcement": "The Tuttles, Gideon, Deborah, Joel and Susan, came up with the Kembles; they take the village lot beside them.",
       "members": [
         {
           "id": "person_000627",
@@ -1219,7 +1226,7 @@
         "water": 80,
         "food": 560,
         "firewood": 90,
-        "coin": 3000
+        "coin": 400
       },
       "camp_capacity": {
         "water": 160,
@@ -1248,18 +1255,19 @@
         ],
         "note": "As the other families."
       },
-      "trade": "carpenter"
+      "trade": "carpenter",
+      "party": "mechanics"
     },
     {
       "id": "household_000013",
       "family_name": "Latham",
       "arrive": {
         "year_offset": 3,
-        "month": 7,
+        "month": 9,
         "day": 10
       },
       "from": "from the river towns downstream",
-      "announcement": "The Lathams, Robert and Charlotte, with Edward and the baby Emily, come up the road in high summer, late for a garden but in time to build.",
+      "announcement": "The last wagons of the year come up the road together in September: the Lathams, Robert and Charlotte with Edward and the baby Emily, and the Holbrooks, Thaddeus and Temperance with Moses, Ellen and Benjamin. They met on the road down the valley and agreed to settle side by side and see each other through their first winter.",
       "members": [
         {
           "id": "person_000631",
@@ -1326,7 +1334,7 @@
         "water": 80,
         "food": 560,
         "firewood": 90,
-        "coin": 1700
+        "coin": 200
       },
       "camp_capacity": {
         "water": 160,
@@ -1354,7 +1362,8 @@
           "turnips"
         ],
         "note": "As the other families."
-      }
+      },
+      "party": "late_party"
     },
     {
       "id": "household_000014",
@@ -1430,7 +1439,7 @@
         "water": 80,
         "food": 560,
         "firewood": 90,
-        "coin": 2600
+        "coin": 350
       },
       "camp_capacity": {
         "water": 160,
@@ -1467,10 +1476,10 @@
       "arrive": {
         "year_offset": 3,
         "month": 9,
-        "day": 25
+        "day": 10
       },
       "from": "from the hill farms to the north",
-      "announcement": "The last wagon of the year: the Holbrooks, Thaddeus and Temperance, with Moses, Ellen and Benjamin, nearly grown. They're late, and the lots left are the far ones, but they'll take what's there.",
+      "announcement": "The Holbrooks came up with the Lathams; they take the lot beside them.",
       "members": [
         {
           "id": "person_000639",
@@ -1561,7 +1570,7 @@
         "water": 80,
         "food": 560,
         "firewood": 90,
-        "coin": 2400
+        "coin": 300
       },
       "camp_capacity": {
         "water": 160,
@@ -1589,7 +1598,165 @@
           "turnips"
         ],
         "note": "As the other families."
-      }
+      },
+      "party": "late_party"
+    },
+    {
+      "id": "household_000016",
+      "family_name": "Beddows",
+      "plural": "Beddows household",
+      "manual": true,
+      "arrive": {
+        "year_offset": 3,
+        "month": 5,
+        "day": 20
+      },
+      "from": "down the valley road, driving a small herd",
+      "lot": true,
+      "trade": "drover",
+      "announcement": "Clark Beddows has come back up the valley road, driving his bull, two cows and two heifers.",
+      "members": [
+        {
+          "id": "person_000901",
+          "name": "Clark Beddows",
+          "sex": "male",
+          "born": {
+            "year": 1793,
+            "month": 3,
+            "day": 11
+          },
+          "role": "head",
+          "skills": {
+            "chop_firewood": 0.7,
+            "build": 0.6,
+            "make_hay": 0.6,
+            "fell_timber": 0.6
+          }
+        }
+      ],
+      "stock": {
+        "water": 60,
+        "food": 300,
+        "firewood": 60,
+        "hay": 400,
+        "coin": 900
+      },
+      "camp_capacity": {
+        "water": 160,
+        "food": 500,
+        "firewood": 300
+      },
+      "home_capacity": {
+        "water": 200,
+        "food": 700,
+        "firewood": 600
+      },
+      "claim_target_acres": 2.5,
+      "claim_frontage_m": 75,
+      "builds": "log_cabin",
+      "garden": {
+        "width": 12,
+        "depth": 10,
+        "bed_area_m2": 40,
+        "beds": [
+          "potatoes",
+          "turnips"
+        ],
+        "note": "A man on his own keeps a small patch."
+      },
+      "animals": [
+        {
+          "id": "household_000016_bull",
+          "species": "cow",
+          "sex": "male",
+          "role": "bull",
+          "name": "Clark's bull",
+          "born": {
+            "year": 1819,
+            "month": 5,
+            "day": 1
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000016"
+        },
+        {
+          "id": "household_000016_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Goldie",
+          "born": {
+            "year": 1821,
+            "month": 4,
+            "day": 12
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "calved": {
+            "year": 1827,
+            "month": 3,
+            "day": 20
+          },
+          "owner": "household_000016"
+        },
+        {
+          "id": "household_000016_cow_2",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Bluebell",
+          "born": {
+            "year": 1822,
+            "month": 3,
+            "day": 2
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "calved": {
+            "year": 1827,
+            "month": 4,
+            "day": 1
+          },
+          "owner": "household_000016"
+        },
+        {
+          "id": "household_000016_heifer_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Fawn",
+          "born": {
+            "year": 1825,
+            "month": 4,
+            "day": 30
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000016"
+        },
+        {
+          "id": "household_000016_heifer_2",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Ivy",
+          "born": {
+            "year": 1825,
+            "month": 5,
+            "day": 18
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000016"
+        }
+      ],
+      "note": "Owner, 1 Dec: 'Clark Beddows could always come back through in 1827 seeing a chance to thin his herd and settle down for a while.' He wintered in the Hales' old cabin in 1824-25 (if the player let him). In May 1827 he comes back with his bull, two cows in milk and two heifers, sells a few head to families who have none, and settles for a while: on a township lot, lodging in the old cabin while he builds if it's empty and the Hales agree."
     }
   ],
   "first_agreement": {
@@ -1643,5 +1810,26 @@
       "min_days_after_calving": 60
     }
   },
-  "growth_1827_note": "Owner, 30 Nov: '1827 will be a year of significant growth under the current path'; '8–12 households'; lots taken in arrival order, early comers to the lower land and larger lots, later comers farther from the creek. Ten households come up the new road between late March and late September 1827, with more provisions and some coin than the first families had. Four are tradesmen (a blacksmith, a surveyor, a carpenter, a cooper) and take village lots along the road."
+  "growth_1827_note": "Owner, 30 Nov: '1827 will be a year of significant growth'; '8–12 households'; lots in arrival order. Owner, 1 Dec: 'The ten families should be more interdependent on each other. Possibly some arrive together and either share claims or stake claims next to one another deliberately to co-op their new lives.' And: 'The incoming families may have some coin but they should not be so wealthy that they decide they can just live without developing the primitive version of a credit score.' Four parties come together (kin and companions): the Whitlocks and Fosses (sisters), the Pells and Merrows (who share one lot), the Kembles and Tuttles (smith and carpenter), the Lathams and Holbrooks (met on the road). Party families take lots side by side, raise each other's cabins before asking anyone else, and share food when one runs short. Coin: $1.50 to $6.",
+  "party_help": {
+    "note": "Owner, 1 Dec: families who come together co-op their new lives.",
+    "raise_hours_per_day": 4,
+    "share_food_below_days": 12,
+    "share_food_above_days": 30
+  },
+  "passer_barter": {
+    "note": "Owner, 1 Dec: the Pratts 'developing more food production, possibly bartering with passers-by'. From 1826, on the open road, a family short of food may trade a traveller their work or what they have spare for flour or meal.",
+    "from_year": 1826,
+    "below_days": 45,
+    "chance": 0.2,
+    "cooldown_days": 6,
+    "flour_kg": [
+      15,
+      40
+    ],
+    "work_hours": [
+      2,
+      4
+    ]
+  }
 }

@@ -265,8 +265,11 @@ func _answer_request(request_id: String, option_id: String) -> void:
 	_request_current = ""
 	if not _request_queue.is_empty():
 		_show_next_request()
-		_request.visible = true
-		return
+		# (Only if one was still waiting: the rest of the queue may have been answered already, and an old card
+		# with its buttons was being left on screen. Found in the step 41-42 playthrough.)
+		if _request_current != "":
+			_refresh()
+			return
 	_resume_after_modal()
 	_refresh()
 
@@ -1161,6 +1164,8 @@ func _build_panel() -> void:
 	box.add_child(_heading("Build"))
 	for type_id in sim.structure_types:
 		var t: Dictionary = sim.structure_types[type_id]
+		if bool(t.get("others_only", false)):
+			continue  # Reed's post and store, the schoolhouse: built by others, not from this list
 		var b := _button("")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var cost := "%s h work" % Simulation.fmt(float(t.get("labor_hours", 0)))
@@ -1937,6 +1942,17 @@ func _refresh_neighbors() -> void:
 					lines.append("Pigs: " + ", ".join(PackedStringArray(pigs)))
 				lines.append_array(sim.Cattle.card_lines(sim, n))
 				lines.append_array(sim.Learning.card_lines(sim, n))
+				if not sim.Settlers.party_of(sim, n).is_empty():
+					var pl := "Came up the road with %s" % sim.Settlers.party_names(sim, n)
+					if n.has("shares_claim_of"):
+						pl += "; sharing their lot"
+					if float(n.get("party_hours", 0.0)) > 0.0:
+						pl += "; %d hours at their raisings" % roundi(float(n["party_hours"]))
+					lines.append(pl)
+				if n.has("book"):
+					lines.append("Reed's book: %s owed · standing %s" % [sim.Money.dollars(int(n["book"].get("owed", 0))), sim.Trader.standing_label(sim, n)])
+				if float(n.get("bartered_kg", 0.0)) > 0.0:
+					lines.append("Traded with travellers on the road for %s of flour" % Simulation.tok("kg", float(n["bartered_kg"])))
 				var recent: Array = sim.Exchange.recent_ledger(sim, str(n["id"]), 3)
 				if not recent.is_empty():
 					lines.append("Lately: " + "; ".join(PackedStringArray(recent)))

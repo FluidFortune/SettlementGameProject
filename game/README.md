@@ -282,6 +282,16 @@ children six to fourteen; they work less those mornings.
 **Reed's store (step 40).** In 1827, once four newcomer families have come (or by 1 August), Jonas builds a store beside
 his post and asks for hands: for credit at his counter, as neighbours, or not. The store sells tools (10% faster felling,
 building and chopping) and keeps accounts for families who pay at harvest.
+**Families who come together (step 41).** Four of the 1827 parties come up the road together: kin and companions who
+take lots side by side (the Merrows share the Pells' lot), raise each other's cabins before asking the Hales, and share
+food when one runs short. Newcomers bring little coin ($1.50-$6). **Reed's book:** flour on account when a family has no
+coin, up to what Jonas trusts them for; settled each 1 October in coin or in kind; paying well raises a family's
+standing, not paying closes the account. Neighbors shows each family's party, account and standing.
+**The schoolroom on the barn, the Pratts' field, Clark back (step 42).** Sarah Ashby asks on 10 September 1827, after the
+haying: a large room onto the Hales' barn (or on the school site), raised before the winter term. A hungry winter teaches
+a family of farmers to clear a field with a crib beside the garden; from 1826 a family short of food trades travellers
+work, hay or firewood for flour. In May 1827 Clark Beddows comes back with cattle to sell and settles a while.
+Work owed to others always waits on the household's own water, food and animals.
 The Whitcombs' cattle graze from late April and eat about 36 kg of hay a day in winter. Through the haying window they
 reckon what the winter takes (counting what the open stack loses to the weather, plus a margin) and put people on haying
 at the rate that gets it in by mid-September. If the hay runs out they cut browse (it feeds about half; the cattle lose

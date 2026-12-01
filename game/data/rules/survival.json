@@ -136,7 +136,7 @@
       "hours": 8, "min_age": 14, "resource": "land", "amount": 0, "trips": 1
     },
     "school_work": {
-      "label": "Work on the schoolhouse", "doing": "Raising the schoolhouse with the other families", "kind": "school", "manual": false,
+      "label": "Work on the schoolroom", "doing": "Raising the schoolroom with the other families", "kind": "school", "manual": false,
       "hours": 4, "min_age": 14, "resource": "neighbor_help", "amount": 0, "trips": 1
     },
     "help_neighbor": {

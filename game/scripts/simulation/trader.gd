@@ -366,6 +366,10 @@ static func _month_day(sim) -> void:
 				st["food"] = float(st.get("food", 0.0)) + kg
 		elif days < float(R(sim).get("neighbor_buy_below_days", 15)):
 			buy_flour_for(sim, o)
+	# Harvest: the accounts on his book are settled, in coin or in kind (owner, 1 Dec).
+	var col: Dictionary = CR(sim).get("collect", {"month": 10, "day": 1})
+	if sim.clock.month == int(col.get("month", 10)):
+		collect(sim)
 	# The Hales' tenth.
 	if int(n.get("share_percent", 0)) > 0:
 		var y: int = sim.clock.year if sim.clock.month > 1 else sim.clock.year - 1
@@ -380,7 +384,7 @@ static func _month_day(sim) -> void:
 			sim.log_event("Jonas Reed paid the Hales their tenth of his takings: %s." % sim.Money.dollars(share))
 
 
-## A family short of food buys a barrel of flour at the post if they have the coin (or, with the store, on credit).
+## A family short of food buys a barrel of flour at the post if they have the coin, or on his book if he trusts them.
 static func buy_flour_for(sim, o: Dictionary) -> bool:
 	if not open(sim):
 		return false
@@ -393,11 +397,20 @@ static func buy_flour_for(sim, o: Dictionary) -> bool:
 		return false
 	var credit := false
 	if int(os.get("coin", 0)) < c:
-		if not has_store(sim):
+		if not may_carry(sim, o, c):
+			var bk := book(sim, o)
+			if not bool(bk.get("refused_noted", false)) and standing(sim, o) < float(CR(sim).get("refuse_below", 25)):
+				bk["refused_noted"] = true
+				(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Jonas Reed wouldn't put more on their account"})
 			return false
 		credit = true
 	if credit:
-		o["store_debt"] = int(o.get("store_debt", 0)) + c
+		var bk2 := book(sim, o)
+		if int(bk2.get("owed", 0)) == 0:
+			bk2["since_no"] = Settlers.today_no(sim)
+		bk2["owed"] = int(bk2.get("owed", 0)) + c
+		o["store_debt"] = int(bk2["owed"])
+		(bk2["history"] as Array).append({"date": sim.clock.date_text(), "event": "A barrel of flour on account, %s" % sim.Money.dollars(c)})
 	else:
 		os["coin"] = int(os.get("coin", 0)) - c
 		st["coin"] = int(st.get("coin", 0)) + c
@@ -524,4 +537,151 @@ static func lines(sim) -> Array:
 	var terms := {"free": "his spot given freely", "coin": "his spot paid for in coin", "goods": "his spot paid for in flour", "share": "a tenth of his takings to the Hales", "refuse": "refused a spot across from the Hales"}.get(str(n.get("terms", "")), "") as String
 	if terms != "":
 		out.append("Terms: %s" % terms)
+	var on_book: Array = sim.neighbors.filter(func(o): return int(book(sim, o).get("owed", 0)) > 0)
+	if not on_book.is_empty():
+		var tot := 0
+		for o in on_book:
+			tot += int(book(sim, o)["owed"])
+		out.append("On his book: %s owed by %d %s, due at harvest" % [sim.Money.dollars(tot), on_book.size(), "family" if on_book.size() == 1 else "families"])
 	return out
+
+
+
+# --- His book: credit, and a family's standing with him (owner, 1 Dec) ------------------------------
+
+static func CR(sim) -> Dictionary:
+	return R(sim).get("credit", {})
+
+
+static func book(sim, o: Dictionary) -> Dictionary:
+	if not o.has("book"):
+		o["book"] = {"standing": float(CR(sim).get("start_standing", 50)), "owed": int(o.get("store_debt", 0)), "history": []}
+	return o["book"]
+
+
+static func standing(sim, o: Dictionary) -> float:
+	return float(book(sim, o).get("standing", 50.0))
+
+
+static func standing_label(sim, o: Dictionary) -> String:
+	var s := standing(sim, o)
+	for pair in CR(sim).get("labels", [[70, "good"], [40, "fair"], [25, "poor"], [0, "closed"]]):
+		if s >= float(pair[0]):
+			return str(pair[1])
+	return "closed"
+
+
+## How much he'll carry for them: more as they prove good for it; half as much before he has a store.
+static func limit(sim, o: Dictionary) -> int:
+	var cr := CR(sim)
+	var l := float(cr.get("limit_base_cents", 300)) + standing(sim, o) * float(cr.get("limit_per_point_cents", 12))
+	if not has_store(sim):
+		l *= float(cr.get("post_factor", 0.5))
+	return roundi(l)
+
+
+static func may_carry(sim, o: Dictionary, cents: int) -> bool:
+	if standing(sim, o) < float(CR(sim).get("refuse_below", 25)):
+		return false
+	return int(book(sim, o).get("owed", 0)) + cents <= limit(sim, o)
+
+
+## 1 October: each family settles what it can, coin first, then food, hay and firewood it can spare at his prices.
+static func collect(sim) -> void:
+	if sim.clock.day != int((CR(sim).get("collect", {}) as Dictionary).get("day", 1)):
+		return
+	var cr := CR(sim)
+	var n := trader(sim)
+	for o in sim.neighbors:
+		if o == n or o.has("left") or not o.has("book"):
+			continue
+		var bk: Dictionary = o["book"]
+		var owed := int(bk.get("owed", 0))
+		if owed <= 0:
+			continue
+		var os: Dictionary = o["stock"]
+		var paid := mini(int(os.get("coin", 0)), owed)
+		os["coin"] = int(os.get("coin", 0)) - paid
+		n["stock"]["coin"] = int(n["stock"].get("coin", 0)) + paid
+		var kinds: Array = []
+		if paid > 0:
+			kinds.append("%s in coin" % sim.Money.dollars(paid))
+		var food_spare := float(os.get("food", 0.0)) - Settlers.use_per_day(sim, o, "food") * float(cr.get("keep_food_days", 60))
+		if paid < owed and food_spare > 0.0:
+			var kg := minf(food_spare, float(owed - paid) / maxf(price(sim, "food_cents_per_kg"), 0.1))
+			kg = snappedf(kg, 1.0)
+			if kg > 0.0:
+				os["food"] = float(os["food"]) - kg
+				n["stock"]["food"] = float(n["stock"].get("food", 0.0)) + kg
+				paid += roundi(kg * price(sim, "food_cents_per_kg"))
+				kinds.append("%s of food" % sim.tok("kg", kg))
+		var hay_spare: float = sim.Cattle.hay_spare(sim, o) if float(os.get("hay", 0.0)) > 0.0 else 0.0
+		if paid < owed and hay_spare > 0.0:
+			var per_kg := price(sim, "hay_cents_per_ton") / 907.2
+			var hk := snappedf(minf(hay_spare, float(owed - paid) / per_kg), 1.0)
+			if hk > 0.0:
+				os["hay"] = float(os["hay"]) - hk
+				paid += roundi(hk * per_kg)
+				kinds.append("%s of hay" % sim.tok("kg", hk))
+		var wood_spare := float(os.get("firewood", 0.0)) - float(cr.get("keep_firewood_kg", 400))
+		if paid < owed and wood_spare > 0.0:
+			var per := price(sim, "firewood_cents_per_100kg") / 100.0
+			var wk := snappedf(minf(wood_spare, float(owed - paid) / per), 1.0)
+			if wk > 0.0:
+				os["firewood"] = float(os["firewood"]) - wk
+				paid += roundi(wk * per)
+				kinds.append("%s of firewood" % sim.tok("kg", wk))
+		paid = mini(paid, owed)
+		if owed - paid > 0 and owed - paid < 10:
+			paid = owed  # he lets the odd cents go
+		var frac := float(paid) / float(owed)
+		var delta := float(cr.get("paid_full", 15)) if frac >= 0.999 else (float(cr.get("paid_most", 0)) if frac >= 0.5 else (float(cr.get("paid_little", -10)) if paid > 0 else float(cr.get("paid_none", -20))))
+		if frac < 0.999 and Settlers.today_no(sim) - int(bk.get("since_no", Settlers.today_no(sim))) > 300:
+			delta += float(cr.get("carried_year", -10))
+		bk["owed"] = owed - paid
+		o["store_debt"] = int(bk["owed"])
+		bk["standing"] = clampf(float(bk.get("standing", 50.0)) + delta, 0.0, 100.0)
+		bk.erase("refused_noted")
+		if int(bk["owed"]) == 0:
+			bk.erase("since_no")
+		var what := "paid in full" if frac >= 0.999 else ("paid %s of %s" % [sim.Money.dollars(paid), sim.Money.dollars(owed)])
+		(bk["history"] as Array).append({"date": sim.clock.date_text(), "event": "%s at harvest (%s); standing %s" % [what, ", ".join(PackedStringArray(kinds)) if not kinds.is_empty() else "nothing to give", standing_label(sim, o)]})
+		(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Settled with Jonas Reed at harvest: %s" % what})
+		sim.log_event("The %s settled their account at Reed's: %s. Jonas thinks them %s for credit." % [Settlers.plural(o), what, {"good": "good", "fair": "fair", "poor": "a poor risk", "closed": "no longer good"}.get(standing_label(sim, o), "fair")])
+
+
+
+## A newcomer family outfits itself at Reed's on arrival: flour and salt, in coin if they can spare it, else on his book.
+static func outfit(sim, o: Dictionary) -> void:
+	if not open(sim) or str(o.get("kind", "")) == "trader":
+		return
+	var of: Dictionary = R(sim).get("outfit", {})
+	var n := trader(sim)
+	var st: Dictionary = n["stock"]
+	var fk := minf(float(of.get("flour_kg", 44)), float(st.get("flour", 0.0)))
+	var sk := minf(float(of.get("salt_kg", 10)), float(st.get("salt", 0.0)))
+	var c := roundi(fk * price(sim, "flour_cents_per_kg") + sk * price(sim, "salt_cents_per_kg"))
+	if c <= 0:
+		return
+	var os: Dictionary = o["stock"]
+	var how := ""
+	if int(os.get("coin", 0)) - c >= int(of.get("keep_coin_cents", 250)):
+		os["coin"] = int(os["coin"]) - c
+		st["coin"] = int(st.get("coin", 0)) + c
+		how = "paid in coin"
+	elif may_carry(sim, o, c):
+		var bk := book(sim, o)
+		if int(bk.get("owed", 0)) == 0:
+			bk["since_no"] = Settlers.today_no(sim)
+		bk["owed"] = int(bk.get("owed", 0)) + c
+		o["store_debt"] = int(bk["owed"])
+		(bk["history"] as Array).append({"date": sim.clock.date_text(), "event": "Outfitted on account: flour and salt, %s" % sim.Money.dollars(c)})
+		how = "on his book"
+	else:
+		return
+	_takings(sim, n, c)
+	st["flour"] = float(st.get("flour", 0.0)) - fk
+	st["salt"] = float(st.get("salt", 0.0)) - sk
+	os["food"] = float(os.get("food", 0.0)) + fk
+	(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Outfitted at Reed's with flour and salt (%s), %s" % [sim.Money.dollars(c), how]})
+	sim.log_event("The %s outfitted themselves at Reed's with flour and salt, %s (%s)." % [Settlers.plural(o), how, sim.Money.dollars(c)])

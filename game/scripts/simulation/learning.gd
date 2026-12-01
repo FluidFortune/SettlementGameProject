@@ -24,6 +24,7 @@ const HALES := "hales"
 const LESSON_TEXT := {
 	"keep_food": "keep a bigger store of food, foraging before the larder runs low",
 	"bigger_garden": "dig a bigger garden",
+	"plant_field": "clear a field for corn, potatoes and beans, with a crib to keep the harvest",
 	"wood_early": "start the winter woodpile in August, and lay in more",
 	"more_hay": "put up more hay than they think they'll need",
 	"root_cellar": "dig a root cellar, so food keeps",
@@ -100,7 +101,13 @@ static func reckon(sim, n: Dictionary) -> void:
 	n["reckoned_no"] = sim.Exchange.today(sim)
 	var learned: Array = []
 	if int(t.get("asked_food", 0)) + int(t.get("hungry", 0)) > 0:
-		for l in ["keep_food", "bigger_garden"]:
+		# Farmers (or anyone short a second year running) also clear a field (owner, 1 Dec: "Aren't the Pratts
+		# supposed to learn stuff? ... Developing more food production").
+		var farmer := living_skill(n, "plant_bed") >= float(L(sim).get("field_farmer_skill", 0.7))
+		var lessons: Array = ["keep_food", "bigger_garden"]
+		if farmer or knows(n, "bigger_garden"):
+			lessons.append("plant_field")
+		for l in lessons:
 			if learn(sim, n, l, "from going short of food"):
 				learned.append(l)
 	if int(t.get("asked_wood", 0)) + int(t.get("cold", 0)) > 0:
@@ -205,11 +212,49 @@ static func built(sim, n: Dictionary, type: String) -> void:
 
 ## The garden: once they've learned, the next spring's digging clears more ground.
 static func garden_extra_hours(n: Dictionary) -> float:
-	return 16.0 if knows(n, "bigger_garden") and not bool(n.get("garden_grown", false)) else 0.0
+	var h := 16.0 if knows(n, "bigger_garden") and not bool(n.get("garden_grown", false)) else 0.0
+	if knows(n, "plant_field") and not bool(n.get("field_grown", false)):
+		h += 24.0  # clearing and breaking the field
+	return h
+
+
+static func living_skill(n: Dictionary, skill: String) -> float:
+	var best := 0.0
+	for m in Settlers.living(n):
+		best = maxf(best, Household.skill(m, skill))
+	return best
+
+
+const FIELD_BEDS := ["corn", "potatoes", "corn", "beans"]
 
 
 static func grow_garden(sim, n: Dictionary, rec: Dictionary) -> void:
-	if not knows(n, "bigger_garden") or bool(n.get("garden_grown", false)) or not rec.has("garden"):
+	if not rec.has("garden"):
+		return
+	_grow_bigger(sim, n, rec)
+	if knows(n, "plant_field"):
+		add_field(sim, n, rec)
+
+
+## The field's beds go into this year's garden (and its first time, the plot grows and a crib goes up).
+static func add_field(sim, n: Dictionary, rec: Dictionary) -> void:
+	if true:
+		for c in FIELD_BEDS:
+			(rec["garden"]["beds"] as Array).append({"plan": c, "crop": "", "state": "empty", "planted_at": 0, "ready_at": 0, "last_tended": 0, "condition": 1.0})
+		if not bool(n.get("field_grown", false)):
+			n["field_grown"] = true
+			rec["footprint"]["width"] = float(rec["footprint"].get("width", 20.0)) * 2.0
+			var crib := float(L(sim).get("field_crib_kg", 700))
+			n["home_capacity"]["food"] = float(n["home_capacity"].get("food", 900)) + crib
+			if str(n.get("home", "")) != "":
+				n["capacity"]["food"] = float(n["capacity"].get("food", 900)) + crib
+			(rec["history"] as Array).append({"date": sim.clock.date_text(), "event": "A field cleared beside it for corn, potatoes and beans"})
+			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Cleared a field and built a corn crib"})
+			sim.log_event("The %s have cleared a field beside their garden, for corn, potatoes and beans, and built a crib to keep the harvest." % Settlers.plural(n))
+
+
+static func _grow_bigger(sim, n: Dictionary, rec: Dictionary) -> void:
+	if not knows(n, "bigger_garden") or bool(n.get("garden_grown", false)):
 		return
 	var k := float(L(sim).get("garden_growth", 1.5))
 	rec["garden"]["bed_area_m2"] = float(rec["garden"].get("bed_area_m2", 70.0)) * k

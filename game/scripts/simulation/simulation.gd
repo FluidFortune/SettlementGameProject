@@ -55,6 +55,7 @@ const Money = preload("res://scripts/simulation/money.gd")
 const Township = preload("res://scripts/simulation/township.gd")
 const Trader = preload("res://scripts/simulation/trader.gd")
 const School = preload("res://scripts/simulation/school.gd")
+const Drover = preload("res://scripts/simulation/drover.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
@@ -383,6 +384,7 @@ func step_hour() -> void:
 		Trader.day_start(self)
 		Township.day_start(self)
 		School.day_start(self)
+		Drover.day_start(self)
 		Property.day_start(self)
 		_hay_warning_day()
 	Settlers.hour(self)
@@ -944,8 +946,8 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 			tasks.erase(task)
 			m["task"] = 0
 			School.add_hours(self, float(task["hours"]), "hales", Household.first_name(m))
-			if not (m.get("history", []) as Array).any(func(h): return str(h.get("event", "")).begins_with("Worked on the schoolhouse")):
-				Household.add_history(m, clock.date_text(), "Worked on the schoolhouse with the other families")
+			if not (m.get("history", []) as Array).any(func(h): return str(h.get("event", "")).begins_with("Worked on the school")):
+				Household.add_history(m, clock.date_text(), "Worked on the schoolroom with the other families")
 			return
 		"trail":
 			_complete_trail_work(task, m)
@@ -1081,6 +1083,8 @@ func count_structures(type_id: String) -> int:
 ## Empty if another of this type can be built, otherwise why not.
 func why_not_build(type_id: String) -> String:
 	var t: Dictionary = structure_types.get(type_id, {})
+	if bool(t.get("others_only", false)):
+		return "Not one the household builds."
 	if t.has("max_count") and count_structures(type_id) >= int(t["max_count"]):
 		return "Already built (one per house)." if int(t["max_count"]) == 1 else "Already %d, the most there's call for." % int(t["max_count"])
 	if t.has("available_from_year") and clock.year < int(t["available_from_year"]):

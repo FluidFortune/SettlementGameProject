@@ -879,6 +879,41 @@ some maturity to start a business, but young enough that he may eventually start
   and chopping 10% faster) and gives credit to families short of food and coin.
 Holes to plug, the owner's call: no trader family yet; the store's accounts aren't collected; nothing stunts growth yet.
 
+## Plugging the holes (1 Dec, steps 41-42)
+
+The owner, 1 December, after the five steps: "You are right that the Hales can get stretched too thin."
+- **Owed work waits** (found in the first playthrough of step 39: with hours owed to every family, all four Hales died of
+  thirst on 7 May 1827). `task_rank`: help_neighbor and school_work rank with the season's farm work, after water, food
+  and the animals. The schoolroom share is queued a day at a time.
+- **Families who come together** ("more interdependent... arrive together and either share claims or stake claims next
+  to one another deliberately to co-op their new lives"). `settlers.json` parties: the Whitlocks and Fosses (sisters,
+  28 March), the Pells and Merrows (3 May; the Merrows share the Pells' lot, `share_lot`, their own cabin at least 28 m
+  away), the Kembles and Tuttles (smith and carpenter, 18 June), the Lathams and Holbrooks (10 September). A party takes
+  the free lot nearest its first lot (`Township.next_lot(near)`); members come to each other's raisings (`party_build`
+  jobs, 4 hours a day, once the logs are in) and don't ask the Hales; food goes from one with more than 30 days to one
+  under 12.
+- **Reed's book** ("not so wealthy that they decide they can just live without developing the primitive version of a
+  credit score"). Coin $1.50-$6 a family. `Trader.book`: flour (or a cow from Clark) on account when a family has no coin,
+  up to $3 + 12 cents a point of standing (three-quarters of that before the store). 1 October: settled in coin, then food
+  beyond 60 days, spare hay, firewood beyond 400 kg, at his prices; standing +15 paid in full, 0 most, -10 a little, -20
+  nothing, -10 more for an account carried a year; under 25 he carries nothing.
+- **The schoolroom on the barn** ("a large one room addition to the barn... a bit later in the season given that the
+  winter is the time of most teaching"). Asked 10 September 1827. Onto the Hales' barn if they have one (240 hours, in the
+  barn's frame against its end wall), else a schoolroom on the school site (320). A schoolhouse of its own later.
+- **The Pratts learn to feed themselves** ("Aren't the Pratts supposed to learn stuff?... Developing more food
+  production, possibly bartering with passers-by"). A lesson, `plant_field`: after a hungry winter, farmers (planting
+  skill 0.7+) clear a field beside the garden (corn, potatoes, corn, beans, the garden's bed size; the plot twice as
+  wide) and a crib (+700 kg of food storage); others the year after. Barter: from 1826 a family under 45 days of food
+  may trade a passer 60 kg of hay, 50 kg of firewood or 2-4 hours of work for 15-40 kg of flour (a fifth of passers,
+  once in six days at most).
+- **Clark Beddows comes back** (`drover.gd`; "could always come back through in 1827 seeing a chance to thin his herd and
+  settle down for a while"). 20 May 1827, with his bull, two cows in milk and two heifers. A township lot (lodging in
+  the old cabin while he builds if it's empty and the Hales agree), or no room (he sells and rides on). Up to two cows
+  sold to families with none ($8, coin or Reed's book); the Hales offered a heifer ($6 or 40 hours).
+- **Graphics**: the current look stays (owner). Finer needs Forward+ and art more than another engine.
+- **Thinking Forward, Early Routes Amendment** (§67A El Camino Viejo, §67B the Stockton–Los Angeles Road) on the site.
+  Open questions it raises: an inherited route before the 1826 trail; the road, network and service as separate records.
+
 ## Considering (not built yet — shape later steps around these)
 
 **A finer look (owner, 30 Nov: "Would it be possible to see what the game would look like with a higher quality

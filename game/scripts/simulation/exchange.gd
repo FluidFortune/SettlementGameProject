@@ -800,6 +800,8 @@ static func _maybe_raising_request(sim, n: Dictionary) -> void:
 		return
 	if int(sim.build_phase(cab).get("needs_crew", 1)) <= 1:
 		return
+	if not Settlers.party_of(sim, n).is_empty():
+		return  # families who came together raise each other's cabins first (owner, 1 Dec)
 	n["asked_raising"] = true
 	var q: Dictionary = R(sim, "requests", {}).get("raising_help", {})
 	var hours := float(q.get("hours", 16))
@@ -857,6 +859,12 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 		return true
 	if str(req["kind"]) in ["township_plan", "irrigation_talk"]:
 		sim.Township.answer(sim, req, option_id)
+		return true
+	if str(req["kind"]) == "clark_returns":
+		sim.Drover.answer(sim, req, option_id)
+		return true
+	if str(req["kind"]) == "clark_heifer":
+		sim.Drover.answer_heifer(sim, req, option_id)
 		return true
 	if str(req["kind"]) == "school_raising":
 		sim.School.answer(sim, req, option_id)

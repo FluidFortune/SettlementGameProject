@@ -283,15 +283,39 @@ static func _best(sim, want: Dictionary, taken: Array, pts: Array, o: Vector3, s
 # --- Newcomers take lots ---------------------------------------------------------------------
 
 ## The next free lot, in the plan's order (first come, best placed).
-static func next_lot(sim, village := false) -> Dictionary:
-	# Tradesmen want a village lot on the road; farmers the next farm lot (owner, 30 Nov).
+static func next_lot(sim, village := false, near: Dictionary = {}) -> Dictionary:
+	# Tradesmen want a village lot on the road; farmers the next farm lot (owner, 30 Nov). Families who came
+	# together want the free lot nearest the one their party already holds (owner, 1 Dec).
 	for pass_no in 2:
+		var best: Dictionary = {}
+		var bd := INF
 		for l in sim.township.get("lots", []):
 			if str(l["tier"]) == "school" or str(l.get("taken_by", "")) != "":
 				continue
 			if pass_no == 0 and (str(l["tier"]) == "village lot") != village:
 				continue
-			return l
+			if near.is_empty():
+				return l
+			var d := Vector2(float(l["x"]), float(l["z"])).distance_to(Vector2(float(near["x"]), float(near["z"])))
+			if d < bd:
+				bd = d
+				best = l
+		if not best.is_empty():
+			return best
+	return {}
+
+
+## The claim another family of this one's party already holds, or {}.
+static func party_claim(sim, n: Dictionary) -> Dictionary:
+	var party := str(n.get("party", ""))
+	if party == "":
+		return {}
+	for o in sim.neighbors:
+		if o == n or str(o.get("party", "")) != party or str(o.get("claim", "")) == "":
+			continue
+		for c in sim.claims:
+			if str(c["id"]) == str(o["claim"]):
+				return c
 	return {}
 
 
@@ -299,7 +323,17 @@ static func next_lot(sim, village := false) -> Dictionary:
 static func take_lot(sim, n: Dictionary) -> bool:
 	if not planned(sim):
 		make_plan(sim, "abel")
-	var l := next_lot(sim, str(n.get("trade", "")) != "")
+	var pc := party_claim(sim, n)
+	if bool(n.get("share_lot", false)) and not pc.is_empty():
+		# Sharing a party member's lot: their own cabin on it, the claim stays the holder's (owner, 1 Dec).
+		n["claim"] = pc["id"]
+		n["shares_claim_of"] = str(pc["holder"])
+		n["home_side"] = int(signf(float(pc["x"]) - sim.terrain.creek_x(float(pc["z"]))))
+		(pc["history"] as Array).append({"date": sim.clock.date_text(), "event": "Shared with the %s, who build their own cabin on it" % Settlers.plural(n)})
+		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Settled on the %s' lot, sharing it" % Settlers.plural(Settlers.find(sim, str(pc["holder"])))})
+		sites_on_lot(sim, n, pc, true)
+		return true
+	var l := next_lot(sim, str(n.get("trade", "")) != "", pc)
 	if l.is_empty():
 		return false
 	l["taken_by"] = str(n["id"])
@@ -317,10 +351,15 @@ static func take_lot(sim, n: Dictionary) -> bool:
 
 
 ## House, camp and usual spots on a lot: the house on its best ground, nearer the trail if the lot is by it.
-static func sites_on_lot(sim, n: Dictionary, claim: Dictionary) -> void:
+static func sites_on_lot(sim, n: Dictionary, claim: Dictionary, second := false) -> void:
 	var t = sim.terrain
 	var best := Vector3(float(claim["x"]), 0, float(claim["z"]))
 	var best_score := -INF
+	var taken: Array = []
+	if second:
+		for o in sim.neighbors:
+			if o != n and str(o.get("claim", "")) == str(claim["id"]) and o.has("site"):
+				taken.append(Vector3(float(o["site"]["x"]), 0, float(o["site"]["z"])))
 	var hw := float(claim["width"]) / 2.0 - 8.0
 	var hd := float(claim["depth"]) / 2.0 - 8.0
 	for i in 7:
@@ -332,6 +371,8 @@ static func sites_on_lot(sim, n: Dictionary, claim: Dictionary) -> void:
 			if float(g["range"]) > 1.0:
 				continue
 			if Settlers._near_tree_or_rock(sim, p, 5.0):
+				continue
+			if taken.any(func(q): return Vector2(q.x, q.z).distance_to(Vector2(p.x, p.z)) < 28.0):
 				continue
 			var margin: float = float(g["mean"]) - t.bank_top(z)
 			var score: float = -float(g["range"]) * 4.0 + minf(margin, 4.0) - absf(x - t.creek_x(z)) * 0.01

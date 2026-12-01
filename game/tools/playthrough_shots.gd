@@ -1309,11 +1309,16 @@ func _day_of(date_text: String) -> int:
 	return sim.Settlers._day_no(int(p[2]), months.find(p[1]) + 1, int(p[0]))
 
 
+var _town_mode := false
+
+
 func _answer_all_step25(picks: Dictionary) -> void:
 	for r in sim.requests.duplicate():
 		if str(r["status"]) != "pending":
 			continue
 		var kind := str(r["kind"])
+		if _town_mode and TOWN_PICKS.has(kind):
+			continue  # the town run answers these itself (with a shot of the card)
 		var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
 		var pick := "decline"
 		if kind.begins_with("visit_"):
@@ -2263,8 +2268,8 @@ func _run_step33() -> void:
 # One game from 1 March 1824 (played headless to 12 April 1826 as in step 28, then on with screenshots to
 # January 1828). The player's choices are listed in TOWN_PICKS; everything else the simulation does itself.
 
-const TOWN_PICKS := {"trader_spot": "share", "township_plan": "abel_thomas", "irrigation_talk": "shared", "school_raising": "share",
-	"store_raising": "help", "lease_lodging": "fair"}
+var TOWN_PICKS := {"trader_spot": "share", "township_plan": "abel_thomas", "irrigation_talk": "shared", "school_raising": "barn",
+	"store_raising": "help", "lease_lodging": "fair", "clark_returns": "lodge", "clark_heifer": "coin"}
 
 
 func _play_to_spring_1826() -> void:
@@ -2318,6 +2323,10 @@ func _answer_town() -> Array:
 
 
 func _town_card(name: String, r: Dictionary) -> void:
+	var k := 0
+	while main._hud._announce.visible and k < 6:
+		main._hud._close_announce()
+		k += 1
 	await _settle()
 	await _frames(8)
 	await _shot(name)
@@ -2343,7 +2352,8 @@ func _run_town() -> void:
 		print("loaded ", sim.clock.date_text())
 	else:
 		await _play_to_spring_1826()
-	var keys := ["Jonas", "Reed", "township", "irrigation", "ditch", "schoolhouse", "school", "have arrived", "bred", "lot", "store", "woodshed", "garden"]
+	_town_mode = true
+	var keys := ["Jonas", "Reed", "township", "irrigation", "ditch", "schoolhouse", "school", "have arrived", "bred", "lot", "store", "woodshed", "garden", "Clark", "shared", "traded", "account", "field", "raise"]
 	sim.logged.connect(func(line: String):
 		for k in keys:
 			if line.contains(k):
@@ -2351,7 +2361,8 @@ func _run_town() -> void:
 				break)
 	var shots := {}
 	var cards := {"trader_spot": "130_jonas_reed_asks_for_a_spot", "irrigation_talk": "135_talk_of_irrigation", "township_plan": "136_laying_out_the_township",
-		"school_raising": "140_mrs_ashby_asks_for_a_schoolhouse", "store_raising": "144_reed_asks_for_hands_at_his_store", "lease_lodging": "_"}
+		"school_raising": "140_mrs_ashby_asks_for_a_schoolroom", "store_raising": "144_reed_asks_for_hands_at_his_store", "lease_lodging": "_",
+		"clark_returns": "150_clark_beddows_is_back", "clark_heifer": "151_clark_offers_a_heifer"}
 	var home: Vector3 = WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
 	_fold_all_but("Neighbors")
 	while not (sim.clock.year == 1828 and sim.clock.month == 1 and sim.clock.day == 20):
@@ -2360,6 +2371,9 @@ func _run_town() -> void:
 			print("announce ", sim.clock.date_text(), ": ", main._hud._announce_title.text)
 			main._hud._close_announce()
 		for r in _answer_town():
+			var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+			if not ids.has(str(TOWN_PICKS[str(r["kind"])])):
+				TOWN_PICKS[str(r["kind"])] = {"school_raising": "share", "clark_returns": "lot", "clark_heifer": "work"}.get(str(r["kind"]), ids[0])
 			var nm := str(cards.get(str(r["kind"]), "_"))
 			if nm == "_" or shots.has(nm):
 				main._hud._answer_request(str(r["id"]), str(TOWN_PICKS[str(r["kind"])]))
@@ -2430,17 +2444,58 @@ func _run_town() -> void:
 				var f0: Dictionary = tf[0]
 				await _aerial("139_the_first_newcomers_on_their_lots", Vector3(float(f0["site"]["x"]), 0, float(f0["site"]["z"])), 60.0, -34.0, 200.0)
 				print("139 ", sim.clock.date_text(), " ", tf.map(func(x): return "%s %s" % [x["family_name"], sim.Settlers.claim_of(sim, x).get("lot", "")]))
+			var pr: Dictionary = sim.Settlers.find(sim, "household_000002")
+			if not shots.has("152") and not pr.is_empty() and bool(pr.get("field_grown", false)) and sim.clock.month == 8:
+				shots["152"] = true
+				var grec: Dictionary = sim.Settlers.garden_record(pr)
+				await _aerial("152_the_pratts_field", WorldData.vec3(grec.get("position", pr["site"])), 40.0, -40.0, 200.0)
+				print("152 ", sim.clock.date_text(), " beds ", (grec.get("garden", {}).get("beds", []) as Array).size(), " food ", pr["stock"].get("food", 0), " cap ", pr["capacity"].get("food", 0))
+			var mer: Dictionary = {}
+			var pel: Dictionary = {}
+			for x in sim.neighbors:
+				if str(x["family_name"]) == "Merrow":
+					mer = x
+				if str(x["family_name"]) == "Pell":
+					pel = x
+			if not shots.has("153") and not mer.is_empty() and not pel.is_empty() and sim.Settlers.today_no(sim) - int(mer.get("arrived_no", 0)) >= 30:
+				shots["153"] = true
+				var mid := (Vector3(float(mer["site"]["x"]), 0, float(mer["site"]["z"])) + Vector3(float(pel["site"]["x"]), 0, float(pel["site"]["z"]))) / 2.0
+				await _aerial("153_the_pells_and_merrows_share_a_lot", mid, 75.0, -40.0, 200.0)
+				print("153 ", sim.clock.date_text())
+			if not shots.has("154") and sim.clock.year == 1827 and sim.clock.month == 7 and sim.clock.day >= 20:
+				shots["154"] = true
+				_fold_all_but("Neighbors")
+				var fo: Dictionary = {}
+				for x in sim.neighbors:
+					if str(x["family_name"]) == "Foss":
+						fo = x
+				await _settle()
+				var hl2: Control = main._hud._neighbor_lines.get(str(fo.get("id", "")))
+				if hl2:
+					main._hud._panel_scroll.ensure_control_visible(hl2)
+				await _frames(8)
+				await _shot("154_the_fosses_in_the_neighbors_panel")
+			if not shots.has("155") and sim.clock.year == 1827 and sim.clock.month == 10 and sim.clock.day >= 2 and sim.Trader.open(sim):
+				shots["155"] = true
+				_fold_all_but("Stores")
+				main._hud._open_trade()
+				await _frames(10)
+				await _shot("155_reeds_book_after_harvest")
+				main._hud._trade_close()
+				sim.set_speed(0)
+				_fold_all_but("Neighbors")
+				print("155 ", sim.Trader.lines(sim))
 			if sim.school.has("building"):
 				var sb: Dictionary = sim.school["building"]
 				var spos := WorldData.vec3(sb["position"])
 				if not shots.has("141") and sim.construction_progress(sb) >= 0.4 and not sim.School.built(sim):
 					shots["141"] = true
-					await _aerial("141_raising_the_schoolhouse", spos, 24.0, -24.0, 200.0)
+					await _aerial("141_raising_the_schoolroom", spos, 26.0, -24.0, 200.0)
 					print("141 ", sim.clock.date_text(), " ", sim.School.land_lines(sim))
 				if not shots.has("142") and sim.School.built(sim):
 					shots["142"] = true
-					await _aerial("142_the_schoolhouse", spos, 20.0, -16.0, 160.0)
-					await _aerial("142b_the_schoolhouse", spos, 20.0, -16.0, 340.0)
+					await _aerial("142_the_schoolroom_on_the_barn", spos, 24.0, -16.0, 160.0)
+					await _aerial("142b_the_schoolroom_on_the_barn", spos, 24.0, -16.0, 340.0)
 					print("142 ", sim.clock.date_text(), " ", sim.school.get("by", {}))
 			if not shots.has("146") and sim.clock.year == 1827 and sim.clock.month == 10 and sim.clock.day >= 15:
 				shots["146"] = true
@@ -2476,6 +2531,8 @@ func _run_town() -> void:
 	print("school ", sim.school.get("by", {}), " ", sim.School.land_lines(sim))
 	print("township ", sim.Township.land_lines(sim))
 	print("cows ", sim.living_animals("cow").map(func(a): return sim.animal_summary(a)))
+	for nb in sim.neighbors:
+		print(nb["family_name"], " party ", nb.get("party", "-"), " party_hours ", nb.get("party_hours", 0), " party_food ", nb.get("party_food_kg", 0), " book ", nb.get("book", {}).get("owed", "-"), " ", nb.get("book", {}).get("standing", "-"), " bartered ", nb.get("bartered_kg", 0), " lessons ", (nb.get("lessons", {}) as Dictionary).keys(), " cows ", (nb.get("animals", []) as Array).filter(func(a): return str(a.get("species", "")) == "cow").size())
 	sim.save_game(true, "user://town_1828.json")
 	quit(0)
 
