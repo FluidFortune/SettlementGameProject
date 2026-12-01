@@ -842,6 +842,12 @@ design document in the usual sense; it's why the game records what it does.
 
 ## Considering (not built yet — shape later steps around these)
 
+**0.0.4 extended: 1827 and the schoolhouse (owner, 30 Nov).** "There needs to be more development before we can get to
+the second block of land. So I think we're kind of in 0.0.4 extended here.....trade could be a factor. I think by 1828 we
+need to have a school house built. One of the families needs to bring a teacher. 1827 I think will be a year of significant
+growth under the current path." Get through the winter of 1826; more families in spring 1827; a schoolhouse by 1828; the
+beginning of town infrastructure. Later: "a user could completely stunt the growth path... a thought for later."
+
 **Which way the default home lot lies: decided (step 33).** A 7.5-acre square; 12 acres the cap.
 
 **The 6 m strip between the Hales' lot and the Pratts' (owner, 30 Nov).** Left by his re-marking. Keep it ("That may
