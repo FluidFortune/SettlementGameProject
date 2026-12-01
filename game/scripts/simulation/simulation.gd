@@ -918,6 +918,9 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 		"survey":
 			_complete_marking(task, m)
 			return
+		"thatch":
+			_complete_thatching(task, m)
+			return
 		"trail":
 			_complete_trail_work(task, m)
 			return
@@ -1365,8 +1368,82 @@ func hay_split() -> Dictionary:
 		base = 0.0
 	var roof := minf(hay, roof_cap)
 	var stack := minf(hay - roof, base)
-	return {"roof": roof, "stack": stack, "ricks": maxf(hay - roof - stack, 0.0), "rick_capacity": rick_cap,
-		"roof_capacity": roof_cap, "stack_capacity": base}
+	var ricks := maxf(hay - roof - stack, 0.0)
+	# Thatched ricks fill before plain ones (the hay keeps better there).
+	var loads := rick_loads(ricks)
+	var thatched := 0.0
+	for b in buildings:
+		if loads.has(str(b["id"])) and rick_thatched(b):
+			thatched += float(loads[str(b["id"])])
+	return {"roof": roof, "stack": stack, "ricks": ricks, "rick_capacity": rick_cap,
+		"roof_capacity": roof_cap, "stack_capacity": base, "ricks_thatched": thatched, "ricks_plain": ricks - thatched}
+
+
+## The finished hay ricks, thatched ones first.
+func hay_ricks() -> Array:
+	var out: Array = buildings.filter(func(b): return str(b.get("type", "")) == "hay_rick" and str(b.get("status", "complete")) == "complete")
+	out.sort_custom(func(a, b2): return rick_thatched(a) and not rick_thatched(b2))
+	return out
+
+
+## How the hay in the ricks is shared out: each rick's kg, by building id (thatched ones fill first).
+func rick_loads(in_ricks := -1.0) -> Dictionary:
+	if in_ricks < 0.0:
+		in_ricks = float(hay_split()["ricks"])
+	var out := {}
+	for b in hay_ricks():
+		var cap := float(structure_types.get("hay_rick", {}).get("effects", {}).get("storage_capacity", {}).get("hay", 2500))
+		var put := minf(in_ricks, cap)
+		out[str(b["id"])] = put
+		in_ricks -= put
+	return out
+
+
+## A rick thatched within the last few years.
+func rick_thatched(b: Dictionary) -> bool:
+	if not b.has("thatched_year"):
+		return false
+	return clock.year - int(b["thatched_year"]) < int(animal_rules.get("hay", {}).get("thatch_lasts_years", 3))
+
+
+## Empty if this rick can be thatched now, otherwise why not.
+func why_not_thatch(b: Dictionary) -> String:
+	if str(b.get("type", "")) != "hay_rick" or str(b.get("status", "complete")) != "complete":
+		return "Only a finished hay rick can be thatched."
+	if rick_thatched(b):
+		return "Thatched in %d; it lasts about %d years." % [int(b["thatched_year"]), int(animal_rules.get("hay", {}).get("thatch_lasts_years", 3))]
+	if tasks.any(func(t): return t["action"] == "thatch_rick" and str(t.get("building", "")) == str(b["id"])):
+		return "Already on the list."
+	if not clock.month in (animal_rules.get("hay", {}).get("thatch_months", [4, 5, 6, 7, 8, 9, 10, 11]) as Array).map(func(x): return int(x)):
+		return "Not in winter: the rushes and long grass for thatch are under the snow."
+	return ""
+
+
+## Thatch a rick: a day's work cutting rushes and long grass and laying them on its top.
+func request_thatch(building_id: String) -> bool:
+	var b := find_building(building_id)
+	if b.is_empty() or why_not_thatch(b) != "":
+		return false
+	var p := WorldData.vec3(b["position"])
+	_queue("thatch_rick", false, {"building": building_id, "site": {"x": p.x + 2.0, "z": p.z}})
+	_assign_tasks()
+	_update_activities()
+	changed.emit()
+	return true
+
+
+func _complete_thatching(task: Dictionary, m: Dictionary) -> void:
+	tasks.erase(task)
+	m["task"] = 0
+	var b := find_building(str(task.get("building", "")))
+	if b.is_empty():
+		return
+	b["thatched_year"] = clock.year
+	b["thatched"] = clock.date_text()
+	(b["history"] as Array).append({"date": clock.date_text(), "event": "Thatched by %s" % Household.first_name(m)})
+	Household.add_history(m, clock.date_text(), "Thatched a hay rick")
+	log_event("%s thatched a hay rick: the hay in it keeps much better now." % Household.first_name(m))
+	world_changed.emit()
 
 
 ## Days the cattle are still to be fed hay before the next grass: the rest of this winter
@@ -3190,8 +3267,9 @@ func _animals_day() -> void:
 	# Hay keeps far better under a roof.
 	var hr: Dictionary = animal_rules.get("hay", {})
 	var hs := hay_split()
-	stock["hay"] = float(stock.get("hay", 0.0)) - float(hs["roof"]) * float(hr.get("spoil_per_day_in_barn", 0.0005)) \
-		- (float(hs["stack"]) + float(hs["ricks"])) * float(hr.get("spoil_per_day_outside", 0.0015))
+	stock["hay"] = float(stock.get("hay", 0.0)) - float(hs["roof"]) * float(hr.get("spoil_per_day_in_barn", 0.00014)) \
+		- (float(hs["stack"]) + float(hs["ricks_plain"])) * float(hr.get("spoil_per_day_outside", 0.0008)) \
+		- float(hs["ricks_thatched"]) * float(hr.get("spoil_per_day_thatched", 0.0003))
 
 
 func _was_yesterday(date_text: String) -> bool:

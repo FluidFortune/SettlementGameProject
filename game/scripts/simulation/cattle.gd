@@ -47,7 +47,7 @@ static func winter_take(sim, n: Dictionary) -> float:
 ## The share of the stack lost before it's eaten: the days until the cattle come in, plus
 ## half the feeding days (the stack goes down as they eat).
 static func spoil_allowance(sim) -> float:
-	var rate := float(sim.animal_rules.get("hay", {}).get("spoil_per_day_outside", 0.0015))
+	var rate := float(sim.animal_rules.get("hay", {}).get("spoil_per_day_outside", 0.0008))
 	var gw: Array = sim.species_rules("cow").get("grazing_window", [[4, 20], [11, 5]])
 	var days := float(sim.hay_days_ahead()) / 2.0
 	if sim._in_window(gw):

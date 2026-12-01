@@ -301,8 +301,7 @@ func _sync_buildings() -> void:
 				"hay_kg": float(sim.hay_split()["stack"]) if id == sim.household.home else 0.0,
 				"is_home": id == sim.household.home}
 		if str(record.get("type", "")) == "hay_rick":
-			var hs: Dictionary = sim.hay_split()
-			extra = {"hay_kg": float(hs["ricks"]) / maxf(float(sim.count_structures("hay_rick")), 1.0)} if str(record.get("status", "")) == "complete" else {}
+			extra = {"hay_kg": float(sim.rick_loads().get(id, 0.0)), "thatched": sim.rick_thatched(record)} if str(record.get("status", "")) == "complete" else {}
 		var owner_n: Dictionary = sim.Settlers.find(sim, str(record.get("owner", "")))
 		if not owner_n.is_empty() and id == str(owner_n.get("home", "")):
 			# A neighbour's hay stands by their house (step 28).

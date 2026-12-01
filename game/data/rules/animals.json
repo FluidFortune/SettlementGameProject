@@ -235,9 +235,12 @@
     "cheese_yield": 0.5
   },
   "hay": {
-    "spoil_per_day_outside": 0.0015,
-    "spoil_per_day_in_barn": 0.0005,
-    "note": "Where the Hales' hay is kept: under the barn roof first (if there's a barn), then the stack by the house, then the ricks. Hay in the open spoils faster."
+    "spoil_per_day_outside": 0.0008,
+    "spoil_per_day_in_barn": 0.00014,
+    "spoil_per_day_thatched": 0.0003,
+    "thatch_lasts_years": 3,
+    "thatch_months": [4, 5, 6, 7, 8, 9, 10, 11],
+    "note": "Where the Hales' hay is kept: under the barn roof first (if there's a barn), then the stack by the house, then the thatched ricks, then the plain ones. Owner, 30 Nov: improve the ricks. Rates per day give about 5% a year under a roof, 25% in an open stack or plain rick, 10% in a thatched rick (modern bale studies: ~4% inside, ~26% outside on the ground, ~8% covered and raised). Thatching a rick with rushes or long grass takes a day and lasts about three years; in 1825 it was standard practice, as were raised bases."
   },
   "neighbor_cattle": {
     "note": "Owner, 29 Nov: set the Whitcombs' cattle up to graze and need hay, and let the Whitcombs plan for it themselves. They graze in the same window as Bessie and eat the same hay when housed. Through the haying window they reckon what the winter will take, counting what the open stack loses to the weather, with a margin, and put people on haying at the rate that gets it in before the window closes. If the hay runs out they cut browse (it feeds about half, and the cattle lose condition), and ask the Hales.",

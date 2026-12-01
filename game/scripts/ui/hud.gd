@@ -59,6 +59,7 @@ var _card_garden_box: VBoxContainer
 var _card_garden_for := ""
 var _card_animal_box: HBoxContainer
 var _card_move: Button
+var _card_thatch: Button
 var _animals_box: VBoxContainer
 var _animal_buttons := {}
 var _animal_list_key := ""
@@ -1263,6 +1264,12 @@ func _build_card() -> void:
 		if sim.move_home(_card_id):
 			_refresh())
 	box.add_child(_card_move)
+	_card_thatch = _button("Thatch the rick (a day's work)")
+	_card_thatch.visible = false
+	_card_thatch.pressed.connect(func():
+		if sim.request_thatch(_card_id):
+			_refresh_card())
+	box.add_child(_card_thatch)
 
 	for key in ["health", "hydration", "nourishment"]:
 		var l := Label.new()
@@ -1413,6 +1420,8 @@ func _refresh() -> void:
 			if float(hs["rick_capacity"]) > 0.0:
 				if float(hs["ricks"]) > 0.0:
 					where += ", %s in the ricks" % Units.q("kg", float(hs["ricks"]))
+					if float(hs["ricks_plain"]) > 0.0:
+						where += " (%s in ricks not thatched: thatch them to keep it better)" % Units.q("kg", float(hs["ricks_plain"]))
 				else:
 					# Hay goes under the roof first (it keeps better there); the ricks take what's over.
 					var first := "loft" if float(hs["roof_capacity"]) > 0.0 else "stack by the house"
@@ -1609,6 +1618,7 @@ func _refresh_card() -> void:
 	_card_skills.visible = _card_kind == "person"
 	_card_animal_box.visible = false
 	_card_move.visible = false
+	_card_thatch.visible = false
 	if _card_kind == "building":
 		_refresh_building_card()
 		return
@@ -2048,6 +2058,22 @@ func _refresh_building_card() -> void:
 			lines.append("Heavy lifting: goes at half pace with only one adult on it.")
 	if t.has("description"):
 		lines.append(Units.render(str(t["description"])))
+	if complete and str(b.get("type", "")) == "hay_rick":
+		var hr: Dictionary = sim.animal_rules.get("hay", {})
+		var kg := float(sim.rick_loads().get(str(b["id"]), 0.0))
+		var cap := float(t.get("effects", {}).get("storage_capacity", {}).get("hay", 2500))
+		lines.append("Hay in it: %s of %s" % [Units.q("kg", kg), Units.q("kg", cap)] if kg > 0.0 else "Empty: hay goes in the loft (or the stack by the house) first")
+		var per_year := func(rate: float) -> int: return roundi(100.0 * (1.0 - pow(1.0 - rate, 365.0)))
+		if sim.rick_thatched(b):
+			lines.append("Thatched %s: the hay loses about %d%% a year (unthatched, %d%%)" % [str(b.get("thatched", b["thatched_year"])), per_year.call(float(hr.get("spoil_per_day_thatched", 0.0003))), per_year.call(float(hr.get("spoil_per_day_outside", 0.0008)))])
+		else:
+			lines.append("Not thatched: the hay loses about %d%% a year (thatched, %d%%)%s" % [per_year.call(float(hr.get("spoil_per_day_outside", 0.0008))), per_year.call(float(hr.get("spoil_per_day_thatched", 0.0003))), "; the old thatch is worn" if b.has("thatched_year") else ""])
+		var why := sim.why_not_thatch(b)
+		if not sim.rick_thatched(b):
+			_card_thatch.visible = true
+			_card_thatch.disabled = why != ""
+			_card_thatch.text = "Rethatch the rick (a day's work)" if b.has("thatched_year") else "Thatch the rick (a day's work)"
+			_card_thatch.tooltip_text = why if why != "" else "Cut rushes and long grass and thatch its top. Lasts about %d years." % int(hr.get("thatch_lasts_years", 3))
 	if complete and str(b.get("type", "")) == "privy":
 		var pp := WorldData.vec3(b["position"])
 		lines.append(Units.render(sim.water_placement_note("privy", pp.x, pp.z)))
@@ -2133,6 +2159,7 @@ func _refresh_neighbor_building_card(b: Dictionary, n: Dictionary) -> void:
 			(Units.q("ft", absf(margin)) + (" above" if margin >= 0.0 else " below")), Simulation.flood_risk_label(margin)])
 	_card_info.text = Units.render("\n".join(PackedStringArray(lines)))
 	_card_move.visible = false
+	_card_thatch.visible = false
 	_card_garden_box.visible = false
 	for key in _card_bars:
 		_card_bar_labels[key].visible = false

@@ -2796,6 +2796,34 @@ func test_hay_ricks() -> void:
 	sim.priorities["hay"]["days"] = 365.0
 	check(sim.priority_target("hay") > 2500.0, "with the room, the Hay priority can aim past 2,500 kg (%.0f)" % sim.priority_target("hay"))
 	check(sim.hay_spare() > 0.0, "and what's beyond the winter can be traded (%.0f kg)" % sim.hay_spare())
+	# Thatching (owner: "Can't the ricks be improved to minimize the rot?")
+	var ricks: Array = sim.hay_ricks()
+	check(ricks.size() == 2 and not sim.rick_thatched(ricks[0]), "the ricks start unthatched")
+	sim.clock.from_dict({"year": 1825, "month": 7, "day": 1, "hour": 6, "total_hours": 11000})
+	sim.stock["hay"] = 8000.0  # 5,500 in the loft, 2,500 in the ricks
+	var plain_loss: float = float(sim.stock["hay"]) - _hay_after_day(sim)
+	var rid := str(ricks[1]["id"])
+	check(sim.why_not_thatch(ricks[1]) == "" and sim.request_thatch(rid), "a rick can be put down to be thatched")
+	check(not sim.request_thatch(rid), "only once")
+	var tries := 0
+	while not sim.rick_thatched(sim.find_building(rid)) and tries < 24 * 6:
+		sim.step_hour()
+		tries += 1
+	check(sim.rick_thatched(sim.find_building(rid)), "someone thatches it within a few days (%d hours)" % tries)
+	var loads: Dictionary = sim.rick_loads()
+	check(is_equal_approx(float(loads[rid]), 2500.0) and float(loads[str(ricks[0]["id"])]) == 0.0, "the thatched rick fills before the plain one (%s)" % str(loads))
+	sim.stock["hay"] = 8000.0
+	var thatched_loss: float = float(sim.stock["hay"]) - _hay_after_day(sim)
+	check(thatched_loss < plain_loss * 0.7, "a day's loss falls from %.2f kg to %.2f kg" % [plain_loss, thatched_loss])
+	var per_year := func(rate: float) -> float: return 1.0 - pow(1.0 - rate, 365.0)
+	var hr: Dictionary = sim.animal_rules["hay"]
+	check(per_year.call(float(hr["spoil_per_day_in_barn"])) < 0.07 and absf(per_year.call(float(hr["spoil_per_day_outside"])) - 0.25) < 0.03 and absf(per_year.call(float(hr["spoil_per_day_thatched"])) - 0.10) < 0.02,
+		"about 5% a year under the roof, 25% in the open, 10% thatched")
+	sim.clock.from_dict({"year": 1828, "month": 7, "day": 1, "hour": 6, "total_hours": 37000})
+	check(not sim.rick_thatched(sim.find_building(rid)) and sim.why_not_thatch(sim.find_building(rid)) == "", "after three years the thatch is worn and can be renewed")
+	sim.clock.from_dict({"year": 1828, "month": 1, "day": 10, "hour": 6, "total_hours": 37000})
+	check(sim.why_not_thatch(sim.find_building(rid)) != "", "not in winter")
+	sim.clock.from_dict({"year": 1825, "month": 7, "day": 1, "hour": 6, "total_hours": 11000})
 	sim.set_priority("hay", true, 365.0)
 	for i in 3:
 		sim.step_priority_days("hay", 1)
@@ -2806,6 +2834,15 @@ func test_hay_ricks() -> void:
 	sim.set_priority("firewood", true, 365.0)
 	sim.step_priority_days("firewood", 1)
 	check(is_equal_approx(float(sim.priorities["firewood"]["days"]), 365.0), "other stores still stop at a year")
+
+
+## The hay left after one day's spoilage (nothing else changes it here).
+func _hay_after_day(sim: Simulation) -> float:
+	var before := float(sim.stock["hay"])
+	var hs: Dictionary = sim.hay_split()
+	var hr: Dictionary = sim.animal_rules["hay"]
+	return before - float(hs["roof"]) * float(hr["spoil_per_day_in_barn"]) - (float(hs["stack"]) + float(hs["ricks_plain"])) * float(hr["spoil_per_day_outside"]) \
+		- float(hs["ricks_thatched"]) * float(hr["spoil_per_day_thatched"])
 
 
 func test_neighbor_cattle() -> void:

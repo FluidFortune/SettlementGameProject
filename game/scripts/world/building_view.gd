@@ -22,7 +22,7 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 		for i in beds.size():
 			var g := float(growth[i]) if i < growth.size() else 0.0
 			key += "|%s:%s:%d:%d" % [beds[i]["state"], beds[i]["crop"], roundi(g * 12.0), roundi(float(beds[i]["condition"]) * 5.0)]
-	key += "|home%s" % str(extra.get("is_home", false))
+	key += "|home%s|th%s" % [str(extra.get("is_home", false)), str(extra.get("thatched", false))]
 	key += "|w%d|s%d|st%d|h%d" % [roundi(float(extra.get("water_fill", 0.0)) * 10.0), roundi(float(extra.get("snow", 0.0)) * 4.0),
 		roundi(float(extra.get("stone_kg", 0.0)) / 100.0), roundi(float(extra.get("hay_kg", 0.0)) / 150.0)]
 	if key == _key:
@@ -45,7 +45,7 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 
 	match str(record.get("type", "residential")):
 		"hay_rick":
-			_hay_rick(w, d, built, float(extra.get("hay_kg", 0.0)))
+			_hay_rick(w, d, built, float(extra.get("hay_kg", 0.0)), bool(extra.get("thatched", false)))
 		"woodshed":
 			_woodshed(w, d, built, firewood_fraction if complete else 0.0)
 		"root_cellar":
@@ -444,7 +444,7 @@ func _coop(w: float, d: float, built: float) -> void:
 
 
 ## A hay rick: a bed of poles on short posts, a stake fence round it, the stack on top.
-func _hay_rick(w: float, d: float, built: float, kg: float) -> void:
+func _hay_rick(w: float, d: float, built: float, kg: float, thatched := false) -> void:
 	var wood := _mat("rick_pole", Color(0.42, 0.32, 0.22))
 	var posts := 0
 	var total := 8
@@ -481,6 +481,18 @@ func _hay_rick(w: float, d: float, built: float, kg: float) -> void:
 		mi.material_override = _mat("hay", Color(0.72, 0.62, 0.32))
 		mi.position = Vector3(0, 0.3 + r * 0.9, 0)
 		add_child(mi)
+	if built >= 1.0 and thatched:
+		# A thatched cap of rushes on the top, darker than the hay, pegged down.
+		var top := 0.3 + (clampf(pow(maxf(kg, 400.0) / 400.0, 1.0 / 3.0) * 1.1, 0.5, minf(w, d) * 0.48) * 2.1 if kg >= 30.0 else 1.2)
+		var cap := CylinderMesh.new()
+		cap.top_radius = 0.05
+		cap.bottom_radius = minf(w, d) * 0.5
+		cap.height = 1.1
+		var ci := MeshInstance3D.new()
+		ci.mesh = cap
+		ci.material_override = _mat("thatch", Color(0.48, 0.42, 0.26))
+		ci.position = Vector3(0, top + 0.2, 0)
+		add_child(ci)
 
 
 ## Hay stacked by the house (before there's a barn to put it in).
