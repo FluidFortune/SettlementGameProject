@@ -29,6 +29,10 @@ tired. In winter, when food is below what they keep, one of them goes hunting ea
 of winter foraging). The family drinks first; the animals have what's left in the barrel. The family keeps back a month's
 food for itself: below that the pigs are turned out to root for what they can find and the hens get nothing from the store,
 and a pig not kept for breeding is butchered; with the family's own food nearly gone, the boar and then the sow too.
+Outside winter the family eats fresh food but gathers only a week of it ahead; what's in the store counts toward the
+standing order. In the haying window (15 June to 15 September), while the stack is short for the winter or below the
+standing order, haying comes before the routine foraging and woodcutting (on dry days). No trips are planned for a
+store with no room left, and work owed to neighbours never holds back the household's own.
 
 **Work.** The Work buttons ask for extra trips on top of the routine (up to eight jobs waiting; "Take back the trips asked for
 and not started" clears the ones nobody has begun). "Butcher a pig" takes the heaviest pig not kept for breeding (the boar, then the sow, if there's no other; the button names it). Whoever is
@@ -375,7 +379,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (837 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (839 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, save/load).
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or

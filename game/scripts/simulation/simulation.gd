@@ -864,13 +864,27 @@ func _plan_work() -> void:
 	if not is_work_hour(clock.hour) or household.living().is_empty():
 		return
 	var max_routine := int(rules.get("max_routine_tasks", 4))
-	for r in RESOURCES:
+	var order: Array = RESOURCES.duplicate()
+	if hay_wanted():
+		order.erase("hay")
+		order.insert(1, "hay")  # after water, before food and firewood
+	for r in order:
 		var action_id := action_for(r)
 		var per_trip := expected_amount(action_id) if action_id != "" else 0.0
 		if per_trip <= 0.0 or not action_available(action_id):
 			continue
 		var urgent := urgent_need(r)
 		var deficit := priority_target(r) - (_on_hand_for_planning(r) + pending_amount(r))
+		# No trips for a store with no room left: in summer the family plans on its fresh food, so with food ordered
+		# for 270 days both adults foraged all day into a full store, and nobody made hay (owner, 2 Dec).
+		deficit = minf(deficit, capacity(r) - float(stock[r]) - pending_amount(r))
+		if r == "food" and _eats_fresh_now():
+			# Outside winter the household eats fresh and keeps the long-keeping stores for winter, but it gathers only
+			# a week of fresh food ahead, not the whole standing order of it (owner, 2 Dec: "They keep gathering food
+			# even though they're above the threshold by a couple hundred days": with 270 days ordered, both adults
+			# foraged all day).
+			var fresh_days := float(garden_settings().get("fresh_food_days", 7.0))
+			deficit = minf(deficit, daily_use("food") * fresh_days - (float(food_lots.get("forage", 0.0)) + pending_amount("food")))
 		if urgent:
 			# Running out: at least a day's worth, whatever the standing order says (step 45).
 			deficit = maxf(deficit, daily_use(r) * 1.5 - (float(stock[r]) + pending_amount(r)))
@@ -879,7 +893,7 @@ func _plan_work() -> void:
 		# Work already waiting holds people back from a routine trip, but not from a store that's running out: then
 		# whoever's free goes, past the cap on routine work (step 45: seven trips of foraging waiting kept anyone from
 		# fetching water, and the Hales died of thirst).
-		var free := _free_people_for(action_id, urgent) - (0 if urgent else _waiting_count(2 if action_id == "make_hay" else 0))
+		var free := _free_people_for(action_id, urgent) - (0 if urgent else _waiting_count((0 if hay_wanted() else 2) if action_id == "make_hay" else 0))
 		while deficit > 0.0 and free > 0 and (urgent or _routine_count() < max_routine):
 			_queue(action_id, true)
 			deficit -= per_trip
@@ -914,10 +928,13 @@ func _plan_hunt(urgent: bool) -> float:
 ## Outside winter the household keeps itself in fresh food and leaves the
 ## long-keeping garden stores alone, so they're still there when winter comes.
 func _on_hand_for_planning(resource: String) -> float:
-	if resource == "food" and clock.season() != "winter" \
-			and bool(garden_settings().get("eat_fresh_outside_winter", true)):
+	if resource == "food" and _eats_fresh_now():
 		return float(food_lots.get("forage", 0.0))
 	return float(stock[resource])
+
+
+func _eats_fresh_now() -> bool:
+	return clock.season() != "winter" and bool(garden_settings().get("eat_fresh_outside_winter", true))
 
 
 func _free_people_for(action_id: String, urgent := false) -> int:
@@ -933,7 +950,10 @@ func _free_people_for(action_id: String, urgent := false) -> int:
 ## Jobs nobody has taken yet; with max_rank, only those that come before (or with) a
 ## job of that rank (so waiting building work doesn't stop sowing being planned).
 func _waiting_count(max_rank := 99) -> int:
-	return tasks.filter(func(t): return t["person"] == "" and task_rank(t) <= max_rank).size()
+	# What the Hales owe others waits on their own work (step 39), so it doesn't hold their own work back either
+	# (step 45: eight jobs owed to neighbours, waiting, kept anyone from making hay).
+	return tasks.filter(func(t): return t["person"] == "" and task_rank(t) <= max_rank \
+		and not str(t.get("action", "")) in ["help_neighbor", "school_work"]).size()
 
 
 func _routine_count() -> int:
@@ -1140,8 +1160,21 @@ func task_rank(task: Dictionary) -> int:
 		"garden", "salting", "smoking":
 			return 2
 	if str(task["action"]) == "make_hay":
-		return 2
+		return 0 if hay_wanted() else 2
 	return 0
+
+
+## In the haying window, while the stack won't see the cattle through the winter ahead or is below the standing
+## order, haying comes with the day's
+## own needs, before the routine foraging and woodcutting, as on any farm in July (owner, 2 Dec: "Why aren't my hay
+## stores growing?": with food and firewood ordered for 270 days and eight jobs owed to neighbours waiting, nobody
+## had made hay all July 1826).
+func hay_wanted() -> bool:
+	if animal_hay_need(true) <= 0.0 or not _in_window(actions().get("make_hay", {}).get("window", [])):
+		return false
+	# Short for the winter, or below what the standing order asks for: make hay while the sun shines. (Haying was
+	# ranked behind the routine work, and a six-hour job never fitted the hours left after the morning's foraging.)
+	return hay_spare() <= 0.0 or float(stock["hay"]) + pending_amount("hay") < priority_target("hay")
 
 
 func _assign_tasks() -> void:
@@ -3651,22 +3684,37 @@ func cow_lactation(cow: Dictionary) -> float:
 	return clampf(1.0 - (days - full) / maxf(dry - full, 1.0), 0.0, 1.0)
 
 
+## A name for a new animal: one from the list never used in the valley; then one whose last bearer is dead (a
+## butchered pig's name comes round again, as on a farm); then "Piglet 2", "Piglet 3" (the owner, 2 Dec: "the Hales
+## have two piglets named Piglet": the twelve names ran out in the third spring).
+func unique_animal_name(names: Array, fallback: String) -> String:
+	var ever: Array = []
+	var living: Array = []
+	var all_animals: Array = household.animals.duplicate()
+	for nb in neighbors:
+		all_animals.append_array(nb.get("animals", []))
+	for a in all_animals:
+		ever.append(str(a.get("name", "")))
+		if bool(a.get("alive", true)):
+			living.append(str(a.get("name", "")))
+	for cand in names:
+		if not ever.has(str(cand)):
+			return str(cand)
+	for cand in names:
+		if not living.has(str(cand)):
+			return str(cand)
+	var k := 2
+	while living.has("%s %d" % [fallback, k]):
+		k += 1
+	return "%s %d" % [fallback, k]
+
+
 func _farrow(sow: Dictionary, fr: Dictionary) -> void:
 	var names: Array = species_rules("pig").get("names", [])
-	var used := household.animals.map(func(a): return str(a.get("name", "")))
-	for nb in neighbors:
-		for a in nb.get("animals", []):
-			if bool(a.get("alive", true)):
-				used.append(str(a.get("name", "")))
 	var n := int(fr.get("litter", 5))
 	var next_id := household.animals.size() + 1
 	for i in n:
-		var name := "Piglet"
-		for cand in names:
-			if not used.has(cand):
-				name = cand
-				used.append(cand)
-				break
+		var name := unique_animal_name(names, "Piglet")
 		var rec := {"id": "animal_%06d" % (next_id + i), "species": "pig", "name": name,
 			"sex": "male" if i % 2 == 0 else "female", "born": {"year": clock.year, "month": clock.month, "day": clock.day},
 			"role": "fattening", "weight_kg": float(fr.get("piglet_kg", 2.0)), "castrated": false}
@@ -4660,6 +4708,16 @@ func from_dict(d: Dictionary) -> bool:
 				and _day_number(int(a["calved"]["year"]), int(a["calved"]["month"]), int(a["calved"]["day"])) < _day_number(int(a["born"]["year"]), int(a["born"]["month"]), int(a["born"]["day"])):
 			a.erase("calved")  # that mistake, already in a save
 			a.erase("dry_logged")
+	# Two living pigs with one name (older saves, where the names ran out): the second gets a name of its own.
+	var seen_names: Array = []
+	for a in household.animals:
+		if not bool(a.get("alive", true)) or str(a.get("species", "")) != "pig":
+			continue
+		var nm := str(a.get("name", ""))
+		if seen_names.has(nm):
+			a["name"] = unique_animal_name(species_rules("pig").get("names", []), "Piglet")
+			(a["history"] as Array).append({"date": clock.date_text(), "event": "Named %s (another pig was called %s)" % [a["name"], nm]})
+		seen_names.append(str(a["name"]))
 	# Saves from before the boar: Duke came with the wagon (owner's choice: a boar, no bull).
 	if pigs_before_breeding and boar().is_empty():
 		for start_a in animal_rules.get("start", {}).get("animals", []):

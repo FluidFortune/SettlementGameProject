@@ -27,6 +27,7 @@
       "corn"
     ],
     "eat_fresh_outside_winter": true,
+    "fresh_food_days": 7,
     "winter_freeze_spoilage_multiplier": 3.0
   },
   "crops": {

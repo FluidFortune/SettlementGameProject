@@ -237,19 +237,9 @@ static func _pigs_day(sim, n: Dictionary) -> void:
 
 static func _farrow(sim, n: Dictionary, sow: Dictionary, fr: Dictionary) -> void:
 	var count := int(fr.get("litter", 5))
-	var used: Array = sim.household.animals.map(func(a): return str(a.get("name", "")))
-	for nb in sim.neighbors:
-		for a in nb.get("animals", []):
-			if bool(a.get("alive", true)):
-				used.append(str(a.get("name", "")))
 	var names: Array = (data(sim).get("pig_names", {}) as Dictionary).get(str(n["id"]), ["Barley", "Biscuit", "Chestnut", "Hickory", "Maple", "Nutmeg", "Rufus", "Speck", "Tansy", "Wren"])
 	for i in count:
-		var nm := "Piglet"
-		for cand in names:
-			if not used.has(cand):
-				nm = str(cand)
-				used.append(nm)
-				break
+		var nm: String = sim.unique_animal_name(names, "Piglet")
 		var rec := {"id": "%s_pig_%03d" % [n["id"], (n["animals"] as Array).size() + 1], "species": "pig", "name": nm,
 			"sex": "male" if i % 2 == 0 else "female", "owner": n["id"],
 			"born": {"year": sim.clock.year, "month": sim.clock.month, "day": sim.clock.day},

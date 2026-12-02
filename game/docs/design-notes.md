@@ -1055,6 +1055,25 @@ Hunting is planned only when there's room for a deer: the first version hunted w
 each deer away. And while it's freezing, fresh meat is hung in the cold rather than kept down the cellar (it kept three
 times worse there: the January pork lost 20 kg a day).
 
+## Hay, fresh food and pig names (2 Dec, after step 45)
+
+Playing a new game the same night, the owner: "I've got the highest priority on the hay...and none is being added"
+(26 July 1826: 2,032 kg, nothing made all July); "They keep gathering food even though they're above the threshold by
+a couple hundred days"; "the Hales have two piglets named Piglet".
+- **Food in summer:** outside winter the planner counts only the fresh (forage) lot against the food order, so with
+  270 days ordered both adults foraged all day into a full store. Now it gathers a week of fresh food ahead at most
+  (crops.json fresh_food_days), and no trips go to a store with no room.
+- **Hay:** haying was ranked behind the routine work and, at six hours, never fitted the hours left after the
+  morning's foraging; eight jobs owed to the Whitcombs, waiting, also counted against the people free for it. Now in
+  the haying window, while the stack is short for the winter or below the standing order, haying comes after water
+  and before food and firewood (rank 0), and work owed to neighbours doesn't hold back the household's own. From his
+  save: 2,032 kg on 26 July to 14,013 kg by 15 September; the owed work done by mid-August; food from 461 days to 267.
+- **A one-time hay infusion** (owner: "Let's fill the barn and ricks with a one-time infusion because the Ashbys also
+  need hay. And our trader doesn't have hay to sell."): his save of 16 November 1826 had 3,006 kg; it was filled to
+  15,500 kg, with a line in the journal. Not a rule. (A trader who sells hay: open.)
+- **Names:** the twelve pig names ran out in the third spring. Eighteen more; then the name of a pig no longer living;
+  then "Piglet 2". Two living pigs with one name in an older save: the second is renamed on loading.
+
 ## Considering (not built yet — shape later steps around these)
 
 **When the whole household dies (the owner's game, 23 Jan 1826: "Another reset point.").** The valley goes on without them

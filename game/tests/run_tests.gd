@@ -1804,6 +1804,30 @@ func test_winter_needs() -> void:
 	check(bt.size() == 1 and str(bt[0]["animal"]) == str(_animal(sim, "Grub")["id"]), "and it's Grub, the heaviest not kept for breeding")
 	sim.free()
 
+	# Haying in its window comes before the routine foraging when the stack is below the standing order (owner, 2 Dec:
+	# "Why aren't my hay stores growing?").
+	sim = make_sim(true, true)
+	_set_date(sim, 7, 20, 5)
+	sim.priorities["food"]["days"] = 270.0
+	sim.priorities["hay"]["days"] = Simulation.PRIORITY_FILL_DAYS
+	sim.stock["hay"] = 500.0
+	sim.step_hour()
+	check(sim.hay_wanted() and sim.tasks.any(func(t): return t["action"] == "make_hay" and t["person"] != ""), "July, hay below the order: someone is out making hay at six")
+	sim.free()
+
+	# Names don't run out: the third spring's litter, every name in the list used, gets names of its own (owner, 2 Dec).
+	sim = make_sim(false, true)
+	for nm in sim.species_rules("pig")["names"]:
+		sim.household.animals.append({"species": "pig", "name": nm, "alive": false})
+	sim.household.animals.append({"species": "pig", "name": "Acorn", "alive": true})
+	var given: Array = []
+	for i in 3:
+		var nm2: String = sim.unique_animal_name(sim.species_rules("pig")["names"], "Piglet")
+		given.append(nm2)
+		sim.household.animals.append({"species": "pig", "name": nm2, "alive": true})
+	check(not given.has("Acorn") and given.size() == 3 and given[0] != given[1] and given[1] != given[2], "with every name used, piglets still get names of their own: %s" % str(given))
+	sim.free()
+
 	# Neighbours: no asking for food the Hales haven't got; they look in when the Hales' water is out; and nobody
 	# comes asking once the Hales are gone.
 	sim = _curing_sim(true)
