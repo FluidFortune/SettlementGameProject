@@ -68,6 +68,7 @@
   "max_construction_tasks": 3,
   "max_garden_tasks": 3,
   "max_queued_tasks": 8,
+  "urgent_below_days": {"water": 1.0, "food": 3.0, "firewood": 1.0, "note": "Below this many days of what's left, a store's work comes before everything else, and whoever can stand goes (step 45). Food is reckoned on what the family itself eats."},
 
   "actions": {
     "fetch_water": {
@@ -112,7 +113,7 @@
       "window": [[6, 15], [9, 15]], "dry_weather_only": true, "skill_affects": true
     },
     "butcher": {
-      "label": "Butcher a pig", "doing": "Butchering", "kind": "butcher", "manual": false,
+      "label": "Butcher a pig", "doing": "Butchering", "kind": "butcher",
       "hours": 6, "min_age": 16, "resource": "meat", "amount": 0, "trips": 1
     },
     "salt_meat": {

@@ -73,6 +73,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("panel"):
 		await _run_panel()
 		return
+	if OS.get_cmdline_user_args().has("winter"):
+		await _run_winter()
+		return
 	if OS.get_cmdline_user_args().has("learning"):
 		await _run_learning()
 		return
@@ -2753,3 +2756,65 @@ func _run_panel() -> void:
 		await _shot("%s_8_folded" % prefix)
 		main._hud.set_panel_collapsed(false, false)
 	quit()
+
+
+## Step 45: the owner's winter of 1825–26, from his own saves (copied into user://owner/; not in the repo). First his
+## state of 1 February 1826, as his game saved it, a week after the Hales died: its journal and household; then his state
+## of 1 January 1826 played on with this build: 10 January (stores, journal, animals) and 15 January, with foraging asked
+## for until the queue is full, as he did (work).
+##   -- winter [dir=user://owner/] [final=<the 1 February 1826 state>] [from=<the 1 January 1826 state>]
+func _run_winter() -> void:
+	var dir := _arg_value("dir", "user://owner/")
+	var home: Vector3 = main.homestead_position
+	if sim.load_game(dir + _arg_value("final", "1826-02-01_06h_monthly_20261201-200258.json")):
+		await _frames(10)
+		main._hud.set_panel_collapsed(false, false)
+		home = main.homestead_position
+		_look(home + Vector3(-10, 0, 20), 150.0, -40.0, 200.0)
+		await _settle()
+		_only_section("Journal")
+		await _frames(12)
+		await _shot("winter_1_his_journal")
+		_only_section("Household")
+		await _frames(12)
+		await _shot("winter_1b_his_household")
+	if not sim.load_game(dir + _arg_value("from", "1826-01-01_06h_monthly_20261201-195834.json")):
+		push_error("no 1 January 1826 state in " + dir)
+		quit(1)
+		return
+	await _frames(10)
+	home = main.homestead_position
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while not (sim.clock.month == 1 and sim.clock.day == 10 and sim.clock.hour == 10):
+		sim.step_hour()
+		_answer_all_step25(picks)
+		if sim.clock.hour == 0:
+			await process_frame
+	var k := 0
+	while main._hud._announce.visible and k < 8:
+		main._hud._close_announce()
+		k += 1
+	main._hud.set_panel_collapsed(false, false)
+	_look(home + Vector3(-10, 0, 20), 150.0, -40.0, 200.0)
+	await _settle()
+	for t in ["Stores", "Journal", "Animals"]:
+		_only_section(t)
+		await _frames(12)
+		await _shot("winter_%s_%s" % [{"Stores": "2", "Journal": "3", "Animals": "4"}[t], t.to_lower()])
+	while not (sim.clock.month == 1 and sim.clock.day == 15 and sim.clock.hour == 7):
+		sim.step_hour()
+		_answer_all_step25(picks)
+		if sim.clock.hour == 0:
+			await process_frame
+	var n := 0
+	while sim.perform("forage") and n < 12:
+		n += 1
+	print("asked for %d forage trips" % n)
+	sim.step_hour()
+	_only_section("Work")
+	await _frames(12)
+	main._hud._pane_scroll.scroll_vertical = 100000  # down to what's waiting, and the button to take it back
+	await _frames(12)
+	await _shot("winter_5_work")
+	quit()
+

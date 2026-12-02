@@ -335,6 +335,33 @@ PAGES=[
      'Not in the game.'),
   ]),
  ]),
+ ('the-hungry-winter', 'The winter the Hales died, 1825–26', [
+  ('The winter the Hales died', 'The owner played the winter of 1825–26 and lost the family to thirst on 23 January 1826 (1 December). His saves showed why.', [
+   D('decided','Why did the Hales die?','Ten pigs ate the winter\'s food, no pig was butchered, and when the owner asked for foraging to make it up, nobody fetched water. The changes below are so that a family running short acts as a family would.',
+     'Owner, 1 December: "They should have plenty. They should slaughter pigs. They should do SOMETHING. Instead as food and water rations dwindle they do nothing and die." And: "I don\'t think it was on account of generosity. There just wasn\'t enough food stored and they didn\'t work to replenish as supply dwindled. The Pratts did."', S(45),[
+     D('decided','What comes first when a store is about to run out?','That store\'s work, before anything else, the trips the player asked for included: water first (under a day\'s worth), then food (under three days of the family\'s own) and, in the cold, firewood (under a day). Work already waiting doesn\'t hold it back, the cap on waiting work doesn\'t refuse it, and whoever can stand goes, sick or past their day\'s hours. It holds with a standing order turned off.',
+       'His save: seven trips of foraging he had asked for were waiting, and the planner counted them against the people free to fetch water, so from 16 January none was planned. On the 21st his own "Fetch water" was refused: "Enough work is already waiting."', S(45)),
+     D('decided','Why was no pig butchered?','Butchering now comes first thing in the morning, before the routine trips, instead of after them.',
+       'The task queued on 15 November 1825 was still waiting on 23 January. Six hours of work, ranked with the garden, never fitted a day after the water and the foraging. Five of the pigs had been full grown since the November before.', S(45)),
+     D('decided','Butcher when there\'s no room for the meat?','If the food won\'t see the family and the pigs through to the spring grass, yes: the heaviest pig being fattened, and the pork that won\'t fit goes to the neighbors, nearest first, as fresh pork did at butchering time. A gift, in the ledger, and remembered.',
+       'Claude\'s call. In December the store was nearly full and the pigs were eating it: waiting for room meant feeding pigs that would never be butchered.', S(45)),
+     D('decided','How much should the animals eat from the family\'s store?','The family keeps back a month\'s food for itself. Below that the pigs are turned out to root for what they can find (they lose a little weight), the hens get nothing from the store, and a pig not kept for breeding is butchered; with the family\'s own food under three days, the boar and then the sow too. Only while the animals are kept in: in summer they feed themselves.',
+       'Owner: "food consumption doesn\'t seem to match how people would really consume food...maybe I\'m wrong." The family\'s own ration, 1 kg a day for an adult and 0.6 for a child, was about right. Ten penned pigs at 1.5 kg each and the hens ate 16 kg a day, five times what the family ate: in December the store fell by 505 kg, about 100 of them eaten by the family.', S(45)),
+     D('decided','Do the Hales hunt on their own?','In winter, yes: when food is below the standing order and there\'s room for a deer, one of them goes hunting each day. Only in winter does a day\'s hunting pay better than a day\'s foraging (a deer is 25 kg, about one hunt in three; winter foraging finds 1.5 kg in four hours).',
+       'Owner: "Pratts are somehow able to still forage and get water in the winter. The Hales...don\'t?" The Pratts were hunting all winter; the Hales hunted only when the player asked.', S(45)),
+     D('decided','Who drinks first?','The family; the animals have what\'s left in the barrel, and suffer first when it runs low.',
+       'Claude\'s call. Two cows and ten pigs drank 123 L a day from the same barrel as the family\'s 26.', S(45)),
+     D('decided','Can the player butcher a pig, or take back trips?','"Butcher a pig" is now one of the Work buttons (the heaviest pig not kept for breeding, named on the button), and "Take back the trips asked for and not started" clears the extra trips nobody has begun.',
+       'Owner: "They should slaughter pigs." There was no way to ask for it, and no way to undo seven trips of foraging.', S(45)),
+     D('decided','Meat in the cellar in a frost?','No: while it\'s freezing, fresh meat is hung in the cold, where it keeps three times better than in the cellar.',
+       'Found replaying his winter: the eight pigs butchered in January lost about 20 kg a day down the cellar.', S(45)),
+   ]),
+   D('decided','Neighbors and a household in want?','Nobody comes asking the Hales for food, firewood or hay they plainly haven\'t got to spare; nobody comes asking once the Hales are gone; and each morning, if the Hales\' water barrel or food store is empty, the nearest family on speaking terms that can spare some brings two days\' water or three days\' food.',
+     'Owner: "Also the Pratts continued to come ask for food after Abel Hale was dead. Awkward." They came on 10 February, eighteen days after the Hales died, and before that the Hales were asked for food they hadn\'t got and thought less of for refusing.', S(45)),
+   D('open','When the whole household dies?','The valley goes on without them ("The Hale homestead falls silent.") and the owner starts again from a saved state. An ending, or another family to follow, is still to be decided.',
+     'The owner\'s game, 23 January 1826: "Another reset point."'),
+  ]),
+ ]),
  ('the-project', 'How it\'s built', [
   ("How it's built", 'The project itself.', [
    D('decided','Engine and approach?','Godot 4.7 with the Compatibility renderer. World state in data records; a simulation core that knows nothing about drawing.','From the original design.', S(1)),

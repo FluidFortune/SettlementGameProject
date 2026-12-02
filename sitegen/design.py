@@ -243,12 +243,12 @@ def part_file(p):
     return f'handoff-{p}.html'
 
 
-# Where the game stands, per part (1 Dec 2026, after step 44). Links are relative to design/.
+# Where the game stands, per part (2 Dec 2026, after step 45). Links are relative to design/.
 L = lambda n: f'<a href="../log/step-{n:02d}.html">step {n}</a>'
 STANDS = {
     1: [('In the game', 'done', f'Terrain and disasters already shape decisions: the creek floods, and the Hales moved their home to higher ground ({L(11)}, {L(14)}).'),
         ('In the game', 'done', f'No population shortcuts: the Pratts survive their first winter only on real food, water, firewood and shelter ({L(18)}); families arrive on their own schedule and can leave ({L(21)}), and from their second year they learn ({L(34)}). In 1827 ten households come, a year of growth ({L(38)}), some together as parties of kin and companions who lean on each other ({L(41)}).'),
-        ('In the game', 'done', f'Accessibility over clicking: standing household orders instead of clicking every trip ({L(4)}), and a side panel that opens one section at a time, solid and easy to read ({L(14)}, {L(44)}).'),
+        ('In the game', 'done', f'Accessibility over clicking: standing household orders instead of clicking every trip ({L(4)}), with a store about to run out put before everything ({L(45)}), and a side panel that opens one section at a time, solid and easy to read ({L(14)}, {L(44)}).'),
         ('Groundwork', 'part', f'Regional architecture: region coordinates and zone ids in every record ({L(10)}); one zone so far.'),
         ('Later', 'todo', 'Humor and personality. The owner, before 0.0.4: "At this stage keep things plain. Humor later. This era feels humorless." Petitioners, advisors and the suspiciously wealthy relative wait for a later era.')],
     2: [('In the game', 'done', f'Politics before government: the first agreement between Abel Hale and Ezra Pratt (public ways to the water) is a founding event, not a player choice ({L(18)}).'),
@@ -275,7 +275,7 @@ STANDS = {
         ('In the game', 'done', f'Saves you can name and go back to, so a stretch of history can be replayed under changed rules ({L(32)}).')],
     6: None,  # checklist with status, below
 }
-CHECK = [  # as of step 44 (1 Dec 2026)
+CHECK = [  # as of step 45 (2 Dec 2026)
     ('Done', 'done', 'Read on 29 November 2026 against the roadmap and design notes.'),
     ('Partly', 'part', f'Claims are property, with founding households, holdings and leases ({L(26)}), parcels bought and sold and rights of way ({L(30)}). The farmland itself waits for the second zone.'),
     ('Done', 'done', f'Households with their own stores: the Pratts ({L(18)}), the Whitcombs with their cattle and hay ({L(27)}, {L(28)}), the Ashbys ({L(29)}), Jonas Reed ({L(36)}) and ten more in 1827 ({L(38)}).'),
@@ -286,7 +286,7 @@ CHECK = [  # as of step 44 (1 Dec 2026)
     ('Not started', 'todo', 'Waits for the second zone.'),
     ('Not started', 'todo', f'Waits for the farmland question. A first kind of terms is in: the rent the Hales set for the old cabin, from free to exploitative ({L(29)}).'),
     ('Ready', 'part', 'The journal, life histories and the decisions log record events as they happen.'),
-    ('Every step', 'done', 'The original Hale world has upgraded through all 44 builds so far.'),
+    ('Every step', 'done', 'The original Hale world has upgraded through all 45 builds so far.'),
     ('Partly', 'part', f'Transfers make and lose nothing ({L(19)}); land deals and leases are checked ({L(29)}, {L(30)}), and so are coin and hay sales ({L(35)}) and trade at Reed\'s ({L(36)}); families now differ by what they\'ve learned ({L(34)}). Farmland ownership comes later.'),
     ('Ongoing', 'part', 'This section of the site, the build log, field notes and decisions.'),
 ]
@@ -298,12 +298,12 @@ def stands_box(p):
         checks = [e for e in sec32 if e['kind'] == 'check']
         rows = ''.join(f'<tr><td data-label="Item">{c["html"]}</td><td data-label="Status"><span class="badge {CHECK[i][1]}">{CHECK[i][0]}</span>{" <small>" + CHECK[i][2] + "</small>" if CHECK[i][2] else ""}</td></tr>' for i, c in enumerate(checks))
         return ('<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-                '<p>The handoff\'s checklist, against the game as of step 44 (1 December 2026).</p>'
+                '<p>The handoff\'s checklist, against the game as of step 45 (2 December 2026).</p>'
                 f'<div class="table-wrap"><table class="dstack"><thead><tr><th>Checklist item</th><th>Status</th></tr></thead><tbody>{rows}</tbody></table></div>'
                 '<p>Exchange between households, ownership records and the first money are in. The farmland decision waits for the second zone, which is the owner\'s call (see the <a href="../roadmap.html">roadmap</a>).</p></aside>')
     lis = ''.join(f'<li><span class="badge {cls}">{lab}</span> {txt}</li>' for lab, cls, txt in STANDS[p])
     return (f'<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-            f'<p>Against this part of the handoff, as of step 44 (1 December 2026). Ideas here guide the build; each is taken up, changed or set aside as play shows what works.</p><ul>{lis}</ul></aside>')
+            f'<p>Against this part of the handoff, as of step 45 (2 December 2026). Ideas here guide the build; each is taken up, changed or set aside as play shows what works.</p><ul>{lis}</ul></aside>')
 
 
 def sec_title(n):

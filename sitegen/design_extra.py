@@ -99,9 +99,10 @@ TRACK = [
     ('Governance, legitimacy, political preferences', 'Later', 'todo', f'A first shared plan: the township laid out in the winter of 1826, led by Abel with Thomas, by Thomas, or by Abel; and the first talk of a shared ditch ({L(37)}).', 'Handoff §19–20'),
     ('A trading post on the road, then a store', 'In the game', 'done', f'Jonas Reed, from 1826, on a spot across the road whose terms the Hales set ({L(36)}); his store in 1827 ({L(40)}).', 'Owner, 30 Nov'),
     ('A school by 1828, by every family\'s labor', 'Modified', 'done', f'A schoolroom onto the Hales\' barn, asked for in September 1827 and raised before the winter term ({L(42)}); first built as a schoolhouse in May ({L(39)}). The children are in it from nine to one in the winter term ({L(43)}). A schoolhouse of its own later.', 'Owner, 30 Nov and 1 Dec'),
-    ('Families who come together and lean on each other', 'In the game', 'done', f'Parties take lots side by side or share one, raise each other\'s cabins, share food ({L(41)}).', 'Owner, 1 Dec'),
+    ('Families who come together and lean on each other', 'In the game', 'done', f'Parties take lots side by side or share one, raise each other\'s cabins, share food ({L(41)}). Neighbors look in on the Hales when their barrel or store is empty; fresh pork the Hales can\'t keep goes to them ({L(45)}).', 'Owner, 1 Dec'),
     ('Credit: a family\'s standing with the storekeeper', 'In the game', 'done', f'Reed\'s book: flour or a cow on account, settled at harvest; standing rises and falls ({L(41)}).', 'Owner, 1 Dec'),
     ('A side panel like The Clinician: solid, one section at a time', 'In the game', 'done', f'Twelve sections in a grid, a line of summary each; only the one clicked opens ({L(44)}).', 'Owner, 1 Dec'),
+    ('A family running short acts: water first, butchering, hunting in winter, the animals fed only from what the family can spare', 'In the game', 'done', f'After the Hales died of thirst in the owner\'s winter of 1825–26 ({L(45)}).', 'Owner, 1 Dec'),
     ('The first two years, filled in: a working year, wood, the first field, chores, the work of the house, births, sickness', 'Proposed', 'part', 'From a two-year run in which the adults worked under four hours a day and the children played eleven; seventeen proposals, <a href="decisions/the-first-two-years.html">open for the owner</a>.', 'Owner, 1 Dec'),
     ('An inherited route; the road kept apart from its services', 'Open', 'next', 'From Thinking Forward §67A–B (the Early Routes Amendment).', 'Thinking Forward §67A–B'),
     ('Irrigation talked over from 1826', 'In the game', 'part', f'The talk, with the Ashbys, October 1826: a shared ditch, each family to its own, or later ({L(37)}). The ditch itself is later.', 'Owner, 30 Nov'),
@@ -115,7 +116,7 @@ TRACK = [
     ('Regional settlements', 'Later', 'todo', f'Groundwork only ({L(10)}).', 'Handoff §5'),
     ('Parties, elections, money economy, police, surveillance', 'Not yet, by design', 'todo', f'Until the community needs them. Money has begun, from the road: travellers pay coin for hay from 1826 ({L(35)}), and Jonas Reed buys and sells for coin at his post and store ({L(36)}, {L(40)}); no wider economy runs on it yet.', 'Handoff §34'),
 ]
-STEP = 44
+STEP = 45
 ORDER = ['In the game', 'Agreed', 'Modified', 'Groundwork', 'Proposed', 'Open', 'Later', 'Not yet, by design']
 tally = {k: sum(1 for t in TRACK if t[1] == k) for k in ORDER}
 assert sum(tally.values()) == len(TRACK), [t[1] for t in TRACK if t[1] not in ORDER]

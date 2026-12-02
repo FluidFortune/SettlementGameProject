@@ -114,6 +114,12 @@
     [-40, "wary"],
     [-1000, "resentful"]
   ],
+  "look_in": {
+    "water_days": 2,
+    "food_days": 3,
+    "min_regard": -20,
+    "note": "Each morning, if the Hales' water barrel or food store is empty, the nearest family on speaking terms that can spare some brings two days' water or three days' food for the family (step 45)."
+  },
   "debt_grace_days": 30,
   "neighbor_winter": {
     "note": "Owner, 29 Nov: \"They plan, then ask.\" Once their cabin stands, a neighbour family builds a woodshed between June and November; in September to November they lay in firewood.",

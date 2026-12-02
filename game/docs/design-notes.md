@@ -996,7 +996,70 @@ and ONLY that section emerges, then you collapse, rather than having to scroll t
 Found while checking the renders and fixed: "A Drover With Cattle bought…" (`String.capitalize()` capitalizes every
 word); "The corn in bed 4 are ready"; "A cold snap" for a cool June day (now "Cold for the season" May–September).
 
+## The winter that killed the Hales (2 Dec, step 45)
+
+Owner, 1 Dec (22:57): "food consumption doesn't seem to match how people would really consume food...maybe I'm wrong.
+Pratts are somehow able to still forage and get water in the winter. The Hales...don't? ... They should have plenty.
+They should slaughter pigs. They should do SOMETHING. Instead as food and water rations dwindle they do nothing and die.
+... I don't think it was on account of generosity. There just wasn't enough food stored and they didn't work to
+replenish as supply dwindled. The Pratts did. Also the Pratts continued to come ask for food after Abel Hale was dead."
+
+What his save showed (the monthly states from 1 Oct 1825 to 1 Mar 1826, and the save of 8 Mar):
+- **The pigs ate the winter's food.** Ten pigs (Rose, Duke, five of the 1824 litter at the 150 kg cap, three of 1825)
+  were penned from 15 November and fed 1.5 kg a day each from the family's store: 15 kg a day, and the hens 1.1, against
+  the family's own 3.2. The store fell from 881 kg on 1 December to 376 on 1 January (about 100 kg eaten by the family,
+  400 by the animals) and was empty by the 28th. The family's ration (1 kg an adult, 0.6 a child) was not the problem.
+- **No pig was butchered.** The butcher task queued on 15 November was still waiting when they died: a six-hour job at
+  the garden's rank, it never fitted a day after the water and the foraging. The five full-grown pigs had been eating
+  since the November before.
+- **Nobody fetched water.** With the food falling, the owner asked for foraging until the queue was full (seven trips
+  waiting). The planner counted waiting work against the people free to fetch water, so from 16 January no water was
+  planned; on the 21st the owner's own "Fetch water" was refused ("Enough work is already waiting."). The barrel was
+  empty on the 18th and 20th; all four fell ill on the 22nd and died of thirst on the 23rd. The animals followed.
+- **The Pratts asked for food on 10 February**, eighteen days after the last Hale died.
+
+Built:
+- **Urgent needs first** (survival.json urgent_below_days: water 1 day, food 3 days of the family's own, firewood 1 day
+  in the cold). Their work ranks ahead of everything, the player's trips included (water first); waiting work doesn't
+  hold it back; the cap on waiting work doesn't refuse it; whoever can stand goes, sick or past their day's hours. This
+  holds with a standing order off: a family about to run out of water fetches it.
+- **Butchering at rank 0**, so it's done in the morning before the routine trips. In the season, the heaviest pig being
+  fattened whose meat fits; if none fits and the food won't see the family and the pigs to the spring grass (15 April),
+  the heaviest anyway, and the pork that won't fit goes to the neighbours, nearest first (a gift, in the ledger, kindly
+  remembered). "Butcher a pig" can be asked for (the heaviest not kept for breeding).
+- **Hunting in winter:** when food is below the standing order, there's room for a deer, and a day's hunting is worth more
+  than a day's foraging (it is only in winter: 0.35 × 25 kg in six hours against 1.5 kg in four), one of them goes, once
+  a day. Venison that won't fit is shared like the pork.
+- **Feeding from the store has a floor:** below a month of the family's food (animals.json feeding), the pigs are turned
+  out to root (they lose 0.3 kg a day, drink nothing from the barrel) and the hens get nothing (eggs fall to a third);
+  a pig not kept for breeding is butchered; with the family's own food under three days, the boar and then the sow too.
+  Only while the animals are kept in: in summer they feed themselves.
+- **The family drinks first;** the animals have what's left (and are thirsty when that's short).
+- **Neighbours:** nobody comes asking the Hales for food, firewood or hay they plainly haven't got to spare (they used to
+  ask and be refused, and think less of the Hales for it); nobody comes asking once the Hales are gone (no requests,
+  no debts falling due); and each morning, if the Hales' barrel or store is empty, the nearest family on speaking
+  terms that can spare some brings two days' water or three days' food (exchange.json look_in).
+- **The panel:** Stores says who the food and water go to ("the family 7 lb, the animals 36 lb"), and that the pigs are
+  turned out; Work has "Take back the trips asked for and not started".
+- **Meat in the frost:** while it's freezing, fresh meat is hung in the cold (the frozen rate) rather than kept down the
+  cellar, where it kept three times worse.
+- Small: "The hens have died", not "has"; no "the family drinks first" once there's no family; loading a game whose
+  family has all died says "The Hale homestead is silent, as you left it."
+
+Replayed from his 1 January 1826 state with this build, asking for foraging until the queue was full on 15 January as he
+did: seven of the eight pigs not kept for breeding were butchered in the first week of January and the eighth on the
+15th, one of them hunted on 40 of the 75 days (22 deer), the store (376 kg on 1 January) was 887 kg by the 8th and never
+below 816 kg after, the barrel never below 250 L, and all four were well in mid-March. From his 1 December state: the same a
+month earlier (butchered 1–8 December, 433 kg of pork shared with the Pratts), all four well at the end of March.
+Hunting is planned only when there's room for a deer: the first version hunted with the larder full and gave most of
+each deer away. And while it's freezing, fresh meat is hung in the cold rather than kept down the cellar (it kept three
+times worse there: the January pork lost 20 kg a day).
+
 ## Considering (not built yet — shape later steps around these)
+
+**When the whole household dies (the owner's game, 23 Jan 1826: "Another reset point.").** The valley goes on without them
+("The Hale homestead falls silent."), nobody comes asking any more (step 45), and the owner reloads a saved state. An
+ending, or another family to follow? Open.
 
 **The first two years: what's missing (owner, 1 Dec: "are there any gaps in the first two years' game play that
 we've missed that should be filled? Not just obvious things but subtle things that would make game play more

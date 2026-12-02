@@ -79,6 +79,7 @@ var _wellbeing_label: Label
 var _wellbeing_bar: ProgressBar
 var _labor_label: Label
 var _queue_label: Label
+var _drop_asked: Button
 var _stock_labels := {}
 var _stock_bars := {}
 var _action_buttons := {}
@@ -1464,6 +1465,10 @@ func _sec_work(box: VBoxContainer) -> void:
 	_queue_label = _wrapping_label(12)
 	_queue_label.theme_type_variation = "Muted"
 	box.add_child(_queue_label)
+	# Trips asked for and not started can be taken back (step 45: seven forage trips waited while the water ran out).
+	_drop_asked = _button("")
+	_drop_asked.pressed.connect(func(): sim.clear_waiting_asked())
+	box.add_child(_drop_asked)
 
 
 func _sec_build(box: VBoxContainer) -> void:
@@ -2078,6 +2083,10 @@ func _refresh_summaries() -> void:
 func _low_mark(r: String) -> float:
 	var p: Dictionary = sim.priorities.get(r, {})
 	var target := minf(float(p.get("days", 0)), 30.0) if bool(p.get("enabled", false)) else 0.0
+	# No more than the store holds (30 days of water asked for, 4 days' room in the barrels: not "low" at 4).
+	var use := sim.daily_use(r)
+	if use > 0.0:
+		target = minf(target, sim.capacity(r) / use)
 	return maxf(1.0, 0.5 * target)
 
 
@@ -2114,6 +2123,14 @@ func _refresh_stores() -> void:
 		var unit: String = Simulation.UNITS[r]
 		var days := sim.days_of_supply(r)
 		var detail := "uses %s a day" % Units.q(unit, sim.daily_use(r))
+		if r == "food" or r == "water":
+			# Who it goes to: the animals can eat and drink more than the family (step 45).
+			var family := sim.family_use(r)
+			var animals := sim.daily_use(r) - family
+			if animals >= 0.05:
+				detail = "uses %s a day: the family %s, the animals %s" % [Units.q(unit, sim.daily_use(r)), Units.q(unit, family), Units.q(unit, animals)]
+			if r == "food" and sim.pigs_out and (sim.is_housed("pig") or sim.is_housed("chickens")):
+				detail += " · the pigs turned out to root, the hens unfed"
 		if r == "stone":
 			detail = "a heap by the house, for building"
 		if r == "hay":
@@ -2212,11 +2229,18 @@ func _refresh_work() -> void:
 		var what := "%s h → %s+%s %s" % [Simulation.fmt(float(action["hours"])), approx, Units.num(Units.to_display(unit, sim.expected_amount(id))), Units.label(unit)]
 		if str(action.get("kind", "")) == "hunt":
 			what = "%s h → maybe a deer (%s)" % [Simulation.fmt(float(action["hours"])), Units.q("kg", float(action.get("amount", 25)))]
+		if str(action.get("kind", "")) == "butcher":
+			var pig := sim.pig_to_butcher("asked")
+			what = "%s h → %s" % [Simulation.fmt(float(action["hours"])), "no pig" if pig.is_empty() else "%s, about %s of pork" % [str(pig.get("name", "a pig")),
+				Units.q("kg", float(pig.get("weight_kg", 0)) * float(sim.species_rules("pig").get("carcass_share", 0.6)))]]
 		_set_row(b, str(action["label"]), what)
 		var reason := sim.why_not(id)
 		b.disabled = reason != ""
 		b.tooltip_text = reason if reason != "" else "Ask for an extra trip: %s" % str(action["label"]).to_lower()
 	_queue_label.text = _queue_text()
+	var asked := sim.waiting_asked_count()
+	_drop_asked.visible = asked > 0
+	_drop_asked.text = "Take back the %d trip%s asked for and not started" % [asked, "" if asked == 1 else "s"]
 
 
 func _refresh_build() -> void:

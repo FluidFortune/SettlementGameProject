@@ -23,8 +23,16 @@ what they're doing, health, water, food, skills and life history. "Follow" makes
 **Household priorities.** Standing orders such as "keep 2 days of water", "keep 7 days of food", "keep 7 days of firewood".
 The family plans routine trips itself to stay at those levels (in autumn it stocks firewood for winter). Use − / + to change
 how much to keep on hand, or untick a resource to handle it yourself. With the defaults the family survives a year unattended.
+Whatever the standing orders say, a store about to run out (under a day of water or firewood in the cold, under three days of
+the family's own food) comes before everything else, the trips you asked for included, and whoever can stand goes, sick or
+tired. In winter, when food is below what they keep, one of them goes hunting each day (a deer is worth more than four hours
+of winter foraging). The family drinks first; the animals have what's left in the barrel. The family keeps back a month's
+food for itself: below that the pigs are turned out to root for what they can find and the hens get nothing from the store,
+and a pig not kept for breeding is butchered; with the family's own food nearly gone, the boar and then the sow too.
 
-**Work.** The Work buttons ask for extra trips on top of the routine. Whoever is free, able and best at it goes and does it —
+**Work.** The Work buttons ask for extra trips on top of the routine (up to eight jobs waiting; "Take back the trips asked for
+and not started" clears the ones nobody has begun). "Butcher a pig" takes the heaviest pig not kept for breeding (the boar, then the sow, if there's no other; the button names it). Whoever is
+free, able and best at it goes and does it —
 Thomas usually fetches water, Abel chops wood, Martha forages. Work takes real game time and the goods arrive when
 they come back. At night, jobs wait for morning. Each person has daily work hours by age; skills improve with practice.
 
@@ -99,12 +107,17 @@ world or in the Animals list) to see its card.
   with no boar there's no litter. Young males kept for meat are castrated at six weeks; mark one Breed before then
   to raise him as a boar. Bessie milks for about seven months after calving, then tapers off and goes dry around
   eleven months; there's no bull yet, so she won't calve again until neighbours bring one. From mid-November, on a cold day, the household butchers pigs being
-  fattened (the Butchering priority) — one a day, and only when there's room to keep the meat — then salts the pork into the
+  fattened (the Butchering priority) — one a day, when there's room to keep the meat, or if the food won't see the family and
+the pigs through to the spring, regardless (what won't fit goes to the neighbours, as fresh pork did) — then salts the pork into the
   barrel (1 kg of salt per 10 kg of meat). Salt pork keeps for months. When the salt runs out, fresh meat keeps only while
   it's freezing. On a pig's card: Fatten, Keep or Breed.
 - **Chickens** peck round the yard; chicks hatch in mid-May, and by September the young cockerels go to the pot and the
   pullets join the hens. Without a coop a fox may take a hen at night.
-- **Hunt** (Work): six hours in the woods for a chance at a deer (about 25 kg of venison), best in autumn.
+- **Hunt** (Work): six hours in the woods for a chance at a deer (about 25 kg of venison), best in autumn. In winter the
+  household also hunts on its own, one of them a day, while food is below what it keeps.
+- **Neighbours look in.** If the Hales' water barrel or food store is empty at dawn, the nearest family on speaking terms
+  that can spare some brings two days' water or three days' food. Nobody comes asking the Hales for food, firewood or hay
+  they plainly haven't got to spare, and once the Hales are gone, nobody comes asking at all.
 - **Barn** (8 × 6 m): 24 logs + 300 kg of stone + 90 h. Shelters the cow and pigs, and holds 3,000 kg more hay under a roof.
   **Hay rick** (4 × 4 m): 4 logs + 12 h. Another 2,500 kg of hay in the open (up to four).
   **Chicken coop** (2.5 × 2 m): 3 logs + 12 h. Keeps the foxes off.
@@ -362,7 +375,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (818 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (837 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, save/load).
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or

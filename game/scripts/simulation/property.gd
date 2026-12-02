@@ -214,6 +214,8 @@ static func maybe_ask_lodging(sim, n: Dictionary) -> void:
 		text += " (The %s' cabin stands empty since they left; the %s could rent it from them instead.)" % [alt_who, Settlers.plural(n)]
 	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "lease_lodging", "from": str(n["id"]), "date": sim.clock.date_text(), "day": today(sim),
 		"title": "%s asks to lease the old cabin" % who, "text": text, "options": options, "status": "pending", "building": str(oc["id"])}
+	if sim.household.living().is_empty():
+		return  # nobody left at the Hales' to ask (step 45)
 	sim.requests.append(req)
 	sim.log_event(str(req["title"]))
 	sim.request_made.emit(req)

@@ -78,6 +78,7 @@ func _initialize() -> void:
 	test_visitors()
 	test_review()
 	test_wording()
+	test_winter_needs()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -155,7 +156,9 @@ func test_consumption() -> void:
 	check(used > 3.2 and used < 3.2 + food0 * 0.04 + 0.1, "one day: 3.2 kg eaten + fresh food spoiling (%s kg gone)" % Simulation.fmt(used))
 	check(is_equal_approx(wood0 - float(sim.stock["firewood"]), 10.0), "one spring day uses 10 kg firewood")
 	check(is_equal_approx(sim.household.wellbeing, 100.0), "no shortage: wellbeing stays 100")
-	# Run dry: 60 L lasts ~2.3 days.
+	# Run dry: 60 L lasts ~2.3 days. (As if no one could go: since step 45 a family about to run out fetches water
+	# whatever the standing orders say.)
+	sim.rules["urgent_below_days"] = {}
 	for i in 48:
 		sim.step_hour()
 	check(float(sim.stock["water"]) == 0.0, "water runs out after 3 days without fetching")
@@ -228,6 +231,7 @@ func test_actions() -> void:
 func test_death() -> void:
 	print("health and death")
 	var sim := make_sim()
+	sim.rules["urgent_below_days"] = {}  # as if no one could go to the creek (step 45: otherwise they would)
 	sim.stock["water"] = 0.0
 	var ruth := sim.household.find("person_000004")
 	var abel := sim.household.find("person_000001")
@@ -928,12 +932,24 @@ func test_animals() -> void:
 	_set_date(sim, 11, 22)
 	check(_animal(sim, "Rose")["alive"], "the breeding sow is kept")
 	check(bool(_animal(sim, "Tater")["alive"]) or sim.food_lots.get("fresh_meat", 0.0) + sim.food_lots.get("salt_pork", 0.0) > 90.0, "one pig a day, not all at once")
-	sim.stock["food"] = sim.capacity("food") - 10.0
+	# No room to keep the meat: he waits while the food would see them to the spring (late February, little else to
+	# feed)...
+	for p in sim.living_animals():
+		if str(p.get("name", "")) != "Tater" and str(p["species"]) != "cow":
+			p["alive"] = false
+	_set_date(sim, 2, 26)
+	sim.food_lots = {"salt_pork": sim.capacity("food") - 10.0}
+	sim._recount_food()
 	sim.butchered_on = ""
 	_animal(sim, "Tater")["weight_kg"] = 80.0
-	for i in 48:
+	for i in 24:
 		sim.step_hour()
-	check(bool(_animal(sim, "Tater")["alive"]), "no pig is butchered without room to keep the meat")
+	check(bool(_animal(sim, "Tater")["alive"]) and not sim._feed_wont_last(), "no pig is butchered without room to keep the meat, while the food will last to the spring")
+	# ...but in November, when the store won't see the pigs and the family through, he's butchered anyway, and what
+	# won't fit is lost if there's nobody to give it to (step 45).
+	_set_date(sim, 11, 22)
+	sim.butchered_on = ""
+	check(sim._feed_wont_last() and str(sim.pig_to_butcher("season").get("name", "")) == "Tater", "in November, with the winter ahead, Tater is butchered even without room")
 	sim.free()
 
 	# The sow farrows in spring.
@@ -1694,6 +1710,125 @@ func test_wording() -> void:
 	sim.stock["hay"] = 2000.0
 	sim.Money.sell(sim, "a drover with cattle", 100.0)
 	check(lines.any(func(l: String): return l.begins_with("A drover with cattle bought ")), "\"A drover with cattle bought…\", not \"A Drover With Cattle\": %s" % str(lines.back()))
+	sim.free()
+
+
+## Step 45: in the owner's game the Hales died of thirst on 23 January 1826, with seven trips of foraging he'd asked
+## for waiting and the creek frozen, after ten pigs had eaten their winter food in six weeks.
+func test_winter_needs() -> void:
+	print("Winter needs come first")
+	# Water about to run out goes ahead of a backlog of asked-for work, and can be asked for with the queue full.
+	var sim := make_sim(true)
+	_set_date(sim, 1, 15, 7)
+	var asked := 0
+	while sim.perform("forage") and asked < 12:
+		asked += 1
+	check(asked >= 3 and sim.why_not("forage") == "Enough work is already waiting.", "foraging asked for until the queue is full (%d trips)" % asked)
+	sim.stock["water"] = sim.daily_use("water") * 0.5
+	check(sim.urgent_need("water") and sim.why_not("fetch_water") == "", "with half a day's water left, a trip for water can still be asked for")
+	sim.step_hour()
+	check(sim.tasks.any(func(t): return t["action"] == "fetch_water" and t["person"] != ""), "and someone goes for it with the foraging still waiting")
+	for i in 12:
+		sim.step_hour()
+	check(float(sim.stock["water"]) >= sim.daily_use("water"), "the barrel is a day's worth again by evening (%s)" % Units.render(Simulation.tok("L", float(sim.stock["water"]))))
+	check(sim.waiting_asked_count() > 0 and sim.clear_waiting_asked() > 0 and sim.waiting_asked_count() == 0, "the trips asked for and not started can be taken back")
+	sim.free()
+
+	# Sick, someone still goes for water rather than die beside a creek.
+	sim = make_sim()
+	_set_date(sim, 1, 15, 7)
+	for m in sim.household.living():
+		m["health"] = 30.0
+	sim.stock["water"] = 5.0
+	sim.step_hour()
+	check(sim.household.living().all(func(m): return m["condition"] == "sick") and sim.tasks.any(func(t): return t["action"] == "fetch_water" and t["person"] != ""),
+		"all sick, standing orders off, and someone still drags a bucket up from the creek")
+	sim.free()
+
+	# Butchering isn't crowded out by the day's water and foraging (it waited from 15 November to the end).
+	sim = make_sim(true, true)
+	_set_date(sim, 11, 20)
+	var grub := _animal(sim, "Grub")
+	grub["weight_kg"] = 90.0
+	_animal(sim, "Tater")["weight_kg"] = 40.0
+	for i in 48:
+		sim.step_hour()
+	check(not bool(grub["alive"]), "with the day's routine work going, Grub is butchered within two days")
+	sim.free()
+
+	# Food short in winter: the pigs are turned out, the hens get nothing, and a pig not kept for breeding is butchered.
+	sim = make_sim(true, true)
+	_set_date(sim, 1, 10)
+	_animal(sim, "Grub")["weight_kg"] = 50.0
+	sim.food_lots = {"salt_pork": sim.family_use("food") * 10.0}
+	sim._recount_food()
+	sim._animals_day()
+	check(sim.pigs_out and is_zero_approx(sim.animal_feed_need()), "with ten days' food for the family, the pigs are turned out and the hens unfed")
+	check(sim.log_lines.any(func(l: String): return l.contains("the pigs are turned out")), "and the journal says so")
+	for i in 30:
+		sim.step_hour()
+	check(not bool(_animal(sim, "Grub")["alive"]) and bool(_animal(sim, "Rose")["alive"]) and bool(_animal(sim, "Duke")["alive"]), "Grub is butchered; Rose and Duke are kept for breeding")
+	sim.free()
+
+	# A hunter in winter, when the food's below what they keep; not in summer, when foraging pays better.
+	sim = make_sim(true)
+	_set_date(sim, 1, 10, 7)
+	sim.food_lots = {"salt_pork": 20.0}
+	sim._recount_food()
+	sim.step_hour()
+	check(sim.tasks.filter(func(t): return t["action"] == "hunt").size() == 1, "January, short of food: one of them goes hunting")
+	sim.free()
+	sim = make_sim(true)
+	_set_date(sim, 7, 10, 7)
+	sim.food_lots = {"forage": 20.0}
+	sim._recount_food()
+	sim.step_hour()
+	check(not sim.tasks.any(func(t): return t["action"] == "hunt"), "July: they forage instead")
+	sim.free()
+
+	# The family drinks first; the animals have what's left.
+	sim = make_sim(false, true)
+	_set_date(sim, 1, 10)
+	var people_h := sim.family_use("water") / 24.0
+	sim.stock["water"] = people_h * 1.5
+	sim._consume_hour()
+	check(not sim.shortages.get("water", false) and sim.animals_thirsty, "with little water left, the family isn't short; the animals are")
+	sim.free()
+
+	# Asking for a pig to be butchered.
+	sim = make_sim(false, true)
+	_set_date(sim, 12, 1)
+	_animal(sim, "Grub")["weight_kg"] = 60.0
+	check(sim.why_not("butcher") == "" and sim.perform("butcher"), "\"Butcher a pig\" can be asked for")
+	var bt: Array = sim.tasks.filter(func(t): return t["action"] == "butcher")
+	check(bt.size() == 1 and str(bt[0]["animal"]) == str(_animal(sim, "Grub")["id"]), "and it's Grub, the heaviest not kept for breeding")
+	sim.free()
+
+	# Neighbours: no asking for food the Hales haven't got; they look in when the Hales' water is out; and nobody
+	# comes asking once the Hales are gone.
+	sim = _curing_sim(true)
+	var X = sim.Exchange
+	var n: Dictionary = sim.neighbors[0]
+	n["stock"]["food"] = 1.0
+	sim.food_lots = {}
+	sim._recount_food()
+	var before := sim.requests.size()
+	X._maybe_food_request(sim, n)
+	check(sim.requests.size() == before, "the Pratts don't come asking for food the Hales haven't got")
+	n["stock"]["water"] = 160.0
+	sim.stock["water"] = 0.0
+	sim.shortages["water"] = true
+	X.look_in(sim)
+	check(float(sim.stock["water"]) > 0.0 and sim.log_lines.back().contains("came over with"), "with the Hales' barrel empty, the Pratts bring water: %s" % sim.log_lines.back())
+	for m in sim.household.members:
+		m["alive"] = false
+	n["stock"]["food"] = 1.0
+	sim.food_lots = {"salt_pork": 200.0}
+	sim._recount_food()
+	before = sim.requests.size()
+	X.day_start(sim)
+	X._maybe_food_request(sim, n)
+	check(sim.requests.size() == before, "and once the Hales are gone, nobody comes asking")
 	sim.free()
 
 func test_save_roundtrip() -> void:

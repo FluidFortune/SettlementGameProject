@@ -49,7 +49,7 @@
       ],
       "growth_kg_per_day_foraging": 0.35,
       "growth_kg_per_day_housed": 0.2,
-      "feed_food_kg_per_day_housed": 1.5,
+      "feed_food_kg_per_day_housed": 1.5, "turned_out_loss_kg_per_day": 0.3,
       "water_l_per_day_housed": 6,
       "carcass_share": 0.6,
       "farrow": {
@@ -209,6 +209,10 @@
       "hay": 700,
       "salt": 25
     }
+  },
+  "feeding": {
+    "keep_for_family_days": 30,
+    "note": "The family keeps back a month's food for itself; below that the pigs are turned out to root for what they can find and the hens get nothing from the store (step 45: ten pigs ate the Hales' winter food in six weeks)."
   },
   "butchering": {
     "not_before": [

@@ -268,6 +268,8 @@ static func offer_on_leaving(sim, n: Dictionary) -> void:
 	options.append({"id": "decline", "label": "Decline", "detail": "It stays theirs, standing empty. A newcomer could rent it from them."})
 	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "land_leaving_sale", "from": str(n["id"]), "date": sim.clock.date_text(), "day": Exchange.today(sim),
 		"title": "%s offers their claim before they go" % str(head.get("name", "A neighbour")), "text": text, "options": options, "status": "pending", "price": price}
+	if sim.household.living().is_empty():
+		return  # nobody left at the Hales' to ask (step 45)
 	sim.requests.append(req)
 	sim.log_event(str(req["title"]))
 	sim.request_made.emit(req)

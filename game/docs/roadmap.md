@@ -140,6 +140,12 @@ door's position from the scene.
 sections in a grid with a line of summary each, one open at a time, gauges for the four stores always in view. The panel
 now costs 2–5 ms a frame where it cost 12.5.
 
+## The hungry winter (owner, 1 Dec) — step 45
+The Hales died of thirst on 23 January 1826 in the owner's game: ten pigs had eaten the winter's food (the butchering
+task waited from 15 November), and with seven trips of foraging he'd asked for waiting, no water was planned. Now a
+store about to run out comes first (water before all), butchering comes in the morning, they hunt in winter, the
+animals eat only what the family can spare, the family drinks first, and neighbors look in (and stop asking the dead).
+
 ## The first two years, filled in (owner, 1 Dec) — proposed, not started
 "Are there any gaps in the first two years' game play that we've missed that should be filled?" Proposed (design notes,
 Considering, first item): a working year with no idle hands (the run showed adults under 4 hours of real work a day and

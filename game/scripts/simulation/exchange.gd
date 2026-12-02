@@ -461,9 +461,15 @@ static func plan_neighbor_help(sim, n: Dictionary, add: Callable) -> void:
 # --- Each morning: debts that fall due, and requests ---------------------------------
 
 static func day_start(sim) -> void:
+	if sim.household.living().is_empty():
+		# Nobody left at the Hales' to ask, or to answer for what they owed (step 45: the Pratts came asking for food
+		# three weeks after the Hales had died).
+		_debts_day(sim, true)
+		return
 	_debts_day(sim)
 	_pay_pig_debts(sim)
 	_maybe_young_boars(sim)
+	look_in(sim)
 	for n in sim.neighbors:
 		if Settlers.living(n).is_empty():
 			continue
@@ -481,12 +487,14 @@ static func day_start(sim) -> void:
 		_maybe_raising_request(sim, n)
 
 
-static func _debts_day(sim) -> void:
+static func _debts_day(sim, hales_gone := false) -> void:
 	var t := today(sim)
 	var grace := int(R(sim, "debt_grace_days", 30))
 	for d in open_debts(sim):
 		var good := str(d["good"])
 		var debtor := str(d["debtor"])
+		if hales_gone and (debtor == HALES or str(d["creditor"]) == HALES):
+			continue
 		if t < int(d["due_no"]):
 			continue
 		if good != "hours":
@@ -544,6 +552,8 @@ static func _maybe_food_request(sim, n: Dictionary) -> void:
 	ask = minf(ask, room(sim, nid, "food"))
 	ask = snappedf(ask, 5.0)
 	var can := snappedf(minf(ask, spare(sim, HALES, "food")), 5.0)
+	if can < float(q.get("min_spare_kg", 10)):
+		return  # they can see the Hales have none to spare (step 45)
 	var head: Dictionary = _head(n)
 	var who := str(head.get("name", "Their head of household"))
 	var t: String = sim.clock.date_text()
@@ -583,6 +593,8 @@ static func _maybe_firewood_request(sim, n: Dictionary) -> void:
 	var ask := minf(use_per_day(sim, nid, "firewood") * float(q.get("ask_days", 14)), float(q.get("max_kg", 400)))
 	ask = snappedf(minf(ask, room(sim, nid, "firewood")), 10.0)
 	var can := snappedf(minf(ask, spare(sim, HALES, "firewood")), 10.0)
+	if can < float(q.get("min_spare_kg", 20)):
+		return  # they can see the Hales have none to spare (step 45)
 	var who := str(_head(n).get("name", "Their head of household"))
 	var hours := ceilf(value_of(sim, "firewood", can) / float(R(sim, "values", {}).get("hours", 2.0)))
 	var due_days := int(q.get("repay_days", 40))
@@ -625,6 +637,8 @@ static func _maybe_hay_request(sim, n: Dictionary) -> void:
 		return
 	var ask := snappedf(short * 1.05, 50.0)
 	var can := floorf(minf(ask, spare(sim, HALES, "hay")) / 50.0) * 50.0
+	if can < float(q.get("min_spare_kg", 100)):
+		return  # they can see the Hales have none to spare (step 45)
 	var who := str(_head(n).get("name", "Their head of household"))
 	var hours := ceilf(value_of(sim, "hay", can) / float(R(sim, "values", {}).get("hours", 2.0)))
 	var repay := _days_to(sim, int(q.get("repay_month", 9)), int(q.get("repay_day", 20)))
@@ -819,6 +833,71 @@ static func _maybe_raising_request(sim, n: Dictionary) -> void:
 	_ask(sim, req)
 
 
+## Fresh pork the Hales have no room to keep goes to the neighbours, as it did at butchering time: nearest first,
+## each taking what they can store. It's remembered kindly (step 45). Returns {"kg", "to"}.
+static func share_meat(sim, kg: float, what := "pork") -> Dictionary:
+	var given := 0.0
+	var names: Array[String] = []
+	for n in _neighbors_nearest(sim):
+		if kg - given < 0.5:
+			break
+		var amt := minf(kg - given, room(sim, str(n["id"]), "food"))
+		if amt < 0.5:
+			continue
+		_put(sim, str(n["id"]), "food", amt)
+		_record(sim, HALES, str(n["id"]), {"food": snappedf(amt, 0.1)}, "Fresh %s from the %s" % [what, sim.household.plural()], {"fresh_meat": snappedf(amt, 0.01)})
+		_regard(sim, n, minf(value_of(sim, "food", amt) / 10.0 * float(R(sim, "regard", {}).get("gift_per_10_value", 1.5)), float(R(sim, "regard", {}).get("gift_max", 12))),
+			"The %s shared their %s with us" % [sim.household.plural(), what])
+		given += amt
+		names.append(Settlers.plural(n))
+	var to := ""
+	for i in names.size():
+		to += ("" if i == 0 else (" and " if i == names.size() - 1 else ", ")) + "the " + names[i]
+	return {"kg": given, "to": to}
+
+
+## Families on their own land, nearest the Hales' house first (not the trader).
+static func _neighbors_nearest(sim) -> Array:
+	var home: Vector3 = WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
+	var list: Array = []
+	for n in sim.neighbors:
+		if Settlers.living(n).is_empty() or str(n.get("kind", "")) == "trader":
+			continue
+		var b: Dictionary = sim.find_any_building(str(n.get("home", n.get("lodging", ""))))
+		var p: Vector3 = WorldData.vec3(b.get("position", {})) if not b.is_empty() else home + Vector3(1000, 0, 0)
+		list.append([Vector2(p.x - home.x, p.z - home.z).length(), str(n["id"]), n])
+	list.sort()
+	return list.map(func(e): return e[2])
+
+
+## Neighbours look in on the Hales when they're in want (step 45). Each morning, if the Hales' water barrel or food
+## store is empty, the nearest family on speaking terms that can spare some brings it: two days' water or three
+## days' food for the family (exchange.json, look_in). A gift, remembered by the Hales' side of the ledger.
+static func look_in(sim) -> void:
+	var q: Dictionary = R(sim, "look_in", {})
+	for good in ["water", "food"]:
+		if not sim.shortages.get(good, false):
+			continue
+		var want: float = sim.family_use(good) * float(q.get(good + "_days", 2.0 if good == "water" else 3.0))
+		for n in _neighbors_nearest(sim):
+			if regard(n) < float(q.get("min_regard", -20)):
+				continue
+			var nid := str(n["id"])
+			# Water they can fetch again within the day, so they keep only a day's worth back; food, their usual reserve.
+			var can := maxf(has(sim, nid, "water") - use_per_day(sim, nid, "water"), 0.0) if good == "water" else spare(sim, nid, good)
+			var amt := minf(minf(want, can), room(sim, HALES, good))
+			if amt < want * 0.25:
+				continue
+			if good == "water":
+				sim._mix_water(amt, 0.0)
+			var moved := transfer(sim, nid, HALES, good, amt, "Brought over when the %s were out of %s" % [sim.household.plural(), good])
+			if moved > 0.0:
+				var who := str(_head(n).get("name", "A neighbour"))
+				sim.log_event("%s came over with %s of %s: the %s' %s." % [who, sim.tok("L" if good == "water" else "kg", moved), good, sim.household.plural(),
+					"barrel was empty" if good == "water" else "food was gone"])
+				break
+
+
 static func _head(n: Dictionary) -> Dictionary:
 	for m in Settlers.living(n):
 		return m
@@ -826,6 +905,8 @@ static func _head(n: Dictionary) -> Dictionary:
 
 
 static func _ask(sim, req: Dictionary) -> void:
+	if sim.household.living().is_empty():
+		return  # nobody left at the Hales' to ask (step 45)
 	sim.requests.append(req)
 	sim.log_event("%s" % str(req["title"]))
 	sim.request_made.emit(req)

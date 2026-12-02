@@ -160,6 +160,12 @@ var animal_rules: Dictionary = {}
 ## The day the animals were last tended ("" if not yet).
 var tended_on := ""
 var butchered_on := ""
+## The day the household last went out hunting on its own account (one hunter a day in winter, step 45).
+var hunted_on := ""
+## Food short: the pigs are turned out to root for what they can find and the hens get nothing from the store (step 45).
+var pigs_out := false
+## The water barrel too low for the animals as well as the family: the family drinks first (step 45).
+var animals_thirsty := false
 var _no_salt_logged := false
 ## Climate and weather rules (data/rules/weather.json).
 var weather_rules: Dictionary = {}
@@ -302,6 +308,9 @@ func new_world() -> void:
 	rng.seed = int(rules.get("random_seed", 1824))
 	log_lines = []
 	shortages = {}
+	hunted_on = ""
+	pigs_out = false
+	animals_thirsty = false
 	_suffering_logged = false
 	_silence_logged = false
 	_accum = 0.0
@@ -452,6 +461,45 @@ func daily_use(resource: String) -> float:
 	return people
 
 
+## What the family itself eats or drinks in a day, leaving out the animals.
+func family_use(resource: String) -> float:
+	var per_person: Dictionary = rules.get("consumption_per_person_per_day", {})
+	return float(per_person.get(resource, 0)) * household.consumption_weight(clock, rules)
+
+
+## A store about to run out (rules: urgent_below_days): its work comes before everything else, the household's
+## routine and what the player asked for alike, and whoever can stand goes (step 45: with seven trips of foraging
+## waiting, nobody fetched water, and the Hales died of thirst on 23 January 1826). Food is reckoned on what the
+## family itself eats; water and firewood on everything they go to (the animals drink from the same barrel).
+func urgent_need(resource: String) -> bool:
+	if resource == "" or household.living().is_empty():
+		return false
+	var u: Dictionary = rules.get("urgent_below_days", {})
+	if not u.has(resource):
+		return false
+	if resource == "firewood" and not _cold_now():
+		return false  # a summer's cooking fire can wait
+	var use := family_use("food") if resource == "food" else daily_use(resource)
+	return use > 0.0 and float(stock.get(resource, 0.0)) < use * float(u[resource])
+
+
+func _cold_now() -> bool:
+	if weather_enabled and weather.has("temp_c"):
+		return float(weather["temp_c"]) < 5.0
+	return clock.season() == "winter"
+
+
+## Which need a piece of work meets: water, food (foraging, hunting, butchering) or firewood.
+func need_of(action_id: String) -> String:
+	var res := str(actions().get(action_id, {}).get("resource", ""))
+	match res:
+		"water", "food", "firewood":
+			return res
+		"game", "meat":
+			return "food" if action_id in ["hunt", "butcher"] else ""
+	return ""
+
+
 func days_of_supply(resource: String) -> float:
 	var use := daily_use(resource)
 	if use <= 0.0:
@@ -494,6 +542,17 @@ func _consume_hour() -> void:
 			# Peelings, whey and leavings from what the family eats.
 			var people_h := maxf(daily_use("food") - animal_feed_need(), 0.0) / 24.0
 			scraps_kg += minf(eaten, people_h) * float(compost_rules().get("kitchen_scraps_share", 0.08))
+		elif r == "water":
+			# The family drinks first; the animals have what's left (step 45).
+			var people := family_use("water") / 24.0
+			var drunk := minf(people, have)
+			var to_animals := minf(maxf(need - people, 0.0), have - drunk)
+			stock[r] = maxf(have - drunk - to_animals, 0.0)
+			is_short = people > 0.0 and have < people
+			var animals_short := need - people > 0.001 and to_animals < need - people - 0.001
+			if animals_short and not animals_thirsty and not is_short and not household.living().is_empty():
+				log_event("The water's too low for the animals as well: the family drinks first.")
+			animals_thirsty = animals_short
 		else:
 			stock[r] = maxf(have - need, 0.0)
 		if is_short:
@@ -663,8 +722,13 @@ func why_not(action_id: String) -> String:
 	var action: Dictionary = actions().get(action_id, {})
 	if action.is_empty():
 		return "Unknown work."
-	if tasks.size() >= int(rules.get("max_queued_tasks", 8)):
-		return "Enough work is already waiting."
+	if tasks.size() >= int(rules.get("max_queued_tasks", 8)) and not urgent_need(need_of(action_id)):
+		return "Enough work is already waiting."  # but a store about to run out can always be asked for (step 45)
+	if action_id == "butcher":
+		if tasks.any(func(t): return t["action"] == "butcher" and t["person"] == ""):
+			return "A pig is already waiting to be butchered."
+		if pig_to_butcher("asked").is_empty():
+			return "No pig to butcher."
 	var anyone := false
 	for m in household.members:
 		if can_do(m, action_id):
@@ -693,11 +757,29 @@ func perform(action_id: String) -> bool:
 		log_event(reason)
 		changed.emit()
 		return false
-	_queue(action_id, false)
+	if action_id == "butcher":
+		var pig := pig_to_butcher("asked")
+		_queue("butcher", false, {"animal": str(pig["id"]), "hours": float(animal_rules.get("butchering", {}).get("hours_per_pig", 6)), "site": _animal_site()})
+	else:
+		_queue(action_id, false)
 	_assign_tasks()
 	_update_activities()
 	changed.emit()
 	return true
+
+
+## Drops the extra trips that were asked for and that nobody has started (the Work section's button, step 45).
+func clear_waiting_asked() -> int:
+	var before := tasks.size()
+	tasks = tasks.filter(func(t): return t.get("routine", false) or t["person"] != "" \
+		or not bool(actions().get(str(t["action"]), {}).get("manual", true)))
+	changed.emit()
+	return before - tasks.size()
+
+
+func waiting_asked_count() -> int:
+	return tasks.filter(func(t): return not t.get("routine", false) and t["person"] == "" \
+		and bool(actions().get(str(t["action"]), {}).get("manual", true))).size()
 
 
 func _queue(action_id: String, routine: bool, extra := {}) -> void:
@@ -787,9 +869,18 @@ func _plan_work() -> void:
 		var per_trip := expected_amount(action_id) if action_id != "" else 0.0
 		if per_trip <= 0.0 or not action_available(action_id):
 			continue
+		var urgent := urgent_need(r)
 		var deficit := priority_target(r) - (_on_hand_for_planning(r) + pending_amount(r))
-		var free := _free_people_for(action_id) - _waiting_count(2 if action_id == "make_hay" else 0)
-		while deficit > 0.0 and free > 0 and _routine_count() < max_routine:
+		if urgent:
+			# Running out: at least a day's worth, whatever the standing order says (step 45).
+			deficit = maxf(deficit, daily_use(r) * 1.5 - (float(stock[r]) + pending_amount(r)))
+		if r == "food" and deficit > 0.0:
+			deficit -= _plan_hunt(urgent)
+		# Work already waiting holds people back from a routine trip, but not from a store that's running out: then
+		# whoever's free goes, past the cap on routine work (step 45: seven trips of foraging waiting kept anyone from
+		# fetching water, and the Hales died of thirst).
+		var free := _free_people_for(action_id, urgent) - (0 if urgent else _waiting_count(2 if action_id == "make_hay" else 0))
+		while deficit > 0.0 and free > 0 and (urgent or _routine_count() < max_routine):
 			_queue(action_id, true)
 			deficit -= per_trip
 			free -= 1
@@ -797,6 +888,27 @@ func _plan_work() -> void:
 	_plan_garden()
 	_plan_construction()
 	_plan_trail()
+
+
+## In winter a day's hunting brings in more than a day's foraging (a deer is 25 kg, and the woods give 1.5 kg for
+## four hours' looking): when food is below what the household aims to keep, one of them goes out hunting each
+## day (step 45), if there's room for a deer. Returns the food it's expected to bring.
+func _plan_hunt(urgent: bool) -> float:
+	var h: Dictionary = animal_rules.get("hunting", {})
+	var hunt: Dictionary = actions().get("hunt", {})
+	var forage: Dictionary = actions().get("forage", {})
+	if hunt.is_empty() or forage.is_empty():
+		return 0.0
+	if not urgent and capacity("food") - float(stock["food"]) < float(h.get("deer_meat_kg", 25)):
+		return 0.0  # no room for a deer: the larder's near full
+	var per_hunt := float(h.get("chance_by_season", {}).get(clock.season(), 0.3)) * float(h.get("deer_meat_kg", 25))
+	if per_hunt / float(hunt["hours"]) <= expected_amount("forage") / float(forage["hours"]):
+		return 0.0  # foraging pays better in this season
+	if hunted_on == clock.date_text() or tasks.any(func(t): return t["action"] == "hunt") or _free_people_for("hunt", urgent) <= 0:
+		return 0.0
+	hunted_on = clock.date_text()
+	_queue("hunt", true)
+	return per_hunt
 
 
 ## Outside winter the household keeps itself in fresh food and leaves the
@@ -808,12 +920,12 @@ func _on_hand_for_planning(resource: String) -> float:
 	return float(stock[resource])
 
 
-func _free_people_for(action_id: String) -> int:
+func _free_people_for(action_id: String, urgent := false) -> int:
 	var hours := float(actions()[action_id]["hours"])
 	var n := 0
 	for m in household.living():
-		if int(m["task"]) == 0 and m["condition"] != "sick" and can_do(m, action_id) \
-				and household.person_labor_left(m, clock, rules) >= hours:
+		if int(m["task"]) == 0 and (m["condition"] != "sick" or urgent) and can_do(m, action_id) \
+				and (urgent or household.person_labor_left(m, clock, rules) >= hours):
 			n += 1
 	return n
 
@@ -1007,6 +1119,10 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 ## work (sowing, weeding, harvest, haying, butchering), which won't wait;
 ## then building, which can.
 func task_rank(task: Dictionary) -> int:
+	# A store about to run out comes first, water before anything (step 45).
+	var need := need_of(str(task.get("action", "")))
+	if need != "" and urgent_need(need):
+		return -2 if need == "water" else -1
 	if str(task.get("action", "")) in ["help_neighbor", "school_work"]:
 		return 2  # what the Hales owe others waits on their own water, food and animals (step 39: with every family raising, they died of thirst)
 	if not bool(task.get("routine", false)):
@@ -1017,7 +1133,11 @@ func task_rank(task: Dictionary) -> int:
 	match kind:
 		"animals":
 			return 1
-		"garden", "butcher", "salting", "smoking":
+		"butcher":
+			# A six-hour job. Ranked with the garden it never fitted in a day after the water and the foraging: queued on
+			# 15 November 1825, it was still waiting when the Hales died, and ten pigs ate their winter food (step 45).
+			return 0
+		"garden", "salting", "smoking":
 			return 2
 	if str(task["action"]) == "make_hay":
 		return 2
@@ -1035,12 +1155,14 @@ func _assign_tasks() -> void:
 		if site_flooded(task) or not action_available(str(task["action"])):
 			continue
 		var best: Dictionary = {}
+		# Urgent work (water about to run out) goes to whoever can stand, sick or tired (step 45).
+		var urgent := task_rank(task) < 0
 		for m in household.living():
-			if int(m["task"]) != 0 or m["condition"] == "sick" or not can_do(m, task["action"]):
+			if int(m["task"]) != 0 or (m["condition"] == "sick" and not urgent) or not can_do(m, task["action"]):
 				continue
 			if School.school_not_over(self, m):
 				continue  # at school this morning (step 39)
-			if household.person_labor_left(m, clock, rules) < float(task["hours"]):
+			if household.person_labor_left(m, clock, rules) < float(task["hours"]) and not urgent:
 				continue
 			if not can_reach(m, task.get("site", {})):
 				continue  # the creek is in the way
@@ -2596,9 +2718,13 @@ func effective_spoil_rate(kind: String) -> float:
 		outside_mult = float(garden_settings().get("winter_freeze_spoilage_multiplier", 3.0))
 	# Fresh meat hung in a freezing shed keeps (the old way to keep pork without salt).
 	var frozen := float(weather.get("temp_c", 10.0)) < 0.0 if weather_enabled else clock.season() == "winter"
+	var mixed := protected * cellar_mult + (1.0 - protected) * outside_mult
 	if frozen and food_kinds().get(kind, {}).has("keeps_frozen_multiplier"):
 		outside_mult = float(food_kinds()[kind]["keeps_frozen_multiplier"])
-	return base * (protected * cellar_mult + (1.0 - protected) * outside_mult)
+		# While it's freezing, meat is hung in the cold, not put down the cellar, where it would keep three times worse
+		# (step 45: eight pigs butchered in January lost 20 kg a day in the cellar).
+		mixed = minf(protected * cellar_mult + (1.0 - protected) * outside_mult, outside_mult)
+	return base * mixed
 
 
 ## If something changed stock["food"] directly, treat the difference as fresh food.
@@ -3050,13 +3176,32 @@ func animal_water_need() -> float:
 		var r := species_rules(sp)
 		if sp == "chickens":
 			total += float(r.get("water_l_per_bird_housed", 0.3)) * (int(a.get("hens", 0)) + int(a.get("roosters", 0)))
+		elif sp == "pig" and pigs_out:
+			continue  # out in the woods, they find their own
 		else:
 			total += float(r.get("water_l_per_day_housed", 0.0))
 	return total
 
 
+## The family keeps back a month's food for itself (animals.json, feeding.keep_for_family_days); below that the
+## pigs are turned out to root for what they can find and the hens get nothing from the store (step 45: ten pigs
+## ate the Hales' winter food in six weeks). Decided once a day.
+func _decide_feeding() -> void:
+	var keep := family_use("food") * float(animal_rules.get("feeding", {}).get("keep_for_family_days", 30))
+	# Only while they're kept in and fed: out of the winter they feed themselves anyway.
+	var out := not household.living().is_empty() and (is_housed("pig") or is_housed("chickens")) and float(stock["food"]) < keep
+	if out == pigs_out:
+		return
+	pigs_out = out
+	if is_housed("pig") and not living_animals("pig").is_empty() or is_housed("chickens") and not flock().is_empty():
+		log_event("Food is short: the pigs are turned out to root for what they can find, and the hens get nothing from the store." if out \
+			else "There's food enough again: the pigs and the hens are fed from the store.")
+
+
 func animal_feed_need() -> float:
 	var total := 0.0
+	if pigs_out:
+		return 0.0  # turned out for want of food: nothing from the store (step 45)
 	for a in living_animals():
 		var sp := str(a["species"])
 		if not is_housed(sp):
@@ -3117,23 +3262,26 @@ func _plan_animals() -> void:
 		var housed := is_housed("cow") or is_housed("pig") or is_housed("chickens")
 		var hours := float(actions()["tend_animals"].get("hours_housed" if housed else "hours", 1))
 		_queue("tend_animals", true, {"hours": hours, "site": _animal_site()})
-	# Butchering when the cold comes.
+	# Butchering: when the cold comes, the pigs being fattened; and whenever food runs short, whatever pig can be
+	# spared, the breeding stock last (step 45). One pig a day.
 	var bc: Dictionary = animal_rules.get("butchering", {})
-	if bool(priorities.get("butchering", {}).get("enabled", false)) and _in_window([bc.get("not_before", [11, 15]), [2, 28]]) \
-			and (not weather_enabled or float(weather.get("temp_c", 0.0)) < float(bc.get("below_c", 5.0))):
-		# One pig a day, and only when there's room to keep the meat.
-		if butchered_on != clock.date_text() and not tasks.any(func(t): return t["action"] == "butcher"):
-			var share := float(species_rules("pig").get("carcass_share", 0.6))
-			var room := capacity("food") - float(stock["food"])
-			var best := {}
-			for p in living_animals("pig"):
-				if str(p.get("role", "")) == "fattening" and float(p.get("weight_kg", 0)) >= 60.0 \
-						and float(p["weight_kg"]) * share <= room \
-						and (best.is_empty() or float(p["weight_kg"]) > float(best["weight_kg"])):
-					best = p
-			if not best.is_empty():
-				butchered_on = clock.date_text()
-				_queue("butcher", true, {"animal": str(best["id"]), "hours": float(bc.get("hours_per_pig", 6)), "site": _animal_site()})
+	if butchered_on != clock.date_text() and not tasks.any(func(t): return t["action"] == "butcher"):
+		var mode := ""
+		# (Outside the winter the pigs feed themselves in the woods and the family on fresh food: a low store then
+		# isn't want, unless the family is actually going hungry.)
+		if urgent_need("food") and (shortages.get("food", false) or is_housed("pig")):
+			mode = "desperate"
+		elif pigs_out and is_housed("pig"):
+			mode = "want"
+		elif bool(priorities.get("butchering", {}).get("enabled", false)) and _in_window([bc.get("not_before", [11, 15]), [2, 28]]) \
+				and (not weather_enabled or float(weather.get("temp_c", 0.0)) < float(bc.get("below_c", 5.0))):
+			mode = "season"
+		var best := pig_to_butcher(mode) if mode != "" else {}
+		if not best.is_empty():
+			butchered_on = clock.date_text()
+			_queue("butcher", true, {"animal": str(best["id"]), "hours": float(bc.get("hours_per_pig", 6)), "site": _animal_site()})
+			if mode == "want" or mode == "desperate":
+				log_event("Food is short: the %s will butcher %s." % [household.plural(), str(best.get("name", "a pig"))])
 	# Salting fresh meat while there's salt.
 	var fresh := float(food_lots.get("fresh_meat", 0.0))
 	if fresh > 5.0 and not tasks.any(func(t): return t["action"] == "salt_meat"):
@@ -3147,6 +3295,50 @@ func _plan_animals() -> void:
 		elif not _no_salt_logged:
 			_no_salt_logged = true
 			log_event("No salt left: fresh meat can't be cured and will spoil.")
+
+
+## The pig to butcher next. "season": the heaviest pig being fattened (60 kg or more) whose meat there's room to
+## keep, or if the food won't see the animals through to the spring, the heaviest anyway (what won't fit is shared
+## with the neighbours). "want" (the pigs turned out for want of food): any pig not kept for breeding, 30 kg or more.
+## "desperate" (the family's own food nearly gone) and "asked" (the player's "Butcher a pig"): any pig, those kept
+## for breeding last, the boar before the sow.
+func pig_to_butcher(mode: String) -> Dictionary:
+	var pigs := living_animals("pig")
+	var share := float(species_rules("pig").get("carcass_share", 0.6))
+	var room := capacity("food") - float(stock["food"])
+	var heaviest := func(list: Array) -> Dictionary:
+		var best := {}
+		for p in list:
+			if best.is_empty() or float(p.get("weight_kg", 0)) > float(best.get("weight_kg", 0)):
+				best = p
+		return best
+	match mode:
+		"season":
+			var fattened := pigs.filter(func(p): return str(p.get("role", "")) == "fattening" and float(p.get("weight_kg", 0)) >= 60.0)
+			var fits: Dictionary = heaviest.call(fattened.filter(func(p): return float(p["weight_kg"]) * share <= room))
+			if not fits.is_empty():
+				return fits
+			return heaviest.call(fattened) if _feed_wont_last() else {}
+		"want":
+			return heaviest.call(pigs.filter(func(p): return str(p.get("role", "")) != "breeding" and float(p.get("weight_kg", 0)) >= 30.0))
+		"desperate", "asked":
+			for group in [pigs.filter(func(p): return str(p.get("role", "")) != "breeding"),
+					pigs.filter(func(p): return str(p.get("role", "")) == "breeding" and str(p.get("sex", "")) == "male"), pigs]:
+				var best: Dictionary = heaviest.call(group)
+				if not best.is_empty():
+					return best
+	return {}
+
+
+## Will the food store see the family and the animals it feeds through to the spring, when the pigs go back to the
+## woods? (At today's use.)
+func _feed_wont_last() -> bool:
+	var w: Array = species_rules("pig").get("foraging_window", [[4, 15], [11, 15]])
+	var m := int(w[0][0])
+	var d := int(w[0][1])
+	var y := clock.year if (clock.month < m or (clock.month == m and clock.day < d)) else clock.year + 1
+	var days_to_spring := Clock.julian_day_number(y, m, d) - Clock.julian_day_number(clock.year, clock.month, clock.day)
+	return days_of_supply("food") < float(days_to_spring)
 
 
 func _animal_site() -> Dictionary:
@@ -3172,7 +3364,7 @@ func _complete_tending(task: Dictionary, m: Dictionary) -> void:
 	if not f.is_empty():
 		var r := species_rules("chickens")
 		var eggs := float(f.get("hens", 0)) * float(r.get("eggs_per_hen_per_day", {}).get(season, 0.3))
-		if is_housed("chickens") and shortages.get("food", false):
+		if is_housed("chickens") and (shortages.get("food", false) or pigs_out):
 			eggs *= 0.3
 		f["eggs_today"] = roundi(eggs)
 		add_food("eggs", eggs * float(r.get("egg_food_kg", 0.05)))
@@ -3194,7 +3386,13 @@ func _complete_butchering(task: Dictionary, m: Dictionary) -> void:
 	pig["history"].append({"date": clock.date_text(), "event": "Butchered: %s of pork" % tok("kg", meat)})
 	var text := "%s butchered %s: %s of pork" % [Household.first_name(m), pig["name"], tok("kg", meat)]
 	if kept < meat - 0.5:
-		text += " (no room to store %s)" % tok("kg", meat - kept)
+		# What won't fit goes to the neighbours, as fresh pork did at butchering time (step 45).
+		var shared: Dictionary = Exchange.share_meat(self, meat - kept)
+		if float(shared.get("kg", 0.0)) > 0.0:
+			text += " (%s shared with %s" % [tok("kg", float(shared["kg"])), str(shared["to"])]
+			text += ")" if meat - kept - float(shared["kg"]) < 0.5 else "; no room for %s)" % tok("kg", meat - kept - float(shared["kg"]))
+		else:
+			text += " (no room to store %s)" % tok("kg", meat - kept)
 	log_event(text + ".")
 
 
@@ -3253,14 +3451,20 @@ func _complete_hunt(task: Dictionary, m: Dictionary) -> void:
 	var chance := float(h.get("chance_by_season", {}).get(clock.season(), 0.3)) * (0.75 + 0.5 * Household.skill(m, "hunt"))
 	if rng.randf() < chance:
 		var meat := float(h.get("deer_meat_kg", 25))
-		add_food("fresh_meat", meat)
-		log_event("%s shot a deer: %s of venison." % [Household.first_name(m), tok("kg", meat)])
+		var kept := add_food("fresh_meat", meat)
+		var text := "%s shot a deer: %s of venison" % [Household.first_name(m), tok("kg", meat)]
+		if kept < meat - 0.5:
+			var shared: Dictionary = Exchange.share_meat(self, meat - kept, "venison")
+			text += (" (%s shared with %s)" % [tok("kg", float(shared["kg"])), str(shared["to"])]) if float(shared.get("kg", 0.0)) > 0.0 \
+				else " (no room to store %s)" % tok("kg", meat - kept)
+		log_event(text + ".")
 	else:
 		log_event("%s came back from hunting empty-handed." % Household.first_name(m))
 
 
 ## Once a day: feeding, health, growth, births, foxes, cheese and hay.
 func _animals_day() -> void:
+	_decide_feeding()
 	var temp := float(weather.get("temp_c", 10.0)) if weather_enabled else 10.0
 	var tended := tended_on == Clock.format_date(clock.year, clock.month, clock.day) or _was_yesterday(tended_on)
 	for a in living_animals():
@@ -3272,7 +3476,7 @@ func _animals_day() -> void:
 			"cow":
 				if housed and shortages.get("hay", false):
 					loss += float(r.get("hungry_health_loss", 3.0))
-				if housed and shortages.get("water", false):
+				if housed and (animals_thirsty or shortages.get("water", false)):
 					loss += float(r.get("thirsty_health_loss", 4.0))
 				if not has_shelter("cow") and temp < float(r.get("cold_below_c", -12.0)):
 					loss += float(r.get("cold_health_loss", 1.5))
@@ -3291,7 +3495,9 @@ func _animals_day() -> void:
 						log_event("%s has gone dry. With no bull to put her in calf, there'll be no milk until she calves again." % a.get("name", "The cow"))
 			"pig":
 				var w := float(a.get("weight_kg", 30))
-				if housed:
+				if housed and pigs_out:
+					w -= float(r.get("turned_out_loss_kg_per_day", 0.3))  # rooting under the snow for what they can find
+				elif housed:
 					if shortages.get("food", false):
 						loss += float(r.get("hungry_health_loss", 3.0))
 						w -= 0.3
@@ -3349,7 +3555,8 @@ func _animals_day() -> void:
 			a["health"] = 0.0
 			a["died"] = {"year": clock.year, "month": clock.month, "day": clock.day, "cause": "neglect"}
 			a["history"].append({"date": clock.date_text(), "event": "Died"})
-			log_event("%s has died." % a.get("name", "An animal"))
+			var aname := str(a.get("name", "An animal"))
+			log_event("%s %s died." % [aname, "have" if sp == "chickens" else "has"])  # "The hens have died."
 	# Surplus milk is made into cheese.
 	var ch: Dictionary = animal_rules.get("cheese", {})
 	var milk := float(food_lots.get("milk", 0.0))
@@ -4307,6 +4514,9 @@ func to_dict() -> Dictionary:
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
 		"butchered_on": butchered_on,
+		"hunted_on": hunted_on,
+		"pigs_out": pigs_out,
+		"animals_thirsty": animals_thirsty,
 		"next_task_id": _next_task_id,
 		# Stored as strings: JSON numbers can't hold 64-bit integers exactly.
 		"rng": {"seed": str(rng.seed), "state": str(rng.state)},
@@ -4424,6 +4634,9 @@ func from_dict(d: Dictionary) -> bool:
 			j["start"] = int(j["start"])
 	water_pulses = (d.get("water_pulses", []) as Array).duplicate(true)
 	butchered_on = str(d.get("butchered_on", ""))
+	hunted_on = str(d.get("hunted_on", ""))
+	pigs_out = bool(d.get("pigs_out", false))
+	animals_thirsty = bool(d.get("animals_thirsty", false))
 	var pigs_before_breeding := household.animals.any(func(x): return str(x.get("species", "")) == "pig") \
 		and not household.animals.any(func(x): return x.has("castrated"))
 	for a in household.animals:
@@ -4677,7 +4890,10 @@ func load_game(path := "") -> bool:
 	var d: Dictionary = WorldData.load_json(p)
 	if d.is_empty() or not from_dict(d):
 		return false
-	log_event("Welcome back. The %s family is as you left them." % household.family_name)
+	if household.living().is_empty():
+		log_event("Welcome back. The %s homestead is silent, as you left it." % household.family_name)
+	else:
+		log_event("Welcome back. The %s family is as you left them." % household.family_name)
 	world_loaded.emit()
 	changed.emit()
 	return true
