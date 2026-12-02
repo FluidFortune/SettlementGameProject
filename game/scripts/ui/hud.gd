@@ -79,6 +79,7 @@ var _wellbeing_label: Label
 var _wellbeing_bar: ProgressBar
 var _labor_label: Label
 var _queue_label: Label
+var _asking_box: VBoxContainer
 var _drop_asked: Button
 var _stock_labels := {}
 var _stock_bars := {}
@@ -280,9 +281,25 @@ func _on_request(req: Dictionary) -> void:
 
 
 func _show_pending_requests() -> void:
+	# A card that was put away (by loading a game, say) without being answered: show it again (owner, 2 Dec: "It says
+	# I have one neighbor 'asking' but I can't see what is being asked").
+	if _request_current != "" and not _request.visible:
+		_request_current = ""
 	for r in sim.requests:
 		if str(r["status"]) == "pending" and not _request_queue.has(str(r["id"])) and str(r["id"]) != _request_current:
 			_on_request(r)
+
+
+## From the Neighbors section: show a waiting request now.
+func show_request(request_id: String) -> void:
+	_request_queue.erase(request_id)
+	_request_queue.push_front(request_id)
+	if _request.visible and _request_current != request_id:
+		_request_queue.append(_request_current)
+	_request.visible = false
+	_request_current = ""
+	_pause_for_modal()
+	_show_next_request()
 
 
 func _show_next_request() -> void:
@@ -1295,6 +1312,9 @@ func _sec_household(box: VBoxContainer) -> void:
 
 
 func _sec_neighbors(box: VBoxContainer) -> void:
+	_asking_box = VBoxContainer.new()
+	_asking_box.add_theme_constant_override("separation", 3)
+	box.add_child(_asking_box)
 	_neighbors_box = VBoxContainer.new()
 	_neighbors_box.add_theme_constant_override("separation", 5)
 	box.add_child(_neighbors_box)
@@ -2490,6 +2510,19 @@ func _staying_text() -> String:
 ## The neighbors: one card a family, folded to a line (who, how many, how they stand); click a family to unfold
 ## its card (and fold the one that was open). Only one family is open at a time.
 func _refresh_neighbors() -> void:
+	# What's waiting to be answered, at the top: click to see it.
+	var pending := sim.requests.filter(func(r): return str(r.get("status", "")) == "pending")
+	var asking_key := ",".join(PackedStringArray(pending.map(func(r): return str(r["id"]))))
+	if str(_asking_box.get_meta("key", "-")) != asking_key:
+		_asking_box.set_meta("key", asking_key)
+		for c in _asking_box.get_children():
+			c.queue_free()
+		for r in pending:
+			var b := _row_button("Button", true)
+			_set_row(b, str(r.get("title", "A request")), "waiting since %s · click to answer" % str(r.get("date", "")))
+			var rid := str(r["id"])
+			b.pressed.connect(func(): show_request(rid))
+			_asking_box.add_child(b)
 	if _staying_label == null:
 		_staying_label = _wrapping_label(12)
 		_staying_label.theme_type_variation = "Muted"
