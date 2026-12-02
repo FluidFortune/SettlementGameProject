@@ -243,17 +243,17 @@ def part_file(p):
     return f'handoff-{p}.html'
 
 
-# Where the game stands, per part (30 Nov 2026, after step 42). Links are relative to design/.
+# Where the game stands, per part (1 Dec 2026, after step 44). Links are relative to design/.
 L = lambda n: f'<a href="../log/step-{n:02d}.html">step {n}</a>'
 STANDS = {
     1: [('In the game', 'done', f'Terrain and disasters already shape decisions: the creek floods, and the Hales moved their home to higher ground ({L(11)}, {L(14)}).'),
         ('In the game', 'done', f'No population shortcuts: the Pratts survive their first winter only on real food, water, firewood and shelter ({L(18)}); families arrive on their own schedule and can leave ({L(21)}), and from their second year they learn ({L(34)}). In 1827 ten households come, a year of growth ({L(38)}), some together as parties of kin and companions who lean on each other ({L(41)}).'),
-        ('In the game', 'done', f'Accessibility over clicking: standing household orders instead of clicking every trip ({L(4)}), and a panel that folds into sections ({L(14)}).'),
+        ('In the game', 'done', f'Accessibility over clicking: standing household orders instead of clicking every trip ({L(4)}), and a side panel that opens one section at a time, solid and easy to read ({L(14)}, {L(44)}).'),
         ('Groundwork', 'part', f'Regional architecture: region coordinates and zone ids in every record ({L(10)}); one zone so far.'),
         ('Later', 'todo', 'Humor and personality. The owner, before 0.0.4: "At this stage keep things plain. Humor later. This era feels humorless." Petitioners, advisors and the suspiciously wealthy relative wait for a later era.')],
     2: [('In the game', 'done', f'Politics before government: the first agreement between Abel Hale and Ezra Pratt (public ways to the water) is a founding event, not a player choice ({L(18)}).'),
         ('In the game', 'done', f'Exchange between households, with careful bookkeeping: nothing made or lost in a transfer, every transfer in a ledger, debts that fall due ({L(19)}). The groundwork for everything in this part.'),
-        ('Open', 'next', 'The farmland question itself: cooperative, private, mixed or postponed. The owner, 30 November: a second plot used as a meadow that becomes farmland as it\'s cleared is "a good later pivot point"; when is still open. Three more families have taken claims ({L(27)}, {L(29)}), and land can change hands ({L(30)}). The township, laid out in the winter of 1826, gives the 1827 families lots by tier: farms by the creek, small farms farther back, village lots on the road ({L(37)}, {L(38)}).'),
+        ('Open', 'next', f'The farmland question itself: cooperative, private, mixed or postponed. The owner, 30 November: a second plot used as a meadow that becomes farmland as it\'s cleared is "a good later pivot point"; when is still open. Three more families have taken claims ({L(27)}, {L(29)}), and land can change hands ({L(30)}). The township, laid out in the winter of 1826, gives the 1827 families lots by tier: farms by the creek, small farms farther back, village lots on the road ({L(37)}, {L(38)}).'),
         ('In the game', 'done', f'A first case of labor for pay: with a smokehouse on the Hales\' land by the line, Ezra Pratt can cure the Hales\' meat for food going into winter, and the Hales choose whether to take him on ({L(20)}). Whether that is shared work or the start of the Hales as employers is left open.'),
         ('In the game', 'done', f'Money begins from the road: from 1826 travellers pay coin for the Hales\' spare hay, and the merchant takes it ({L(35)}). Families in their first year offer the Hales work for food ({L(34)}). Jonas Reed keeps a trading post on the road from 1826 ({L(36)}) and a store in 1827, with tools and accounts kept for families who pay at harvest ({L(40)}). Newcomers bring little coin; Reed\'s book gives credit and keeps each family\'s standing, settled at harvest ({L(41)}).'),
         ('In the game', 'done', f'Shared work for a shared building: every family gives labor to the schoolroom Sarah Ashby commissions, onto the Hales\' barn since step 42, and it raises good will toward the Hales however they stood ({L(39)}, {L(42)}). Families who came together raise each other\'s cabins and share food ({L(41)}). The first talk of a shared ditch for irrigation, October 1826 ({L(37)}).'),
@@ -275,7 +275,7 @@ STANDS = {
         ('In the game', 'done', f'Saves you can name and go back to, so a stretch of history can be replayed under changed rules ({L(32)}).')],
     6: None,  # checklist with status, below
 }
-CHECK = [  # as of step 42 (1 Dec 2026)
+CHECK = [  # as of step 44 (1 Dec 2026)
     ('Done', 'done', 'Read on 29 November 2026 against the roadmap and design notes.'),
     ('Partly', 'part', f'Claims are property, with founding households, holdings and leases ({L(26)}), parcels bought and sold and rights of way ({L(30)}). The farmland itself waits for the second zone.'),
     ('Done', 'done', f'Households with their own stores: the Pratts ({L(18)}), the Whitcombs with their cattle and hay ({L(27)}, {L(28)}), the Ashbys ({L(29)}), Jonas Reed ({L(36)}) and ten more in 1827 ({L(38)}).'),
@@ -286,7 +286,7 @@ CHECK = [  # as of step 42 (1 Dec 2026)
     ('Not started', 'todo', 'Waits for the second zone.'),
     ('Not started', 'todo', f'Waits for the farmland question. A first kind of terms is in: the rent the Hales set for the old cabin, from free to exploitative ({L(29)}).'),
     ('Ready', 'part', 'The journal, life histories and the decisions log record events as they happen.'),
-    ('Every step', 'done', 'The original Hale world has upgraded through all 42 builds so far.'),
+    ('Every step', 'done', 'The original Hale world has upgraded through all 44 builds so far.'),
     ('Partly', 'part', f'Transfers make and lose nothing ({L(19)}); land deals and leases are checked ({L(29)}, {L(30)}), and so are coin and hay sales ({L(35)}) and trade at Reed\'s ({L(36)}); families now differ by what they\'ve learned ({L(34)}). Farmland ownership comes later.'),
     ('Ongoing', 'part', 'This section of the site, the build log, field notes and decisions.'),
 ]
@@ -298,12 +298,12 @@ def stands_box(p):
         checks = [e for e in sec32 if e['kind'] == 'check']
         rows = ''.join(f'<tr><td data-label="Item">{c["html"]}</td><td data-label="Status"><span class="badge {CHECK[i][1]}">{CHECK[i][0]}</span>{" <small>" + CHECK[i][2] + "</small>" if CHECK[i][2] else ""}</td></tr>' for i, c in enumerate(checks))
         return ('<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-                '<p>The handoff\'s checklist, against the game as of step 42 (1 December 2026).</p>'
+                '<p>The handoff\'s checklist, against the game as of step 44 (1 December 2026).</p>'
                 f'<div class="table-wrap"><table class="dstack"><thead><tr><th>Checklist item</th><th>Status</th></tr></thead><tbody>{rows}</tbody></table></div>'
                 '<p>Exchange between households, ownership records and the first money are in. The farmland decision waits for the second zone, which is the owner\'s call (see the <a href="../roadmap.html">roadmap</a>).</p></aside>')
     lis = ''.join(f'<li><span class="badge {cls}">{lab}</span> {txt}</li>' for lab, cls, txt in STANDS[p])
     return (f'<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-            f'<p>Against this part of the handoff, as of step 42 (1 December 2026). Ideas here guide the build; each is taken up, changed or set aside as play shows what works.</p><ul>{lis}</ul></aside>')
+            f'<p>Against this part of the handoff, as of step 44 (1 December 2026). Ideas here guide the build; each is taken up, changed or set aside as play shows what works.</p><ul>{lis}</ul></aside>')
 
 
 def sec_title(n):

@@ -332,17 +332,24 @@ Land panel shows how many have passed, the trail's condition and the ford.
 each day and its phase is worked out from the date (the panel shows it at night). A full moon lights the valley and casts
 faint shadows; a new moon is the darkest night; snow on the ground brightens moonlit nights; cloud hides the moon.
 
-**The panel** folds: click a section heading (Household, Animals, Stores …) to fold it away; the game remembers which.
+**The panel** is solid and shows one section at a time. Always in view at the top: the time and date, the weather, the
+creek and the crossing, the speed buttons, and four gauges (days of water, food, firewood and hay; red under a day, amber
+under half of what the household aims to keep). Under them, twelve tiles: Household, Neighbors, Animals, Land, Water,
+Stores, Priorities, Work, Build, Projects, Journal, Game. Each tile says in a line what's in it, in amber or red when
+something wants a look. Click a tile and only that section opens below; click it again (or the fold mark) to close it.
+The game remembers which was open. Neighbors shows each family as a card, one unfolded at a time; the Journal hides the
+everyday water, food and firewood trips unless you tick the box. Hide (or Tab) folds the panel to the clock and gauges.
+The look follows The Clinician; the type is IBM Plex (Open Font Licence, `assets/fonts/`).
 
 **Units.** Everything can be shown in US customary units (°F, lb, gal, yd, ft, in) or metric (°C, kg, L, m) — the toggle
-is at the bottom of the panel and the choice is remembered. The simulation itself works in metric; journal entries store
+is in the panel's Game section and the choice is remembered. The simulation itself works in metric; journal entries store
 their quantities neutrally, so switching units changes old entries too.
 
 Speeds (game day takes): 1 slow = 2 minutes · 2 normal = 24 seconds · 3 fast = 6 seconds · 4 fastest = about 1 second. Starts on normal.
 
 ## Saving
 Autosaves every dawn, when you close the game window, and the moment the land changes (bounds redrawn or marked,
-land traded). Save / Saves… / New world buttons are at the bottom of the panel.
+land traded). Save / Saves… / New world buttons are in the panel's Game section.
 **Saves…** names the moment you're at (Save as) and lists saved moments to load: the game you load becomes the one you're
 playing, and what you were playing is kept first ("Before loading…"). The game also keeps the 1st of each month (latest 48)
 and the moment before each load or new world (latest 10); tick the box to see them. Named saves are never removed. A saved
@@ -355,7 +362,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (815 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (818 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, save/load).
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or

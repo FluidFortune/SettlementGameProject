@@ -70,6 +70,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("review"):
 		await _run_review()
 		return
+	if OS.get_cmdline_user_args().has("panel"):
+		await _run_panel()
+		return
 	if OS.get_cmdline_user_args().has("learning"):
 		await _run_learning()
 		return
@@ -2644,4 +2647,109 @@ func _run_review() -> void:
 	await _settle()
 	await _frames(12)
 	await _shot("159_the_valley_november_1827")
+	quit()
+
+
+## Step 44 (the side panel): the same moments shown in the panel, to compare one version of it with another.
+## `-- panel prefix=<name>` names the shots; the valley of 6 November 1827 (from user://town_1827.json, which
+## the town mode saves), then the spring of 1826 (user://step28_game.json).
+const PANEL_TITLES := ["Household", "Neighbors", "Animals", "Land", "Water", "Stores", "Household priorities", "Work", "Build", "Projects", "Journal", "Game"]
+
+
+func _arg_value(name: String, fallback: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(name + "="):
+			return a.substr(name.length() + 1)
+	return fallback
+
+
+## Only one section of the panel open (in the old panel: every other section folded).
+func _only_section(title: String) -> void:
+	for t in PANEL_TITLES:
+		if t != title:
+			main._hud.fold_section(t, true)
+	if title != "":
+		main._hud.fold_section(title, false)
+
+
+func _run_panel() -> void:
+	var prefix := _arg_value("prefix", "panel")
+	if not sim.load_game("user://town_1827.json"):
+		push_error("no town_1827.json: run the town mode first")
+		quit(1)
+		return
+	await _frames(10)
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var home: Vector3 = main.homestead_position
+	var request_shot := false
+	while not (sim.clock.month == 11 and sim.clock.day == 6 and sim.clock.hour == 10):
+		sim.step_hour()
+		# The first real request of the run is shown as it comes, before it's answered.
+		if not request_shot and prefix != "before" and sim.requests.any(func(r): return str(r["status"]) == "pending"):
+			request_shot = true
+			main._hud._show_pending_requests()
+			_look(home + Vector3(-10, 0, 20), 150.0, -40.0, 200.0)
+			await _settle()
+			await _frames(12)
+			await _shot("%s_7_a_request" % prefix)
+		_answer_all_step25(picks)
+		if sim.clock.hour == 0:
+			await process_frame
+	var k := 0
+	while main._hud._announce.visible and k < 8:
+		main._hud._close_announce()
+		k += 1
+	main._hud.set_panel_collapsed(false, false)
+	_look(home + Vector3(-10, 0, 20), 150.0, -40.0, 200.0)
+	await _settle()
+	# As it opens: every section in its default state (the old panel: all of them unfolded).
+	if prefix == "before":
+		for t in PANEL_TITLES:
+			main._hud.fold_section(t, false)
+	else:
+		_only_section("")
+	await _frames(12)
+	await _shot("%s_1_as_it_opens" % prefix)
+	_only_section("Neighbors")
+	await _frames(12)
+	await _shot("%s_2_neighbors" % prefix)
+	if prefix != "before":
+		for n in sim.neighbors:
+			if str(n.get("family_name", n.get("family", ""))).contains("Pratt") or str(n["id"]) == "household_000002":
+				main._hud._family_open = str(n["id"])
+				break
+		main._hud._refresh_family_folds()
+		main._hud._fit_pane()
+		await _frames(12)
+		await _shot("%s_2b_a_family" % prefix)
+		main._hud._family_open = ""
+		main._hud._refresh_family_folds()
+	_only_section("Stores")
+	await _frames(12)
+	await _shot("%s_3_stores" % prefix)
+	var thomas := ""
+	for m in sim.household.living():
+		if str(m.get("name", "")) == "Thomas Hale":
+			thomas = str(m["id"])
+	_only_section("Household")
+	main._hud.show_person(thomas)
+	await _frames(12)
+	await _shot("%s_4_household_and_a_card" % prefix)
+	main._hud._card.visible = false
+	_only_section("Build")
+	await _frames(12)
+	await _shot("%s_5_build" % prefix)
+	_only_section("Journal")
+	await _frames(12)
+	await _shot("%s_6_journal" % prefix)
+	if prefix != "before":
+		for t in PANEL_TITLES:
+			_only_section(t)
+			await _frames(8)
+			await _shot("%s_all_%s" % [prefix, t.to_lower().replace(" ", "_")])
+		_only_section("")
+		main._hud.set_panel_collapsed(true, false)
+		await _frames(10)
+		await _shot("%s_8_folded" % prefix)
+		main._hud.set_panel_collapsed(false, false)
 	quit()

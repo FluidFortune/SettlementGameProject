@@ -77,6 +77,7 @@ func _initialize() -> void:
 	test_clark_returns()
 	test_visitors()
 	test_review()
+	test_wording()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -1668,6 +1669,32 @@ func test_exchange() -> void:
 	var rk: Dictionary = sim._nearest_rock_with_stone()
 	check(on_theirs == 0 and not tr.is_empty() and not Simulation.in_claim(pc, float(tr["x"]), float(tr["z"])), "the Hales gather firewood and fell timber only off the Pratts' claim, even standing on it")
 	check(rk.is_empty() or not Simulation.in_claim(pc, float(rk["x"]), float(rk["z"])), "and quarry stone off it too")
+
+
+## Step 44: the journal's wording, found when the new panel showed it.
+func test_wording() -> void:
+	print("The journal's wording")
+	var sim := make_sim(true)
+	give_trees(sim)
+	var gid := sim.place_structure("garden_plot", 135.0, 100.0, 0.0)
+	var g := sim.find_building(gid)
+	while g["status"] != "complete":
+		sim.step_hour()
+	var lines: Array[String] = []
+	sim.logged.connect(func(l: String): lines.append(l.substr(l.find(" · ") + 3)))
+	var beds: Array = g["garden"]["beds"]
+	for i in 2:
+		beds[i]["state"] = "growing"
+		beds[i]["crop"] = ["corn", "beans"][i]
+		beds[i]["planted_at"] = sim.clock.total_hours
+		beds[i]["ready_at"] = sim.clock.total_hours
+	sim._garden_hour()
+	check(lines.has("The corn in bed 1 is ready to harvest."), "the corn is ready, not are: %s" % str(lines))
+	check(lines.has("The beans in bed 2 are ready to harvest."), "the beans are ready")
+	sim.stock["hay"] = 2000.0
+	sim.Money.sell(sim, "a drover with cattle", 100.0)
+	check(lines.any(func(l: String): return l.begins_with("A drover with cattle bought ")), "\"A drover with cattle bought…\", not \"A Drover With Cattle\": %s" % str(lines.back()))
+	sim.free()
 
 func test_save_roundtrip() -> void:
 	print("save round-trip")

@@ -944,7 +944,8 @@ part for part: the speed-ups changed no outcome.
 - Children were never in the schoolroom. `School.at_school` was written at step 39 and nothing called it: a child was
   counted as attending while a planned job had him somewhere else, and the Hale children's cards said "Playing near
   the house". Now, nine to one in the winter term, pupils and the teacher are in the schoolroom, their cards say so,
-  and the neighbors' planner starts their other work at one (Claude's call; the owner to confirm).
+  and the neighbors' planner starts their other work at one (Claude's call; the owner, 1 Dec: "I...actually like
+  that. Organized education time.").
 - Pigs' weights were rounded to a tenth after a day's gain of 0.35 kg: a midpoint every day, falling up or down by
   the last bit of a float. To a hundredth now.
 - Loading put Clark Beddows on the list of late arrivals (he comes by his own story), so a save changed just by
@@ -966,7 +967,72 @@ part for part: the speed-ups changed no outcome.
 - The autosave each dawn takes about 40 ms with sixteen households.
 - `n["brings"] = ["store"]` in `trader.gd` reuses the "things a family means to build" list to get the store built.
 
+## The side panel rebuilt (1 Dec, step 44)
+
+Owner, 1 Dec: "The sidebar menu. It's getting too busy. We need more permanent collapsable sections. Make it easier
+to open and close things. It's way too busy right now. And the transluscent nature of it actually doens't help
+reading things. I'm thinking something more solid, better graphics have to be possible. Almost like The Clinician
+except for the game." Then: "More solid separation of sections. Maybe instead of a long scroll you click on a section
+and ONLY that section emerges, then you collapse, rather than having to scroll the whole way."
+
+- **Solid.** Opaque panels (`ui_theme.gd`): near-black, ruled edges, raised tiles. The person card, requests,
+  announcements, deals, trade, saves and land windows use the same theme ("Dialog").
+- **Always in view:** the clock and date, weather, the creek and the crossing, the speed buttons (drawn icons,
+  `glyph.gd`), Hide; four gauges (days of water, food, firewood, hay), red under a day, amber under half of what the
+  household aims to keep (`UiTheme.level_color`).
+- **Twelve sections in a grid,** each tile a drawn icon, a name and a one-line summary that turns amber or red when
+  something wants a look ("1 asking", a low store, someone sick, "not marked"). **One open at a time:** click a tile
+  and only that section opens below; click it again (or the fold mark) and it closes. The open section is remembered
+  (`settings.cfg`, panel/_open). Only the open section is brought up to date: 2–5 ms a frame against 12.5 for the old
+  panel (1827 valley, sixteen households). Still once a frame, through the `changed` flag (step 43).
+- **Neighbors:** each family a card of its own, one unfolded at a time. **Rows:** a name, and what they're doing
+  underneath in small grey type (people, animals, the Build list), instead of both on one line cut short.
+- **Journal:** date in grey, newest first; the routine "brought back" trips are hidden unless the box is ticked.
+- **Look:** after The Clinician (the owner's analysis app): gold for what's selected, cyan for water, green for good,
+  amber and red for trouble; IBM Plex Sans, Mono and Sans Condensed in `assets/fonts/` (SIL Open Font Licence,
+  `OFL.txt`). Loaded with `FontFile.load_dynamic_font` when the files aren't imported (headless runs).
+- `fold_section(title, folded)` still works (the tools use it): unfolding a section opens it alone.
+
+Found while checking the renders and fixed: "A Drover With Cattle bought…" (`String.capitalize()` capitalizes every
+word); "The corn in bed 4 are ready"; "A cold snap" for a cool June day (now "Cold for the season" May–September).
+
 ## Considering (not built yet — shape later steps around these)
+
+**The first two years: what's missing (owner, 1 Dec: "are there any gaps in the first two years' game play that
+we've missed that should be filled? Not just obvious things but subtle things that would make game play more
+realistic.").** Proposed, not built; the owner to choose. From a new game played unattended, 1 March 1824 to 1 May
+1826 (seeded; every request answered), and the code:
+- *What the run showed.* The adults did under 4 hours of real work a day and spent about 9 "Tending the homestead"
+  (the idle state). The children (8–10 and 5–7 then) were "Playing near the house" about 11 hours a day. The woodpile
+  ran out on seven nights between 10 February and 3 March 1825 (on 1 March health stood at 94–98, nothing more); the household burns under three cords
+  a year and keeps a week's wood. Nobody fell ill except from bad water (the flux is the only illness), nobody was
+  hurt, nobody was born. The first frost came on 10 October both years (a fixed date). On heavy-rain days everyone sat
+  indoors with nothing to do (about 290 hours each).
+- *The big ones.* (1) A working year: the season's background work fills the hours survival leaves (winter: cutting
+  and hauling next year's wood, rails, shingles, tool handles; March sugaring; spring clearing and planting; June
+  hoeing; July haying; autumn harvest and husking; November butchering, lard, candles; wet days indoors: shelling corn,
+  mending, spinning), so an hour given to a neighbour comes out of something. (2) Wood at its real scale and rhythm:
+  an open-hearth New England household burned 30–40 cords a year (a stove far less); cut in winter, sledded on the
+  snow, stacked to season; felled from the Hales' own land, so the woods recede and the clearing grows; a fireless
+  night in February is dangerous. (3) The first field: trees deadened (girdled) the first spring, corn planted among
+  them; log-rollings with the neighbours; the heaps burned and the ashes sold as potash, a new farm's first cash.
+  (4) Children's chores by age around school hours (eggs, kindling, scaring birds off the corn at 6–8; water, wood,
+  the cows, dropping seed, hoeing, gathering at 9–12; an axe and a gun after). (5) The work of the house: hearth
+  cooking, baking, washing day, soap in spring, candles after butchering, butter, spinning and sewing (clothes wear
+  out). (6) Births: Martha is 25 in 1824 and no child is born; a child every two years or so was usual; pregnancy and
+  a baby change who can work, and childbirth was a danger. (7) Sickness and accidents: fever and ague on low wet
+  ground in late summer (from western New York westward), axe cuts, a falling limb, winter colds; days lost at harvest.
+- *Subtler.* (8) Daylight: about nine hours in late December, fifteen in June; the household wakes at six all year.
+  (9) Frost from the weather, early and late (already listed under "Smaller follow-ups" below). (10) Game that thins
+  near a growing settlement; hunting trips get longer. (11) Squirrels, raccoons and crows in the corn, deer in the
+  garden, wolves at the pigs. (12) Hogs that roam the woods on mast, earmarked and registered; fences to keep stock
+  out of the crops; a hog reeve and fence viewers when the township forms; mast years. (13) Going to mill: a hand
+  mill or a mortar first, then a long trip and the miller's toll; a mill in the valley as a turning point. (14) Maple
+  sugar: the game starts in sugaring season. (15) A day of rest, a circuit preacher, husking bees. (16) Land title:
+  the claim is unrecorded and the 1826 township has no deeds; on federal land after the 1820 Land Act, cash only,
+  $1.25 an acre, 80 acres the least ($100), so the hay money has something to be saved for; in northern New England
+  or New York, a proprietor or land company, often on credit. (17) Letters, paid for by the one receiving them: up to
+  25 cents a sheet from far away.
 
 **A finer look (owner, 30 Nov: "Would it be possible to see what the game would look like with a higher quality
 rendering").** A preview only, `scripts/world/fine_look.gd`, applied by `tools/playthrough_shots.gd -- look` to the same

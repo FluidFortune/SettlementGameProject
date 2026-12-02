@@ -2223,7 +2223,8 @@ func _new_weather_day(first: bool) -> void:
 	if kind.ends_with("snow") and snow_before < 0.5 and clock.month >= 9:
 		log_event("First snow of the winter.")
 	if temp < mean - 2.0 * sd:
-		log_event("A cold snap: %s." % tok("C", temp))
+		# Two deviations below the mean is a cold snap in winter; in summer it's only a cold day for the season.
+		log_event(("Cold for the season: %s." if clock.month >= 5 and clock.month <= 9 else "A cold snap: %s.") % tok("C", temp))
 	if snow_before >= 1.0 and snow < 0.5:
 		log_event("The last of the snow has melted.")
 
@@ -2871,7 +2872,9 @@ func _garden_hour() -> void:
 			var bed: Dictionary = beds[i]
 			if str(bed["state"]) == "growing" and clock.total_hours >= int(bed["ready_at"]):
 				bed["state"] = "ready"
-				log_event("The %s in bed %d are ready to harvest." % [str(crops().get(bed["crop"], {}).get("label", "crop")).to_lower(), i + 1])
+				var crop_name := str(crops().get(bed["crop"], {}).get("label", "crop")).to_lower()
+				# "The corn ... is", "the beans ... are".
+				log_event("The %s in bed %d %s ready to harvest." % [crop_name, i + 1, "are" if crop_name.ends_with("s") else "is"])
 				world_changed.emit()
 
 

@@ -135,6 +135,18 @@ design notes. The game with sixteen households plays an hour in 8 ms where it to
 her first calf; the children are in the schoolroom in school hours. Known and left: the simulation still takes the
 door's position from the scene.
 
+## The side panel (owner, 1 Dec) — step 44
+"The sidebar menu. It's getting too busy… Almost like The Clinician except for the game." Rebuilt: solid, twelve
+sections in a grid with a line of summary each, one open at a time, gauges for the four stores always in view. The panel
+now costs 2–5 ms a frame where it cost 12.5.
+
+## The first two years, filled in (owner, 1 Dec) — proposed, not started
+"Are there any gaps in the first two years' game play that we've missed that should be filled?" Proposed (design notes,
+Considering, first item): a working year with no idle hands (the run showed adults under 4 hours of real work a day and
+9 idle; children 11 hours "playing"), wood at its real scale, the first field and potash, children's chores, the work of
+the house, births, sickness and accidents; then daylight, weather-driven frost, game that thins, pests, roaming stock
+and fences, the mill, maple sugar, a day of rest, land title, letters. For the owner to choose and order.
+
 ## Hardware note
 The site lists a Fedora laptop and an M1 Mac Mini. The owner currently plays on a MacBook Air (lid closed, external display,
 Logitech MX Master 3S). Treat the MacBook Air as the baseline machine for performance and memory.

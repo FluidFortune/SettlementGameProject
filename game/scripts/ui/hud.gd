@@ -15,6 +15,30 @@ const Household = preload("res://scripts/simulation/household.gd")
 const WorldData = preload("res://scripts/persistence/world_data.gd")
 const Clock = preload("res://scripts/simulation/clock.gd")
 const Units = preload("res://scripts/ui/units.gd")
+const UiTheme = preload("res://scripts/ui/ui_theme.gd")
+const Glyph = preload("res://scripts/ui/glyph.gd")
+const PANEL_WIDTH := 372.0
+## The panel's sections, in the order of their tiles: [title (its name in settings and for the screenshot
+## tool), the tile's word, its icon]. Only one is open at a time (step 44).
+const SECTIONS := [
+	["Household", "Household", "house"],
+	["Neighbors", "Neighbors", "neighbors"],
+	["Animals", "Animals", "animals"],
+	["Land", "Land", "land"],
+	["Water", "Water", "water"],
+	["Stores", "Stores", "stores"],
+	["Household priorities", "Priorities", "priorities"],
+	["Work", "Work", "work"],
+	["Build", "Build", "build"],
+	["Projects", "Projects", "projects"],
+	["Journal", "Journal", "journal"],
+	["Game", "Game", "game"],
+]
+const GAUGES := ["water", "food", "firewood", "hay"]
+const GAUGE_NAMES := {"water": "Water", "food": "Food", "firewood": "Wood", "hay": "Hay"}
+const RESOURCE_GLYPHS := {"water": "water", "food": "wheat", "firewood": "flame", "hay": "hay", "stone": "dot", "salt": "dot"}
+const JOURNAL_SHOWN := 40
+const CONTROLS_TEXT := "Scroll wheel: zoom · thumb wheel: rotate · right-drag: orbit · wheel-click drag: pan · WASD or arrows: move · Q / E rotate · R / F tilt\nClick a person, animal or building to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest · Tab: fold the panel"
 const LOG_SHOWN := 7
 const SPEED_LABELS := ["⏸", "Slow", "▶", "▶▶", "▶▶▶"]
 const CONDITION_TEXT := {"well": "Well", "thirsty": "Thirsty", "hungry": "Hungry",
@@ -23,9 +47,29 @@ const CONDITION_TEXT := {"well": "Well", "thirsty": "Thirsty", "hungry": "Hungry
 var sim: Simulation
 
 var _date_label: Label
+var _time_label: Label
+var _weather_label: Label
+var _creek_label: Label
 var _panel: PanelContainer
-var _panel_scroll: ScrollContainer
-var _panel_body: VBoxContainer
+var _strip: PanelContainer
+var _tiles_box: Control
+var _pane: PanelContainer
+var _pane_title: Label
+var _pane_glyph: Control
+var _pane_note: Label
+var _pane_scroll: ScrollContainer
+## The open section's scroll (the screenshot tool scrolls it).
+var _panel_scroll: ScrollContainer:
+	get:
+		return _pane_scroll
+var _open_section := ""
+var _sec_body := {}  # title -> the section's VBoxContainer in the pane
+var _sec_tile := {}  # title -> {"button", "glyph", "name", "summary"}
+var _gauges := {}  # resource -> {"button", "value", "bar"}
+var _speed_glyphs: Array = []
+var _stock_values := {}
+var _family_open := ""  # the neighbor family whose card is unfolded
+var _neighbor_cards := {}  # family id -> {"button", "detail"}
 var _collapse_button: Button
 var panel_collapsed := false
 var _speed_buttons: Array[Button] = []
@@ -40,7 +84,8 @@ var _stock_bars := {}
 var _action_buttons := {}
 var _priority_checks := {}
 var _priority_labels := {}
-var _log_label: Label
+var _log_label: RichTextLabel
+var _routine_check: CheckBox
 var _new_button: Button
 var _new_armed := false
 
@@ -99,7 +144,6 @@ var _mark_button: Button
 var _redraw_button: Button
 var _bounds_check: CheckBox
 var _claim_editing := false
-var _section_headers: Array = []
 var _bed_labels: Array[Label] = []
 var _bed_buttons: Array = []  # per bed: Array of Buttons, one per choice in _crop_ids
 var _crop_ids: Array[String] = []
@@ -206,12 +250,14 @@ func _place_modal(c: Control) -> void:
 func _build_request() -> void:
 	_request = PanelContainer.new()
 	_request.theme = _panel_theme()
+	_request.theme_type_variation = "Dialog"
 	_request.visible = false
 	add_child(_request)
 	var box := _margin_box(_request)
 	box.add_theme_constant_override("separation", 8)
 	_request_title = Label.new()
-	_request_title.add_theme_font_size_override("font_size", 22)
+	_request_title.theme_type_variation = "Title"
+	_request_title.add_theme_font_size_override("font_size", 21)
 	_request_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_request_title.custom_minimum_size = Vector2(500, 0)
 	box.add_child(_request_title)
@@ -291,13 +337,15 @@ func _answer_request(request_id: String, option_id: String) -> void:
 func _build_deal() -> void:
 	_deal = PanelContainer.new()
 	_deal.theme = _panel_theme()
+	_deal.theme_type_variation = "Dialog"
 	_deal.visible = false
 	add_child(_deal)
 	var box := _margin_box(_deal)
 	box.add_theme_constant_override("separation", 8)
 	var title := Label.new()
 	title.set_meta("deal_title", true)
-	title.add_theme_font_size_override("font_size", 22)
+	title.theme_type_variation = "Title"
+	title.add_theme_font_size_override("font_size", 21)
 	box.add_child(title)
 	_deal_info = Label.new()
 	_deal_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -455,13 +503,15 @@ const LAND_STEPS := {"food": 10.0, "firewood": 25.0, "hay": 100.0, "hours": 4.0}
 func _build_land_deal() -> void:
 	_land_deal = PanelContainer.new()
 	_land_deal.theme = _panel_theme()
+	_land_deal.theme_type_variation = "Dialog"
 	_land_deal.visible = false
 	add_child(_land_deal)
 	var box := _margin_box(_land_deal)
 	box.add_theme_constant_override("separation", 6)
 	var title := Label.new()
 	title.text = "Trade land"
-	title.add_theme_font_size_override("font_size", 22)
+	title.theme_type_variation = "Title"
+	title.add_theme_font_size_override("font_size", 21)
 	box.add_child(title)
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -631,13 +681,15 @@ var _trade_button: Button
 func _build_trade() -> void:
 	_trade = PanelContainer.new()
 	_trade.theme = _panel_theme()
+	_trade.theme_type_variation = "Dialog"
 	_trade.visible = false
 	add_child(_trade)
 	var box := _margin_box(_trade)
 	box.add_theme_constant_override("separation", 6)
 	var title := Label.new()
 	title.text = "Reed's"
-	title.add_theme_font_size_override("font_size", 22)
+	title.theme_type_variation = "Title"
+	title.add_theme_font_size_override("font_size", 21)
 	box.add_child(title)
 	_tr_head = _wrapping_label(13)
 	_tr_head.custom_minimum_size = Vector2(520, 0)
@@ -714,13 +766,15 @@ var _st_armed := ""  # "load:<file>" or "delete:<file>" waiting for the second c
 func _build_states() -> void:
 	_states = PanelContainer.new()
 	_states.theme = _panel_theme()
+	_states.theme_type_variation = "Dialog"
 	_states.visible = false
 	add_child(_states)
 	var box := _margin_box(_states)
 	box.add_theme_constant_override("separation", 6)
 	var title := Label.new()
 	title.text = "Saves"
-	title.add_theme_font_size_override("font_size", 22)
+	title.theme_type_variation = "Title"
+	title.add_theme_font_size_override("font_size", 21)
 	box.add_child(title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -850,6 +904,7 @@ func _states_click(what: String, fname: String) -> void:
 func _build_announce() -> void:
 	_announce = PanelContainer.new()
 	_announce.theme = _panel_theme()
+	_announce.theme_type_variation = "Dialog"
 	_announce.visible = false
 	_announce.set_anchors_preset(Control.PRESET_CENTER)
 	_announce.custom_minimum_size = Vector2(520, 0)
@@ -859,7 +914,8 @@ func _build_announce() -> void:
 	var box := _margin_box(_announce)
 	box.add_theme_constant_override("separation", 10)
 	_announce_title = Label.new()
-	_announce_title.add_theme_font_size_override("font_size", 22)
+	_announce_title.theme_type_variation = "Title"
+	_announce_title.add_theme_font_size_override("font_size", 21)
 	_announce_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_announce_title.custom_minimum_size = Vector2(480, 0)
 	box.add_child(_announce_title)
@@ -958,92 +1014,300 @@ func _build_placing_label() -> void:
 
 
 func _build_hint() -> void:
-	var hint := Label.new()
-	hint.position = Vector2(16, 12)
-	hint.text = "SETTLEMENT %s\n" % str(ProjectSettings.get_setting("application/config/version", "")) \
-		+ "Scroll: zoom · Thumb wheel: rotate · Right-drag: orbit · Wheel-click drag: pan · WASD: move\n" \
-		+ "Click a person or animal to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest · Tab: panel"
-	hint.add_theme_color_override("font_outline_color", Color.BLACK)
-	hint.add_theme_constant_override("outline_size", 4)
-	add_child(hint)
+	var chip := PanelContainer.new()
+	chip.theme = _panel_theme()
+	chip.theme_type_variation = "Masthead"
+	chip.position = Vector2(10, 10)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(chip)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 1)
+	chip.add_child(v)
+	var brand := Label.new()
+	brand.theme_type_variation = "Caps"
+	brand.add_theme_color_override("font_color", UiTheme.GOLD)
+	brand.text = "SETTLEMENT %s" % str(ProjectSettings.get_setting("application/config/version", ""))
+	v.add_child(brand)
+	var keys := Label.new()
+	keys.theme_type_variation = "Faint"
+	keys.text = "Scroll: zoom · Thumb wheel: rotate · Right-drag: orbit · Wheel-click drag: pan · WASD: move\nClick a person or animal to see them · Space: pause · 1–4: speed · Tab: panel"
+	v.add_child(keys)
 
 
 func _panel_theme() -> Theme:
-	var theme := Theme.new()
-	theme.default_font_size = 14
-	return theme
+	return UiTheme.make()
 
 
+## The side panel (step 44, owner: "too busy... click on a section and ONLY that section emerges, then you
+## collapse"). Solid, from top to bottom: the masthead (time, date, weather, the creek, the speed), a strip of
+## gauges (days of water, food, firewood and hay), twelve section tiles, and below them the one section that's
+## open. Click a tile to open its section, click it again (or the fold mark) to put it away. The panel is as
+## tall as what's open, never taller than the window; only the open section scrolls.
 func _build_panel() -> void:
 	var panel := PanelContainer.new()
 	_panel = panel
 	panel.theme = _panel_theme()
-	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	panel.offset_left = -340
-	panel.offset_right = -10
-	panel.offset_top = 10
-	panel.offset_bottom = -10
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP  # the wheel over the panel doesn't zoom the valley
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.anchor_top = 0.0
+	panel.anchor_bottom = 0.0
+	panel.offset_left = -PANEL_WIDTH - 10.0
+	panel.offset_right = -10.0
+	panel.offset_top = 10.0
+	panel.offset_bottom = 10.0
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	panel.add_child(col)
+	_build_masthead(col)
+	_build_strip(col)
+	_build_tiles(col)
+	_build_pane(col)
+	_sec_household(_sec_body["Household"])
+	_sec_neighbors(_sec_body["Neighbors"])
+	_sec_animals(_sec_body["Animals"])
+	_sec_land(_sec_body["Land"])
+	_sec_water(_sec_body["Water"])
+	_sec_stores(_sec_body["Stores"])
+	_sec_priorities(_sec_body["Household priorities"])
+	_sec_work(_sec_body["Work"])
+	_sec_build(_sec_body["Build"])
+	_sec_projects(_sec_body["Projects"])
+	_sec_journal(_sec_body["Journal"])
+	_sec_game(_sec_body["Game"])
+	var cfg := ConfigFile.new()
+	cfg.load(Units.SETTINGS_PATH)
+	set_panel_collapsed(bool(cfg.get_value("panel", "_collapsed", false)), false)
+	open_section(str(cfg.get_value("panel", "_open", "")), false)
+	get_viewport().size_changed.connect(_fit_pane)
 
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	_panel_scroll = scroll
-	var top := _margin_box(scroll)
 
-	# Date and speed, and the button that folds the rest of the panel away.
+func _build_masthead(parent: Control) -> void:
+	var mh := PanelContainer.new()
+	mh.theme_type_variation = "Masthead"
+	parent.add_child(mh)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	mh.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	_time_label = Label.new()
+	_time_label.theme_type_variation = "Clock"
+	_time_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top.add_child(_time_label)
+	var dv := VBoxContainer.new()
+	dv.add_theme_constant_override("separation", 0)
+	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_date_label = Label.new()
-	_date_label.add_theme_font_size_override("font_size", 17)
-	top.add_child(_date_label)
-	var box := top
-	var speed_row := HBoxContainer.new()
+	_date_label.theme_type_variation = "Date"
+	dv.add_child(_date_label)
+	_weather_label = Label.new()
+	_weather_label.theme_type_variation = "Muted"
+	_weather_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_weather_label.clip_text = true
+	dv.add_child(_weather_label)
+	top.add_child(dv)
+	v.add_child(top)
+	_creek_label = Label.new()
+	_creek_label.theme_type_variation = "Muted"
+	_creek_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_creek_label.custom_minimum_size = Vector2(PANEL_WIDTH - 30.0, 0)
+	v.add_child(_creek_label)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	var glyphs := ["pause", "slow", "play1", "play2", "play3"]
 	for i in SPEED_LABELS.size():
-		var b := _button(SPEED_LABELS[i])
+		var b := _button("")
+		b.theme_type_variation = "Seg"
 		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(46, 28)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = "Paused (Space)" if i == 0 else "%s: 1 game hour every %s s (key %d)" % [
 			Simulation.SPEED_NAMES[i], Simulation.fmt(Simulation.SECONDS_PER_HOUR[i]), i]
 		b.pressed.connect(sim.set_speed.bind(i))
-		speed_row.add_child(b)
+		var g: Control = Glyph.make(glyphs[i], UiTheme.INK, 16)
+		_center_in(g, b, 16.0)
+		row.add_child(b)
 		_speed_buttons.append(b)
-	_collapse_button = _button("Hide ▴")
-	_collapse_button.add_theme_font_size_override("font_size", 12)
+		_speed_glyphs.append(g)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(4, 0)
+	row.add_child(gap)
+	_collapse_button = _button("Hide")
+	_collapse_button.theme_type_variation = "Quiet"
+	_collapse_button.custom_minimum_size = Vector2(54, 28)
 	_collapse_button.pressed.connect(func(): set_panel_collapsed(not panel_collapsed))
-	speed_row.add_child(_collapse_button)
-	box.add_child(speed_row)
-	# Everything below the date and speed folds away together.
-	_panel_body = VBoxContainer.new()
-	_panel_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_panel_body.add_theme_constant_override("separation", 4)
-	top.add_child(_panel_body)
-	box = _panel_body
+	row.add_child(_collapse_button)
+	v.add_child(row)
 
-	# Household
-	box.add_child(_heading("Household"))
+
+## Days of water, food, firewood and hay at a glance; click one to open Stores.
+func _build_strip(parent: Control) -> void:
+	_strip = PanelContainer.new()
+	_strip.theme_type_variation = "Strip"
+	parent.add_child(_strip)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	_strip.add_child(h)
+	for r in GAUGES:
+		var b := _button("")
+		b.theme_type_variation = "Quiet"
+		b.custom_minimum_size = Vector2(0, 50)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func(): open_section("Stores"))
+		var inner := _fill_box(b, Vector4(5, 4, 5, 5))
+		var top := HBoxContainer.new()
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_theme_constant_override("separation", 4)
+		top.add_child(Glyph.make(RESOURCE_GLYPHS[r], UiTheme.RESOURCE_COLORS[r], 11))
+		var name := Label.new()
+		name.theme_type_variation = "Caps"
+		name.text = GAUGE_NAMES[r]
+		top.add_child(name)
+		inner.add_child(top)
+		var value := Label.new()
+		value.theme_type_variation = "Value"
+		inner.add_child(value)
+		var bar := _bar()
+		bar.custom_minimum_size = Vector2(0, 4)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UiTheme.bar_fill(bar, UiTheme.RESOURCE_COLORS[r])
+		inner.add_child(bar)
+		h.add_child(b)
+		_gauges[r] = {"button": b, "value": value, "bar": bar}
+
+
+func _build_tiles(parent: Control) -> void:
+	var m := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 8)
+	parent.add_child(m)
+	_tiles_box = m
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 5)
+	grid.add_theme_constant_override("v_separation", 5)
+	m.add_child(grid)
+	for s in SECTIONS:
+		var title: String = s[0]
+		var b := _button("")
+		b.theme_type_variation = "Tile"
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(0, 46)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = "%s: click to open, click again to put it away" % s[1]
+		var inner := _fill_box(b, Vector4(8, 6, 6, 5))
+		var top := HBoxContainer.new()
+		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_theme_constant_override("separation", 6)
+		var g: Control = Glyph.make(s[2], UiTheme.INK3, 13)
+		top.add_child(g)
+		var name := Label.new()
+		name.theme_type_variation = "Caps"
+		name.add_theme_font_size_override("font_size", 12)
+		name.add_theme_color_override("font_color", UiTheme.INK2)
+		name.text = str(s[1]).to_upper()
+		top.add_child(name)
+		inner.add_child(top)
+		var summary := Label.new()
+		summary.theme_type_variation = "Mono"
+		summary.add_theme_font_size_override("font_size", 11)
+		summary.add_theme_color_override("font_color", UiTheme.INK3)
+		summary.clip_text = true
+		summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		inner.add_child(summary)
+		b.pressed.connect(func(): open_section("" if _open_section == title else title))
+		grid.add_child(b)
+		_sec_tile[title] = {"button": b, "glyph": g, "name": name, "summary": summary}
+
+
+func _build_pane(parent: Control) -> void:
+	_pane = PanelContainer.new()
+	_pane.theme_type_variation = "Pane"
+	parent.add_child(_pane)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	_pane.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	_pane_glyph = Glyph.make("dot", UiTheme.GOLD, 16)
+	head.add_child(_pane_glyph)
+	_pane_title = Label.new()
+	_pane_title.theme_type_variation = "Title"
+	head.add_child(_pane_title)
+	_pane_note = Label.new()
+	_pane_note.theme_type_variation = "Mono"
+	_pane_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pane_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_pane_note.clip_text = true
+	_pane_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.add_child(_pane_note)
+	var fold := _button("")
+	fold.theme_type_variation = "Quiet"
+	fold.custom_minimum_size = Vector2(30, 26)
+	fold.tooltip_text = "Put this section away"
+	_center_in(Glyph.make("up", UiTheme.INK2, 16), fold, 16.0)
+	fold.pressed.connect(func(): open_section(""))
+	head.add_child(fold)
+	v.add_child(head)
+	v.add_child(HSeparator.new())
+	_pane_scroll = ScrollContainer.new()
+	_pane_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pane_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(_pane_scroll)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_right", 10)  # room for the scroll bar
+	_pane_scroll.add_child(margin)
+	var holder := VBoxContainer.new()
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(holder)
+	for s in SECTIONS:
+		var body := VBoxContainer.new()
+		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_theme_constant_override("separation", 6)
+		body.visible = false
+		holder.add_child(body)
+		_sec_body[str(s[0])] = body
+
+
+# --- The sections' contents --------------------------------------------------------
+
+func _sec_household(box: VBoxContainer) -> void:
 	_people_box = VBoxContainer.new()
-	_people_box.add_theme_constant_override("separation", 0)
+	_people_box.add_theme_constant_override("separation", 1)
 	box.add_child(_people_box)
+	box.add_child(HSeparator.new())
+	var mrow := HBoxContainer.new()
+	var ml := _caps("Morale")
+	ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mrow.add_child(ml)
 	_wellbeing_label = Label.new()
-	box.add_child(_wellbeing_label)
+	_wellbeing_label.theme_type_variation = "Mono"
+	mrow.add_child(_wellbeing_label)
+	box.add_child(mrow)
 	_wellbeing_bar = _bar()
+	UiTheme.bar_fill(_wellbeing_bar, UiTheme.GREEN)
 	box.add_child(_wellbeing_bar)
 
-	# Neighbors
-	box.add_child(_heading("Neighbors"))
+
+func _sec_neighbors(box: VBoxContainer) -> void:
 	_neighbors_box = VBoxContainer.new()
-	_neighbors_box.add_theme_constant_override("separation", 0)
+	_neighbors_box.add_theme_constant_override("separation", 5)
 	box.add_child(_neighbors_box)
 
-	# Animals
-	box.add_child(_heading("Animals"))
+
+func _sec_animals(box: VBoxContainer) -> void:
 	_animals_box = VBoxContainer.new()
-	_animals_box.add_theme_constant_override("separation", 0)
+	_animals_box.add_theme_constant_override("separation", 1)
 	box.add_child(_animals_box)
 
-	# Land
-	box.add_child(_heading("Land"))
-	_land_label = _wrapping_label(13)
+
+func _sec_land(box: VBoxContainer) -> void:
+	_land_label = _wrapping_label(12)
+	_land_label.theme_type_variation = "Muted"
 	box.add_child(_land_label)
 	var land_row := HBoxContainer.new()
 	_mark_button = _button("Mark the bounds")
@@ -1067,27 +1331,44 @@ func _build_panel() -> void:
 	_bounds_check.toggled.connect(func(on: bool): bounds_toggled.emit(on))
 	box.add_child(_bounds_check)
 
-	# Water
-	box.add_child(_heading("Water"))
+
+func _sec_water(box: VBoxContainer) -> void:
 	_water_label = _wrapping_label(13)
 	box.add_child(_water_label)
 
-	# Stores
-	box.add_child(_heading("Stores"))
+
+## One block per store: its name and how much, a bar in its colour, and what it's for underneath.
+func _sec_stores(box: VBoxContainer) -> void:
 	for r in Simulation.RESOURCES:
-		var l := _wrapping_label(13)
-		box.add_child(l)
-		_stock_labels[r] = l
+		var blk := VBoxContainer.new()
+		blk.add_theme_constant_override("separation", 2)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 6)
+		top.add_child(Glyph.make(RESOURCE_GLYPHS.get(r, "dot"), UiTheme.RESOURCE_COLORS.get(r, UiTheme.INK), 13))
+		top.add_child(_caps(str(r)))
+		var value := Label.new()
+		value.theme_type_variation = "Mono"
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		top.add_child(value)
+		blk.add_child(top)
 		var bar := _bar()
-		box.add_child(bar)
+		UiTheme.bar_fill(bar, UiTheme.RESOURCE_COLORS.get(r, UiTheme.GOLD))
+		blk.add_child(bar)
+		var l := _wrapping_label(12)
+		l.theme_type_variation = "Muted"
+		blk.add_child(l)
+		box.add_child(blk)
+		_stock_labels[r] = l
+		_stock_values[r] = value
 		_stock_bars[r] = bar
+	box.add_child(HSeparator.new())
 	# Money from hay sold on the road (step 35), and the price the Hales ask.
-	_money_label = _wrapping_label(13)
+	_money_label = _wrapping_label(12)
+	_money_label.theme_type_variation = "Muted"
 	box.add_child(_money_label)
 	_money_row = HBoxContainer.new()
-	var ml := Label.new()
-	ml.text = "Hay to travellers"
-	ml.add_theme_font_size_override("font_size", 12)
+	var ml := _caps("Hay to travellers")
 	_money_row.add_child(ml)
 	var mg := ButtonGroup.new()
 	for choice in [["fair", "Going rate"], ["dear", "Dear"], ["no", "Don't sell"]]:
@@ -1105,16 +1386,19 @@ func _build_panel() -> void:
 	_trade_button.visible = false
 	box.add_child(_trade_button)
 
-	# Priorities
-	box.add_child(_heading("Household priorities"))
+
+func _sec_priorities(box: VBoxContainer) -> void:
+	box.add_child(_note("Standing orders: what the household keeps on hand by itself. − and + change how much."))
 	for r in Simulation.RESOURCES:
 		if r == "stone" or r == "salt":
 			continue
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
 		var check := CheckBox.new()
 		check.text = r.capitalize()
 		check.focus_mode = Control.FOCUS_NONE
-		check.custom_minimum_size = Vector2(92, 0)
+		check.custom_minimum_size = Vector2(96, 0)
+		check.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		check.tooltip_text = "Let the household keep %s stocked on its own" % r
 		check.toggled.connect(func(on: bool):
 			var p: Dictionary = sim.priorities.get(r, {})
@@ -1122,14 +1406,19 @@ func _build_panel() -> void:
 		row.add_child(check)
 		_priority_checks[r] = check
 		var less := _button("−")
+		less.custom_minimum_size = Vector2(26, 0)
+		less.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		less.tooltip_text = "Keep less on hand"
 		less.pressed.connect(func(): sim.step_priority_days(r, -1))
 		row.add_child(less)
 		var more := _button("+")
+		more.custom_minimum_size = Vector2(26, 0)
+		more.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		more.tooltip_text = "Keep more on hand"
 		more.pressed.connect(func(): sim.step_priority_days(r, 1))
 		row.add_child(more)
 		var l := Label.new()
+		l.theme_type_variation = "Muted"
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if r == "hay":
 			# The hay line carries the most (the winter, the room, what's spare to trade): let it wrap.
@@ -1137,9 +1426,11 @@ func _build_panel() -> void:
 			l.custom_minimum_size = Vector2(150, 0)
 		else:
 			l.clip_text = true
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.add_child(l)
 		_priority_labels[r] = l
 		box.add_child(row)
+	box.add_child(HSeparator.new())
 	_garden_check = CheckBox.new()
 	_garden_check.text = "Garden (sow, weed, harvest)"
 	_garden_check.focus_mode = Control.FOCUS_NONE
@@ -1157,64 +1448,84 @@ func _build_panel() -> void:
 		box.add_child(cb)
 		_animal_checks[key] = cb
 
-	# Work
-	box.add_child(_heading("Work"))
-	_labor_label = _wrapping_label(14)
+
+func _sec_work(box: VBoxContainer) -> void:
+	_labor_label = _wrapping_label(13)
 	box.add_child(_labor_label)
+	box.add_child(_caps("Ask for an extra trip"))
 	for id in sim.actions().keys():
 		if sim.actions()[id].get("manual", true) == false:
 			continue
-		var b := _button("")
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var b := _row_button("Button")
 		b.pressed.connect(func(): sim.perform(id))
 		box.add_child(b)
 		_action_buttons[id] = b
+	box.add_child(_caps("Waiting and under way"))
 	_queue_label = _wrapping_label(12)
+	_queue_label.theme_type_variation = "Muted"
 	box.add_child(_queue_label)
 
-	# Build
-	box.add_child(_heading("Build"))
+
+func _sec_build(box: VBoxContainer) -> void:
+	box.add_child(_note("Choose one, then where it goes. The household builds it around the day's needs."))
 	for type_id in sim.structure_types:
 		var t: Dictionary = sim.structure_types[type_id]
 		if bool(t.get("others_only", false)):
 			continue  # Reed's post and store, the schoolhouse: built by others, not from this list
-		var b := _button("")
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var cost := "%s h work" % Simulation.fmt(float(t.get("labor_hours", 0)))
+		var b := _row_button("Button", true)
+		var cost := "%s h of work" % Simulation.fmt(float(t.get("labor_hours", 0)))
 		var logs := float(t.get("timber_logs", 0))
 		if logs > 0.0:
 			var trees := ceili(logs / maxf(sim.expected_amount("fell_timber"), 1.0))
-			cost += " + %s logs (%d tree%s)" % [Simulation.fmt(logs), trees, "" if trees == 1 else "s"]
+			cost += " · %s logs (%d tree%s)" % [Simulation.fmt(logs), trees, "" if trees == 1 else "s"]
 		if float(t.get("stone_kg", 0)) > 0.0:
-			cost += " + %s stone" % Units.q("kg", float(t["stone_kg"]))
-		b.text = "%s   %s" % [t["label"], cost]
+			cost += " · %s stone" % Units.q("kg", float(t["stone_kg"]))
+		_set_row(b, str(t["label"]), cost)
 		var where := "It goes at the house." if str(t.get("attach", "")) == "home" else "Click, then choose where it goes."
 		b.tooltip_text = "%s\n%s" % [Units.render(str(t.get("description", ""))), where]
 		b.set_meta("tip", b.tooltip_text)
 		b.pressed.connect(func(): build_requested.emit(type_id))
 		box.add_child(b)
 		_build_buttons[type_id] = b
-	# Projects: the queue of everything staked out and not yet built.
-	box.add_child(_heading("Projects"))
+
+
+## The queue of everything staked out and not yet built.
+func _sec_projects(box: VBoxContainer) -> void:
 	_projects_note = _wrapping_label(12)
+	_projects_note.theme_type_variation = "Muted"
 	box.add_child(_projects_note)
 	_construction_box = VBoxContainer.new()
+	_construction_box.add_theme_constant_override("separation", 5)
 	box.add_child(_construction_box)
 
-	# Journal
-	box.add_child(_heading("Journal"))
-	_log_label = Label.new()
+
+func _sec_journal(box: VBoxContainer) -> void:
+	_routine_check = CheckBox.new()
+	_routine_check.text = "Show routine trips (water, food, firewood brought back)"
+	_routine_check.focus_mode = Control.FOCUS_NONE
+	var cfg := ConfigFile.new()
+	cfg.load(Units.SETTINGS_PATH)
+	_routine_check.button_pressed = bool(cfg.get_value("panel", "_routine", false))
+	_routine_check.toggled.connect(func(on: bool):
+		var c := ConfigFile.new()
+		c.load(Units.SETTINGS_PATH)
+		c.set_value("panel", "_routine", on)
+		c.save(Units.SETTINGS_PATH)
+		_refresh())
+	box.add_child(_routine_check)
+	_log_label = RichTextLabel.new()
+	_log_label.bbcode_enabled = true
+	_log_label.fit_content = true
+	_log_label.scroll_active = false
 	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_log_label.custom_minimum_size = Vector2(290, 0)
-	_log_label.add_theme_font_size_override("font_size", 12)
+	_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(_log_label)
 
-	# Game settings
-	box.add_child(_heading("Game"))
+
+func _sec_game(box: VBoxContainer) -> void:
+	box.add_child(_caps("Units"))
 	var units_row := HBoxContainer.new()
-	var units_label := Label.new()
-	units_label.text = "Units"
-	units_row.add_child(units_label)
 	var units_group := ButtonGroup.new()
 	for choice in [["us", "°F · lb · gal · yd"], ["metric", "°C · kg · L · m"]]:
 		var ub := _button(choice[1])
@@ -1229,8 +1540,7 @@ func _build_panel() -> void:
 			units_changed.emit())
 		units_row.add_child(ub)
 	box.add_child(units_row)
-
-	# Save / load
+	box.add_child(_caps("Saves"))
 	var save_row := HBoxContainer.new()
 	var save_b := _button("Save")
 	save_b.tooltip_text = "Save the game you're playing (it also saves itself each dawn and when you close it)"
@@ -1239,102 +1549,209 @@ func _build_panel() -> void:
 	states_b.tooltip_text = "Save this moment under a name, or go back to an earlier one"
 	states_b.pressed.connect(_open_states)
 	_new_button = _button("New world")
-	_new_button.pressed.connect(_on_new_world)
 	for b in [save_b, states_b, _new_button]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		save_row.add_child(b)
+	_new_button.pressed.connect(_on_new_world)
 	box.add_child(save_row)
-	_make_collapsible(box)
-	var cfg := ConfigFile.new()
-	cfg.load(Units.SETTINGS_PATH)
-	set_panel_collapsed(bool(cfg.get_value("panel", "_collapsed", false)), false)
+	box.add_child(_caps("Controls"))
+	var keys := _wrapping_label(12)
+	keys.theme_type_variation = "Muted"
+	keys.text = CONTROLS_TEXT
+	box.add_child(keys)
 
 
-## Folds the whole panel up to the date and speed buttons (Tab), or opens it again.
-## Remembered between games.
+# --- Opening and folding ---------------------------------------------------------------
+
+## Opens one section (closing whichever was open), or none with "". Remembered between games.
+func open_section(title: String, remember := true) -> void:
+	if title != "" and not _sec_body.has(title):
+		title = ""
+	_open_section = title
+	for t in _sec_body:
+		var on: bool = t == title
+		_sec_body[t].visible = on
+		var tile: Dictionary = _sec_tile[t]
+		tile["button"].set_pressed_no_signal(on)
+		tile["glyph"].color = UiTheme.GOLD if on else UiTheme.INK3
+		tile["name"].add_theme_color_override("font_color", UiTheme.GOLD if on else UiTheme.INK2)
+	_pane.visible = title != "" and not panel_collapsed
+	if title != "":
+		for s in SECTIONS:
+			if str(s[0]) == title:
+				_pane_title.text = str(s[1]).to_upper()
+				_pane_glyph.kind = str(s[2])
+		_pane_scroll.scroll_vertical = 0
+	if remember:
+		var c := ConfigFile.new()
+		c.load(Units.SETTINGS_PATH)
+		c.set_value("panel", "_open", title)
+		c.save(Units.SETTINGS_PATH)
+	if sim.clock != null and _card != null:
+		_refresh()
+	_fit_pane.call_deferred()
+
+
+## Folds the panel up to the masthead and the gauges (Tab), or opens it again. Remembered between games.
 func set_panel_collapsed(on: bool, remember := true) -> void:
 	panel_collapsed = on
-	_panel_body.visible = not on
-	_collapse_button.text = "Show ▾" if on else "Hide ▴"
+	_tiles_box.visible = not on
+	_pane.visible = not on and _open_section != ""
+	_collapse_button.text = "Show" if on else "Hide"
 	_collapse_button.tooltip_text = ("Open the panel again" if on else "Fold the panel up to see more of the valley") + " (Tab)"
-	# Folded, the panel shrinks to fit what's left instead of running down the screen.
-	_panel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if on else ScrollContainer.SCROLL_MODE_AUTO
-	_panel.anchor_bottom = 0.0 if on else 1.0
-	_panel.offset_top = 10.0
-	_panel.offset_bottom = 10.0 if on else -10.0
 	if remember:
 		var c := ConfigFile.new()
 		c.load(Units.SETTINGS_PATH)
 		c.set_value("panel", "_collapsed", on)
 		c.save(Units.SETTINGS_PATH)
+	_fit_pane.call_deferred()
 
 
 func toggle_panel() -> void:
 	set_panel_collapsed(not panel_collapsed)
 
 
-## Folds or unfolds a panel section by its title (used by the screenshot tool).
+## Opens (folded = false) or puts away (true) a section by its title (used by the screenshot tool).
 func fold_section(title: String, folded: bool) -> void:
-	for node in _section_headers:
-		if str(node.get_meta("title", "")) == title:
-			var body: Control = node.get_meta("body")
-			if body.visible == folded:
-				node.emit_signal("pressed")
+	if folded:
+		if _open_section == title:
+			open_section("", false)
+	else:
+		open_section(title, false)
 
 
-## Turns each panel heading into a header you can click to fold its section
-## away. Which sections are folded is remembered between games.
-func _make_collapsible(box: VBoxContainer) -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(Units.SETTINGS_PATH)
-	var children := box.get_children()
-	var i := 0
-	while i < children.size():
-		var node: Node = children[i]
-		if not (node is Label and node.has_meta("section")):
-			i += 1
-			continue
-		var title := str(node.get_meta("section"))
-		var body := VBoxContainer.new()
-		body.add_theme_constant_override("separation", 4)
-		var header := Button.new()
-		header.flat = true
-		header.focus_mode = Control.FOCUS_NONE
-		header.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		header.add_theme_color_override("font_color", Color(0.75, 0.82, 0.6))
-		header.add_theme_color_override("font_hover_color", Color(0.9, 0.95, 0.75))
-		header.add_theme_font_size_override("font_size", 12)
-		header.tooltip_text = "Click to fold or unfold this section"
-		var idx := node.get_index()
-		box.remove_child(node)
-		node.queue_free()
-		box.add_child(header)
-		box.move_child(header, idx)
-		header.set_meta("title", title)
-		header.set_meta("body", body)
-		_section_headers.append(header)
-		box.add_child(body)
-		box.move_child(body, idx + 1)
-		var j := i + 1
-		while j < children.size() and not (children[j] is Label and children[j].has_meta("section")):
-			children[j].reparent(body, false)
-			j += 1
-		var open := not bool(cfg.get_value("panel", title, false))
-		body.visible = open
-		header.text = ("▾ " if open else "▸ ") + title.to_upper()
-		header.pressed.connect(func():
-			body.visible = not body.visible
-			header.text = ("▾ " if body.visible else "▸ ") + title.to_upper()
-			var c := ConfigFile.new()
-			c.load(Units.SETTINGS_PATH)
-			c.set_value("panel", title, not body.visible)
-			c.save(Units.SETTINGS_PATH))
-		i = j
+## The open section is as tall as what's in it, up to the bottom of the window; past that it scrolls.
+func _fit_pane() -> void:
+	if _pane == null:
+		return
+	_pane_scroll.custom_minimum_size.y = 0.0
+	if _pane.visible and _open_section != "":
+		var view_h: float = get_viewport().get_visible_rect().size.y
+		var fixed: float = _panel.get_combined_minimum_size().y
+		var room := maxf(90.0, view_h - 20.0 - fixed)
+		var content: float = (_sec_body[_open_section] as Control).get_combined_minimum_size().y + 6.0
+		_pane_scroll.custom_minimum_size.y = minf(content, room)
+	_panel.size = Vector2(_panel.size.x, 0.0)
+
+
+# --- Small builders --------------------------------------------------------------------
+
+## A box filling a button (for a tile's or a gauge's own layout); clicks go through to the button.
+func _fill_box(b: Control, pad: Vector4) -> VBoxContainer:
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_theme_constant_override("margin_left", int(pad.x))
+	m.add_theme_constant_override("margin_top", int(pad.y))
+	m.add_theme_constant_override("margin_right", int(pad.z))
+	m.add_theme_constant_override("margin_bottom", int(pad.w))
+	b.add_child(m)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 1)
+	m.add_child(v)
+	return v
+
+
+## Puts a small drawn icon in the middle of a button.
+func _center_in(g: Control, b: Control, px: float) -> void:
+	g.anchor_left = 0.5
+	g.anchor_right = 0.5
+	g.anchor_top = 0.5
+	g.anchor_bottom = 0.5
+	g.offset_left = -px / 2.0
+	g.offset_right = px / 2.0
+	g.offset_top = -px / 2.0
+	g.offset_bottom = px / 2.0
+	b.add_child(g)
+
+
+func _caps(text: String) -> Label:
+	var l := Label.new()
+	l.theme_type_variation = "Caps"
+	l.text = text.to_upper()
+	return l
+
+
+func _note(text: String) -> Label:
+	var l := _wrapping_label(11)
+	l.theme_type_variation = "Faint"
+	l.text = text
+	return l
+
+
+## A button laid out as a row: words on the left, a figure on the right (both set with _set_row); or, with
+## two_lines, the figure underneath in small grey type (the Build list).
+func _row_button(variation := "Row", two_lines := false) -> Button:
+	var b := _button("")
+	b.theme_type_variation = variation
+	b.custom_minimum_size = Vector2(0, 40 if two_lines else 26)
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_theme_constant_override("margin_left", 8)
+	m.add_theme_constant_override("margin_right", 8)
+	b.add_child(m)
+	if two_lines:
+		var v := VBoxContainer.new()
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 0)
+		m.add_child(v)
+		var top := Label.new()
+		top.clip_text = true
+		v.add_child(top)
+		var under := Label.new()
+		under.theme_type_variation = "Mono"
+		under.add_theme_font_size_override("font_size", 11)
+		under.add_theme_color_override("font_color", UiTheme.INK3)
+		under.clip_text = true
+		under.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(under)
+		b.set_meta("left", top)
+		b.set_meta("right", under)
+		return b
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 8)
+	m.add_child(h)
+	var left := Label.new()
+	left.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	left.clip_text = true
+	left.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(left)
+	var right := Label.new()
+	right.theme_type_variation = "Mono"
+	right.add_theme_font_size_override("font_size", 11)
+	right.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	right.clip_text = true
+	right.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.15
+	h.add_child(right)
+	b.set_meta("left", left)
+	b.set_meta("right", right)
+	return b
+
+
+func _set_row(b: Button, left: String, right: String, left_color := Color(0, 0, 0, 0)) -> void:
+	var l: Label = b.get_meta("left")
+	var r: Label = b.get_meta("right")
+	l.text = left
+	r.text = right
+	if left_color.a > 0.0:
+		l.add_theme_color_override("font_color", left_color)
+	else:
+		l.remove_theme_color_override("font_color")
+	r.visible = right != ""
 
 
 func _build_card() -> void:
 	_card = PanelContainer.new()
 	_card.theme = _panel_theme()
+	_card.theme_type_variation = "Dialog"
 	_card.visible = false
 	_card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_card.offset_left = 10
@@ -1350,6 +1767,7 @@ func _build_card() -> void:
 
 	var top := HBoxContainer.new()
 	_card_name = Label.new()
+	_card_name.theme_type_variation = "Name"
 	_card_name.add_theme_font_size_override("font_size", 18)
 	_card_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_card_name)
@@ -1400,9 +1818,11 @@ func _build_card() -> void:
 
 	for key in ["health", "hydration", "nourishment"]:
 		var l := Label.new()
+		l.theme_type_variation = "Muted"
 		box.add_child(l)
 		_card_bar_labels[key] = l
 		var bar := _bar()
+		UiTheme.bar_fill(bar, {"health": UiTheme.GREEN, "hydration": UiTheme.CYAN, "nourishment": UiTheme.WHEAT}[key])
 		box.add_child(bar)
 		_card_bars[key] = bar
 
@@ -1415,7 +1835,7 @@ func _build_card() -> void:
 	_card_history = Label.new()
 	_card_history.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_card_history.custom_minimum_size = Vector2(280, 0)
-	_card_history.add_theme_font_size_override("font_size", 12)
+	_card_history.theme_type_variation = "Muted"
 	box.add_child(_card_history)
 
 
@@ -1441,10 +1861,7 @@ func _rebuild_people_list() -> void:
 		return
 	for m in sim.household.members:
 		var id := str(m["id"])
-		var b := _button("")
-		b.flat = true
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.clip_text = true
+		var b := _row_button("Row", true)
 		b.tooltip_text = "Show %s" % m.get("name", "?")
 		b.pressed.connect(show_person.bind(id))
 		_people_box.add_child(b)
@@ -1473,17 +1890,15 @@ func _button(text: String) -> Button:
 func _bar() -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 8)
+	bar.custom_minimum_size = Vector2(0, 6)
 	bar.max_value = 100.0
 	return bar
 
 
+## Small capitals over a block (SKILLS, LIFE on a card).
 func _heading(text: String) -> Label:
-	var l := Label.new()
-	l.set_meta("section", text)
-	l.text = text.to_upper()
-	l.add_theme_color_override("font_color", Color(0.75, 0.82, 0.6))
-	l.add_theme_font_size_override("font_size", 12)
+	var l := _caps(text)
+	l.add_theme_color_override("font_color", UiTheme.GOLD.darkened(0.1))
 	return l
 
 
@@ -1509,38 +1924,196 @@ func _refresh() -> void:
 		return
 	_stale = false
 	_refresh_wait = REFRESH_EVERY
-	var c := sim.clock
-	var wx := Units.render(sim.weather_text())
-	_date_label.text = "%s  ·  %s\n%s%s" % [c.time_text(), c.date_text(), c.season().capitalize(), ("  ·  " + wx) if wx != "" else ""]
-	if c.hour < 6 or c.hour >= 20:
-		_date_label.text += "  ·  " + Clock.moon_phase_name(c.moon_phase())
-	if sim.snow_cm() >= 1.0:
-		_date_label.text += "\nSnow on the ground: %s" % Units.q("cm", sim.snow_cm())
-	var ck := Units.render(sim.creek_text())
-	if ck != "":
-		_date_label.text += "\n" + ck
-	for i in _speed_buttons.size():
-		_speed_buttons[i].button_pressed = sim.speed == i
+	_refresh_masthead()
+	_refresh_gauges()
+	_refresh_summaries()
+	# Only the open section is written out: the others are folded away, and are brought up to date when opened.
+	var open := "" if panel_collapsed else _open_section
+	match open:
+		"Household":
+			_refresh_household()
+		"Neighbors":
+			_refresh_neighbors()
+		"Animals":
+			_refresh_animals()
+		"Land":
+			_refresh_land()
+		"Water":
+			_refresh_water()
+		"Stores":
+			_refresh_stores()
+		"Household priorities":
+			_refresh_priorities()
+		"Work":
+			_refresh_work()
+		"Build":
+			_refresh_build()
+		"Projects":
+			_refresh_construction()
+		"Journal":
+			_refresh_journal()
+	if open != "":
+		_pane_note.text = str(_sec_tile[open]["summary"].text)
+		_fit_pane.call_deferred()
+	_refresh_card()
 
+
+func _refresh_masthead() -> void:
+	var c := sim.clock
+	_time_label.text = c.time_text()
+	_date_label.text = c.date_text()
+	var wx := Units.render(sim.weather_text())
+	var w := c.season().capitalize() + (("  ·  " + wx) if wx != "" else "")
+	if c.hour < 6 or c.hour >= 20:
+		w += "  ·  " + Clock.moon_phase_name(c.moon_phase())
+	_weather_label.text = w
+	_weather_label.tooltip_text = w
+	var ck := Units.render(sim.creek_text())
+	if sim.snow_cm() >= 1.0:
+		ck = ("Snow on the ground: %s" % Units.q("cm", sim.snow_cm())) + (("\n" + ck) if ck != "" else "")
+	_creek_label.text = ck
+	_creek_label.visible = ck != ""
+	for i in _speed_buttons.size():
+		var on: bool = sim.speed == i
+		_speed_buttons[i].button_pressed = on
+		_speed_glyphs[i].color = UiTheme.PANEL if on else UiTheme.INK
+
+
+## The gauges: days of each store at today's rate (the amount, when nothing is being used), coloured by how it
+## stands against what the household aims to keep.
+func _refresh_gauges() -> void:
+	for r in GAUGES:
+		var g: Dictionary = _gauges[r]
+		var have := float(sim.stock[r])
+		var cap := sim.capacity(r)
+		var days := sim.days_of_supply(r)
+		var unit: String = Simulation.UNITS[r]
+		var p: Dictionary = sim.priorities.get(r, {})
+		var target := float(p.get("days", 0)) if bool(p.get("enabled", false)) else 0.0
+		var col := UiTheme.level_color(r, days, minf(target, 30.0))
+		var text := ""
+		if have < 0.5:
+			text = "empty"
+			col = UiTheme.RED
+		elif is_inf(days):
+			text = Units.q(unit, have)
+			col = UiTheme.RESOURCE_COLORS[r]
+		else:
+			text = ("%.1f d" % days) if days < 10.0 else ("%d d" % roundi(days))
+		g["value"].text = text
+		g["value"].add_theme_color_override("font_color", col)
+		g["bar"].value = 100.0 * have / cap if cap > 0.0 else 0.0
+		g["button"].tooltip_text = "%s: %s of %s%s. Click for Stores." % [r.capitalize(), Units.q(unit, have), Units.q(unit, cap),
+			"" if is_inf(days) else ", about %s days at today's use" % Simulation.fmt(days)]
+
+
+## A word or two on each tile, so a folded section still says how it stands.
+func _refresh_summaries() -> void:
+	var hh := sim.household
+	var living := hh.living()
+	var unwell := living.filter(func(m): return m["condition"] != "well")
+	var t := "%d well" % living.size()
+	if living.is_empty():
+		t = "none living"
+	elif unwell.size() == 1:
+		t = "%s %s" % [Household.first_name(unwell[0]), str(CONDITION_TEXT.get(unwell[0]["condition"], "")).to_lower()]
+	elif unwell.size() > 1:
+		t = "%d unwell" % unwell.size()
+	_summary("Household", t, UiTheme.AMBER if not unwell.is_empty() else UiTheme.INK3)
+	var here := sim.neighbors.filter(func(n): return not n.has("left"))
+	var asking := sim.requests.filter(func(r): return str(r.get("status", "")) == "pending").size()
+	_summary("Neighbors", ("%d household%s" % [here.size(), "" if here.size() == 1 else "s"]) if not here.is_empty() else "none yet",
+		UiTheme.INK3)
+	var counts := {}
+	for a in sim.living_animals():
+		counts[str(a["species"])] = int(counts.get(str(a["species"]), 0)) + 1
+	var parts: Array = []
+	for sp in [["cow", "cow", "cows"], ["pig", "pig", "pigs"], ["chicken", "hen", "hens"]]:
+		var n := int(counts.get(sp[0], 0))
+		if n > 0:
+			parts.append("%d %s" % [n, sp[1] if n == 1 else sp[2]])
+	_summary("Animals", " · ".join(PackedStringArray(parts.slice(0, 2))) if not parts.is_empty() else "none", UiTheme.INK3)
+	var claim := sim.my_claim()
+	if claim.is_empty():
+		_summary("Land", "no claim", UiTheme.INK3)
+	elif str(claim.get("status", "")) != "marked":
+		_summary("Land", "not marked", UiTheme.AMBER)
+	else:
+		_summary("Land", Units.q("land", sim.claim_area_m2(claim)), UiTheme.INK3)
+	var wr := sim.water_report()
+	var drink := sim.water_level_label(float(wr["drinking"]))
+	_summary("Water", drink, UiTheme.GREEN if drink == "clean" else (UiTheme.AMBER if drink == "slightly fouled" else UiTheme.RED))
+	var low := ""
+	var low_days := INF
+	for r in ["water", "food", "firewood"]:
+		var d := sim.days_of_supply(r)
+		if d < _low_mark(r) and d < low_days:
+			low_days = d
+			low = r
+	if low != "":
+		_summary("Stores", "%s %.1f d" % [GAUGE_NAMES[low].to_lower(), low_days], UiTheme.RED if low_days < 1.0 else UiTheme.AMBER)
+	elif float(sim.stock.get("salt", 0.0)) < 1.0:
+		_summary("Stores", "no salt", UiTheme.INK3)
+	else:
+		_summary("Stores", "stocked", UiTheme.INK3)
+	var orders := 0
+	for k in sim.priorities:
+		if bool(sim.priorities[k].get("enabled", false)):
+			orders += 1
+	_summary("Household priorities", "%d on" % orders, UiTheme.INK3)
+	_summary("Work", "%s of %s h left" % [Simulation.fmt(hh.labor_left(sim.clock, sim.rules)), Simulation.fmt(hh.labor_capacity(sim.clock, sim.rules))], UiTheme.INK3)
+	_refresh_build()
+	_summary("Build", "%d to choose" % _build_buttons.keys().filter(func(k): return _build_buttons[k].visible and not _build_buttons[k].disabled).size(), UiTheme.INK3)
+	var sites: Array = sim.projects()
+	var aside := sites.filter(func(b): return bool(b.get("suspended", false))).size()
+	_summary("Projects", "none" if sites.is_empty() else ("%d staked%s" % [sites.size(), (", %d aside" % aside) if aside > 0 else ""]), UiTheme.INK3)
+	var last := str(sim.log_lines[sim.log_lines.size() - 1]) if not sim.log_lines.is_empty() else ""
+	_summary("Journal", last.get_slice(" · ", 0) if last != "" else "empty", UiTheme.INK3)
+	_summary("Game", "US units" if Units.system == "us" else "metric", UiTheme.INK3)
+	if asking > 0:
+		_summary("Neighbors", "%d asking" % asking, UiTheme.GOLD)
+
+
+## Days of a store below which it's flagged: under a day, or under half of what the household aims to keep.
+func _low_mark(r: String) -> float:
+	var p: Dictionary = sim.priorities.get(r, {})
+	var target := minf(float(p.get("days", 0)), 30.0) if bool(p.get("enabled", false)) else 0.0
+	return maxf(1.0, 0.5 * target)
+
+
+func _summary(title: String, text: String, color: Color) -> void:
+	var l: Label = _sec_tile[title]["summary"]
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+
+
+func _refresh_household() -> void:
 	var hh := sim.household
 	for m in hh.members:
 		var b: Button = _people_buttons.get(str(m["id"]))
 		if b:
-			var flag := ""
-			if Household.is_alive(m) and m["condition"] != "well":
-				flag = "  [%s]" % CONDITION_TEXT.get(m["condition"], "")
-			b.text = ("✝ " if not Household.is_alive(m) else "") + sim.person_summary(m) + flag
-	_wellbeing_label.text = "Household morale  %d / 100" % roundi(hh.wellbeing)
+			var alive := Household.is_alive(m)
+			var head := ("%s, %d" % [m["name"], Household.age_of(m, sim.clock)]) if alive else ("✝ %s" % m["name"])
+			var doing := str(m.get("activity", ""))
+			var col := Color(0, 0, 0, 0)
+			if alive and m["condition"] != "well":
+				doing = "%s · %s" % [CONDITION_TEXT.get(m["condition"], ""), doing]
+				col = UiTheme.AMBER
+			elif not alive:
+				col = UiTheme.INK3
+			_set_row(b, head, doing, col)
+			b.tooltip_text = "Show %s: %s" % [m.get("name", "?"), sim.person_summary(m)]
+	_wellbeing_label.text = "%d / 100" % roundi(hh.wellbeing)
 	_wellbeing_bar.value = hh.wellbeing
 
+
+func _refresh_stores() -> void:
 	for r in Simulation.RESOURCES:
 		var have := float(sim.stock[r])
 		var cap := sim.capacity(r)
 		var unit: String = Simulation.UNITS[r]
 		var days := sim.days_of_supply(r)
-		var days_text := "" if is_inf(days) else "  ·  %s days" % Simulation.fmt(days)
-		var warn := "  EMPTY" if sim.shortages.get(r, false) else ""
-		var detail := "uses %s/day" % Units.q(unit, sim.daily_use(r))
+		var detail := "uses %s a day" % Units.q(unit, sim.daily_use(r))
 		if r == "stone":
 			detail = "a heap by the house, for building"
 		if r == "hay":
@@ -1565,51 +2138,20 @@ func _refresh() -> void:
 		if r == "water" and sim.rain_caught_today >= 1.0:
 			detail += " · rain barrel caught %s today" % Units.q("L", sim.rain_caught_today)
 		if r == "food" and have > 0.5:
-			detail = "%s\n   %s · spoiling ~%s/day" % [detail, Units.render(sim.food_breakdown()), Units.q("kg", sim.spoilage_per_day())]
-			detail += "\n   scraps for the pigs %s · compost heap %s, %s ready" % [Units.q("kg", sim.scraps_kg), Units.q("kg", float(sim.compost.get("fresh_kg", 0.0))), Units.q("kg", float(sim.compost.get("ready_kg", 0.0)))]
+			detail = "%s\n%s · spoiling about %s a day" % [detail, Units.render(sim.food_breakdown()), Units.q("kg", sim.spoilage_per_day())]
+			detail += "\nscraps for the pigs %s · compost heap %s, %s ready" % [Units.q("kg", sim.scraps_kg), Units.q("kg", float(sim.compost.get("fresh_kg", 0.0))), Units.q("kg", float(sim.compost.get("ready_kg", 0.0)))]
 			if sim.cellar_capacity() > 0.0:
-				detail += "\n   in the root cellar: %s of %s" % [Units.num(Units.to_display("kg", sim.food_in_cellar())), Units.q("kg", sim.cellar_capacity())]
+				detail += "\nin the root cellar: %s of %s" % [Units.num(Units.to_display("kg", sim.food_in_cellar())), Units.q("kg", sim.cellar_capacity())]
 			elif sim.clock.season() == "winter" and (sim.food_lots.has("potatoes") or sim.food_lots.has("turnips")):
-				detail += "\n   roots freezing in the house (no cellar)"
-		_stock_labels[r].text = "%s  %s / %s %s%s%s\n   %s" % [
-			r.capitalize(), Units.num(Units.to_display(unit, have)), Units.num(Units.to_display(unit, cap)), Units.label(unit), days_text, warn, detail]
+				detail += "\nroots freezing in the house (no cellar)"
+		_stock_labels[r].text = detail
+		var value: Label = _stock_values[r]
+		value.text = "%s / %s %s%s" % [Units.num(Units.to_display(unit, have)), Units.num(Units.to_display(unit, cap)), Units.label(unit),
+			"" if is_inf(days) else "  ·  %s d" % Simulation.fmt(days)]
+		var empty: bool = sim.shortages.get(r, false)
+		var lowish: bool = r in ["water", "food", "firewood", "hay"] and days < _low_mark(r)
+		value.add_theme_color_override("font_color", UiTheme.RED if empty else (UiTheme.AMBER if lowish else UiTheme.INK2))
 		_stock_bars[r].value = 100.0 * have / cap if cap > 0.0 else 0.0
-
-	_labor_label.text = "Work hours left today  %s / %s h" % [
-		Simulation.fmt(hh.labor_left(c, sim.rules)), Simulation.fmt(hh.labor_capacity(c, sim.rules))]
-	if sim.walked_today > 0.0:
-		_labor_label.text += "\nWalking today  %d min" % roundi(sim.walked_today * 60.0)
-		if sim.walk_saved_today >= 0.5 / 60.0:
-			_labor_label.text += "  (paths saved %d min)" % roundi(sim.walk_saved_today * 60.0)
-	for id in _action_buttons:
-		var action: Dictionary = sim.actions()[id]
-		var r: String = action["resource"]
-		var b: Button = _action_buttons[id]
-		var approx := "~" if action.has("variation") or action.get("skill_affects", false) else ""
-		var unit: String = Simulation.UNITS.get(r, "kg")
-		b.text = "%s   %s h  →  %s+%s %s" % [action["label"], Simulation.fmt(float(action["hours"])),
-			approx, Units.num(Units.to_display(unit, sim.expected_amount(id))), Units.label(unit)]
-		if str(action.get("kind", "")) == "hunt":
-			b.text = "%s   %s h  →  maybe a deer (%s)" % [action["label"], Simulation.fmt(float(action["hours"])), Units.q("kg", float(action.get("amount", 25)))]
-		var reason := sim.why_not(id)
-		b.disabled = reason != ""
-		b.tooltip_text = reason if reason != "" else "Ask for an extra trip: %s" % str(action["label"]).to_lower()
-	_queue_label.text = _queue_text()
-	_refresh_construction()
-	for type_id in _build_buttons:
-		var why := sim.why_not_build(type_id)
-		_build_buttons[type_id].disabled = why != ""
-		_build_buttons[type_id].tooltip_text = why if why != "" else str(_build_buttons[type_id].get_meta("tip", ""))
-		var tt: Dictionary = sim.structure_types.get(type_id, {})
-		_build_buttons[type_id].visible = not (why != "" and (tt.has("requires_knowledge") or (tt.has("available_from_year") and sim.clock.year < int(tt["available_from_year"]))))
-
-	_garden_check.set_pressed_no_signal(bool(sim.priorities.get("garden", {}).get("enabled", false)))
-	for key in _animal_checks:
-		_animal_checks[key].set_pressed_no_signal(bool(sim.priorities.get(key, {}).get("enabled", false)))
-	_refresh_animals()
-	_refresh_land()
-	_refresh_neighbors()
-	_refresh_water()
 	var mlines: Array = sim.Money.lines(sim)
 	_money_label.visible = not mlines.is_empty()
 	_money_label.text = Units.render("\n".join(PackedStringArray(mlines)))
@@ -1619,6 +2161,13 @@ func _refresh() -> void:
 	_money_row.visible = pol != ""
 	for k in _money_buttons:
 		_money_buttons[k].set_pressed_no_signal(k == pol)
+
+
+func _refresh_priorities() -> void:
+	var c := sim.clock
+	_garden_check.set_pressed_no_signal(bool(sim.priorities.get("garden", {}).get("enabled", false)))
+	for key in _animal_checks:
+		_animal_checks[key].set_pressed_no_signal(bool(sim.priorities.get(key, {}).get("enabled", false)))
 	for r in Simulation.RESOURCES:
 		if not _priority_checks.has(r):
 			continue
@@ -1640,15 +2189,69 @@ func _refresh() -> void:
 					winter += "; %s spare to trade (beyond %s)" % [Units.q("kg", spare), "what's needed to the grass" if sim.daily_use("hay") > 0.0 else "the coming winter"]
 			text += " (%s%s)" % [Units.q(Simulation.UNITS[r], sim.priority_target(r)), winter]
 		else:
-			text = "off — you decide"
+			text = "off: you decide"
 		_priority_labels[r].text = text
 		_priority_labels[r].tooltip_text = text
 
-	var shown := sim.log_lines.slice(maxi(sim.log_lines.size() - LOG_SHOWN, 0))
-	shown.reverse()
-	_log_label.text = Units.render("\n".join(PackedStringArray(shown)))
 
-	_refresh_card()
+func _refresh_work() -> void:
+	var c := sim.clock
+	var hh := sim.household
+	_labor_label.text = "Work hours left today  %s / %s h" % [
+		Simulation.fmt(hh.labor_left(c, sim.rules)), Simulation.fmt(hh.labor_capacity(c, sim.rules))]
+	if sim.walked_today > 0.0:
+		_labor_label.text += "\nWalking today  %d min" % roundi(sim.walked_today * 60.0)
+		if sim.walk_saved_today >= 0.5 / 60.0:
+			_labor_label.text += "  (paths saved %d min)" % roundi(sim.walk_saved_today * 60.0)
+	for id in _action_buttons:
+		var action: Dictionary = sim.actions()[id]
+		var r: String = action["resource"]
+		var b: Button = _action_buttons[id]
+		var approx := "~" if action.has("variation") or action.get("skill_affects", false) else ""
+		var unit: String = Simulation.UNITS.get(r, "kg")
+		var what := "%s h → %s+%s %s" % [Simulation.fmt(float(action["hours"])), approx, Units.num(Units.to_display(unit, sim.expected_amount(id))), Units.label(unit)]
+		if str(action.get("kind", "")) == "hunt":
+			what = "%s h → maybe a deer (%s)" % [Simulation.fmt(float(action["hours"])), Units.q("kg", float(action.get("amount", 25)))]
+		_set_row(b, str(action["label"]), what)
+		var reason := sim.why_not(id)
+		b.disabled = reason != ""
+		b.tooltip_text = reason if reason != "" else "Ask for an extra trip: %s" % str(action["label"]).to_lower()
+	_queue_label.text = _queue_text()
+
+
+func _refresh_build() -> void:
+	for type_id in _build_buttons:
+		var why := sim.why_not_build(type_id)
+		_build_buttons[type_id].disabled = why != ""
+		_build_buttons[type_id].tooltip_text = why if why != "" else str(_build_buttons[type_id].get_meta("tip", ""))
+		var tt: Dictionary = sim.structure_types.get(type_id, {})
+		_build_buttons[type_id].visible = not (why != "" and (tt.has("requires_knowledge") or (tt.has("available_from_year") and sim.clock.year < int(tt["available_from_year"]))))
+
+
+## The journal, newest first: the date small and grey, then what happened. The day-to-day trips ("Abel
+## brought back 16 gal of water") are left out unless asked for: they were most of the lines.
+func _refresh_journal() -> void:
+	var routine := _routine_check.button_pressed
+	var shown: Array = []
+	for i in range(sim.log_lines.size() - 1, -1, -1):
+		var line := str(sim.log_lines[i])
+		if not routine and line.contains(" brought back "):
+			continue
+		shown.append(line)
+		if shown.size() >= JOURNAL_SHOWN:
+			break
+	var out := PackedStringArray()
+	var grey := UiTheme.INK3.to_html(false)
+	for line in shown:
+		var t := Units.render(str(line)).replace("[", "[lb]")
+		var cut := t.find(" · ")
+		if cut > 0:
+			out.append("[color=#%s]%s[/color]   %s" % [grey, t.substr(0, cut), t.substr(cut + 3)])
+		else:
+			out.append(t)
+	var text := "\n".join(out)
+	if _log_label.text != text:
+		_log_label.text = text
 
 
 func _queue_text() -> String:
@@ -1687,8 +2290,11 @@ func _refresh_construction() -> void:
 	for b in sites:
 		var id := str(b["id"])
 		if not _construction_rows.has(id):
+			var card := PanelContainer.new()
+			card.theme_type_variation = "SubCard"
 			var rbox := VBoxContainer.new()
-			rbox.add_theme_constant_override("separation", 2)
+			rbox.add_theme_constant_override("separation", 3)
+			card.add_child(rbox)
 			var l := _wrapping_label(12)
 			var bar := _bar()
 			var buttons := HBoxContainer.new()
@@ -1707,7 +2313,7 @@ func _refresh_construction() -> void:
 			var btn := _button("Abandon")
 			btn.add_theme_font_size_override("font_size", 12)
 			btn.tooltip_text = "Stop building this for good (click twice)"
-			var row := {"box": rbox, "label": l, "bar": bar, "button": btn, "pause": pause, "up": up, "down": down, "armed": false}
+			var row := {"box": card, "label": l, "bar": bar, "button": btn, "pause": pause, "up": up, "down": down, "armed": false}
 			btn.pressed.connect(func():
 				if not row["armed"]:
 					row["armed"] = true
@@ -1723,7 +2329,7 @@ func _refresh_construction() -> void:
 			rbox.add_child(l)
 			rbox.add_child(bar)
 			rbox.add_child(buttons)
-			_construction_box.add_child(rbox)
+			_construction_box.add_child(card)
 			_construction_rows[id] = row
 		var r: Dictionary = _construction_rows[id]
 		_construction_box.move_child(r["box"], idx)
@@ -1857,9 +2463,12 @@ func _staying_text() -> String:
 	return "\n".join(PackedStringArray(parts))
 
 
+## The neighbors: one card a family, folded to a line (who, how many, how they stand); click a family to unfold
+## its card (and fold the one that was open). Only one family is open at a time.
 func _refresh_neighbors() -> void:
 	if _staying_label == null:
 		_staying_label = _wrapping_label(12)
+		_staying_label.theme_type_variation = "Muted"
 		_neighbors_box.get_parent().add_child(_staying_label)
 		_neighbors_box.get_parent().move_child(_staying_label, _neighbors_box.get_index())
 	_staying_label.text = _staying_text()
@@ -1876,44 +2485,86 @@ func _refresh_neighbors() -> void:
 		_neighbor_lines.clear()
 		_neighbor_trade.clear()
 		_neighbor_ask.clear()
+		_neighbor_cards.clear()
 		if sim.neighbors.is_empty():
 			var l := Label.new()
+			l.theme_type_variation = "Muted"
 			l.text = "None yet. The Hales are alone in the valley." if _staying_text() == "" else ""
-			l.add_theme_font_size_override("font_size", 13)
 			_neighbors_box.add_child(l)
 		for n in sim.neighbors:
-			var head := _wrapping_label(13)
-			_neighbors_box.add_child(head)
-			_neighbor_lines[str(n["id"])] = head
+			var nid := str(n["id"])
+			var card := PanelContainer.new()
+			card.theme_type_variation = "SubCard"
+			_neighbors_box.add_child(card)
+			var cv := VBoxContainer.new()
+			cv.add_theme_constant_override("separation", 3)
+			card.add_child(cv)
+			var hb := _row_button()
+			(hb.get_meta("left") as Label).theme_type_variation = "Name"
+			hb.tooltip_text = "Click to unfold or fold this family's card"
+			hb.pressed.connect(func():
+				_family_open = "" if _family_open == nid else nid
+				_refresh_family_folds()
+				_fit_pane.call_deferred())
+			cv.add_child(hb)
+			var detail := VBoxContainer.new()
+			detail.add_theme_constant_override("separation", 2)
+			cv.add_child(detail)
+			_neighbor_cards[nid] = {"button": hb, "detail": detail}
+			var head := _wrapping_label(12)
+			head.theme_type_variation = "Muted"
+			head.custom_minimum_size = Vector2(280, 0)
+			detail.add_child(head)
+			_neighbor_lines[nid] = head
 			for m in n["members"]:
-				var b := _button("")
-				b.flat = true
-				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-				b.clip_text = true
+				var b := _row_button("Row", true)
 				b.pressed.connect(show_person.bind(str(m["id"])))
-				_neighbors_box.add_child(b)
+				detail.add_child(b)
 				_neighbor_buttons[str(m["id"])] = b
 			var trade := _wrapping_label(12)
-			_neighbors_box.add_child(trade)
-			_neighbor_trade[str(n["id"])] = trade
+			trade.theme_type_variation = "Muted"
+			trade.custom_minimum_size = Vector2(280, 0)
+			detail.add_child(trade)
+			_neighbor_trade[nid] = trade
 			if n.has("left"):
 				continue
 			if str(n.get("kind", "")) == "trader":
 				var tb := _button("Trade at Reed's…")
 				tb.pressed.connect(_open_trade)
-				_neighbors_box.add_child(tb)
+				detail.add_child(tb)
 				continue
 			var deal := _button("Make a deal with the %s…" % sim.Settlers.plural(n))
-			deal.pressed.connect(_open_deal.bind(str(n["id"])))
-			_neighbors_box.add_child(deal)
+			deal.pressed.connect(_open_deal.bind(nid))
+			detail.add_child(deal)
 			var ask := _button("Ask the %s for food…" % sim.Settlers.plural(n))
 			ask.tooltip_text = "Opens a deal: food from them, paid in your work. Change it before you ask."
-			ask.pressed.connect(_ask_for_food.bind(str(n["id"])))
+			ask.pressed.connect(_ask_for_food.bind(nid))
 			ask.visible = false  # only when the Hales are running short
-			_neighbors_box.add_child(ask)
-			_neighbor_ask[str(n["id"])] = ask
+			detail.add_child(ask)
+			_neighbor_ask[nid] = ask
+		_refresh_family_folds(false)
 	for n in sim.neighbors:
-		var head: Label = _neighbor_lines.get(str(n["id"]))
+		var nid := str(n["id"])
+		var cardrec: Dictionary = _neighbor_cards.get(nid, {})
+		if not cardrec.is_empty():
+			var alive: int = (n["members"] as Array).filter(func(m): return Household.is_alive(m)).size()
+			var name := "The %s" % sim.Settlers.plural(n)
+			var line := "%d · %s" % [alive, sim.Exchange.regard_label(sim, n)]
+			if str(n.get("kind", "")) == "trader":
+				name = "Jonas Reed"
+				line = "trader · " + sim.Money.dollars(int(n["stock"].get("coin", 0)))
+			elif str(n.get("trade", "")) != "":
+				line = "%s · %s" % [str(n["trade"]), line]
+			var short: Dictionary = n.get("short", {})
+			if n.has("left"):
+				line = "left %s" % str(n["left"])
+			elif not short.is_empty():
+				line = "short of " + ", ".join(PackedStringArray(short.keys()))
+			_set_row(cardrec["button"], name, line, UiTheme.INK3 if n.has("left") else Color(0, 0, 0, 0))
+			(cardrec["button"].get_meta("right") as Label).add_theme_color_override("font_color", UiTheme.AMBER if not short.is_empty() and not n.has("left") else UiTheme.INK3)
+		if nid != _family_open:
+			continue  # a folded card needs only its line
+		var head: Label = _neighbor_lines.get(nid)
 		if head:
 			var cab: Dictionary = {}
 			for bld in n["buildings"]:
@@ -1935,14 +2586,10 @@ func _refresh_neighbors() -> void:
 				if str(cl["id"]) == str(n.get("claim", "")):
 					claim = cl
 			var st: Dictionary = n["stock"]
-			var short: Dictionary = n.get("short", {})
-			var worry := ""
-			if not short.is_empty():
-				worry = "  ·  short of " + ", ".join(PackedStringArray(short.keys()))
-			var ab: Button = _neighbor_ask.get(str(n["id"]))
+			var ab: Button = _neighbor_ask.get(nid)
 			if ab:
 				ab.visible = sim.Exchange.hales_short_of_food(sim) and not n.has("left")
-			var tl: Label = _neighbor_trade.get(str(n["id"]))
+			var tl: Label = _neighbor_trade.get(nid)
 			if tl:
 				var lines: Array = sim.Exchange.summary_lines(sim, n)
 				if bool(n.get("warned", false)) and not n.has("left"):
@@ -1967,13 +2614,13 @@ func _refresh_neighbors() -> void:
 					lines.append("Reed's book: %s owed · standing %s" % [sim.Money.dollars(int(n["book"].get("owed", 0))), sim.Trader.standing_label(sim, n)])
 				if float(n.get("bartered_kg", 0.0)) > 0.0:
 					lines.append("Traded with travellers on the road for %s of flour" % Simulation.tok("kg", float(n["bartered_kg"])))
-				var recent: Array = sim.Exchange.recent_ledger(sim, str(n["id"]), 3)
+				var recent: Array = sim.Exchange.recent_ledger(sim, nid, 3)
 				if not recent.is_empty():
 					lines.append("Lately: " + "; ".join(PackedStringArray(recent)))
 				tl.text = Units.render("\n".join(PackedStringArray(lines)))
-			head.text = Units.render("The %s · arrived %s · %s%s\n%s · food %s · water %s%s" % [sim.Settlers.plural(n), str(n["arrived"]),
-				("claim " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no claim yet", "", state,
-				Simulation.tok("kg", float(st.get("food", 0))), Simulation.tok("L", float(st.get("water", 0))), worry])
+			head.text = Units.render("Arrived %s · %s\n%s · food %s · water %s" % [str(n["arrived"]),
+				("claim " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no claim yet", state,
+				Simulation.tok("kg", float(st.get("food", 0))), Simulation.tok("L", float(st.get("water", 0)))])
 			if str(n.get("kind", "")) == "trader":
 				var p: Dictionary = sim.Trader.post(sim)
 				var where := "trading from his wagon while his post goes up"
@@ -1981,17 +2628,25 @@ func _refresh_neighbors() -> void:
 					where = "building his trading post (%d%%), trading from his wagon" % roundi(100.0 * float(cab["construction"]["labor_done"]) / maxf(float(cab["construction"]["labor_needed"]), 1.0))
 				if not p.is_empty():
 					where = "keeping %s on the road" % str(p.get("name", "his post"))
-				head.text = Units.render("Jonas Reed, trader · settled %s · %s\n%s · coin %s" % [str(n["arrived"]), ("lot " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no lot", where, sim.Money.dollars(int(st.get("coin", 0)))])
-			elif str(n.get("trade", "")) != "":
-				head.text = head.text.replace("The %s ·" % sim.Settlers.plural(n), "The %s (%s) ·" % [sim.Settlers.plural(n), str(n["trade"])])
+				head.text = Units.render("Settled %s · %s\n%s · coin %s" % [str(n["arrived"]), ("lot " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no lot", where, sim.Money.dollars(int(st.get("coin", 0)))])
 			if n.has("left"):
-				head.text = "The %s · arrived %s · left the valley %s. %s. Their cabin stands empty." % [sim.Settlers.plural(n), str(n["arrived"]), str(n["left"]), str(n.get("left_why", ""))]
+				head.text = "Arrived %s · left the valley %s. %s. Their cabin stands empty." % [str(n["arrived"]), str(n["left"]), str(n.get("left_why", ""))]
 		for m in n["members"]:
 			var b: Button = _neighbor_buttons.get(str(m["id"]))
 			if b:
-				var alive := Household.is_alive(m)
-				b.text = ("✝ " if not alive else "") + "%s, %d · %s" % [m["name"], Household.age_of(m, sim.clock), str(m.get("activity", ""))] + ("  [the flux]" if m.has("illness") else "")
-				b.tooltip_text = b.text
+				var alive_m := Household.is_alive(m)
+				var who := ("✝ %s" % m["name"]) if not alive_m else "%s, %d" % [m["name"], Household.age_of(m, sim.clock)]
+				var doing := str(m.get("activity", "")) + ("  · the flux" if m.has("illness") else "")
+				_set_row(b, who, doing, UiTheme.AMBER if m.has("illness") else Color(0, 0, 0, 0))
+				b.tooltip_text = "%s · %s" % [who, doing]
+
+
+func _refresh_family_folds(refresh := true) -> void:
+	for nid in _neighbor_cards:
+		var rec: Dictionary = _neighbor_cards[nid]
+		rec["detail"].visible = nid == _family_open
+	if refresh and _family_open != "" and _open_section == "Neighbors":
+		_refresh_neighbors()
 
 
 func _refresh_land() -> void:
@@ -2044,10 +2699,7 @@ func _refresh_animals() -> void:
 			child.queue_free()
 		_animal_buttons.clear()
 		for a in living:
-			var b := _button("")
-			b.flat = true
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.clip_text = true
+			var b := _row_button("Row", true)
 			b.pressed.connect(show_animal.bind(str(a["id"])))
 			_animals_box.add_child(b)
 			_animal_buttons[str(a["id"])] = b
@@ -2060,15 +2712,18 @@ func _refresh_animals() -> void:
 		if b:
 			var flag := "" if float(a.get("health", 100)) >= 70.0 else "  [poorly]"
 			var group: Array = a.get("_group", [])
+			var text := ""
 			if group.size() > 1:
 				var total := 0.0
 				for g in group:
 					total += float(g.get("weight_kg", 0))
-				b.text = Units.render("%s's litter: %d young pigs, ~%s each (%s)" % [_mother_name(a), group.size(),
+				text = Units.render("%s's litter: %d young pigs · ~%s each (%s)" % [_mother_name(a), group.size(),
 					Simulation.tok("kg", total / group.size()), str(a.get("role", ""))]) + flag
 			else:
-				b.text = Units.render(sim.animal_summary(a)) + flag
-			b.tooltip_text = b.text
+				text = Units.render(sim.animal_summary(a)) + flag
+			var cut := text.find(" · ")
+			_set_row(b, text.substr(0, cut) if cut > 0 else text, text.substr(cut + 3) if cut > 0 else "", UiTheme.AMBER if flag != "" else Color(0, 0, 0, 0))
+			b.tooltip_text = text
 
 
 ## One line per animal, except a litter of young pigs with the same job, which shares a line.
