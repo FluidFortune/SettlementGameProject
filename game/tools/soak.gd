@@ -57,6 +57,8 @@ func _run() -> void:
 	rng.seed = int(_arg("seed", "1"))
 	var years := float(_arg("years", "2"))
 	var profile := OS.get_cmdline_user_args().has("profile")
+	die_on = _arg("die", "").replace("_", " ")
+	carry = _arg("carry", "family")
 	var roundtrip := OS.get_cmdline_user_args().has("roundtrip")
 	sim.logged.connect(func(l: String):
 		var k := ""
@@ -93,12 +95,17 @@ func _run() -> void:
 			worst_hour_when = "%s %02d:00" % [sim.clock.date_text(), sim.clock.hour]
 		if twin != null:
 			twin.home_door = sim.home_door  # the scene tells the simulation where the door is; the twin has no scene
+			twin.sites = sim.sites  # (and where the water, food and wood are: new after carrying on as a family, step 51)
 			twin.step_hour()
 		_answer_everything()
 		if twin != null:
 			twin_hours -= 1
 			if twin_hours <= 0:
 				_compare_twin()
+		if sim.clock.hour == 0 and die_on != "" and sim.clock.date_text() == die_on and not sim.household.living().is_empty():
+			for s2 in ([sim, twin] if twin != null else [sim]):  # (the twin too, or it plays on with them alive)
+				for m in s2.household.living():
+					s2._die(m, "flux")  # a flux takes them all: the way the valley's families most often died
 		if sim.clock.hour == 0:
 			_check_day()
 			if player and twin == null:
@@ -115,8 +122,8 @@ func _run() -> void:
 					fam += sim.Grass.made(sim, str(n["id"]))
 					if not sim.Cattle.herd(n).is_empty() and float(n["stock"].get("hay", 0.0)) < sim.Cattle.hay_wanted(sim, n) * 0.9:
 						short.append("%s %d of %d" % [str(n.get("family_name", "?")), roundi(float(n["stock"].get("hay", 0.0))), roundi(sim.Cattle.hay_wanted(sim, n))])
-				print("  %d hay from the grass: the Hales %d kg, the families %d kg; the Hales have %d kg; short on 1 October: %s" % [sim.clock.year,
-					roundi(sim.Grass.made(sim, sim.household.id)), roundi(fam), roundi(float(sim.stock.get("hay", 0.0))), ", ".join(PackedStringArray(short)) if not short.is_empty() else "nobody"])
+				print("  %d hay from the grass: the %s %d kg, the families %d kg; the %s have %d kg; short on 1 October: %s" % [sim.clock.year,
+					sim.household.plural(), roundi(sim.Grass.made(sim, sim.household.id)), roundi(fam), sim.household.plural(), roundi(float(sim.stock.get("hay", 0.0))), ", ".join(PackedStringArray(short)) if not short.is_empty() else "nobody"])
 			if sim.clock.month == 1 and sim.clock.day == 1:
 				var now := Time.get_ticks_usec()
 				print("  %d: the year before took %.1f s; save %d KB; %d path cells; %d requests; %d ledger lines; %d households" % [sim.clock.year,
@@ -124,8 +131,8 @@ func _run() -> void:
 				year_t0 = now
 			if (h / 24) % 30 == 0:
 				await process_frame
-		if sim.household.living().is_empty():
-			print("  the Hales are all dead on %s; stopping" % sim.clock.date_text())
+		if sim.household.living().is_empty() and carry != "watch" and not sim.requests.any(func(r): return str(r.get("kind", "")) == "carry_on" and str(r.get("status", "")) == "pending"):
+			print("  the %s are all dead on %s; stopping" % [sim.household.plural(), sim.clock.date_text()])
 			break
 	var total := (Time.get_ticks_usec() - t0) / 1e6
 	print("ended %s after %.1f s (%.2f ms an hour); slowest hour %.1f ms at %s" % [sim.clock.date_text(), total, total * 1000.0 / hours, worst_hour_usec / 1000.0, worst_hour_when])
@@ -144,7 +151,7 @@ func _run() -> void:
 	var kinds := answered.keys()
 	kinds.sort()
 	print("requests answered: ", ", ".join(PackedStringArray(kinds.map(func(k): return "%s x%d" % [k, int(answered[k])]))))
-	print("alive: Hales %d; neighbors %d households, %d gone" % [sim.household.living().size(), sim.neighbors.filter(func(n): return not n.has("left")).size(),
+	print("alive: %s %d; neighbors %d households, %d gone" % [sim.household.plural(), sim.household.living().size(), sim.neighbors.filter(func(n): return not n.has("left")).size(),
 		sim.neighbors.filter(func(n): return n.has("left")).size()])
 	# A fingerprint of where the game ended, part by part: two builds that play the same end the same.
 	var end: Dictionary = sim.to_dict()
@@ -181,6 +188,8 @@ var lent := 0
 var plotted := 0
 var hay_deals := {}  # step 48: hay bought, lent and sold in the valley, by kind
 var learned_from := {}  # step 50: practices learned by looking around, by how
+var die_on := ""  # step 51: "-- die=23_January_1826": the whole household dies that day, and the run carries on with a family
+var carry := "family"  # step 51: "-- carry=watch": nobody carries on; the run watches the valley go on without them
 
 
 ## With "player": what a player of steps 46 and 47 does now and then: lends a neighbour a hand with what's going up
@@ -228,6 +237,10 @@ func _answer_everything() -> void:
 			continue
 		var pick := str(opts[rng.randi() % opts.size()]["id"])
 		var kind := str(r["kind"])
+		if kind == "carry_on":
+			# Step 51: carry on as a family (the first offered), to play the game on with them; or watch.
+			pick = str(opts[0]["id"]) if carry == "family" and str(opts[0]["id"]).begins_with("family:") else "watch"
+			print("  %s: the %s are gone; carrying on with %s" % [sim.clock.date_text(), sim.household.plural(), pick])
 		answered[kind] = int(answered.get(kind, 0)) + 1
 		if not sim.Exchange.answer(sim, str(r["id"]), pick):
 			_problem("%s: answering '%s' with '%s' was refused" % [sim.clock.date_text(), kind, pick])
@@ -258,7 +271,7 @@ func _check_day() -> void:
 	for r in sim.RESOURCES:
 		var v := float(sim.stock.get(r, 0.0))
 		if _bad(v) or v < -0.01:
-			_problem("%s: the Hales' %s is %s" % [day, r, str(v)])
+			_problem("%s: the %s' %s is %s" % [day, sim.household.plural(), r, str(v)])
 	var lots := 0.0
 	for k in sim.food_lots:
 		var kg := float(sim.food_lots[k])
@@ -313,13 +326,13 @@ func _check_day() -> void:
 			_problem("%s: the %s household's coin is %s" % [day, who, str(n["coin"])])
 		# Home is a house (step 48's first build moved a family into its hay meadow).
 		var home := str(n.get("home", ""))
-		if home != "":
+		if home != "" and str(n.get("kind", "")) != "gone":
 			for b in n.get("buildings", []):
 				if str(b["id"]) == home and not str(b.get("type", "")) in ["log_cabin", "trading_post"]:
 					_problem("%s: the %s household lives in its %s" % [day, who, str(b.get("type", ""))])
 	var purse := float(sim.purse.get("cents", sim.purse.get("coin", 0.0))) if not sim.purse.is_empty() else 0.0
 	if _bad(purse) or purse < -0.5:
-		_problem("%s: the Hales' purse is %s" % [day, str(purse)])
+		_problem("%s: the %s' purse is %s" % [day, sim.household.plural(), str(purse)])
 	for c in sim.claims:
 		if float(c.get("width", 1.0)) <= 0.0 or float(c.get("depth", 1.0)) <= 0.0:
 			_problem("%s: a claim with no size (%s)" % [day, str(c.get("id", "?"))])

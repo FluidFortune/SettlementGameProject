@@ -88,6 +88,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("looking"):
 		await _run_looking()
 		return
+	if OS.get_cmdline_user_args().has("carry"):
+		await _run_carry()
+		return
 	if OS.get_cmdline_user_args().has("winter"):
 		await _run_winter()
 		return
@@ -227,6 +230,8 @@ func _settle() -> void:
 	main._sync_animals()
 	for v in main._views.values():
 		v.position = v.target
+		if v.ground.is_valid():
+			v.position.y = v.ground.call(v.position.x, v.position.z)  # (a grave stays on the ground, not at sea level)
 	for v in main._animal_views.values():
 		v.position = v.target
 	await _frames(4)
@@ -3406,6 +3411,137 @@ func _run_looking() -> void:
 			print("== ", n["family_name"], " lessons ", (n.get("lessons", {}) as Dictionary).keys(), " knowing ", n.get("knowing", {}), " regard ", roundi(sim.Exchange.regard(n)))
 	var f := FileAccess.open(out_dir + "/journal_looking.txt", FileAccess.WRITE)
 	f.store_string("\n".join(PackedStringArray(learned)))
+	f.close()
+	quit()
+
+
+## Step 51: when the whole household dies. From the 1827 valley (fifteen families and Jonas Reed): on the first clear
+## morning of November the render ends the Hales with an illness (the game doesn't; it's how we see what comes after),
+## the valley asks who the player follows now, the render carries on as the Pratts, and plays their first weeks.
+func _run_carry() -> void:
+	if not sim.load_game("user://town_1827.json"):
+		push_error("no town_1827.json: run the town mode first")
+		quit(1)
+		return
+	await _frames(10)
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	var said: Array = []
+	sim.logged.connect(func(l):
+		said.append(str(l))
+		print("  ", l))
+	var guard := 0
+	while guard < 24 * 90 and not (sim.clock.month == 11 and sim.clock.hour == 9 and str(sim.weather.get("type", "clear")) == "clear"):
+		sim.step_hour()
+		guard += 1
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+	var hb: Dictionary = sim.find_building(sim.household.home)
+	var hale_pos := Vector3(float(hb["position"]["x"]), 0, float(hb["position"]["z"]))
+	var hale_home := str(hb["id"])
+	print("the end of the Hales: ", sim.clock.date_text(), " ", sim.clock.hour, ":00")
+	for m in sim.household.living():
+		sim._die(m, "")
+	await _frames(4)
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	var q := _pending_request("carry_on")
+	print("asked: ", q.get("text", "none"))
+	for o in q.get("options", []):
+		print("   ", o["id"], ": ", o["label"], " — ", o.get("detail", ""))
+	main._hud.set_panel_collapsed(true, false)
+	main._hud.show_request(str(q["id"]))
+	await _settle()
+	_look(hale_pos, 46.0, -28.0, 200.0)
+	await _frames(10)
+	await _shot("carry_1_who_now")
+	# The Pratts.
+	var pr: Dictionary = sim.Settlers.find(sim, "household_000002")
+	var pick := "family:household_000002" if not pr.is_empty() and (q["options"] as Array).any(func(o): return str(o["id"]) == "family:household_000002") else str(q["options"][0]["id"])
+	main._hud._answer_request(str(q["id"]), pick)
+	sim.set_speed(0)
+	await _frames(6)
+	await _settle()
+	var cab: Dictionary = sim.find_building(sim.household.home)
+	var cp := Vector3(float(cab["position"]["x"]), 0, float(cab["position"]["z"]))
+	_look(cp, 44.0, -28.0, 200.0)
+	await _frames(10)
+	await _shot("carry_2_the_pratts_carry_on")
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	# Their first days: the household is the Pratts.
+	for i in 24 * 2:
+		sim.step_hour()
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+	while sim.clock.hour != 10:
+		sim.step_hour()
+	main._hud.set_panel_collapsed(false, false)
+	_only_section("Household")
+	main._hud._refresh()
+	await _settle()
+	_look(cp, 40.0, -30.0, 160.0)
+	await _frames(12)
+	await _shot("carry_3_the_household_now")
+	# The Hales' place as they left it, their graves by the house; and their card among the neighbors.
+	main._hud.set_panel_collapsed(true, false)
+	await _settle()
+	var hv: Node3D = main._building_views.get(hale_home)
+	var gp: Vector3 = hv.to_global(Vector3(-7.1, 0.0, -9.0)) if hv else hale_pos
+	gp.y = sim.terrain.height(gp.x, gp.z)
+	var away := (gp - hale_pos)
+	var yaw := rad_to_deg(atan2(away.x, away.z))
+	_look(gp, 13.0, -20.0, yaw)
+	await _frames(12)
+	await _shot("carry_4_the_hales_place")
+	main._hud.set_panel_collapsed(false, false)
+	_only_section("Neighbors")
+	var est: Dictionary = sim.Settlers.find(sim, "household_000001")
+	main._hud._family_open = str(est.get("id", ""))
+	main._hud._refresh_family_folds()
+	main._hud._fit_pane()
+	await _frames(12)
+	var tl: Control = main._hud._neighbor_trade.get(str(est.get("id", "")))
+	var sc: Node = tl.get_parent() if tl else null
+	while sc and not (sc is ScrollContainer):
+		sc = sc.get_parent()
+	if sc:
+		var scr := sc as ScrollContainer
+		var head: Control = main._hud._neighbor_lines.get(str(est.get("id", "")))
+		var top: Control = head if head else tl
+		scr.scroll_vertical = maxi(int(top.global_position.y - scr.global_position.y) + scr.scroll_vertical - 60, 0)
+	await _frames(8)
+	await _shot("carry_5_the_hales_card")
+	main._hud._family_open = ""
+	main._hud._refresh_family_folds()
+	# A month on with the Pratts: the journal.
+	while not (sim.clock.month == 12 and sim.clock.day >= 5 and sim.clock.hour == 10 and str(sim.weather.get("type", "clear")) in ["clear", "cloudy", "overcast"]) and guard < 24 * 200:
+		sim.step_hour()
+		guard += 1
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+	_only_section("Journal")
+	main._hud._refresh()
+	await _settle()
+	cab = sim.find_building(sim.household.home)
+	cp = Vector3(float(cab["position"]["x"]), 0, float(cab["position"]["z"]))
+	_look(cp, 52.0, -32.0, 200.0)
+	await _frames(12)
+	await _shot("carry_6_a_month_on")
+	print("household ", sim.household.plural(), " living ", sim.household.living().size(), " food ", roundi(float(sim.stock["food"])), " hay ", roundi(float(sim.stock["hay"])), " firewood ", roundi(float(sim.stock["firewood"])),
+		" cows ", sim.living_animals("cow").size(), " on ", sim.clock.date_text())
+	var f := FileAccess.open(out_dir + "/journal_carry.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(said)))
 	f.close()
 	quit()
 

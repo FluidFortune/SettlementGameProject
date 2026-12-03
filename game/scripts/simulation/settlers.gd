@@ -45,7 +45,7 @@ static func refresh_brings(sim) -> void:
 	# A save from the first build of step 48: a family that finished a hay meadow "moved into" it. Back home.
 	for n in sim.neighbors:
 		var h := str(n.get("home", ""))
-		if h == "":
+		if h == "" or str(n.get("kind", "")) == "gone":
 			continue
 		for b in n.get("buildings", []):
 			if str(b["id"]) == h and not str(b.get("type", "")) in ["log_cabin", "trading_post"]:
@@ -76,6 +76,11 @@ static func find(sim, household_id: String) -> Dictionary:
 	return {}
 
 
+## Here already: a neighbour, or the family the player follows now (step 51), who'd otherwise "arrive" a second time.
+static func here(sim, household_id: String) -> bool:
+	return str(sim.household.id) == household_id or not find(sim, household_id).is_empty()
+
+
 ## Members alive and still in the valley.
 static func living(n: Dictionary) -> Array:
 	if n.has("left"):
@@ -93,7 +98,7 @@ static func plural(n: Dictionary) -> String:
 static func day_start(sim) -> void:
 	var d := data(sim)
 	for a in d.get("arrivals", []):
-		if not find(sim, str(a["id"])).is_empty() or bool(a.get("manual", false)):
+		if here(sim, str(a["id"])) or bool(a.get("manual", false)):
 			continue
 		var due: Array = arrival_date(sim, a)
 		var due_no := _day_no(due[0], due[1], due[2])
@@ -159,8 +164,8 @@ static func _leaving_day(sim, n: Dictionary) -> void:
 	var head: Dictionary = living(n)[0] if not living(n).is_empty() else {}
 	if d >= float(lr.get("warn_at", 20)) and not bool(n.get("warned", false)):
 		n["warned"] = true
-		var text := "%s tells Abel plainly: the %s are thinking of moving on, further west where land is open, or back down the valley. %s" % [
-			str(head.get("name", "Their head")), plural(n),
+		var text := "%s tells %s plainly: the %s are thinking of moving on, further west where land is open, or back down the valley. %s" % [
+			str(head.get("name", "Their head")), sim.head_name(), plural(n),
 			"They don't feel welcome here." if r < floor_r else "They can't keep fed here."]
 		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Thinking of moving on"})
 		sim.announced.emit("The %s may leave" % plural(n), text)
@@ -298,7 +303,7 @@ static func upgrade_skills(sim) -> void:
 
 static func schedule_late_arrivals(sim) -> void:
 	for a in data(sim).get("arrivals", []):
-		if not find(sim, str(a["id"])).is_empty() or sim.settler_pending.has(str(a["id"])) or bool(a.get("manual", false)):
+		if here(sim, str(a["id"])) or sim.settler_pending.has(str(a["id"])) or bool(a.get("manual", false)):
 			continue  # here already, already expected, or someone who comes by a story of his own (Clark Beddows)
 		var due: Array = arrival_date(sim, a)
 		if today_no(sim) > _day_no(due[0], due[1], due[2]):
@@ -574,7 +579,7 @@ static func _first_agreement(sim, fa: Dictionary, n: Dictionary) -> void:
 	for who in [hale, head]:
 		if not who.is_empty():
 			Household.add_history(who, sim.clock.date_text(), "Agreed the valley's first rule: ways to the water between claims, and new claims on one side of the creek")
-	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Agreed the first rule with the Hales: ways to the water, one side of the creek for new claims"})
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": sim.our("Agreed the first rule with the Hales: ways to the water, one side of the creek for new claims")})
 	sim.announce(str(ag["title"]), str(ag["text"]))
 	sim.log_event("The valley's first rule: %s and %s agree that new claims along the creek must leave a public way to the water, and keep to one side of the creek." % (parties if parties.size() >= 2 else [parties[0] if parties.size() > 0 else "Abel Hale", "the newcomers"]))
 
@@ -1469,8 +1474,8 @@ static func refit_claims(sim) -> void:
 			if nm.begins_with(bad):
 				b["name"] = "The %s' " % plural(n) + nm.substr(bad.length())
 		var c: Dictionary = claim_of(sim, n)
-		if c.is_empty():
-			continue
+		if c.is_empty() or str(n.get("kind", "")) == "gone":
+			continue  # (a household that died keeps its claim as it was: step 51)
 		var allowed: float = allowed_acres(sim, arrival_of(sim, n))
 		if not n.has("home_side") and n.has("site"):
 			n["home_side"] = 1 if float(n["site"]["x"]) >= float(sim.terrain.creek_x(float(n["site"]["z"]))) else -1
@@ -1544,7 +1549,7 @@ static func _refit_far(sim, n: Dictionary, c: Dictionary, before: float, before_
 	if fit_far_side(sim, c, int(n.get("home_side", 1)), keep):
 		if not c.has("history"):
 			c["history"] = []
-		(c["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bounds refitted across the creek: %s there, no more than the Hales hold across from their home (game update)" % sim.tok("land", sim.claim_side_area_m2(c, -int(n.get("home_side", 1))))})
+		(c["history"] as Array).append({"date": sim.clock.date_text(), "event": sim.our("Bounds refitted across the creek: %s there, no more than the Hales hold across from their home (game update)") % sim.tok("land", sim.claim_side_area_m2(c, -int(n.get("home_side", 1))))})
 
 
 ## The far side of the creek: a newcomer may not hold more land across the

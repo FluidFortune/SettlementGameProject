@@ -48,6 +48,11 @@ static func day_start(sim) -> void:
 		{"id": "abel_thomas", "label": "Abel leads, with Thomas at his side", "detail": "Thomas, eleven, walks the lots with the men and draws the plan."},
 		{"id": "thomas", "label": "Thomas leads", "detail": "A boy of eleven, and the adults take him seriously."},
 		{"id": "abel", "label": "Abel plans it; Thomas leads the next round", "detail": "Thomas watches this time."}]
+	if _person(sim, "Abel").is_empty() or _person(sim, "Thomas").is_empty() or sim.household.plural() != "Hales":
+		# Abel and Thomas aren't there to lead it (the household that carries on after the Hales: step 51).
+		text = text.replace("Abel calls", "%s calls" % sim.head_name())
+		options = [{"id": "head", "label": "%s leads" % sim.head_name(), "detail": "The %s walk the lots with the other families and draw the plan." % sim.household.plural()},
+			{"id": "families", "label": "The families lead it together", "detail": "Every family has its say."}]
 	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "township_plan", "from": "valley", "date": sim.clock.date_text(),
 		"day": Settlers.today_no(sim), "title": "Laying out the township", "text": text, "options": options, "status": "pending"}
 	sim.Exchange._ask(sim, req)
@@ -86,7 +91,7 @@ static func _irrigation_day(sim) -> void:
 				return
 	var fams: Array = sim.neighbors.filter(func(n): return not n.has("left") and str(n.get("kind", "")) != "trader" and not Settlers.living(n).is_empty())
 	var who := "Josiah Ashby" if not Settlers.find(sim, "household_000004").is_empty() and not Settlers.find(sim, "household_000004").has("left") else "Ezra Pratt"
-	var text := "With %d families in the valley now and word of more coming, the talk at the Hales' turns to water. %s asks what happens in a dry August when every garden along the creek wants it at once, and the lots back from the creek can't reach it with a bucket. A ditch taken off the creek above the claims could carry water along the back of the lots, but it needs a line kept for it and every family's labor to dig. Or each family can see to its own, as they do now." % [fams.size() + 1, who]
+	var text: String = sim.our("With %d families in the valley now and word of more coming, the talk at the Hales' turns to water. %s asks what happens in a dry August when every garden along the creek wants it at once, and the lots back from the creek can't reach it with a bucket. A ditch taken off the creek above the claims could carry water along the back of the lots, but it needs a line kept for it and every family's labor to dig. Or each family can see to its own, as they do now.") % [fams.size() + 1, who]
 	var options: Array = [
 		{"id": "shared", "label": "Plan a shared ditch", "detail": "A line kept along the back of the lots for a ditch off the creek, dug by all the families when the valley is ready."},
 		{"id": "each", "label": "Each family sees to its own", "detail": "Buckets, barrels and their own channels; no shared works."},
@@ -113,7 +118,7 @@ static func _answer_irrigation(sim, req: Dictionary, option_id: String) -> void:
 	if option_id == "shared":
 		for n in sim.neighbors:
 			if not n.has("left") and str(n.get("kind", "")) != "trader":
-				sim.Exchange._regard(sim, n, 2.0, "The Hales want a ditch that waters every lot, not just theirs")
+				sim.Exchange._regard(sim, n, 2.0, sim.our("The Hales want a ditch that waters every lot, not just theirs"))
 	sim.log_event("%s." % what)
 	sim.changed.emit()
 
@@ -122,8 +127,13 @@ static func _answer_irrigation(sim, req: Dictionary, option_id: String) -> void:
 static func make_plan(sim, lead: String) -> void:
 	var lots := _lay_out(sim)
 	var irr: Dictionary = sim.township.get("irrigation", {})
-	sim.township = {"planned": sim.clock.date_text(), "led_by": lead, "lots": lots, "history": [{"date": sim.clock.date_text(),
-		"event": "Township laid out by %s: %d lots and a school site" % [str(LEAD_TEXT.get(lead, lead)), lots.filter(func(l): return str(l["tier"]) != "school").size()]}]}
+	var lead_text := str(LEAD_TEXT.get(lead, lead))
+	if lead == "head":
+		lead_text = "%s %s" % [sim.head_name(), sim.household.family_name]
+	elif lead == "families":
+		lead_text = "the families together"
+	sim.township = {"planned": sim.clock.date_text(), "led_by": lead, "led_by_text": lead_text, "lots": lots, "history": [{"date": sim.clock.date_text(),
+		"event": "Township laid out by %s: %d lots and a school site" % [lead_text, lots.filter(func(l): return str(l["tier"]) != "school").size()]}]}
 	if not irr.is_empty():
 		sim.township["irrigation"] = irr
 	var thomas := _person(sim, "Thomas")
@@ -138,8 +148,8 @@ static func make_plan(sim, lead: String) -> void:
 		Household.add_history(abel, sim.clock.date_text(), "Called the families together to lay out the township")
 	for n in sim.neighbors:
 		if not n.has("left"):
-			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Helped lay out the township at the Hales'"})
-	sim.log_event("The township is laid out (%s): %d lots for the families coming in the spring, and a site for a school." % [str(LEAD_TEXT.get(lead, lead)), lots.size() - 1])
+			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": sim.our("Helped lay out the township at the Hales'")})
+	sim.log_event("The township is laid out (%s): %d lots for the families coming in the spring, and a site for a school." % [lead_text, lots.size() - 1])
 	sim.world_changed.emit()
 	sim.changed.emit()
 
@@ -405,7 +415,7 @@ static func land_lines(sim) -> Array:
 		return [] if ir0.is_empty() else ["Irrigation: %s" % {"shared": "a shared ditch planned off the creek", "each": "each family sees to its own", "later": "to be talked over again in the spring"}.get(str(ir0.get("choice", "")), "talked over")]
 	var lots: Array = (sim.township["lots"] as Array).filter(func(l): return str(l["tier"]) != "school")
 	var taken := lots.filter(func(l): return str(l.get("taken_by", "")) != "").size()
-	var lead := str(LEAD_TEXT.get(str(sim.township.get("led_by", "")), ""))
+	var lead := str(sim.township.get("led_by_text", LEAD_TEXT.get(str(sim.township.get("led_by", "")), "")))
 	var out: Array = ["The township, laid out %s by %s: %d lots, %d taken up; a site kept for the school" % [str(sim.township.get("planned", "")), lead, lots.size(), taken]]
 	var irr: Dictionary = sim.township.get("irrigation", {})
 	if not irr.is_empty():

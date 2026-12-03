@@ -84,6 +84,7 @@ func _initialize() -> void:
 	test_hay_1827()
 	test_grass()
 	test_looking_around()
+	test_carry_on()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -3899,6 +3900,161 @@ func test_learning() -> void:
 			a = x
 	check((a.get("brings", []) as Array).has("root_cellar"), "the Whitcombs bring a root cellar with them, for the others to copy")
 
+
+
+func test_carry_on() -> void:
+	print("Carrying on as another family when the household dies (step 51; owner, 3 Dec: \"Select to take over another family. Or role.\")")
+	var sim := _trader_sim("share")
+	var said: Array = []
+	sim.logged.connect(func(l): said.append(l))
+	var pr := _fam(sim, "Pratt")
+	var pid := str(pr["id"])
+	# Still camped while their cabins go up, nobody can be followed yet: asked again when a family moves in.
+	var sc := _trader_sim("share")
+	for m in sc.household.living():
+		sc._die(m, "flux")
+	var q0 := _pending_kind(sc, "carry_on")
+	check((q0.get("options", []) as Array).size() == 1 and str(q0.get("text", "")).contains("still camped"), "while the families are still camped, there's nobody to follow yet: %s" % str(q0.get("text", "")))
+	sc.Exchange.answer(sc, str(q0["id"]), "watch")
+	var pc := _fam(sc, "Pratt")
+	for b in pc["buildings"]:
+		if str(b.get("type", "")) == "log_cabin":
+			sc.Settlers.finish_building(sc, pc, b)
+	_step_days(sc, 1)
+	var q1 := _pending_kind(sc, "carry_on")
+	check(not q1.is_empty() and (q1.get("options", []) as Array).any(func(o): return str(o["id"]) == "family:" + str(pc["id"])), "the Pratts move into their cabin: asked again, and they can be followed")
+	sc.free()
+	for b in pr["buildings"]:
+		if str(b.get("type", "")) == "log_cabin":
+			sim.Settlers.finish_building(sim, pr, b)
+	var reed: Dictionary = sim.Trader.trader(sim)
+	var old_id: String = sim.household.id
+	var old_home: String = sim.household.home
+	# What stands between them when the Hales die: debts both ways, and the Hales' stores and animals.
+	sim.Exchange.add_debt(sim, pid, "hales", "food", 20.0, 14, "test: food the Pratts owe the Hales")
+	sim.Exchange.add_debt(sim, "hales", pid, "hours", 6.0, 14, "test: work the Hales owe the Pratts")
+	var others: Array = sim.neighbors.filter(func(n): return str(n["id"]) != pid and not n.has("left") and str(n.get("kind", "")) != "trader")
+	var oid := str(others[0]["id"]) if not others.is_empty() else ""
+	if oid != "":
+		sim.Exchange.add_debt(sim, oid, pid, "food", 10.0, 14, "test: food a family owes the Pratts")
+	sim.stock["hay"] = 900.0
+	var hale_cows: int = sim.living_animals("cow").size()
+	var p_cows: int = sim.Cattle.herd(pr).size()
+	var hale_coin := int(sim.Money.purse(sim)["cents"])
+	var p_coin := int(pr["stock"].get("coin", 0))
+	var p_hay := float(pr["stock"].get("hay", 0.0))
+	var p_buildings: int = (pr["buildings"] as Array).size()
+	var p_living: int = sim.Settlers.living(pr).size()
+	var p_home := str(pr["home"])
+	for m in sim.household.living():
+		sim._die(m, "flux")
+	var q := _pending_kind(sim, "carry_on")
+	check(not q.is_empty() and sim.speed == 0, "the last of the Hales dies: the game pauses, and the valley asks who the player follows now")
+	var ids: Array = (q.get("options", []) as Array).map(func(o): return str(o["id"]))
+	check(ids.has("family:" + pid) and ids[-1] == "watch" and not ids.has("family:" + str(reed.get("id", "-"))),
+		"a choice for each family in a house of its own, and one to watch the valley go on with nobody: %s" % str((q.get("options", []) as Array).map(func(o): return str(o["label"]))))
+	check((q.get("options", []) as Array).any(func(o): return str(o["id"]) == "family:" + pid and str(o["detail"]).contains("Ezra") and str(o["detail"]).contains("days of food")),
+		"each with a line about them: who they are, their home, their food and stock")
+	check(not sim.Exchange.answer(sim, str(q["id"]), "decline"), "only an answer offered is taken")
+	sim.Exchange.answer(sim, str(q["id"]), "family:" + pid)
+	var h = sim.household
+	check(h.id == pid and h.family_name == "Pratt" and h.plural() == "Pratts" and h.living().size() == p_living, "the Pratts are the household now: %s" % ", ".join(PackedStringArray(h.living().map(func(m): return str(m["name"])))))
+	check(sim.buildings.size() == p_buildings and h.home == p_home and str(sim.find_building(h.home).get("type", "")) == "log_cabin", "their buildings are the household's, and home is their cabin")
+	check(sim.Settlers.find(sim, pid).is_empty() and sim.Settlers.here(sim, pid), "they're not a neighbor any more, but they're here")
+	var est := _fam(sim, "Hale")
+	check(str(est.get("kind", "")) == "gone" and str(est.get("id", "")) == old_id and est.has("left") and str(est["home"]) == old_home
+		and (est["buildings"] as Array).any(func(b): return str(b["id"]) == old_home) and (est["members"] as Array).all(func(m): return not Household.is_alive(m)),
+		"the Hales' place stays as they left it: their house and buildings, their graves")
+	var old_claim: Array = sim.claims.filter(func(c): return str(c.get("holder", "")) == old_id)
+	check(not old_claim.is_empty() and str(old_claim[0]["status"]) == "abandoned" and str(est["claim"]) == str(old_claim[0]["id"]), "their claim lies abandoned")
+	check(sim.living_animals("cow").size() == hale_cows + p_cows, "the Hales' cows come to the Pratts with theirs (%d and %d): nobody leaves a cow to starve" % [hale_cows, p_cows])
+	check(is_equal_approx(float(sim.stock["hay"]), p_hay + 900.0) and float(est["stock"]["hay"]) == 0.0,
+		"and the Hales' hay with them (%d kg), hauled over: what's more than the stack holds stands in the open" % roundi(float(sim.stock["hay"])))
+	check(int(sim.Money.purse(sim)["cents"]) == p_coin and int(est["stock"]["coin"]) == hale_coin, "the Pratts' coin is the purse; the Hales' coin stays theirs")
+	var hd: Array = sim.debts.filter(func(d): return str(d["why"]).begins_with("test:"))
+	check(hd.filter(func(d): return str(d["why"]).contains("the Pratts owe the Hales") or str(d["why"]).contains("the Hales owe the Pratts")).all(func(d): return str(d["status"]) == "lapsed"),
+		"what the Hales owed or were owed ends with them")
+	if oid != "":
+		check(hd.any(func(d): return str(d["why"]).contains("a family owes the Pratts") and str(d["creditor"]) == "hales" and str(d["status"]) == "open"), "what a family owed the Pratts is owed to the household now")
+	check(int(reed.get("share_percent", 0)) == 0 and sim.Trader.lines(sim).any(func(l): return str(l).contains("a tenth of his takings to the Hales (ended with them)")),
+		"Jonas Reed's tenth for his spot across from the Hales ended with them")
+	check(others.all(func(n): return float(n["regard"]["value"]) == clampf(sim.Learning.tie_of(sim, n, pr) * 0.5, 0.0, 50.0)), "the families think of the Pratts as they did of their neighbors the Pratts")
+	check(said.any(func(l): return str(l).contains("The Pratts carry on in the valley, after the Hales")), "and the journal says so")
+	# Said of the household now.
+	check(sim.our("the Hales' barn") == "the Pratts' barn" and sim.our("The Hales give") == "The Pratts give" and sim.Exchange.regard_label(sim, {"regard": {"value": 45.0}}) == "warm toward the Pratts",
+		"\"the Hales\" in what the game says is the household now: \"the Pratts' barn\"")
+	check(sim.head_name() == "Ezra", "Ezra speaks for them (the township, the school, a family thinking of leaving)")
+	# Found playing it: five cows and the pigs in for the winter, and a barrel that holds less than a day's water.
+	var wa: String = sim.action_for("water")
+	var water_trips := func(): return sim.tasks.filter(func(t): return str(t["action"]) == wa).size()
+	var keep_urgent: Dictionary = (sim.rules["urgent_below_days"] as Dictionary).duplicate()
+	sim.rules["urgent_below_days"]["water"] = 100.0  # always "running out"
+	sim.tasks = sim.tasks.filter(func(t): return str(t["action"]) != wa)
+	sim.stock["water"] = sim.capacity("water") - 2.0
+	sim.clock.hour = 10
+	sim._plan_work()
+	var near_full: int = water_trips.call()
+	sim.stock["water"] = 0.0
+	sim._plan_work()
+	var empty: int = water_trips.call()
+	sim.rules["urgent_below_days"] = keep_urgent
+	check(near_full == 0 and empty >= 1 and empty <= ceili(sim.capacity("water") / maxf(sim.expected_amount(wa), 1.0)) + 1,
+		"running short of water with the barrel near full, nobody goes for 2 litres; with it empty, as many go as it holds (%d)" % empty)
+	sim.tasks = sim.tasks.filter(func(t): return str(t["action"]) != wa)
+	var over: float = sim.capacity("water") + 50.0
+	sim.stock["water"] = over
+	sim._queue(wa, true)
+	var wt: Dictionary = sim.tasks[-1]
+	var ez: Dictionary = sim.household.living()[0]
+	wt["person"] = str(ez["id"])
+	ez["task"] = wt["id"]
+	wt["done"] = float(wt["hours"])
+	sim._complete(wt, ez)
+	check(float(sim.stock["water"]) >= over - 0.001, "a store over-full (the hay and wood hauled over from the Hales') takes nothing more from a trip, and loses nothing")
+	sim.stock["water"] = minf(float(sim.stock["water"]), sim.capacity("water"))
+	# The days go on.
+	var said_before := said.size()
+	_step_days(sim, 12)
+	check(sim.neighbors.filter(func(n): return str(n["id"]) == pid).is_empty(), "the Pratts don't arrive in the valley a second time")
+	var since: Array = said.slice(said_before)
+	check(h.living().size() == p_living and float(sim.stock["water"]) > 0.0 and since.any(func(l): return h.living().any(func(m): return str(l).contains("%s brought back" % Household.first_name(m)))),
+		"they keep house: water fetched by the Pratts")
+	check(not since.any(func(l): return str(l).contains("from the Hales themselves")),
+		"a family come late moves into the Hales' empty cabin for the winter: nobody to rent it from")
+	var sim2 := Simulation.new()
+	sim2.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check(sim2.household.plural() == "Pratts" and sim2.household.id == pid and str(_fam(sim2, "Hale").get("kind", "")) == "gone" and str(_fam(sim2, "Hale")["home"]) == old_home,
+		"saved and loaded: the Pratts are the household, the Hales' place as it was")
+	sim2.free()
+	# A plural of its own (the Beddows household).
+	h.plural_name = "Beddows household"
+	check(sim.our("the Hales' barn") == "the Beddows household's barn" and sim.our("the Hales get") == "the Beddows household get", "\"the Beddows household's barn\"")
+	h.plural_name = ""
+	sim.free()
+	# Nobody carries on.
+	var sw := _trader_sim("share")
+	var said2: Array = []
+	sw.logged.connect(func(l): said2.append(l))
+	for m in sw.household.living():
+		sw._die(m, "flux")
+	var qw := _pending_kind(sw, "carry_on")
+	sw.Exchange.answer(sw, str(qw["id"]), "watch")
+	_step_days(sw, 5)
+	check(sw.household.family_name == "Hale" and sw.household.living().is_empty() and said2.any(func(l): return str(l).contains("Nobody carries on for the Hales"))
+		and not _fam(sw, "Pratt").is_empty(), "or nobody: the valley goes on, and the player watches")
+	sw.free()
+	# A save from before step 51, the household dead: asked on loading.
+	var so := _trader_sim("share")
+	for m in so.household.living():
+		so._die(m, "flux")
+	so.requests = so.requests.filter(func(r): return str(r["kind"]) != "carry_on")
+	so.save_game(true, "user://_test_carry_on.json")
+	var sl := Simulation.new()
+	sl.load_game("user://_test_carry_on.json")
+	check(not _pending_kind(sl, "carry_on").is_empty(), "a save from before, the household gone: the question is asked when it's loaded")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://_test_carry_on.json"))
+	so.free()
+	sl.free()
 
 func test_looking_around() -> void:
 	print("Learning from what they see, and from each other (step 50)")

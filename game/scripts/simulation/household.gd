@@ -9,6 +9,9 @@ var id := ""
 ## The zone the household lives in (see data/world/region.json).
 var zone := ""
 var family_name := ""
+## How the family is named in the plural when it isn't just the name and an s ("the Beddows household"): set when the
+## player carries on as a family that has one (step 51).
+var plural_name := ""
 var home := ""
 var members: Array = []
 ## The household's animals: a cow, pigs (individual records) and the
@@ -75,6 +78,8 @@ static func labor_for_age(age: int, rules: Dictionary) -> float:
 
 ## "the Hales" — the family as a plural (for sentences like "the Hales have moved").
 func plural() -> String:
+	if plural_name != "":
+		return plural_name
 	var n := family_name
 	if n.ends_with("s") or n.ends_with("x") or n.ends_with("z") or n.ends_with("ch") or n.ends_with("sh"):
 		return n + "es"
@@ -142,6 +147,7 @@ func to_dict() -> Dictionary:
 		"id": id,
 		"zone": zone,
 		"family_name": family_name,
+		"plural_name": plural_name,
 		"home": home,
 		"members": members.duplicate(true),
 		"animals": animals.duplicate(true),
@@ -153,6 +159,7 @@ func from_dict(d: Dictionary) -> void:
 	id = str(d.get("id", ""))
 	zone = str(d.get("zone", ""))
 	family_name = str(d.get("family_name", ""))
+	plural_name = str(d.get("plural_name", ""))
 	home = str(d.get("home", ""))
 	members = (d.get("members", []) as Array).duplicate(true)
 	for m in members:

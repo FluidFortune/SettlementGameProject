@@ -47,6 +47,8 @@ static func day_start(sim) -> void:
 			return
 		if sim.requests.any(func(r): return str(r.get("kind", "")) == "school_raising"):
 			return
+		if teacher(sim).is_empty():
+			return  # nobody to keep it (the Ashbys gone, and Martha with the Hales: step 51)
 		_ask(sim)
 		return
 	if building(sim):
@@ -59,6 +61,14 @@ static func _families(sim) -> Array:
 
 
 ## The Hales' barn, if it stands: a schoolroom can go onto it (owner, 1 Dec).
+## " on the Hales' barn", said of whoever's barn it went onto (kept with the school: step 51).
+static func _barn_word(sim, text: String) -> String:
+	if not bool(sim.school.get("on_barn", false)):
+		return ""
+	var whose := str(sim.school.get("barn_of", "Hales"))
+	return text.replace("the Hales'", "the " + whose + ("'" if whose.ends_with("s") else "'s"))
+
+
 static func hales_barn(sim) -> Dictionary:
 	for b in sim.buildings:
 		if str(b.get("type", "")) == "barn" and str(b.get("status", "")) == "complete":
@@ -85,13 +95,16 @@ static func _ask(sim) -> void:
 	var text := "%s has taught school before, in the town she came from, and she means to keep one here this winter: there are children in every cabin in the valley now, and more coming. %s She goes from door to door asking each family to give its share of the labor to raise %s. A schoolhouse of its own can come later. She comes to the Hales' door last. Each family's share is about %d hours." % [who if mrs == "Mrs. Ashby" else "Martha Hale", winter, room, int(hours)]
 	if mrs != "Mrs. Ashby":
 		text = "With the Ashbys gone, it's Martha Hale who means to keep a school this winter: there are children in every cabin in the valley now, and more coming. She asks each family to give its share of the labor to raise %s. A schoolhouse of its own can come later. Each family's share is about %d hours." % [room, int(hours)]
+	text = sim.our(text)
+	var hands := "Abel and Thomas work alongside the others." if sim.household.plural() == "Hales" else "%s and the household work alongside the other families." % sim.head_name()
+	var heavy: String = "Abel" if sim.household.plural() == "Hales" else sim.head_name()
 	var options: Array = []
 	if not barn.is_empty():
-		options.append({"id": "barn", "label": "Build it onto our barn, and give our share (about %d hours)" % int(hours), "detail": "The schoolroom on the Hales' place, by the road."})
+		options.append({"id": "barn", "label": "Build it onto our barn, and give our share (about %d hours)" % int(hours), "detail": sim.our("The schoolroom on the Hales' place, by the road.")})
 		options.append({"id": "site", "label": "Give our share; build it on the school site", "detail": "About %d hours: a room standing on its own takes more work." % int(share(sim, false))})
 	else:
-		options.append({"id": "share", "label": "Give our share (about %d hours)" % int(hours), "detail": "Abel and Thomas work alongside the others."})
-	options.append({"id": "lead", "label": "Lead the raising (twice our share)", "detail": "Abel takes charge of the heavy work%s." % (", and it goes onto our barn" if not barn.is_empty() else "")})
+		options.append({"id": "share", "label": "Give our share (about %d hours)" % int(hours), "detail": hands})
+	options.append({"id": "lead", "label": "Lead the raising (twice our share)", "detail": "%s takes charge of the heavy work%s." % [heavy, ", and it goes onto our barn" if not barn.is_empty() else ""]})
 	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "school_raising", "from": "valley", "date": sim.clock.date_text(),
 		"day": Settlers.today_no(sim), "title": "%s's schoolroom" % ("Mrs. Ashby" if mrs == "Mrs. Ashby" else "Martha Hale"), "text": text, "options": options, "status": "pending",
 		"teacher": str(t.get("id", ""))}
@@ -119,17 +132,18 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 		site = {"x": home.x + 30.0, "z": home.z + 30.0}
 	var hales := hours_for(sim, on_barn) / float(_families(sim).size() + 1) * (2.0 if option_id == "lead" else 1.0)
 	sim.school = {"status": "building", "on_barn": on_barn, "started": sim.clock.date_text(), "started_no": Settlers.today_no(sim), "hours_needed": hours_for(sim, on_barn),
-		"hours_done": 0.0, "by": {}, "hales_share": hales, "site": {"x": float(site["x"]), "z": float(site["z"])}, "teacher": str(req.get("teacher", "")),
+		"hours_done": 0.0, "by": {}, "hales_share": hales, "barn_of": sim.household.plural(), "site": {"x": float(site["x"]), "z": float(site["z"])}, "teacher": str(req.get("teacher", "")),
 		"history": [{"date": sim.clock.date_text(), "event": "Commissioned by %s; every family to give its share of the labor" % str(teacher(sim).get("name", "Sarah Ashby"))}]}
 	# Good will toward the Hales, whatever they thought before: most where it was worst.
 	var gw: Dictionary = R(sim).get("goodwill", {})
 	for n in _families(sim):
 		var r: float = sim.Exchange.regard(n)
 		var d := float(gw.get("liked", 4))
-		var why := "The Hales are working on the schoolroom with us"
+		var why: String = sim.our("The Hales are working on the schoolroom with us")
 		if r < float(gw.get("despised_below", -5)):
 			d = float(gw.get("despised", 14))
-			why = "Abel Hale is working on the schoolroom with everyone else: maybe we had him wrong"
+			why = "Abel Hale is working on the schoolroom with everyone else: maybe we had him wrong" if sim.household.plural() == "Hales" \
+				else "The %s are working on the schoolroom with everyone else: maybe we had them wrong" % sim.household.plural()
 			n["discontent"] = float(n.get("discontent", 0.0)) * 0.5
 		elif r < float(gw.get("cool_below", 15)):
 			d = float(gw.get("cool", 9))
@@ -139,15 +153,15 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 	sim.Exchange.witness_label(sim, "the families raising the schoolroom", "shared", "worked on the schoolroom with every family in the valley")
 	var stype := "schoolroom" if on_barn else "schoolhouse"
 	var t: Dictionary = sim.structure_types.get(stype, {})
-	var b := {"id": "schoolhouse", "owner": "valley", "zone": sim.active_zone, "type": stype, "name": "The schoolroom on the Hales' barn" if on_barn else "The schoolroom", "status": "under_construction",
+	var b := {"id": "schoolhouse", "owner": "valley", "zone": sim.active_zone, "type": stype, "name": sim.our("The schoolroom on the Hales' barn") if on_barn else "The schoolroom", "status": "under_construction",
 		"position": {"x": float(site["x"]), "y": 0.0, "z": float(site["z"])}, "rotation_y_degrees": rot, "footprint": (t.get("footprint", {}) as Dictionary).duplicate(),
 		"construction": {"labor_needed": float(sim.school["hours_needed"]), "labor_done": 0.0, "timber_needed": 0.0, "timber_delivered": 0.0, "stone_needed": 0.0, "stone_delivered": 0.0,
 			"builders": [], "started": sim.clock.date_text()},
-		"history": [{"date": sim.clock.date_text(), "event": ("Staked out against the Hales' barn" if on_barn else "Staked out on the school site") + "; every family to give labor"}]}
+		"history": [{"date": sim.clock.date_text(), "event": (sim.our("Staked out against the Hales' barn") if on_barn else "Staked out on the school site") + "; every family to give labor"}]}
 	sim.settle_record(b)
 	sim.school["building"] = b
 	_queue_hales(sim)
-	sim.log_event("Every family is giving labor to the schoolroom%s; the Hales%s." % [" on the Hales' barn" if on_barn else "", " are leading the raising" if option_id == "lead" else " give their share"])
+	sim.log_event(sim.our("Every family is giving labor to the schoolroom%s; the Hales%s.") % [sim.our(" on the Hales' barn") if on_barn else "", " are leading the raising" if option_id == "lead" else " give their share"])
 	sim.changed.emit()
 
 
@@ -229,7 +243,7 @@ static func _finish(sim) -> void:
 	var tch := teacher(sim)
 	if not tch.is_empty():
 		Household.add_history(tch, sim.clock.date_text(), "The schoolroom she asked for is raised; she will keep school in the winter months")
-	sim.announce("The schoolroom", "The schoolroom is raised, by every family in the valley together%s. %s will keep school from November, in the winter months, for the children from six to fourteen." % [", onto the Hales' barn" if bool(sim.school.get("on_barn", false)) else "", str(tch.get("name", "Sarah Ashby"))])
+	sim.announce("The schoolroom", "The schoolroom is raised, by every family in the valley together%s. %s will keep school from November, in the winter months, for the children from six to fourteen." % [_barn_word(sim, ", onto the Hales' barn"), str(tch.get("name", "Sarah Ashby"))])
 	sim.log_event("The schoolroom is finished.")
 	sim.world_changed.emit()
 	sim.changed.emit()
@@ -325,6 +339,6 @@ static func land_lines(sim) -> Array:
 		return []
 	if building(sim):
 		var by: Dictionary = sim.school["by"]
-		return ["The schoolroom%s: %d of %d hours (the Hales %d of their %d)" % [" on the Hales' barn" if bool(sim.school.get("on_barn", false)) else "", roundi(float(sim.school["hours_done"])), roundi(float(sim.school["hours_needed"])),
+		return [sim.our("The schoolroom%s: %d of %d hours (the Hales %d of their %d)") % [_barn_word(sim, " on the Hales' barn"), roundi(float(sim.school["hours_done"])), roundi(float(sim.school["hours_needed"])),
 			roundi(float(by.get(HALES, 0.0))), roundi(float(sim.school.get("hales_share", 0.0)))]]
-	return ["The schoolroom%s, raised %s; school keeps November to March%s; a schoolhouse of its own on the school site, later" % [" on the Hales' barn" if bool(sim.school.get("on_barn", false)) else "", str(sim.school.get("completed", "")), " (in session)" if in_term(sim) else ""]]
+	return ["The schoolroom%s, raised %s; school keeps November to March%s; a schoolhouse of its own on the school site, later" % [_barn_word(sim, " on the Hales' barn"), str(sim.school.get("completed", "")), " (in session)" if in_term(sim) else ""]]

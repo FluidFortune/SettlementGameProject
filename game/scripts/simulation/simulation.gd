@@ -59,6 +59,7 @@ const School = preload("res://scripts/simulation/school.gd")
 const Drover = preload("res://scripts/simulation/drover.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const Grass = preload("res://scripts/simulation/grass.gd")
+const Succession = preload("res://scripts/simulation/succession.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
@@ -414,6 +415,7 @@ func step_hour() -> void:
 		School.day_start(self)
 		Drover.day_start(self)
 		Property.day_start(self)
+		Succession.day_start(self)
 		_hay_warning_day()
 	Settlers.hour(self)
 	if crossed["day"]:
@@ -731,7 +733,7 @@ func _consume_hour() -> void:
 			else:
 				penalty += float(shortage_pen.get(r, 0))
 			if not shortages.get(r, false):
-				log_event(SHORTAGE_TEXT[r])
+				log_event(SHORTAGE_TEXT[r] if r != "hay" or cows_word() == "the cow" else "The hay is gone. The cows go hungry.")
 		shortages[r] = is_short
 
 	_spoil_hour()
@@ -856,6 +858,7 @@ func _die(m: Dictionary, cause: String) -> void:
 		_silence_logged = true
 		log_event("The %s homestead falls silent." % household.family_name)
 		set_speed(0)
+		Succession.offer(self)  # who the valley follows now (step 51)
 
 
 # --- Work ------------------------------------------------------------------
@@ -1050,8 +1053,11 @@ func _plan_work() -> void:
 		# No trips for a store with no room left: in summer the family plans on its fresh food, so with food ordered
 		# for 270 days both adults foraged all day into a full store, and nobody made hay (owner, 2 Dec).
 		var room := capacity(r) - float(stock[r]) - pending_amount(r)
-		if room < per_trip * 0.25 and not urgent:
-			continue  # no room worth the trip: with the hay stack full, Abel spent six hours a day bringing back 2 kg
+		if room < per_trip * 0.25:
+			# No room worth the trip: with the hay stack full, Abel spent six hours a day bringing back 2 kg. Urgent or
+			# not: with five cows and the pigs in for the winter and a barrel that holds less than a day, the Pratts went
+			# for water 51 times in a day, most of them bringing back nothing (step 51).
+			continue
 		if r == "hay" and deficit > 0.0 and not hay_ground_left():
 			_note_no_grass()
 			continue  # the grass in reach is all cut (step 49)
@@ -1064,8 +1070,8 @@ func _plan_work() -> void:
 			var fresh_days := float(garden_settings().get("fresh_food_days", 7.0))
 			deficit = minf(deficit, daily_use("food") * fresh_days - (float(food_lots.get("forage", 0.0)) + pending_amount("food")))
 		if urgent:
-			# Running out: at least a day's worth, whatever the standing order says (step 45).
-			deficit = maxf(deficit, daily_use(r) * 1.5 - (float(stock[r]) + pending_amount(r)))
+			# Running out: at least a day's worth, whatever the standing order says (step 45), as far as there's room.
+			deficit = minf(maxf(deficit, daily_use(r) * 1.5 - (float(stock[r]) + pending_amount(r))), room)
 		if r == "food" and deficit > 0.0:
 			deficit -= _plan_hunt(urgent)
 		# Work already waiting holds people back from a routine trip, but not from a store that's running out: then
@@ -1316,7 +1322,7 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 	if r == "food":
 		gained = add_food("forage", amount)
 	else:
-		gained = minf(amount, capacity(r) - float(stock[r]))
+		gained = minf(amount, maxf(capacity(r) - float(stock[r]), 0.0))  # (never less than nothing: a store can be over-full, step 51)
 		if r == "water":
 			_mix_water(gained, source_conc_at(task.get("site", {})))
 		stock[r] = float(stock[r]) + gained
@@ -1443,10 +1449,10 @@ func why_not_build(type_id: String) -> String:
 	if t.has("max_count") and count_structures(type_id) >= int(t["max_count"]):
 		return "Already built (one per house)." if int(t["max_count"]) == 1 else "Already %d, the most there's call for." % int(t["max_count"])
 	if t.has("available_from_year") and clock.year < int(t["available_from_year"]):
-		return str(t.get("locked_reason", "Not until %d." % int(t["available_from_year"])))
+		return our(str(t.get("locked_reason", "Not until %d." % int(t["available_from_year"]))))
 	var need := str(t.get("requires_knowledge", ""))
 	if need != "" and not knowledge.has(need):
-		return str(t.get("locked_reason", "The %s don't know how to build this yet." % household.plural()))
+		return our(str(t.get("locked_reason", "The %s don't know how to build this yet." % household.plural())))
 	return ""
 
 
@@ -1535,8 +1541,20 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 
 ## Shown to the player now (a pop-up), and kept as a record.
 func announce(title: String, text: String) -> void:
+	title = owns(title)
+	text = owns(text)
 	announcements.append({"date": clock.date_text(), "title": title, "text": text})
 	announced.emit(title, text)
+
+
+## "the Beddows household's", not "the Beddows household'": a family's name in the plural that doesn't end in s takes
+## 's (written "%s'" for the Hales, the Pratts; step 51, when such a family can be the household).
+static func owns(text: String) -> String:
+	if not "household'" in text:
+		return text
+	for after in [" ", ".", ",", ";", ":", ")"]:
+		text = text.replace("household'" + after, "household's" + after)
+	return text
 
 
 ## Any person in the valley: the Hales or a neighbour.
@@ -1896,8 +1914,8 @@ func _hay_warning_day() -> void:
 	if o.is_empty() or int(o["short_days"]) <= 0:
 		return
 	var key := "hay_warned_%d" % (clock.year if clock.month >= 9 else clock.year - 1)
-	var text := "The hay won't last the winter: %s in the stack, and the cow needs about %s to the spring grass, %d days short." % [
-		tok("kg", float(o["have"])), tok("kg", float(o["need"])), int(o["short_days"])]
+	var text := "The hay won't last the winter: %s in the stack, and %s about %s to the spring grass, %d days short." % [
+		tok("kg", float(o["have"])), "the cow needs" if cows_word() == "the cow" else cows_word() + " need", tok("kg", float(o["need"])), int(o["short_days"])]
 	if capacity("hay") - float(stock.get("hay", 0.0)) < 100.0:
 		text += " The stack is full: a hay rick or a barn would keep more."
 	elif (action_available("make_hay") or _in_window(actions().get("make_hay", {}).get("window", []))) and hay_ground_left():
@@ -2284,7 +2302,7 @@ func _clear_as_it_goes(b: Dictionary) -> void:
 		var i := int(on[k])
 		felled_trees.append(i)
 		tree_felled.emit(i)
-		stock["firewood"] = minf(float(stock.get("firewood", 0.0)) + per, capacity("firewood"))
+		stock["firewood"] = maxf(float(stock.get("firewood", 0.0)), minf(float(stock.get("firewood", 0.0)) + per, capacity("firewood")))
 
 
 func _add_builder(c: Dictionary, m: Dictionary) -> void:
@@ -3521,6 +3539,36 @@ func has_shelter(species: String) -> bool:
 		if (t.get("effects", {}).get("shelters", []) as Array).has(species):
 			return true
 	return false
+
+
+## A line written for the Hales, said of the household the player follows now (step 51: "the Hales" becomes "the
+## Pratts" when the Pratts carry on). Lines about what the Hales did before stay as they were written.
+func our(text: String) -> String:
+	if household == null or household.plural() == "Hales":
+		return text
+	var p := household.plural()
+	var own := p + ("'" if p.ends_with("s") else "'s")
+	return text.replace("the Hales'", "the " + own).replace("The Hales'", "The " + own).replace("the Hales", "the " + p).replace("The Hales", "The " + p)
+
+
+## Who speaks for the household: the eldest man living, else the eldest grown woman, else the eldest living (Abel,
+## while he lives; step 51).
+func head_name() -> String:
+	var live: Array = household.living() if household != null else []
+	if live.is_empty():
+		return "nobody"
+	var adults: Array = live.filter(func(m): return Household.age_of(m, clock) >= 16)
+	var pool: Array = adults if not adults.is_empty() else live
+	var men: Array = pool.filter(func(m): return str(m.get("sex", "")) == "male")
+	if not men.is_empty():
+		pool = men
+	pool.sort_custom(func(a, b): return Household.age_of(a, clock) > Household.age_of(b, clock))
+	return Household.first_name(pool[0])
+
+
+## "the cow" or "the cows": what eats the hay (found playing step 50: three cows and "the cow needs").
+func cows_word() -> String:
+	return "the cow" if living_animals("cow").size() <= 1 else "the cows"
 
 
 func animal_hay_need(winter := false) -> float:
@@ -4829,6 +4877,7 @@ func person_summary(m: Dictionary) -> String:
 # --- Log -------------------------------------------------------------------
 
 func log_event(text: String) -> void:
+	text = owns(text)
 	var line := "%s · %s" % [clock.short_date_text(), text] if clock else text
 	log_lines.append(line)
 	if log_lines.size() > LOG_LIMIT:
@@ -5309,6 +5358,8 @@ func load_game(path := "") -> bool:
 		return false
 	if household.living().is_empty():
 		log_event("Welcome back. The %s homestead is silent, as you left it." % household.family_name)
+		if not requests.any(func(r): return str(r.get("kind", "")) == "carry_on"):
+			Succession.offer(self)  # a save from before step 51: the question it never asked
 	else:
 		log_event("Welcome back. The %s family is as you left them." % household.family_name)
 	world_loaded.emit()

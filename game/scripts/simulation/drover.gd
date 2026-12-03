@@ -54,10 +54,11 @@ static func old_cabin_free(sim) -> Dictionary:
 
 static func _ask(sim) -> void:
 	var before := came_before(sim)
-	var head := "Clark Beddows, the drover who wintered in your old cabin in 1824," if before in ["staying", "gone"] else "Clark Beddows, the drover the back country calls The Phantom,"
+	var head := ("Clark Beddows, the drover who wintered in your old cabin in 1824," if sim.household.plural() == "Hales" else "Clark Beddows, the drover who wintered in the Hales' old cabin in 1824,") \
+		if before in ["staying", "gone"] else "Clark Beddows, the drover the back country calls The Phantom,"
 	if before != "" and not before in ["staying", "gone"]:
 		head = "Clark Beddows, the drover the Hales turned away in the winter of 1824,"
-	var text := "%s rides up the new road driving his bull, two cows in milk and two heifers. He's tired of the back country. With families coming into the valley who have no milk cow, he means to thin his herd here and settle down a while. He asks the Hales where a man might stake a place." % head
+	var text: String = sim.our("%s rides up the new road driving his bull, two cows in milk and two heifers. He's tired of the back country. With families coming into the valley who have no milk cow, he means to thin his herd here and settle down a while. He asks the Hales where a man might stake a place.") % head
 	var options: Array = []
 	var oc := old_cabin_free(sim)
 	if not oc.is_empty():
@@ -85,7 +86,7 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 	if n.is_empty():
 		return
 	var before := came_before(sim)
-	sim.Exchange._regard(sim, n, 8.0 if before in ["staying", "gone"] else 2.0, "The Hales found me a place to settle")
+	sim.Exchange._regard(sim, n, 8.0 if before in ["staying", "gone"] else 2.0, sim.our("The Hales found me a place to settle"))
 	if option_id == "lodge":
 		var oc := old_cabin_free(sim)
 		if not oc.is_empty():
@@ -94,7 +95,7 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 			n["lodging"] = str(oc["id"])
 			n["lodging_pos"] = {"x": float(oc["position"]["x"]), "z": float(oc["position"]["z"])}
 			n["capacity"] = (n["home_capacity"] as Dictionary).duplicate()
-			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Lodged again in the Hales' old cabin, while he builds on his lot"})
+			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": sim.our("Lodged again in the Hales' old cabin, while he builds on his lot")})
 	sim.Exchange.witness_label(sim, "Clark Beddows", "shared" if option_id == "lot" else "traded", "found him a place to settle")
 	_sell(sim, n, a)
 	_offer_heifer(sim, n, a)
@@ -164,7 +165,7 @@ static func _offer_heifer(sim, n: Dictionary, a: Dictionary) -> void:
 	opts.append({"id": "work", "label": "Buy her for 40 hours of work", "detail": "Owed to him over the summer."})
 	opts.append({"id": "decline", "label": "Not now", "detail": "He keeps her."})
 	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "clark_heifer", "from": ID if not n.is_empty() else "road", "date": sim.clock.date_text(),
-		"day": Settlers.today_no(sim), "title": "Clark Beddows offers a heifer", "text": "Clark offers the Hales %s, a two-year-old heifer, to bring into milk when she calves: another cow in milk for the household, and a calf a year after." % str(heifer["name"]),
+		"day": Settlers.today_no(sim), "title": "Clark Beddows offers a heifer", "text": sim.our("Clark offers the Hales %s, a two-year-old heifer, to bring into milk when she calves: another cow in milk for the household, and a calf a year after.") % str(heifer["name"]),
 		"options": opts, "status": "pending", "heifer": str(heifer["id"]), "cents": c}
 	sim.Exchange._ask(sim, req)
 

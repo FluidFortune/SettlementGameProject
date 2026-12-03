@@ -133,6 +133,7 @@ var _request: PanelContainer
 var _request_title: Label
 var _request_text: Label
 var _request_options: VBoxContainer
+var _request_scroll: ScrollContainer
 var _request_queue: Array = []
 var _request_current := ""
 var _deal: PanelContainer
@@ -348,9 +349,14 @@ func _build_request() -> void:
 	_request_text.custom_minimum_size = Vector2(500, 0)
 	_request_text.add_theme_font_size_override("font_size", 16)
 	box.add_child(_request_text)
+	# The choices scroll when there are more than the screen holds (who to follow: fifteen families, step 51).
+	_request_scroll = ScrollContainer.new()
+	_request_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_request_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(_request_scroll)
 	_request_options = VBoxContainer.new()
 	_request_options.add_theme_constant_override("separation", 6)
-	box.add_child(_request_options)
+	_request_scroll.add_child(_request_options)
 
 
 func _on_request(req: Dictionary) -> void:
@@ -400,6 +406,8 @@ func _show_next_request() -> void:
 	for child in _request_options.get_children():
 		_request_options.remove_child(child)
 		child.queue_free()
+	_request_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_request_scroll.custom_minimum_size = Vector2.ZERO
 	for o in req["options"]:
 		var b := _button(Units.render(str(o["label"])))
 		b.custom_minimum_size = Vector2(500, 34)
@@ -413,6 +421,13 @@ func _show_next_request() -> void:
 		_request_options.add_child(d)
 	_request.visible = true
 	_place_modal(_request)
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	if _request.size.y > view.y - 24.0:
+		var rest: float = _request.size.y - _request_options.get_combined_minimum_size().y
+		_request_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		_request_scroll.custom_minimum_size = Vector2(0, maxf(view.y - 24.0 - rest, 120.0))
+		_request_scroll.scroll_vertical = 0
+		_place_modal(_request)
 
 
 func _answer_request(request_id: String, option_id: String) -> void:
@@ -457,7 +472,7 @@ func _build_deal() -> void:
 	for side in ["give", "get"]:
 		var col := VBoxContainer.new()
 		var head := Label.new()
-		head.text = "The Hales give" if side == "give" else "The Hales get"
+		head.text = sim.our("The Hales give" if side == "give" else "The Hales get")
 		head.add_theme_font_size_override("font_size", 15)
 		col.add_child(head)
 		for good in ["food", "firewood", "hay", "hours"]:
@@ -827,7 +842,7 @@ func _trade_refresh() -> void:
 		_tr_list.remove_child(c)
 		c.queue_free()
 	var head: Array = sim.Trader.lines(sim)
-	head.append("The %s' purse: %s" % [sim.household.plural(), sim.Money.dollars(int(sim.Money.purse(sim).get("cents", 0)))])
+	head.append(sim.owns("The %s' purse: %s" % [sim.household.plural(), sim.Money.dollars(int(sim.Money.purse(sim).get("cents", 0)))]))
 	_tr_head.text = Units.render("\n".join(PackedStringArray(head)))
 	for o in sim.Trader.offers(sim):
 		var row := HBoxContainer.new()
@@ -2309,7 +2324,7 @@ func _refresh_stores() -> void:
 					var first := "loft" if float(hs["roof_capacity"]) > 0.0 else "stack by the house"
 					var left := (float(hs["roof_capacity"]) - float(hs["roof"])) if float(hs["roof_capacity"]) > 0.0 else (float(hs["stack_capacity"]) - float(hs["stack"]))
 					where += "; the ricks stand empty until the %s is full (%s more)" % [first, Units.q("kg", maxf(left, 0.0))]
-			detail = ("%s · %s" % [detail, where]) if sim.daily_use("hay") > 0.0 else "%s · the cow is out at pasture" % where
+			detail = ("%s · %s" % [detail, where]) if sim.daily_use("hay") > 0.0 else "%s · %s out at pasture" % [where, "the cow is" if sim.cows_word() == "the cow" else "the cows are"]
 			var ho: Dictionary = sim.hay_outlook()
 			if not ho.is_empty():
 				detail += (" · won't last the winter: %d days short" % int(ho["short_days"])) if int(ho["short_days"]) > 0 else " · enough to the spring grass"
@@ -2363,7 +2378,7 @@ func _refresh_priorities() -> void:
 		if on:
 			var winter := ", winter" if (r == "firewood" and c.season() == "autumn") or r == "hay" else ""
 			if r == "hay":
-				winter = "; the cow is fed hay about %d days a winter" % sim.winter_feed_days()
+				winter = "; %s fed hay about %d days a winter" % ["the cow is" if sim.cows_word() == "the cow" else "the cows are", sim.winter_feed_days()]
 				var want: float = float(p.get("days", 0)) * sim.planning_use(r)
 				if want > sim.capacity(r) + 1.0 and not fill:
 					winter += "; held to the %s there's room for: build a hay rick for more" % Units.q("kg", sim.capacity(r))
@@ -2748,7 +2763,7 @@ func _refresh_neighbors() -> void:
 		if sim.neighbors.is_empty():
 			var l := Label.new()
 			l.theme_type_variation = "Muted"
-			l.text = "None yet. The Hales are alone in the valley." if _staying_text() == "" else ""
+			l.text = sim.our("None yet. The Hales are alone in the valley.") if _staying_text() == "" else ""
 			_neighbors_box.add_child(l)
 		for n in sim.neighbors:
 			var nid := str(n["id"])
@@ -2815,7 +2830,9 @@ func _refresh_neighbors() -> void:
 			elif str(n.get("trade", "")) != "":
 				line = "%s · %s" % [str(n["trade"]), line]
 			var short: Dictionary = n.get("short", {})
-			if n.has("left"):
+			if str(n.get("kind", "")) == "gone":
+				line = "all gone %s" % str(n["left"])  # (the household that died: step 51)
+			elif n.has("left"):
 				line = "left %s" % str(n["left"])
 			elif not short.is_empty():
 				line = "short of " + ", ".join(PackedStringArray(short.keys()))
@@ -2832,7 +2849,7 @@ func _refresh_neighbors() -> void:
 			var state := "camped on their claim"
 			if str(n.get("lodging", "")) != "":
 				var lb: Dictionary = sim.find_building(str(n["lodging"]))
-				state = "wintering in the %s' %s (leased)" % [sim.household.plural(), str(lb.get("name", "old cabin")).to_lower()]
+				state = sim.owns("wintering in the %s' %s (leased)" % [sim.household.plural(), str(lb.get("name", "old cabin")).to_lower()])
 			if not cab.is_empty() and str(n.get("lodging", "")) != "" and str(cab.get("status", "")) != "complete":
 				state += ", building their own cabin (%d%%)" % roundi(100.0 * float(cab["construction"]["labor_done"]) / maxf(float(cab["construction"]["labor_needed"]), 1.0))
 			elif not cab.is_empty():
@@ -2888,7 +2905,9 @@ func _refresh_neighbors() -> void:
 				if not p.is_empty():
 					where = "keeping %s on the road" % str(p.get("name", "his post"))
 				head.text = Units.render("Settled %s · %s\n%s · coin %s" % [str(n["arrived"]), ("lot " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no lot", where, sim.Money.dollars(int(st.get("coin", 0)))])
-			if n.has("left"):
+			if str(n.get("kind", "")) == "gone":
+				head.text = "Came %s · the last of them died %s. Their place stands as they left it, their graves by the house." % [str(n["arrived"]), str(n["left"])]
+			elif n.has("left"):
 				head.text = "Arrived %s · left the valley %s. %s. Their cabin stands empty." % [str(n["arrived"]), str(n["left"]), str(n.get("left_why", ""))]
 		for m in n["members"]:
 			var b: Button = _neighbor_buttons.get(str(m["id"]))

@@ -299,11 +299,11 @@ static func why_not_help(sim, b: Dictionary) -> String:
 	if str(b.get("status", "complete")) == "complete" or not b.has("construction"):
 		return "Already built."
 	if sim.household.living().is_empty():
-		return "There's nobody at the Hales' to go."
+		return sim.our("There's nobody at the Hales' to go.")
 	if Settlers.living(n).is_empty() or n.has("left"):
 		return "Nobody there to build it."
 	if help_on_the_way(sim, str(b["id"])) >= float(R(sim, "volunteer_max_waiting_hours", 32)):
-		return "Enough of the Hales' help is already on the way."
+		return sim.our("Enough of the Hales' help is already on the way.")
 	return ""
 
 
@@ -1117,6 +1117,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 		return false  # only one of the answers offered (a "decline" where none was offered laid out a township "by decline")
 	if str(req["kind"]) == "young_boars":
 		_answer_young_boars(sim, req, option_id)
+		return true
+	if str(req["kind"]) == "carry_on":
+		sim.Succession.answer(sim, req, option_id)
 		return true
 	if str(req["kind"]).begins_with("visit_"):
 		sim.Visitors.answer(sim, req, option_id)

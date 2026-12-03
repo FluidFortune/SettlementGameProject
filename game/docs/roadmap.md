@@ -164,6 +164,13 @@ week from the day they come; the best example they can see adds to their underst
 Hales, the more they copy them; families who came together or worked and dealt together show each other how; what
 they know and can do already helps; newcomers bring knowledge of their own. Open: the Hales learning from newcomers.
 
+## Carrying on as another family (owner, 3 Dec) — step 51
+"No, not the end of the game. Select to take over another family. Or role." When the last of the household dies the
+valley asks who the player follows: a family in a house of its own (they become the household: people, home, land,
+stores, animals, dealings; the old household's place stays, with its graves), or nobody (watch the valley go on). Open:
+"or role", and the later game that detaches from a family to follow the building of the place, with real history and
+paths it didn't take (the owner's rail-centric Los Angeles).
+
 ## Building the settlement (owner, 2 Dec) — steps 46 and 47
 "This is, after all, a city/world/settlement building sim." Two ideas, both built: lending neighbours a hand by
 clicking what they're building (step 46: change work, the hours worked back, or a gift), and paths the player plots

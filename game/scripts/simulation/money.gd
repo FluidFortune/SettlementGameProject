@@ -79,7 +79,7 @@ static func sell(sim, who: String, kg: float) -> int:
 	var mo: Dictionary = pu["month"]
 	mo[mk] = int(mo.get(mk, 0)) + c
 	# "a drover with cattle" → "A drover with cattle" (String.capitalize() would make it "A Drover With Cattle").
-	sim.log_event("%s bought %s of hay at the Hales' for %s." % [who.substr(0, 1).to_upper() + who.substr(1), sim.tok("kg", kg), dollars(c)])
+	sim.log_event(sim.our("%s bought %s of hay at the Hales' for %s.") % [who.substr(0, 1).to_upper() + who.substr(1), sim.tok("kg", kg), dollars(c)])
 	return c
 
 

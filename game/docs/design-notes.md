@@ -1264,11 +1264,49 @@ learning.looking):
 Not done: the Hales learning from the newcomers (a smith's or a carpenter's ways); knowledge that leaves with a person;
 a family that teaches badly, or learns wrong.
 
+## Carrying on as another family (3 Dec, step 51)
+
+The owner, 3 Dec, asked whether the household dying should end the game: "No, not the end of the game. Select to take
+over another family. Or role. At some point the game will begin to detach from a feature family and focus more on
+building. Possibly utilizing one of the characters as the follow-point and having both game history and real historical
+progress influencing their decisions (as well as possibly the decision to NOT follow real historical progress and pave
+different paths, for example, building a rail-centric Los Angeles with evolved rails in the 1960's instead of focusing on
+building as many freeways...)". Built (succession.gd):
+- **The question**: when the last of the household dies the game pauses and the valley asks who the player follows
+  now: each family living in a house of its own (not Reed's post), with a line about them, or nobody ("watch the
+  valley go on"). Families still camped while their cabins go up can't be followed yet; then the valley asks again
+  when one moves in. A save from before, the household dead, is asked when it's loaded.
+- **Carrying on**: the family becomes the household: id, name (and its own plural, "the Beddows household"), people,
+  buildings (home their cabin; their unfinished buildings are the household's projects), stores (their food as one
+  lot), coin, animals. The player's party in the exchange stays "hales" (whoever they are): what the family owed or
+  was owed is the household's; what the old household owed or was owed lapses. The families' regard for the household
+  starts from how close they were to the family (half the tie, to 50), Reed's too.
+- **What the dead leave**: their place stays as a neighbour record of its own (kind "gone"): their buildings, their
+  people (drawn as graves by their house), the coin they had; their claim lies abandoned. The family carrying on takes
+  in their living animals ("nobody leaves a cow to starve") and their hay, food and firewood, as much as its stores
+  hold; the rest stays at the old place. What was agreed with the old household ends with it: Reed's tenth of his
+  takings; rent on what it leased out (whoever lives there stays, rent-free, to the end of the lease).
+- **Said of the household now**: lines written for the Hales say the household's name ("the Pratts' barn", "Jonas Reed
+  asks the Pratts for leave..."); lines about what happened before stay as written (Clark "the drover the Hales turned
+  away in the winter of 1824"); who speaks for them is the eldest man living, else the eldest grown woman (the
+  township, the school, a family thinking of leaving). The township's choice of who leads becomes the head of the
+  household, or the families together, when Abel and Thomas aren't there to lead it.
+- **Found on the way**: a family that's become the household "arrived" again from the settlers' list (fixed: Settlers
+  .here); the figures in the world were rebuilt over and over in one frame when an id came twice, until the run ran out
+  of memory (fixed: compare ids, at most one rebuild a frame); "the cow needs" with three cows (now "the cows need").
+Not done: "or role" (taking up a role rather than a family: the store, the school, the valley itself) and the later
+game the owner describes, where the game detaches from a family and follows the building of the place, with real and
+other histories; see Considering.
+
 ## Considering (not built yet — shape later steps around these)
 
-**When the whole household dies (the owner's game, 23 Jan 1826: "Another reset point.").** The valley goes on without them
-("The Hale homestead falls silent."), nobody comes asking any more (step 45), and the owner reloads a saved state. An
-ending, or another family to follow? Open.
+**Or role, and the long view (owner, 3 Dec).** "Select to take over another family. Or role. At some point the game
+will begin to detach from a feature family and focus more on building. Possibly utilizing one of the characters as the
+follow-point and having both game history and real historical progress influencing their decisions (as well as possibly
+the decision to NOT follow real historical progress and pave different paths, for example, building a rail-centric Los
+Angeles with evolved rails in the 1960's instead of focusing on building as many freeways...)". Step 51 carries on as a
+family. A role (the owner hasn't said which: Reed's store? the school? the valley's council?) and the later game (a
+character as the follow-point; game history and real history shaping decisions; a path history didn't take) are open.
 
 **The first two years: what's missing (owner, 1 Dec: "are there any gaps in the first two years' game play that
 we've missed that should be filled? Not just obvious things but subtle things that would make game play more

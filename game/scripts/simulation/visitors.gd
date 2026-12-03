@@ -81,8 +81,12 @@ static func _new_visit(sim, kind: String, who: String) -> Dictionary:
 
 
 static func _ask(sim, v: Dictionary, title: String, text: String, options: Array) -> void:
+	for o in options:  # (said of whoever the household is now: step 51)
+		for k in ["label", "detail"]:
+			if o.has(k):
+				o[k] = sim.our(str(o[k]))
 	var req := {"id": "request_%03d" % (sim.requests.size() + 1), "kind": "visit_" + str(v["kind"]), "from": HALES, "visit": str(v["id"]),
-		"date": sim.clock.date_text(), "day": today(sim), "title": title, "text": text, "options": options, "status": "pending"}
+		"date": sim.clock.date_text(), "day": today(sim), "title": sim.our(title), "text": sim.our(text), "options": options, "status": "pending"}
 	Exchange._ask(sim, req)
 
 
@@ -112,11 +116,11 @@ static func card_lines(sim, v: Dictionary) -> Array:
 		if not (v.get("animals", []) as Array).is_empty():
 			if bool(v.get("browsing", false)):
 				lines.append("Cuts browse for his bull himself since %s, so the hay is left to %s; he works %d hours a day for the %s, not %d" % [
-					str(v.get("browsing_from", "")), "the Hales' stock", int(c.get("work_hours_per_day", 6)) - int(c.get("browse_hours_per_day", 3)), sim.household.plural(), int(c.get("work_hours_per_day", 6))])
+					str(v.get("browsing_from", "")), sim.our("the Hales' stock"), int(c.get("work_hours_per_day", 6)) - int(c.get("browse_hours_per_day", 3)), sim.household.plural(), int(c.get("work_hours_per_day", 6))])
 			else:
 				lines.append("His bull eats %s of the %s' hay a day" % [sim.tok("kg", float(c.get("bull_hay_kg_per_day", 12))), sim.household.plural()])
 		if sim.knowledge.has("improved_stove") and str(sim.knowledge["improved_stove"].get("from", "")) == str(v.get("name", "")):
-			lines.append("Showed Abel how to build an improved stove")
+			lines.append("Showed %s how to build an improved stove" % str(sim.knowledge["improved_stove"].get("shown", "Abel")))
 	elif staying:
 		lines.append("Staying the night")
 	else:
@@ -243,7 +247,7 @@ static func _carpenter(sim, v: Dictionary, d: Dictionary) -> void:
 	var food := float(d.get("food_kg", 15))
 	var opts: Array = []
 	if float(sim.stock.get("food", 0.0)) >= food:
-		opts.append({"id": "learn", "label": "Learn it, for %s of food and two nights' lodging" % sim.tok("kg", food), "detail": "The Hales can build an improved stove."})
+		opts.append({"id": "learn", "label": "Learn it, for %s of food and two nights' lodging" % sim.tok("kg", food), "detail": sim.our("The Hales can build an improved stove.")})
 	opts.append({"id": "decline", "label": "Not now", "detail": "He goes on down the valley."})
 	_ask(sim, v, "%s: %s" % [d.get("title", "A carpenter"), v["name"]], str(d["text"]).format({"name": v["name"]}), opts)
 
@@ -376,7 +380,7 @@ static func _staying_day(sim) -> void:
 			if own_need > 0.0 and float(sim.stock.get("hay", 0.0)) <= own_need * float(days_to_grass(sim)) * float(c.get("browse_margin", 1.2)):
 				v["browsing"] = true
 				v["browsing_from"] = sim.clock.date_text()
-				sim.log_event(str(c.get("browse_log", "The hay is getting low. Clark has started cutting browse for his bull.")))
+				sim.log_event(sim.our(str(c.get("browse_log", "The hay is getting low. Clark has started cutting browse for his bull."))))
 		if bool(v.get("browsing", false)):
 			hours = maxf(hours - float(c.get("browse_hours_per_day", 3)), 0.0)
 		var kind: String = Exchange.hales_work_kind(sim)
@@ -567,9 +571,9 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 		"carpenter":
 			if option_id == "learn":
 				Exchange._take(sim, HALES, "food", float(D("carpenter").get("food_kg", 15)))
-				sim.knowledge["improved_stove"] = {"from": who, "date": sim.clock.date_text()}
+				sim.knowledge["improved_stove"] = {"from": who, "date": sim.clock.date_text(), "shown": sim.head_name()}
 				v["status"] = "taught"
-				sim.log_event("%s showed Abel how to build an improved stove (Build), and went on down the valley." % who)
+				sim.log_event("%s showed %s how to build an improved stove (Build), and went on down the valley." % [who, sim.head_name()])
 				Exchange.witness_label(sim, "a carpenter, %s" % who, "traded", "food and lodging for what he knew")
 			else:
 				v["status"] = "went on"

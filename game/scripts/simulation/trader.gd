@@ -121,8 +121,9 @@ static func _ask_spot(sim) -> void:
 	var pct := int(tm.get("share", {}).get("percent", 10))
 	var road_word := "the new road" if not sim.Roads.trail(sim).is_empty() else "the line the road will take"
 	var text := "Jonas Reed, the merchant who has come up the valley with his mule and packs twice a year, comes to the house without them. He means to stay. With a road through the valley and families coming, he wants to keep a trading post: a small log building on %s, with his room behind the counter, across the road from your lot. He would buy hay, food and firewood for coin, and sell flour and salt and what the wagons bring up from Haldane. He asks the Hales for leave to build there: the land is nobody's yet, but it's at your door." % road_word
+	text = sim.our(text)
 	var options: Array = [
-		{"id": "free", "label": "Give him the spot, freely", "detail": "He won't forget it: the Hales get a better price at his counter."},
+		{"id": "free", "label": "Give him the spot, freely", "detail": sim.our("He won't forget it: the Hales get a better price at his counter.")},
 		{"id": "coin", "label": "For %s in coin" % sim.Money.dollars(c), "detail": "Paid now."},
 		{"id": "goods", "label": "For half a barrel of flour (%s)" % sim.tok("kg", fk), "detail": "Paid now, from his first wagon."},
 		{"id": "share", "label": "For a tenth of his takings", "detail": "Paid each month in coin. He'll agree, and grumble."},
@@ -139,25 +140,26 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 	var n := _arrive(sim, option_id == "refuse")
 	n["terms"] = option_id
 	n["hales_price"] = float(tm.get("hales_price", 1.0))
-	sim.Exchange._regard(sim, n, float(tm.get("regard", 0.0)), {"free": "The Hales gave me my spot on the road", "coin": "Paid the Hales for my spot",
-		"goods": "Paid the Hales half a barrel of flour for my spot", "share": "The Hales take a tenth of my takings", "refuse": "The Hales wouldn't have me across the road"}.get(option_id, ""))
+	n["terms_with"] = sim.household.plural()  # (whoever the deal was made with: step 51)
+	sim.Exchange._regard(sim, n, float(tm.get("regard", 0.0)), sim.our({"free": "The Hales gave me my spot on the road", "coin": "Paid the Hales for my spot",
+		"goods": "Paid the Hales half a barrel of flour for my spot", "share": "The Hales take a tenth of my takings", "refuse": "The Hales wouldn't have me across the road"}.get(option_id, "")))
 	var pu: Dictionary = sim.Money.purse(sim)
 	match option_id:
 		"coin":
 			var c := int(tm.get("cents", 500))
 			pu["cents"] = int(pu["cents"]) + c
 			n["stock"]["coin"] = int(n["stock"].get("coin", 0)) - c
-			sim.log_event("Jonas Reed paid the Hales %s for his spot across the road." % sim.Money.dollars(c))
+			sim.log_event(sim.our("Jonas Reed paid the Hales %s for his spot across the road.") % sim.Money.dollars(c))
 		"goods":
 			sim.add_food("provisions", float(tm.get("flour_kg", 44)))
-			sim.log_event("Jonas Reed paid the Hales half a barrel of flour for his spot across the road.")
+			sim.log_event(sim.our("Jonas Reed paid the Hales half a barrel of flour for his spot across the road."))
 		"share":
 			n["share_percent"] = int(tm.get("percent", 10))
-			sim.log_event("Jonas Reed will pay the Hales a tenth of his takings, monthly, for his spot across the road.")
+			sim.log_event(sim.our("Jonas Reed will pay the Hales a tenth of his takings, monthly, for his spot across the road."))
 		"free":
-			sim.log_event("The Hales gave Jonas Reed his spot across the road, freely.")
+			sim.log_event(sim.our("The Hales gave Jonas Reed his spot across the road, freely."))
 		_:
-			sim.log_event("The Hales refused Jonas Reed. He's building farther up the road.")
+			sim.log_event(sim.our("The Hales refused Jonas Reed. He's building farther up the road."))
 	var way := {"free": "shared", "coin": "traded", "goods": "traded", "share": "traded", "refuse": "refused"}.get(option_id, "traded") as String
 	sim.Exchange.witness_label(sim, "Jonas Reed, the merchant", way, {"free": "gave him the spot on the road", "refuse": "turned him away from the spot across the road"}.get(option_id, "let him the spot on the road for a price"))
 	sim.world_changed.emit()
@@ -183,7 +185,7 @@ static func _arrive(sim, far: bool) -> Dictionary:
 	var claim := {"id": "claim_%06d" % (sim.claims.size() + 1), "zone": sim.active_zone, "holder": n["id"], "holder_name": "Reed",
 		"status": "claimed", "since": sim.clock.date_text(), "x": lot["x"], "z": lot["z"], "width": lot["width"], "depth": lot["depth"],
 		"rotation_y_degrees": 0.0, "history": [], "lot": "trader"}
-	(claim["history"] as Array).append({"date": sim.clock.date_text(), "event": "Jonas Reed's lot on the road, %s, %s" % [sim.tok("land", sim.claim_area_m2(claim)), "farther up the road" if far else "across the road from the Hales"]})
+	(claim["history"] as Array).append({"date": sim.clock.date_text(), "event": "Jonas Reed's lot on the road, %s, %s" % [sim.tok("land", sim.claim_area_m2(claim)), "farther up the road" if far else sim.our("across the road from the Hales")]})
 	sim.claims.append(claim)
 	n["claim"] = claim["id"]
 	n["home_side"] = int(signf(float(lot["x"]) - sim.terrain.creek_x(float(lot["z"]))))
@@ -192,7 +194,7 @@ static func _arrive(sim, far: bool) -> Dictionary:
 	var side := float(sim.Roads.plan_line(sim).get("side", 1.0))
 	n["site"] = {"x": snappedf(float(lot["x"]) - side * (float(lot["width"]) / 2.0 - 7.0), 0.1), "z": snappedf(float(lot["z"]), 0.1)}
 	n["face_deg"] = -90.0 * side  # the front (and the porch) toward the road
-	sim.announce("Jonas Reed stays", "Jonas Reed has settled in the valley to keep a trading post on the road%s. Until it's built he trades from his wagon." % (" farther up the valley" if far else ", across from the Hales"))
+	sim.announce("Jonas Reed stays", "Jonas Reed has settled in the valley to keep a trading post on the road%s. Until it's built he trades from his wagon." % (" farther up the valley" if far else sim.our(", across from the Hales")))
 	return n
 
 
@@ -298,12 +300,12 @@ static func trade(sim, id: String) -> String:
 		match id:
 			"buy_salt":
 				st["salt"] = float(st.get("salt", 0.0)) - kg
-				sim.stock["salt"] = minf(float(sim.stock.get("salt", 0.0)) + kg, sim.capacity("salt"))
+				sim.stock["salt"] = maxf(float(sim.stock.get("salt", 0.0)), minf(float(sim.stock.get("salt", 0.0)) + kg, sim.capacity("salt")))
 			"buy_tools":
 				sim.knowledge["good_tools"] = {"date": sim.clock.date_text(), "from": "Reed's store"}
 			"buy_hay":
 				st["hay"] = float(st.get("hay", 0.0)) - kg
-				sim.stock["hay"] = minf(float(sim.stock.get("hay", 0.0)) + kg, sim.capacity("hay"))
+				sim.stock["hay"] = maxf(float(sim.stock.get("hay", 0.0)), minf(float(sim.stock.get("hay", 0.0)) + kg, sim.capacity("hay")))
 			_:
 				st["flour"] = float(st.get("flour", 0.0)) - kg
 				if for_n.is_empty():
@@ -394,7 +396,7 @@ static func _month_day(sim) -> void:
 			var pu: Dictionary = sim.Money.purse(sim)
 			pu["cents"] = int(pu["cents"]) + share
 			pu["earned"] = int(pu["earned"]) + share
-			sim.log_event("Jonas Reed paid the Hales their tenth of his takings: %s." % sim.Money.dollars(share))
+			sim.log_event(sim.our("Jonas Reed paid the Hales their tenth of his takings: %s.") % sim.Money.dollars(share))
 
 
 # --- Hay (step 48) ---------------------------------------------------------------------
@@ -545,6 +547,7 @@ static func _maybe_store(sim) -> void:
 	var hours := float(sr.get("help_hours", 24))
 	var credit := int(sr.get("help_credit_cents", 150))
 	var text := "With the new families coming up the road, Jonas Reed means to build a proper store beside his post: a frame building with a porch, shelves for tools, nails and cloth, and room to keep accounts for families who pay at harvest. He asks if the Hales can spare %d hours to help raise it, for %s of credit at his counter." % [int(hours), sim.Money.dollars(credit)]
+	text = sim.our(text)
 	var options: Array = [
 		{"id": "help", "label": "Help raise it: %d hours for %s of credit" % [int(hours), sim.Money.dollars(credit)], "detail": "Paid into your purse when it's up."},
 		{"id": "give", "label": "Help as neighbors", "detail": "%d hours, nothing asked." % int(hours)},
@@ -563,15 +566,15 @@ static func answer_store(sim, req: Dictionary, option_id: String) -> void:
 	if n.is_empty():
 		return
 	if option_id == "decline":
-		sim.Exchange._regard(sim, n, -2.0, "The Hales wouldn't help raise the store")
+		sim.Exchange._regard(sim, n, -2.0, sim.our("The Hales wouldn't help raise the store"))
 		return
 	var h := float(req.get("hours", 24))
 	sim.Exchange.queue_hales_help(sim, n, h, "store")
 	if option_id == "help":
 		n["store_credit_due"] = int(req.get("credit", 150))
-		sim.Exchange._regard(sim, n, 2.0, "The Hales are helping raise the store, for credit")
+		sim.Exchange._regard(sim, n, 2.0, sim.our("The Hales are helping raise the store, for credit"))
 	else:
-		sim.Exchange._regard(sim, n, 8.0, "The Hales are helping raise the store as neighbors")
+		sim.Exchange._regard(sim, n, 8.0, sim.our("The Hales are helping raise the store as neighbors"))
 	sim.Exchange.witness_label(sim, "Jonas Reed", "traded" if option_id == "help" else "shared", "helped raise his store")
 
 
@@ -611,7 +614,7 @@ static func finish(sim, n: Dictionary, b: Dictionary) -> void:
 			var pu: Dictionary = sim.Money.purse(sim)
 			pu["cents"] = int(pu["cents"]) + due
 			n.erase("store_credit_due")
-		sim.announce("Reed's store", "Jonas Reed's store is open on the road: flour, salt, tools, nails and cloth, and accounts kept on the books for families who pay at harvest.%s" % (" The Hales' %s of credit is in their purse." % sim.Money.dollars(due) if due > 0 else ""))
+		sim.announce("Reed's store", "Jonas Reed's store is open on the road: flour, salt, tools, nails and cloth, and accounts kept on the books for families who pay at harvest.%s" % (sim.our(" The Hales' %s of credit is in their purse.") % sim.Money.dollars(due) if due > 0 else ""))
 		sim.log_event("Reed's store is open.")
 	sim.world_changed.emit()
 	sim.changed.emit()
@@ -629,6 +632,9 @@ static func lines(sim) -> Array:
 	var out := ["Jonas Reed's %s: %s of flour, %s of salt on hand · takings %s" % [where, sim.tok("kg", float(n["stock"].get("flour", 0.0))),
 		sim.tok("kg", float(n["stock"].get("salt", 0.0))), sim.Money.dollars(int(lg.get("takings", 0)))]]
 	var terms := {"free": "his spot given freely", "coin": "his spot paid for in coin", "goods": "his spot paid for in flour", "share": "a tenth of his takings to the Hales", "refuse": "refused a spot across from the Hales"}.get(str(n.get("terms", "")), "") as String
+	terms = terms.replace("the Hales", "the " + str(n.get("terms_with", "Hales")))  # (with whom the deal was made: step 51)
+	if int(n.get("share_percent", 0)) <= 0 and str(n.get("terms", "")) == "share":
+		terms += " (ended with them)"
 	if terms != "":
 		out.append("Terms: %s" % terms)
 	var on_book: Array = sim.neighbors.filter(func(o): return int(book(sim, o).get("owed", 0)) > 0)

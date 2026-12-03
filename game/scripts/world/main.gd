@@ -852,6 +852,9 @@ func _the_name(b: Dictionary) -> String:
 const NEIGHBOR_COLORS := [Color(0.45, 0.4, 0.2), Color(0.5, 0.3, 0.45), Color(0.25, 0.45, 0.5), Color(0.55, 0.45, 0.3), Color(0.35, 0.3, 0.25)]
 
 
+var _people_rebuilt_frame := -1
+
+
 func _rebuild_people() -> void:
 	for child in _people_root.get_children():
 		_people_root.remove_child(child)
@@ -956,10 +959,14 @@ func _sync_people() -> void:
 	var house: Node3D = _building_views.get(sim.household.home)
 	var i := 0
 	var graves := 0
+	var ids := {}  # everyone who should have a figure, by id: a count would never agree if an id came twice
+	var missing := false
 	for m in sim.household.members:
 		var id := str(m["id"])
+		ids[id] = true
 		var v = _views.get(id)
 		if v == null:
+			missing = true
 			continue
 		var place: String = m.get("place", "home")
 		var alive := Household.is_alive(m)
@@ -997,14 +1004,23 @@ func _sync_people() -> void:
 			v.set_body_size(_body_size(m))
 		i += 1
 	# Neighbours: the simulation says where each one is.
-	var count := 0
 	for n in sim.neighbors:
-		count += (n["members"] as Array).size()
+		var gone := str(n.get("kind", "")) == "gone"  # a household that died (step 51): its graves by its house
+		var their_graves := 0
 		for m in n["members"]:
+			ids[str(m["id"])] = true
 			var nv = _views.get(str(m["id"]))
 			if nv == null:
+				missing = true
 				continue
-			nv.visible = not n.has("left")
+			nv.visible = not n.has("left") or (gone and not Household.is_alive(m))
+			if gone and not Household.is_alive(m):
+				var gb: Dictionary = m.get("born", {})
+				var gd: Dictionary = m.get("died", {})
+				var spot := _house_point(_building_views.get(str(n.get("home", ""))), Vector3(-5.0 - 1.4 * their_graves, 0.0, -9.0))
+				their_graves += 1
+				nv.set_state("grave", spot, false, false, "%s\n%d–%d" % [m.get("name", "?"), int(gb.get("year", 0)), int(gd.get("year", 0))])
+				continue
 			if n.has("left"):
 				continue
 			var pos: Dictionary = m.get("site_pos", n.get("camp", {}))
@@ -1019,7 +1035,9 @@ func _sync_people() -> void:
 			if Household.is_alive(m):
 				nv.set_body_size(_body_size(m))
 				_route_over_bridge(nv, m, target)
-	if count + sim.household.members.size() != _views.size():
+	# Someone new, or someone gone: the figures again, at most once a frame (a rebuild ends in this sync).
+	if (missing or ids.size() != _views.size()) and _people_rebuilt_frame != Engine.get_process_frames():
+		_people_rebuilt_frame = Engine.get_process_frames()
 		_rebuild_people.call_deferred()
 	_sync_visitors()
 	_sync_road()

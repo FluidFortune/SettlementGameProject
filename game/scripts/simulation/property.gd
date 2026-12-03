@@ -145,7 +145,8 @@ static func day_start(sim) -> void:
 				end_lease(sim, l, "they left the valley")
 				continue
 			var days := t - int(l["from_no"])
-			if days > 0 and days % 7 == 0:
+			# Rent to the household only on what's the household's (a household that died asks none: step 51).
+			if days > 0 and days % 7 == 0 and str(l.get("owner", sim.household.id)) == str(sim.household.id):
 				var terms: Dictionary = l["terms"]
 				match str(terms.get("kind", "")):
 					"work", "hard":
@@ -195,9 +196,9 @@ static func maybe_ask_lodging(sim, n: Dictionary) -> void:
 		lodge_absentee(sim, n, alt)
 		return
 	if oc.is_empty() or str(oc.get("occupant", "")) != "":
-		var why := "the Hales still live in their first cabin" if oc.is_empty() else "the old cabin is already taken"
-		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Hoped to lease the Hales' old cabin, but %s" % why})
-		sim.log_event("The %s hoped to lease the Hales' old cabin for the winter, but %s. They'll winter in their wagon." % [Settlers.plural(n), why])
+		var why: String = sim.our("the Hales still live in their first cabin") if oc.is_empty() else "the old cabin is already taken"
+		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": sim.our("Hoped to lease the Hales' old cabin, but %s") % why})
+		sim.log_event(sim.our("The %s hoped to lease the Hales' old cabin for the winter, but %s. They'll winter in their wagon.") % [Settlers.plural(n), why])
 		return
 	var options: Array = []
 	var alt_who := Settlers.plural(alt["n"]) if not alt.is_empty() else ""
@@ -242,14 +243,14 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 	if not alt.is_empty() and option_id in ["elsewhere", "hard"]:
 		if option_id == "hard":
 			Exchange._regard(sim, n, float(LD().get("insult_regard", -20)), "The %s tried to take hard advantage of us" % sim.household.plural())
-			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Refused the Hales' hard terms for the old cabin"})
+			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": sim.our("Refused the Hales' hard terms for the old cabin")})
 			sim.log_event("The %s won't take the %s' hard terms: they'll rent the %s' empty cabin instead." % [who, sim.household.plural(), Settlers.plural(alt["n"])])
 			Exchange.witness(sim, n, "exploited", "hard terms for the old cabin, refused")
 		lodge_absentee(sim, n, alt)
 		return
 	if option_id == "decline" or r.is_empty() or b.is_empty() or str(b.get("occupant", "")) != "":
 		Exchange._regard(sim, n, float(r.get("regard", -10)), "The %s turned us away when we had nowhere to winter" % sim.household.plural())
-		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Turned away from the Hales' old cabin; wintering in the wagon"})
+		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": sim.our("Turned away from the Hales' old cabin; wintering in the wagon")})
 		sim.log_event("The %s turned the %s away. They'll winter in their wagon on their claim." % [sim.household.plural(), who])
 		Exchange.witness(sim, n, "refused", "turned away from the old cabin, to winter in their wagon")
 		sim.changed.emit()
@@ -260,9 +261,9 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 	n["lodging"] = str(b["id"])
 	n["lodging_pos"] = {"x": float(b["position"]["x"]), "z": float(b["position"]["z"])}
 	n["capacity"] = (n["home_capacity"] as Dictionary).duplicate()
-	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Leased the Hales' %s for the winter, %s" % [str(b.get("name", "old cabin")).to_lower(), terms_text(sim, terms)]})
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": sim.our("Leased the Hales' %s for the winter, %s") % [str(b.get("name", "old cabin")).to_lower(), terms_text(sim, terms)]})
 	for m in Settlers.living(n):
-		Household.add_history(m, sim.clock.date_text(), "Moved into the Hales' old cabin for the winter")
+		Household.add_history(m, sim.clock.date_text(), sim.our("Moved into the Hales' old cabin for the winter"))
 	var reg := float(r.get("regard", 0))
 	Exchange._regard(sim, n, reg, ("The %s took hard advantage of us when we had nowhere else to go" if reg < 0.0 else "The %s gave us a roof for the winter") % sim.household.plural())
 	if r.has("others_regard"):
@@ -270,7 +271,7 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 			if o == n or o.has("left") or Settlers.living(o).is_empty():
 				continue
 			Exchange._regard(sim, o, float(r["others_regard"]), "The %s took hard advantage of the %s" % [sim.household.plural(), who])
-			(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Heard what the Hales asked of the %s for the old cabin" % who})
+			(o["history"] as Array).append({"date": sim.clock.date_text(), "event": sim.our("Heard what the Hales asked of the %s for the old cabin") % who})
 		sim.log_event("Word goes round the valley of what the %s asked of the %s." % [sim.household.plural(), who])
 	Exchange.witness(sim, n, str(r.get("way", "traded")), "the old cabin leased to them %s" % terms_text(sim, terms))
 	sim.world_changed.emit()
@@ -294,25 +295,29 @@ static func lodge_absentee(sim, n: Dictionary, alt: Dictionary) -> void:
 	var o: Dictionary = alt["n"]
 	var b: Dictionary = alt["cabin"]
 	var owner := Settlers.plural(o)
-	var terms := {"kind": "absent", "to": owner}
+	var dead := str(o.get("kind", "")) == "gone"  # a household that died (step 51): nobody to write to, no rent
+	var terms := {"kind": "free"} if dead else {"kind": "absent", "to": owner}
 	var l := {"id": "lease_%03d" % (sim.leases.size() + 1), "building": str(b["id"]), "building_name": str(b.get("name", "cabin")),
 		"owner": str(o["id"]), "tenant_kind": "household", "tenant": str(n["id"]), "tenant_name": "the %s" % Settlers.plural(n),
 		"from": sim.clock.date_text(), "from_no": today(sim), "until_no": 0, "terms": terms, "status": "active",
 		"paid": {"hours": 0.0, "food_kg": 0.0}, "history": [], "from_year": sim.clock.year}
 	sim.leases.append(l)
 	b["occupant"] = "the %s" % Settlers.plural(n)
-	(b["history"] as Array).append({"date": sim.clock.date_text(), "event": "Leased to the %s by its owners, the %s, by letter" % [Settlers.plural(n), owner]})
+	(b["history"] as Array).append({"date": sim.clock.date_text(), "event": ("Taken for the winter by the %s, its owners the %s gone" if dead else "Leased to the %s by its owners, the %s, by letter") % [Settlers.plural(n), owner]})
 	n["lodging"] = str(b["id"])
 	n["lodging_pos"] = {"x": float(b["position"]["x"]), "z": float(b["position"]["z"])}
 	n["capacity"] = (n["home_capacity"] as Dictionary).duplicate()
-	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Rented the %s' empty cabin for the winter, from the %s by letter" % [owner, owner]})
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": ("Wintered in the %s' empty cabin; with the %s gone, nobody asked rent" if dead else "Rented the %s' empty cabin for the winter, from the %s by letter") % [owner, owner]})
 	for m in Settlers.living(n):
 		Household.add_history(m, sim.clock.date_text(), "Moved into the %s' empty cabin for the winter" % owner)
-	sim.log_event("The %s have rented the %s' empty cabin for the winter, from the %s themselves, by letter." % [Settlers.plural(n), owner, owner])
+	if dead:
+		sim.log_event("The %s have moved into the %s' empty cabin for the winter: with the %s gone, nobody asks rent." % [Settlers.plural(n), owner, owner])
+	else:
+		sim.log_event("The %s have rented the %s' empty cabin for the winter, from the %s themselves, by letter." % [Settlers.plural(n), owner, owner])
 	if str(o.get("left_why", "")).begins_with("They thought badly"):
 		Exchange._regard(sim, n, float(LD().get("grudge_regard", -10)), "The %s wrote to us of how the %s had treated them" % [owner, sim.household.plural()])
 		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Heard from the %s how the %s had treated them" % [owner, sim.household.plural()]})
-		sim.log_event("The %s' letters say how the %s treated them. The %s come to the Hales warily." % [owner, sim.household.plural(), Settlers.plural(n)])
+		sim.log_event(sim.our("The %s' letters say how the %s treated them. The %s come to the Hales warily.") % [owner, sim.household.plural(), Settlers.plural(n)])
 	sim.world_changed.emit()
 	sim.changed.emit()
 
