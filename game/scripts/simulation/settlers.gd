@@ -1738,6 +1738,7 @@ static func _deliver_party_help(sim, n: Dictionary, j: Dictionary, m: Dictionary
 		(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "%s came to help raise the cabin" % str(m.get("name", who))})
 	c["helpers"] = helpers
 	n["party_hours"] = float(n.get("party_hours", 0.0)) + float(j["hours"])
+	sim.Learning.add_tie(sim, n, o, float(sim.Learning.LA(sim).get("tie_per_help", 1.0)))  # working together (step 50)
 	if float(c["labor_done"]) >= float(c["labor_needed"]):
 		_finish_cabin(sim, o, b)
 
@@ -1762,6 +1763,7 @@ static func _party_share_food(sim, n: Dictionary) -> void:
 		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "The %s shared %s of food with them" % [plural(o), sim.tok("kg", kg)]})
 		(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Shared %s of food with the %s" % [sim.tok("kg", kg), plural(n)]})
 		n["party_food_kg"] = float(n.get("party_food_kg", 0.0)) + kg
+		sim.Learning.add_tie(sim, n, o, float(sim.Learning.LA(sim).get("tie_per_share", 2.0)))  # (step 50)
 		sim.log_event(line + ".")
 		return
 

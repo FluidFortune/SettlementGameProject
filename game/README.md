@@ -70,6 +70,18 @@ it. People keep to a way when it's quicker than straight across (a footpath 4 km
 4.5, grass 3), and you see them walk along it. On a rainy day and the day after, the ground is mud and everyone goes a
 fifth slower, except on a stone walk.
 
+**Learning from what they see (step 50).** Families learn all year, from the day they come, from what they see:
+once a week each family looks around, and the best example it can see of something it doesn't know adds to its
+understanding, until it has learned it. Everyone sees what the Hales do (a root cellar, a rain barrel, a meadow, a
+woodpile big by autumn, a full larder, hay to spare, a big garden); the better a family thinks of the Hales, the more
+it copies them (nothing if it resents them; when it's warm toward them, the Hales show it how). Other families are
+seen within 400 m, or if they're close: the families they came with, and the ones they've worked and dealt with (help
+raising a cabin, food shared, hay sold or lent), who show them how. What they know and can do already helps (farmers
+take up a field faster; a root cellar known helps keep food); in their first year they take things up at half the
+pace. Newcomers come knowing things of their own (the Kembles a root cellar, the Pells a field, the Merrows and
+Lathams to cut the winter's wood in August, ...) and others learn them from them. A family's card says what it came
+knowing, what it has learned and from whom, what it's learning now and how far along, and who it's close to.
+
 **Grass that grows back (step 49).** The ground grows a summer's grass, counted as the hay it makes: about a ton an
 acre on the creek flats, half that on the hillsides, little among the trees, none under a building, a garden or a
 meadow. It comes up from April and stands full from July. Haying takes the standing grass nearest home first, on the
@@ -425,7 +437,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (922 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (937 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, save/load).
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or

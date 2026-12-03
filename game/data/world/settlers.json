@@ -464,6 +464,10 @@
     {
       "id": "household_000006",
       "family_name": "Whitlock",
+      "brings": [
+        "bigger_garden"
+      ],
+      "brings_note": "Step 50 (owner, 3 Dec: newcomers \"should do what they see and hopefully come with knowledge which they also share\"): from the river farms below, they keep a big kitchen garden.",
       "arrive": {
         "year_offset": 3,
         "month": 3,
@@ -607,6 +611,10 @@
     {
       "id": "household_000007",
       "family_name": "Kemble",
+      "brings": [
+        "root_cellar"
+      ],
+      "brings_note": "Step 50 (owner, 3 Dec: newcomers \"should do what they see and hopefully come with knowledge which they also share\"): a smith's family from a town, used to a cellar under the house.",
       "arrive": {
         "year_offset": 3,
         "month": 6,
@@ -911,13 +919,18 @@
       ],
       "animals_note": "Step 48 (owner, 3 Dec: \"Why these folks wouldn't be working with hay in the 1820's with animals just seems weird. They aren't stupid.\"): nearly every family brought a cow; the poorest and the village tradesmen not always.",
       "brings": [
-        "hay_meadow"
+        "hay_meadow",
+        "keep_food"
       ],
-      "brings_note": "Step 48: from the hill farms to the north, where every farm keeps a meadow: they lay one down for their cattle once settled."
+      "brings_note": "Step 48: from the hill farms to the north, where every farm keeps a meadow: they lay one down for their cattle once settled. Step 50: and a deep larder put up ahead."
     },
     {
       "id": "household_000010",
       "family_name": "Pell",
+      "brings": [
+        "plant_field"
+      ],
+      "brings_note": "Step 50 (owner, 3 Dec: newcomers \"should do what they see and hopefully come with knowledge which they also share\"): they came behind a hired yoke to farm: a field cleared for corn, potatoes and beans from the first spring.",
       "arrive": {
         "year_offset": 3,
         "month": 5,
@@ -1027,6 +1040,10 @@
     {
       "id": "household_000009",
       "family_name": "Merrow",
+      "brings": [
+        "wood_early"
+      ],
+      "brings_note": "Step 50 (owner, 3 Dec: newcomers \"should do what they see and hopefully come with knowledge which they also share\"): from the hill country, where the winter's wood is cut in August.",
       "arrive": {
         "year_offset": 3,
         "month": 5,
@@ -1251,6 +1268,10 @@
     {
       "id": "household_000012",
       "family_name": "Tuttle",
+      "brings": [
+        "rain_barrel"
+      ],
+      "brings_note": "Step 50 (owner, 3 Dec: newcomers \"should do what they see and hopefully come with knowledge which they also share\"): a carpenter: a barrel under the eaves.",
       "arrive": {
         "year_offset": 3,
         "month": 6,
@@ -1358,6 +1379,10 @@
     {
       "id": "household_000013",
       "family_name": "Latham",
+      "brings": [
+        "wood_early"
+      ],
+      "brings_note": "Step 50 (owner, 3 Dec: newcomers \"should do what they see and hopefully come with knowledge which they also share\"): from the north: the woodpile started in August.",
       "arrive": {
         "year_offset": 3,
         "month": 9,
@@ -1484,6 +1509,10 @@
     {
       "id": "household_000014",
       "family_name": "Orcutt",
+      "brings": [
+        "keep_food"
+      ],
+      "brings_note": "Step 50 (owner, 3 Dec: newcomers \"should do what they see and hopefully come with knowledge which they also share\"): a larder kept full, foraging before it runs low.",
       "arrive": {
         "year_offset": 3,
         "month": 8,
@@ -1771,13 +1800,18 @@
       ],
       "animals_note": "Step 48 (owner, 3 Dec: \"Why these folks wouldn't be working with hay in the 1820's with animals just seems weird. They aren't stupid.\"): nearly every family brought a cow; the poorest and the village tradesmen not always.",
       "brings": [
-        "hay_meadow"
+        "hay_meadow",
+        "more_hay"
       ],
-      "brings_note": "Step 48: from the hill farms to the north, where every farm keeps a meadow: they lay one down for their cattle once settled."
+      "brings_note": "Step 48: from the hill farms to the north, where every farm keeps a meadow: they lay one down for their cattle once settled. Step 50: and more hay put up than they think they'll need."
     },
     {
       "id": "household_000016",
       "family_name": "Beddows",
+      "brings": [
+        "more_hay"
+      ],
+      "brings_note": "Step 50 (owner, 3 Dec: newcomers \"should do what they see and hopefully come with knowledge which they also share\"): a drover's habit: more hay than the winter needs.",
       "plural": "Beddows household",
       "manual": true,
       "arrive": {

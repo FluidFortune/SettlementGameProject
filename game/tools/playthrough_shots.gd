@@ -85,6 +85,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("grass"):
 		await _run_grass()
 		return
+	if OS.get_cmdline_user_args().has("looking"):
+		await _run_looking()
+		return
 	if OS.get_cmdline_user_args().has("winter"):
 		await _run_winter()
 		return
@@ -3308,6 +3311,105 @@ func _click_ground(p: Vector2) -> void:
 ## household mows it in July; the Stores read firewood at the winter burn. Then on to the autumn of 1826 (the Ashbys
 ## come with two cows and no hay; Reed's stack) and the summer and autumn of 1827 (the newcomers' cows, the families'
 ## meadows, and those short buying from those with spare).
+## Step 50: learning from what they see. From the hay run's save (the 1827 valley, 20 November 1827) to the summer of
+## 1828: a family's card while it's learning, the journal when it has, and what it then builds.
+func _run_looking() -> void:
+	if not sim.load_game("user://hay_1827.json"):
+		push_error("no hay_1827.json: run the hay mode first")
+		quit(1)
+		return
+	await _frames(10)
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	var learned: Array = []
+	sim.logged.connect(func(l):
+		if " have learned to " in str(l):
+			learned.append(l)
+			print("  ", l))
+	var shots := {}
+	var guard := 0
+	var watch := ""  # the family whose card is shot while it's learning
+	while guard < 24 * 300 and not (sim.clock.year == 1828 and sim.clock.month == 7 and sim.clock.day == 15):
+		sim.step_hour()
+		guard += 1
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+		if sim.clock.hour != 11:
+			continue
+		# A family's card while it's about half way to something, from another family.
+		if not shots.has("card"):
+			for n in sim.neighbors:
+				var kn: Dictionary = n.get("knowing", {})
+				for p in kn:
+					if float(kn[p].get("u", 0.0)) >= 0.4 and str(kn[p].get("from", "")) != sim.household.plural():
+						watch = str(n["id"])
+				if watch != "":
+					break
+			if watch != "":
+				shots["card"] = true
+				main._hud.set_panel_collapsed(false, false)
+				_only_section("Neighbors")
+				main._hud._family_open = watch
+				main._hud._refresh_family_folds()
+				main._hud._fit_pane()
+				await _frames(12)
+				var tl: Control = main._hud._neighbor_trade.get(watch)
+				var sc: Node = tl.get_parent() if tl else null
+				while sc and not (sc is ScrollContainer):
+					sc = sc.get_parent()
+				if sc:
+					# The top of their entry at the top of the list, so what they came knowing shows first.
+					var scr := sc as ScrollContainer
+					scr.scroll_vertical = maxi(int(tl.global_position.y - scr.global_position.y) + scr.scroll_vertical - 4, 0)
+				await _frames(8)
+				await _shot("looking_1_learning")
+				var wn: Dictionary = sim.Settlers.find(sim, watch)
+				print("card ", sim.clock.date_text(), " ", wn["family_name"], " ", sim.Learning.card_lines(sim, wn))
+				main._hud._family_open = ""
+				main._hud._refresh_family_folds()
+				main._hud.set_panel_collapsed(true, false)
+		# The journal, the day something is learned from the Hales (or else the first learned at all).
+		if not shots.has("journal") and not learned.is_empty():
+			var from_hales := learned.any(func(l): return str(l).contains("at the %s'" % sim.household.plural()))
+			if from_hales or learned.size() >= 6:
+				shots["journal"] = true
+				main._hud.set_panel_collapsed(false, false)
+				_only_section("Journal")
+				main._hud._refresh()
+				await _frames(10)
+				await _shot("looking_2_journal")
+				main._hud.set_panel_collapsed(true, false)
+				print("journal ", sim.clock.date_text())
+		# What the watched family builds of what it learned: once it's built, on the first clear morning from May (a
+		# meadow is drawn from April, when the grass comes up).
+		if not shots.has("built") and watch != "" and sim.clock.month >= 5 and str(sim.weather.get("type", "clear")) == "clear":
+			var wn2: Dictionary = sim.Settlers.find(sim, watch)
+			for b in wn2.get("buildings", []):
+				var lessons: Dictionary = wn2.get("lessons", {})
+				if lessons.has(str(b.get("type", ""))) and str(b.get("status", "")) == "complete":
+					shots["built"] = true
+					await _settle()
+					main._hud.show_building(str(b["id"]))
+					_look(WorldData.vec3(b["position"]), 70.0, -45.0, 200.0)
+					await _frames(12)
+					await _shot("looking_3_what_they_built")
+					main._hud._card.visible = false
+					print("built ", sim.clock.date_text(), " ", wn2["family_name"], " ", b["type"])
+					break
+	print("learned in all: ", learned.size())
+	for n in sim.neighbors:
+		if not (n.get("knowing", {}) as Dictionary).is_empty() or not (n.get("lessons", {}) as Dictionary).is_empty():
+			print("== ", n["family_name"], " lessons ", (n.get("lessons", {}) as Dictionary).keys(), " knowing ", n.get("knowing", {}), " regard ", roundi(sim.Exchange.regard(n)))
+	var f := FileAccess.open(out_dir + "/journal_looking.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(learned)))
+	f.close()
+	quit()
+
+
 ## Step 49: grass that grows back. From the save of the lend run (a new world in June 1825, no meadow): the first
 ## wild grass mown, the Stores, the cows at grass, late summer from above, the next spring, and the 1827 valley.
 func _run_grass() -> void:

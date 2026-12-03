@@ -789,6 +789,7 @@ static func hay_market(sim, n: Dictionary) -> float:
 		var moved := transfer(sim, oid, nid, "hay", can, "Hay from the %s" % Settlers.plural(o))
 		if moved <= 0.0:
 			continue
+		sim.Learning.add_tie(sim, n, o, float(sim.Learning.LA(sim).get("tie_per_deal", 3.0)))  # dealing together (step 50)
 		var cents: int = sim.Trader.hay_buy_cents(sim, moved)
 		if int(n["stock"].get("coin", 0)) >= cents:
 			n["stock"]["coin"] = int(n["stock"]["coin"]) - cents

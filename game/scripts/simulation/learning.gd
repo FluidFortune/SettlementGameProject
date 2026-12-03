@@ -7,8 +7,12 @@
 ## - Each spring (15 April), a family that has wintered in the valley takes its lessons from
 ##   them, and plans by them from then on: a bigger food reserve and a bigger garden, the
 ##   woodpile started in August, more hay put up.
-## - They learn from each other: what's working next door (a root cellar, a rain barrel) is
-##   copied, if they think well enough of whoever has it. Newcomers bring practices of their own.
+## - They learn from each other, and from the Hales (step 50, owner, 3 Dec: "They should do what they see and
+##   hopefully come with knowledge which they also share"; "The more 'well' the others think of the Hales, the more
+##   likely they should be to copy things they do, although other pre-knowledge factors and community relationships
+##   can also deepen their learning and understanding."). Once a week each family looks around, from the day it comes:
+##   the best example of a practice it can see adds to its understanding, and at full understanding it has learned it.
+##   See look_around(). Newcomers bring practices of their own, and show them to others.
 ## - Spare hours are put to use. In the first year, a family with a thin larder and hands to
 ##   spare offers the Hales work for food. Once they've learned, spare hours go to laying in
 ##   wood and food ahead, and clearing ground.
@@ -38,7 +42,7 @@ static func L(sim) -> Dictionary:
 
 
 static func knows(n: Dictionary, lesson: String) -> bool:
-	return (n.get("lessons", {}) as Dictionary).has(lesson)
+	return (n.get("lessons", {}) as Dictionary).has(lesson) or (n.get("brings", []) as Array).has(lesson)
 
 
 ## A trouble the family had (counted toward next spring's lessons).
@@ -84,6 +88,8 @@ static func day_end(sim, n: Dictionary) -> void:
 	var day: Array = L(sim).get("reckoning_day", [4, 15])
 	if sim.clock.month == int(day[0]) and sim.clock.day == int(day[1]):
 		reckon(sim, n)
+	if Settlers.today_no(sim) % 7 == int(L(sim).get("look_weekday", 0)):
+		look_around(sim, n)
 
 
 ## The spring reckoning: what last year taught them, and what they've seen work for others.
@@ -121,34 +127,163 @@ static func reckon(sim, n: Dictionary) -> void:
 	# If this spring's garden isn't dug yet, the bigger one starts now.
 	if learned.has("bigger_garden") and str(n["garden"].get("state", "")) == "none":
 		n["garden"]["hours"] = float(n["garden"].get("hours", 0.0)) - garden_extra_hours(n)
-	# From each other: a practice they've seen working, from a family they think well enough of.
-	for practice in ["root_cellar", "rain_barrel"]:
-		if knows(n, practice) or has_built(n, practice):
-			continue
-		var model := _who_has(sim, n, practice)
-		if model == "":
-			continue
-		if sim.rng.randf() < float(L(sim).get("copy_chance", 0.7)):
-			if learn(sim, n, practice, "from the %s" % model):
-				learned.append(practice)
+	# (What they see working, they learn through the year: look_around, step 50.)
 	if learned.is_empty():
 		return
 	var texts: Array = learned.map(func(l): return "to " + str(LESSON_TEXT.get(l, l)))
 	sim.log_event("The %s have taken their lessons from the year: %s." % [Settlers.plural(n), "; ".join(PackedStringArray(texts))])
 
 
-## Who in the valley has this working (a family the learners think well enough of), or "".
-static func _who_has(sim, n: Dictionary, practice: String) -> String:
-	var min_regard := float(L(sim).get("copy_min_regard", 0.0))
-	if sim.buildings.any(func(b): return str(b.get("type", "")) == practice and str(b.get("status", "complete")) == "complete"):
-		if sim.Exchange.regard(n) >= min_regard:
-			return sim.household.plural()
-	for o in sim.neighbors:
-		if str(o["id"]) == str(n["id"]) or o.has("left"):
+# --- Looking around (step 50) ----------------------------------------------------------------------------------
+
+## The practices a family can take up, and what's close to each (knowing one helps with the other).
+const PRACTICES := ["keep_food", "bigger_garden", "plant_field", "wood_early", "more_hay", "root_cellar", "rain_barrel", "hay_meadow"]
+const RELATED := {"keep_food": ["root_cellar"], "root_cellar": ["keep_food"], "hay_meadow": ["more_hay"], "more_hay": ["hay_meadow"],
+	"plant_field": ["bigger_garden"], "bigger_garden": ["plant_field"], "wood_early": ["keep_food"]}
+const FARM_WORK := ["bigger_garden", "plant_field"]
+const HAY_WORK := ["hay_meadow", "more_hay"]
+
+
+static func LA(sim) -> Dictionary:
+	return L(sim).get("looking", {})
+
+
+## Once a week: for each practice they don't know, the best example they can see adds to their understanding.
+static func look_around(sim, n: Dictionary) -> void:
+	if n.has("left") or Settlers.living(n).is_empty() or str(n.get("kind", "")) == "trader":
+		return
+	var kn: Dictionary = n.get("knowing", {})
+	for p in PRACTICES:
+		if knows(n, p) or has_built(n, p):
+			kn.erase(p)
 			continue
-		if has_built(o, practice):
-			return Settlers.plural(o)
-	return ""
+		if p in HAY_WORK and not _has_cows(n):
+			continue
+		var ex := best_example(sim, n, p)
+		if ex.is_empty():
+			continue
+		var u := float((kn.get(p, {}) as Dictionary).get("u", 0.0)) + float(ex["gain"])
+		if u >= 1.0:
+			kn.erase(p)
+			var who := str(ex["from"])
+			var how := ("shown by the %s" % who) if bool(ex["shown"]) else ("from what they saw at the %s" % (who + ("'" if who.ends_with("s") else "'s")))
+			if learn(sim, n, p, how):
+				sim.log_event("The %s have learned to %s, %s." % [Settlers.plural(n), str(LESSON_TEXT.get(p, p)), how])
+				if str(ex.get("id", "")) == HALES:
+					sim.Exchange._regard(sim, n, float(LA(sim).get("regard_for_learning", 1.0)), "Learned to %s from the %s" % [str(LESSON_TEXT.get(p, p)), sim.household.plural()])
+		else:
+			kn[p] = {"u": snappedf(u, 0.001), "from": str(ex["from"])}
+	n["knowing"] = kn
+
+
+static func _has_cows(n: Dictionary) -> bool:
+	return (n.get("animals", []) as Array).any(func(a): return str(a.get("species", "")) == "cow" and bool(a.get("alive", true)))
+
+
+## The example that teaches them most this week: {"gain", "from" (a plural name), "id", "shown"}, or {}.
+static func best_example(sim, n: Dictionary, p: String) -> Dictionary:
+	var la := LA(sim)
+	var base := float(la.get("weekly", 0.05)) * readiness(sim, n, p)
+	var best := {}
+	# The Hales: everyone sees what the Hales do (the founding family, on the road, the school on their barn).
+	if hales_show(sim, n, p):
+		var t := trust_hales(sim, n)
+		var shown := Exchange_regard(sim, n) >= float(la.get("hales_show_regard", 40.0))
+		var g := base * t * (float(la.get("shown_factor", 2.0)) if shown else 1.0)
+		if g > 0.0:
+			best = {"gain": g, "from": sim.household.plural(), "id": HALES, "shown": shown}
+	for o in sim.neighbors:
+		if o == n or o.has("left") or Settlers.living(o).is_empty() or str(o.get("kind", "")) == "trader":
+			continue
+		if not (knows(o, p) and (not p in ["root_cellar", "rain_barrel", "hay_meadow"] or has_built(o, p))):
+			continue  # a building is seen once it's built; a way of doing things, once they do it
+		var tie := tie_of(sim, n, o)
+		if not (tie >= float(la.get("sight_tie", 10.0)) or _distance(n, o) <= float(la.get("sight_m", 400.0))):
+			continue
+		var shown := tie >= float(la.get("show_tie", 30.0))
+		var g := base * minf(float(la.get("family_trust_base", 0.5)) + tie / float(la.get("trust_per_tie", 40.0)), float(la.get("family_trust_max", 2.0))) \
+			* (float(la.get("shown_factor", 2.0)) if shown else 1.0)
+		if best.is_empty() or g > float(best["gain"]):
+			best = {"gain": g, "from": Settlers.plural(o), "id": str(o["id"]), "shown": shown}
+	return best
+
+
+static func Exchange_regard(sim, n: Dictionary) -> float:
+	return sim.Exchange.regard(n)
+
+
+## How far they'd copy the Hales: nothing if they're resentful of them, about two-thirds when neutral, half as much
+## again when warm (owner: "The more 'well' the others think of the Hales, the more likely they should be to copy").
+static func trust_hales(sim, n: Dictionary) -> float:
+	var la := LA(sim)
+	return clampf((sim.Exchange.regard(n) - float(la.get("trust_zero_at", -40.0))) / float(la.get("trust_span", 55.0)), 0.0, float(la.get("trust_max", 1.6)))
+
+
+## How ready they are to take it up: what they already know and can do (owner: "pre-knowledge factors").
+static func readiness(sim, n: Dictionary, p: String) -> float:
+	var la := LA(sim)
+	var f := 1.0
+	var skilled := float(la.get("skilled", 0.6))
+	if p in FARM_WORK and living_skill(n, "plant_bed") >= skilled:
+		f *= float(la.get("skill_factor", 1.5))
+	if p in HAY_WORK and maxf(living_skill(n, "tend_animals"), living_skill(n, "make_hay")) >= skilled:
+		f *= float(la.get("skill_factor", 1.5))
+	for q in RELATED.get(p, []):
+		if knows(n, q) or has_built(n, q):
+			f *= float(la.get("related_factor", 1.25))
+			break
+	if not wintered(sim, n):
+		f *= float(la.get("first_year_factor", 0.5))  # finding their feet: the first year stays hard
+	return f
+
+
+## What the Hales show: what anyone can see at their place.
+static func hales_show(sim, n: Dictionary, p: String) -> bool:
+	match p:
+		"root_cellar", "rain_barrel", "hay_meadow":
+			return sim.buildings.any(func(b): return str(b.get("type", "")) == p and str(b.get("status", "complete")) == "complete")
+		"wood_early":
+			return sim.clock.month >= 8 and sim.clock.month <= 11 and sim.gauge_days("firewood") >= float(LA(sim).get("hales_wood_days", 60.0))
+		"keep_food":
+			return sim.gauge_days("food") >= float(LA(sim).get("hales_food_days", 45.0))
+		"more_hay":
+			return sim.clock.month >= 9 and sim.clock.month <= 11 and sim.animal_hay_need(true) > 0.0 and sim.hay_spare() > 0.0
+		"bigger_garden":
+			var area := 0.0
+			for b in sim.buildings:
+				if str(b.get("type", "")) == "garden_plot" and str(b.get("status", "complete")) == "complete":
+					area += float(b.get("footprint", {}).get("width", 0)) * float(b.get("footprint", {}).get("depth", 0))
+			var theirs := 0.0
+			for b in n.get("buildings", []):
+				if b.has("garden"):
+					theirs += float(b.get("footprint", {}).get("width", 0)) * float(b.get("footprint", {}).get("depth", 0))
+			return area >= maxf(theirs * 1.5, 1.0)
+	return false
+
+
+static func _distance(n: Dictionary, o: Dictionary) -> float:
+	var a: Dictionary = Settlers.door_of(n)
+	var b: Dictionary = Settlers.door_of(o)
+	return Vector2(float(a.get("x", 0.0)), float(a.get("z", 0.0))).distance_to(Vector2(float(b.get("x", 0.0)), float(b.get("z", 0.0))))
+
+
+# --- Ties between families (step 50) -----------------------------------------------------------------------------
+
+## How close two families are, 0 to 100: the families they came with start at 40; working and dealing together adds.
+static func tie_of(sim, n: Dictionary, o: Dictionary) -> float:
+	var t := float((n.get("ties", {}) as Dictionary).get(str(o["id"]), 0.0))
+	if str(n.get("party", "")) != "" and str(n.get("party", "")) == str(o.get("party", "")):
+		t += float(LA(sim).get("party_tie", 40.0))
+	return minf(t, 100.0)
+
+
+static func add_tie(sim, n: Dictionary, o: Dictionary, d: float) -> void:
+	if n.is_empty() or o.is_empty() or n == o:
+		return
+	for pair in [[n, o], [o, n]]:
+		var ties: Dictionary = pair[0].get("ties", {})
+		ties[str(pair[1]["id"])] = minf(snappedf(float(ties.get(str(pair[1]["id"]), 0.0)) + d, 0.1), 100.0)
+		pair[0]["ties"] = ties
 
 
 static func has_built(n: Dictionary, type: String) -> bool:
@@ -341,10 +476,31 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 ## For the Neighbors panel.
 static func card_lines(sim, n: Dictionary) -> Array:
 	var out: Array = []
+	var br: Array = (n.get("brings", []) as Array).filter(func(b): return LESSON_TEXT.has(str(b)))
+	if not br.is_empty():
+		out.append("Came knowing how to " + "; ".join(PackedStringArray(br.map(func(b): return str(LESSON_TEXT[str(b)])))))
 	var ls: Dictionary = n.get("lessons", {})
 	if not ls.is_empty():
 		var texts: Array = []
 		for l in ls:
 			texts.append("%s (%s)" % [str(LESSON_TEXT.get(l, l)), str(ls[l].get("from", ""))])
 		out.append("Learned: " + "; ".join(PackedStringArray(texts)))
+	# What they're taking in now (step 50).
+	var kn: Dictionary = n.get("knowing", {})
+	if not kn.is_empty():
+		var texts2: Array = []
+		for p in kn:
+			var u := float((kn[p] as Dictionary).get("u", 0.0))
+			var how := "a little" if u < 0.34 else ("about half" if u < 0.67 else "nearly")
+			texts2.append("to %s (%s, from the %s)" % [str(LESSON_TEXT.get(p, p)), how, str(kn[p].get("from", ""))])
+		out.append("Learning " + "; ".join(PackedStringArray(texts2)))
+	var close: Array = []
+	for o in sim.neighbors:
+		if o == n or o.has("left") or str(o.get("kind", "")) == "trader":
+			continue
+		var t := tie_of(sim, n, o)
+		if t >= float(LA(sim).get("show_tie", 30.0)):
+			close.append("the %s" % Settlers.plural(o))
+	if not close.is_empty():
+		out.append("Close to " + ", ".join(PackedStringArray(close)))
 	return out

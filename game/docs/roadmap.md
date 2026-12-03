@@ -158,6 +158,12 @@ hillsides half that, little among the trees); haying takes the nearest standing 
 nobody's and stops when it's cut; ground cut early grows a light second crop; the cattle graze the same grass from
 spring; it's all back the next summer. Open from it: fences; dry and wet years; the woods' browse running out.
 
+## Learning from what they see (owner, 3 Dec) — step 50
+"They should do what they see and hopefully come with knowledge which they also share." Families look around once a
+week from the day they come; the best example they can see adds to their understanding; the better they think of the
+Hales, the more they copy them; families who came together or worked and dealt together show each other how; what
+they know and can do already helps; newcomers bring knowledge of their own. Open: the Hales learning from newcomers.
+
 ## Building the settlement (owner, 2 Dec) — steps 46 and 47
 "This is, after all, a city/world/settlement building sim." Two ideas, both built: lending neighbours a hand by
 clicking what they're building (step 46: change work, the hours worked back, or a gift), and paths the player plots

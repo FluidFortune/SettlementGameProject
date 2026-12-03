@@ -69,7 +69,10 @@ func _run() -> void:
 		elif "sold Jonas Reed" in l and "of hay" in l:
 			k = "sold to Reed"
 		if k != "":
-			hay_deals[k] = int(hay_deals.get(k, 0)) + 1)
+			hay_deals[k] = int(hay_deals.get(k, 0)) + 1
+		if " have learned to " in l:  # step 50: who learned what from whom
+			var how := l.substr(l.rfind(", ") + 2).trim_suffix(".")
+			learned_from[how] = int(learned_from.get(how, 0)) + 1)
 	player = OS.get_cmdline_user_args().has("player")
 	if from == "":
 		_first_days()
@@ -159,6 +162,8 @@ func _run() -> void:
 		print("round trips played out: %d" % round_trips)
 	if not hay_deals.is_empty():
 		print("hay changing hands: %s" % str(hay_deals))
+	if not learned_from.is_empty():
+		print("learned by looking around: %s" % str(learned_from))
 	if player:
 		print("the player lent a hand %d times and plotted %d ways (%d cut): %s" % [lent, plotted, sim.ways.filter(func(w): return str(w["status"]) == "complete").size(),
 			", ".join(PackedStringArray(sim.ways.map(func(w): return "%s %s m %s" % [w["kind"], str(w["length_m"]), w["status"]])))])
@@ -175,6 +180,7 @@ var player := false
 var lent := 0
 var plotted := 0
 var hay_deals := {}  # step 48: hay bought, lent and sold in the valley, by kind
+var learned_from := {}  # step 50: practices learned by looking around, by how
 
 
 ## With "player": what a player of steps 46 and 47 does now and then: lends a neighbour a hand with what's going up

@@ -1183,7 +1183,7 @@ hay was in; the ten families of 1827 came with no animals at all; and Reed bough
 The owner, 3 Dec: "my concern about the 'hay mowing' here is that they might be hay-ing at a pace faster than what
 the grass grows/re-grows at. Are we re-growing grass every year?" No: a stint of haying brought 150 kg wherever it
 was, however much had been cut, and nothing kept count. In his 1826 game the Hales had 14 t up by 15 September, about
-14 acres of mown grass at the 1820s' ton an acre, near the whole 16-acre home zone, trees included. Built (grass.gd,
+14 acres of mown grass at the 1820s' ton an acre, nearly all of the first 256 m valley (16 acres), trees included. Built (grass.gd,
 animals.json "grass"):
 - **The ground** in 8 m cells over the zone. Each grows a summer's grass, counted as the hay it makes: 0.25 kg a square
   metre within 34 m of the creek (the flats below the terrace: wild meadow hay, about a ton an acre), 0.12 on the
@@ -1226,6 +1226,43 @@ animals.json "grass"):
 Not done: fences (the open question "Stock that roams, and fences?"); grass that grows less after a dry summer or more
 after a wet one; ground grazed or mown hard growing less the next year; the woods' browse running out as the valley
 fills.
+
+## Learning from what they see (3 Dec, step 50)
+
+The owner, 3 Dec, on newcomers: "They should do what they see and hopefully come with knowledge which they also
+share." And: "The more 'well' the others think of the Hales, the more likely they should be to copy things they do,
+although other pre-knowledge factors and community relationships can also deepen their learning and understanding."
+Until now a family copied a root cellar or rain barrel it had seen only at the spring reckoning, after its first winter,
+with a flat chance if it thought well enough of whoever had one. Built (learning.gd look_around; exchange.json
+learning.looking):
+- **Understanding**: once a week (every seventh day) each family looks around, from the day it comes. For each practice
+  it doesn't know (a bigger food store, a bigger garden, a field, the woodpile started in August, more hay than they
+  think they'll need, a root cellar, a rain barrel, a meadow), the best example it can see adds 0.05 x trust x
+  readiness (x2 if they're shown how) to its understanding, kept in the save; at 1 it has learned it, with a line in
+  the journal and in the family's history ("shown by the Fosses", "from what they saw at the Hales'").
+- **The Hales** are seen by everyone. Trust in them follows regard: 0 at -40 (resentful), about 0.73 neutral, 1.55
+  warm (to 1.6); at a regard of 40 the Hales show them how. A family learning from the Hales thinks a little the
+  better of them (+1). What the Hales show: their root cellar, rain barrel or meadow once built; a woodpile of 60
+  winter days from August to November; 45 days of food; hay to spare in the fall; a garden half as big again as the
+  family's. They have no field to show.
+- **Other families** are seen within 400 m, or when the tie is 10 or more; trust is 0.5 + tie/40 (to 2), and a tie of 30
+  or more means they show them how. Ties: the families who came together start at 40; each stint of help raising a
+  cabin +1, food shared +2, hay sold or lent +3 (both ways, to 100). A building is learned from once it's built; a way
+  of doing things, once the family does it (knows it).
+- **Readiness** (the owner's "pre-knowledge factors"): x1.5 for farmers (a garden skill of 0.6 or more) learning farm
+  work, and for cattle hands learning hay; x1.25 if they know something close to it (a root cellar and a full larder;
+  a meadow and more hay; a big garden and a field; a full larder and the August woodpile); x0.5 before their first
+  winter, so the first year stays hard (owner, 30 Nov), but what they see they can start on.
+- **Newcomers bring knowledge** (settlers.json, Claude's call): the Whitlocks a big garden, the Kembles a root cellar,
+  the Fosses a meadow and a full larder, the Pells a field, the Merrows and Lathams the August woodpile, the Tuttles a
+  rain barrel, the Orcutts a full larder, the Holbrooks a meadow and more hay, Clark Beddows more hay. They do it from
+  the start, and others learn it from them.
+- **The spring reckoning** stays for lessons from their own troubles (after a winter); the copying moved to looking
+  around.
+- **On the card**: what they came knowing, what they've learned and from whom, what they're learning ("a little",
+  "about half", "nearly") and from whom, and who they're close to.
+Not done: the Hales learning from the newcomers (a smith's or a carpenter's ways); knowledge that leaves with a person;
+a family that teaches badly, or learns wrong.
 
 ## Considering (not built yet — shape later steps around these)
 

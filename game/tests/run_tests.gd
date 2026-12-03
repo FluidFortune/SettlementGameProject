@@ -83,6 +83,7 @@ func _initialize() -> void:
 	test_ways()
 	test_hay_1827()
 	test_grass()
+	test_looking_around()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -3849,14 +3850,19 @@ func test_learning() -> void:
 	n.erase("reckoned_no")
 	# A root cellar at the Hales', for them to see.
 	_add_building(sim, "root_cellar", 130, 70)
-	sim.exchange_rules["learning"]["copy_chance"] = 1.0
 	sim.Exchange._regard(sim, n, 20.0, "test")
 	sim.clock.from_dict({"year": 1826, "month": 4, "day": 15, "hour": 6, "total_hours": 17700})
 	check(Lr.wintered(sim, n), "by April 1826 they've wintered here")
 	Lr.reckon(sim, n)
 	var ls: Dictionary = n.get("lessons", {})
 	check(ls.has("keep_food") and ls.has("bigger_garden") and ls.has("wood_early"), "the spring reckoning: from going short of food and a cold winter (%s)" % str(ls.keys()))
-	check(ls.has("root_cellar") and str(ls["root_cellar"]["from"]).contains("Hales"), "and they copy the Hales' root cellar")
+	# What they see at the Hales', week by week (step 50).
+	var weeks := 0
+	while not Lr.knows(n, "root_cellar") and weeks < 60:
+		Lr.look_around(sim, n)
+		weeks += 1
+	ls = n.get("lessons", {})
+	check(ls.has("root_cellar") and str(ls["root_cellar"]["from"]).contains("Hales"), "and they take up the Hales' root cellar, seen week by week (%d weeks)" % weeks)
 	check(Lr.forage_below_days(n) == 35.0, "they now forage before the larder runs low (35 days)")
 	var sp: Array = Lr.stockpile(n, [9, 10, 11], 45.0, 4)
 	check((sp[0] as Array).has(8) and float(sp[1]) >= 100.0, "and start the winter woodpile in August, for 100 days")
@@ -3892,6 +3898,83 @@ func test_learning() -> void:
 		if str(x["id"]) == "household_000003":
 			a = x
 	check((a.get("brings", []) as Array).has("root_cellar"), "the Whitcombs bring a root cellar with them, for the others to copy")
+
+
+func test_looking_around() -> void:
+	print("Learning from what they see, and from each other (step 50)")
+	var sim := _township_sim()
+	_answer_kind(sim, "township_plan", "abel_thomas")
+	sim.clock.from_dict({"year": 1827, "month": 3, "day": 28, "hour": 6, "total_hours": sim.clock.total_hours})
+	for f in ["Whitlock", "Foss", "Kemble", "Dunning"]:
+		sim.Settlers._arrive(sim, _arrival(sim, f))
+	var Lr = sim.Learning
+	var w := _fam(sim, "Whitlock")
+	var fo := _fam(sim, "Foss")
+	var ke := _fam(sim, "Kemble")
+	var du := _fam(sim, "Dunning")
+	# They come with knowledge of their own.
+	check(Lr.knows(ke, "root_cellar") and Lr.knows(fo, "hay_meadow") and Lr.knows(fo, "keep_food") and not Lr.knows(du, "root_cellar"),
+		"the Kembles come knowing a root cellar, the Fosses a hay meadow and a full larder; the Dunnings nothing")
+	check(Lr.card_lines(sim, ke).any(func(l): return str(l).begins_with("Came knowing how to dig a root cellar")), "the Kembles' card says so")
+	check(is_equal_approx(Lr.forage_below_days(fo), 35.0), "and do it from the start: the Fosses forage before the larder runs low")
+	# Thinking well of the Hales: the more, the more they copy.
+	var t_res: float = Lr.trust_hales(sim, {"regard": {"value": -50.0}})
+	var t_neu: float = Lr.trust_hales(sim, {"regard": {"value": 0.0}})
+	var t_warm: float = Lr.trust_hales(sim, {"regard": {"value": 45.0}})
+	check(t_res == 0.0 and t_neu > 0.5 and t_warm > 1.4 * t_neu, "a family resentful of the Hales copies nothing of theirs; neutral, %.2f; warm, %.2f" % [t_neu, t_warm])
+	_add_building(sim, "rain_barrel", 140, 80)
+	du["regard"] = {"value": 45.0, "history": []}
+	var ex_warm: Dictionary = Lr.best_example(sim, du, "rain_barrel")
+	du["regard"] = {"value": -50.0, "history": []}
+	var ex_res: Dictionary = Lr.best_example(sim, du, "rain_barrel")
+	check(str(ex_warm.get("from", "")) == "Hales" and bool(ex_warm.get("shown", false)) and (ex_res.is_empty() or str(ex_res.get("from", "")) != "Hales"),
+		"the Hales' rain barrel: thinking warmly of them, the Dunnings are shown how; resentful, they won't learn it from them")
+	du["regard"] = {"value": 0.0, "history": []}
+	# What they already know, and their first year.
+	check(Lr.readiness(sim, w, "plant_field") > Lr.readiness(sim, ke, "plant_field"), "what they know helps: the Whitlocks, who keep a big garden, take up a field faster than the Kembles")
+	var green: Dictionary = ke.duplicate(true)
+	for m in green["members"]:
+		m["skills"] = {}
+	check(Lr.readiness(sim, ke, "plant_field") > Lr.readiness(sim, green, "plant_field"), "and so does skill: the Kembles, who can garden, faster than a family who can't")
+	check(is_equal_approx(Lr.readiness(sim, ke, "keep_food"), 0.5 * 1.25), "a root cellar known helps with keeping food; in their first year they take things up at half the pace")
+	# Shown by the family they came with: the Fosses' meadow.
+	var fm := {"id": "%s_hay_meadow" % fo["id"], "owner": fo["id"], "type": "hay_meadow", "status": "complete", "meadow_from": 1827,
+		"position": {"x": float(fo["site"]["x"]) + 30.0, "y": 0.0, "z": float(fo["site"]["z"])}, "footprint": {"width": 20, "depth": 50}, "history": []}
+	(fo["buildings"] as Array).append(fm)
+	var said: Array = []
+	sim.logged.connect(func(l): said.append(l))
+	var weeks := 0
+	var half_card := false
+	while not Lr.knows(w, "hay_meadow") and weeks < 80:
+		Lr.look_around(sim, w)
+		weeks += 1
+		if not half_card and Lr.card_lines(sim, w).any(func(l): return str(l).contains("lay down a meadow") and str(l).contains("about half") and str(l).contains("Fosses")):
+			half_card = true
+	check(Lr.knows(w, "hay_meadow") and str(w["lessons"]["hay_meadow"]["from"]).contains("shown by the Fosses"), "the Whitlocks, shown by the Fosses they came with, learn to lay down a meadow (%d weeks)" % weeks)
+	check(half_card, "on the way, their card says what they're learning, how far, and from whom")
+	check(said.any(func(l): return str(l).contains("The Whitlocks have learned to lay down a meadow") and str(l).contains("Fosses")), "and the journal says so")
+	check(Lr.to_build(w).has("hay_meadow"), "and they mean to lay one down")
+	var wk_neighbor := 0
+	ke["home"] = ""
+	while not Lr.knows(ke, "hay_meadow") and wk_neighbor < 80 and not (ke.get("animals", []) as Array).is_empty():
+		Lr.look_around(sim, ke)
+		wk_neighbor += 1
+	check(wk_neighbor == 0 or wk_neighbor > weeks, "a family that isn't close takes longer to learn it from them, or doesn't see it (%d weeks)" % wk_neighbor)
+	# Dealing together brings families closer.
+	var before: float = Lr.tie_of(sim, du, ke)
+	Lr.add_tie(sim, du, ke, 3.0)
+	check(is_equal_approx(Lr.tie_of(sim, du, ke), before + 3.0) and is_equal_approx(Lr.tie_of(sim, ke, du), before + 3.0) and Lr.tie_of(sim, w, fo) >= 40.0,
+		"a hay deal brings two families closer, both ways; the families who came together start close")
+	# Saved and loaded.
+	Lr.look_around(sim, du)
+	var d := sim.to_dict()
+	var sim2 := Simulation.new()
+	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
+	var du2 := _fam(sim2, "Dunning")
+	check(JSON.stringify(du2.get("knowing", {})) == JSON.stringify(JSON.parse_string(JSON.stringify(du.get("knowing", {})))) and is_equal_approx(sim2.Learning.tie_of(sim2, du2, _fam(sim2, "Kemble")), Lr.tie_of(sim, du, ke)),
+		"saved and loaded, what they're learning and who they're close to stay")
+	sim2.free()
+	sim.free()
 
 
 func test_saved_states() -> void:
