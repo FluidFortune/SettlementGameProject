@@ -1166,7 +1166,9 @@ hay was in; the ten families of 1827 came with no animals at all; and Reed bough
   of room, all summer: no routine trip now for less room than a quarter of what the trip brings, and the hay warning
   says the stack is full (a rick or a barn) instead of "raise Hay". Two people finishing a building in the same hour
   finished it twice ("Built by Abel and Martha" twice in its record); the second now finds it done. An answer a request
-  didn't offer is refused (the render's "decline" laid out the township "by decline").
+  didn't offer is refused (the render's "decline" laid out the township "by decline"). A family that finished its own
+  hay meadow had it taken for a cabin and "moved into" it (the Whitcombs, 7 July 1826, in the render): a family's
+  buildings other than its house are finished as what they are, and a save from that build is put right on loading.
 - **The wild grass never runs out** (owner, 3 Dec: "they might be hay-ing at a pace faster than what the grass
   grows/re-grows at. Are we re-growing grass every year?"). Not yet: a stint brings the same anywhere, however much
   has been cut; only the sown meadow is counted. In his 1826 game the Hales had 14 t up by 15 September, about 14

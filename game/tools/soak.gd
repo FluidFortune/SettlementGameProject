@@ -285,6 +285,12 @@ func _check_day() -> void:
 			_problem("%s: the %s household's regard is not a number" % [day, who])
 		if n.has("coin") and (_bad(float(n["coin"])) or float(n["coin"]) < -0.005):
 			_problem("%s: the %s household's coin is %s" % [day, who, str(n["coin"])])
+		# Home is a house (step 48's first build moved a family into its hay meadow).
+		var home := str(n.get("home", ""))
+		if home != "":
+			for b in n.get("buildings", []):
+				if str(b["id"]) == home and not str(b.get("type", "")) in ["log_cabin", "trading_post"]:
+					_problem("%s: the %s household lives in its %s" % [day, who, str(b.get("type", ""))])
 	var purse := float(sim.purse.get("cents", sim.purse.get("coin", 0.0))) if not sim.purse.is_empty() else 0.0
 	if _bad(purse) or purse < -0.5:
 		_problem("%s: the Hales' purse is %s" % [day, str(purse)])

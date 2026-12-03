@@ -42,6 +42,17 @@ static func refresh_brings(sim) -> void:
 			if not b.has(p):
 				b.append(p)
 		n["brings"] = b
+	# A save from the first build of step 48: a family that finished a hay meadow "moved into" it. Back home.
+	for n in sim.neighbors:
+		var h := str(n.get("home", ""))
+		if h == "":
+			continue
+		for b in n.get("buildings", []):
+			if str(b["id"]) == h and not str(b.get("type", "")) in ["log_cabin", "trading_post"]:
+				var cab := cabin(n)
+				n["home"] = str(cab["id"]) if not cab.is_empty() and str(cab.get("status", "")) == "complete" else ""
+				if str(b.get("type", "")) == "hay_meadow" and not b.has("meadow_from"):
+					b["meadow_from"] = int(b.get("construction_year", sim.clock.year)) + 1
 
 
 static func arrival_date(sim, a: Dictionary) -> Array:
@@ -1187,7 +1198,9 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 				_add_builder(c2, Household.first_name(m))
 		"build":
 			var b3 := _job_building(n, j)
-			if not b3.is_empty() and str(b3.get("status", "")) != "complete" and str(b3.get("type", "")) in ["woodshed", "root_cellar", "rain_barrel", "store"]:
+			# Anything but a house is finished the way its kind is (a hay meadow was taken for a cabin, and the family
+			# "moved into" it, step 48).
+			if not b3.is_empty() and str(b3.get("status", "")) != "complete" and not str(b3.get("type", "")) in ["log_cabin", "trading_post"]:
 				var cw: Dictionary = b3["construction"]
 				cw["labor_done"] = float(cw["labor_done"]) + float(j["hours"])
 				var bn: Array = cw.get("builders", [])
@@ -1195,12 +1208,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 					bn.append(Household.first_name(m))
 				cw["builders"] = bn
 				if float(cw["labor_done"]) >= float(cw["labor_needed"]):
-					if str(b3["type"]) == "woodshed":
-						_finish_woodshed(sim, n, b3)
-					elif str(b3["type"]) == "store":
-						sim.Trader.finish(sim, n, b3)
-					else:
-						_finish_practice(sim, n, b3)
+					finish_building(sim, n, b3)
 			elif not b3.is_empty() and str(b3.get("status", "")) != "complete":
 				var c3: Dictionary = b3["construction"]
 				var hours := float(j["hours"])

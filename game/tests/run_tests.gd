@@ -2134,6 +2134,21 @@ func test_hay_1827() -> void:
 	check(is_equal_approx(sim.meadow_yield(mb, 150.0), 150.0), "mown out: 150 kg a stint")
 	sim.clock.from_dict({"year": 1828, "month": 7, "day": 1, "hour": 6, "total_hours": 36800})
 	check(is_equal_approx(sim.meadow_room(mb), sim.meadow_season_kg(mb)), "next summer it has its hay again")
+	# Theirs, laid down by their own hands: finished as a meadow, and they still live in their cabin (the first build
+	# took it for a cabin and moved them into it).
+	var whome := str(w.get("home", ""))
+	sim.Settlers._plan_practice(sim, w, "hay_meadow", func(_k, _h, _a, _s, _l, _e = {}): return false)
+	var own: Dictionary = {}
+	for b in w["buildings"]:
+		if str(b.get("type", "")) == "hay_meadow":
+			own = b
+	if not own.is_empty():
+		own["construction"]["labor_done"] = float(own["construction"]["labor_needed"]) - 1.0
+		sim.Settlers._deliver(sim, w, {"kind": "build", "building": str(own["id"]), "hours": 4.0, "person": str(sim.Settlers.living(w)[0]["id"]),
+			"site": {"x": float(own["position"]["x"]), "z": float(own["position"]["z"])}})
+	check(not own.is_empty() and str(own.get("status", "")) == "complete" and str(w.get("home", "")) == whome and whome != str(own.get("id", "")),
+		"the Whitcombs lay down their own meadow, and don't move into it")
+	w["buildings"].erase(own)
 	# Theirs too.
 	var wm := {"id": "w_meadow", "owner": w["id"], "type": "hay_meadow", "status": "complete", "meadow_from": 1828, "footprint": {"width": 20, "depth": 50}, "position": {"x": 0, "y": 0, "z": 0}, "history": []}
 	(w["buildings"] as Array).append(wm)
