@@ -29,6 +29,36 @@
       "later": "kept"
     }
   },
+  "ways": {
+    "note": "Step 47 (owner, 2 Dec): \"We see paths being worn as they're walked. We should be able to create paths too. Driveways of sorts up to the houses. Stone-lined walkways and trails. Walking paths into the wilderness. We should also be able to cut additional wagon trails and plot them.\" Each way the player plots is a record with its line, what it joins, who cut it and when (the Thinking Forward study: a road keeps its purpose, alignment and history). Hours per metre are the clearing; a lane or wagon trail also fells the trees in its line (hours per tree), and the wood goes to the woodpile. Grades: a wagon road about 1 in 8 for any distance, a farm lane 1 in 6; a short pitch (4 m) may be 1.8 times as steep; people climb much steeper.",
+    "kinds": {
+      "woods_trail": {"label": "Woods trail", "word": "trail", "hours_per_m": 0.03, "stone_kg_per_m": 0, "speed_kmh": 3.5, "level": 1, "max_grade": 0.6,
+        "fells_trees": false, "min_age": 12, "doing": "Blazing a trail and cutting back the brush",
+        "blurb": "Blazes on the trees and the brush cut back: a way into the woods for hunting, foraging and firewood. It winds round the trees."},
+      "footpath": {"label": "Footpath", "word": "footpath", "hours_per_m": 0.08, "stone_kg_per_m": 0, "speed_kmh": 4.0, "level": 2, "max_grade": 0.35,
+        "fells_trees": false, "min_age": 12, "doing": "Cutting a footpath: sod, roots and stones out",
+        "blurb": "Sod and roots cut out, stones lifted, the soft places filled: a path you can walk in the dark, from the start."},
+      "stone_walk": {"label": "Stone walk", "word": "stone walk", "hours_per_m": 0.3, "stone_kg_per_m": 40, "speed_kmh": 4.5, "level": 6, "max_grade": 0.25,
+        "fells_trees": false, "min_age": 14, "dry": true, "doing": "Laying a stone walk: edging stones and flat stones",
+        "blurb": "A footpath edged with stones and laid with flat ones, from the heap: dry underfoot when the rest is mud."},
+      "lane": {"label": "Lane", "word": "lane", "hours_per_m": 0.2, "stone_kg_per_m": 0, "speed_kmh": 4.5, "level": 5, "max_grade": 0.17,
+        "fells_trees": true, "clear_m": 1.6, "hours_per_tree": 4, "min_age": 14, "wagons": true, "doing": "Cutting a lane: felling, stumps out, holes filled",
+        "blurb": "Cart-width, the trees in its line felled and the stumps grubbed out: a drive up to a house. The wood goes to the woodpile."},
+      "wagon_trail": {"label": "Wagon trail", "word": "wagon trail", "hours_per_m": 0.3, "stone_kg_per_m": 0, "speed_kmh": 4.5, "level": 4, "max_grade": 0.12,
+        "fells_trees": true, "clear_m": 2.5, "hours_per_tree": 4, "min_age": 14, "wagons": true, "doing": "Cutting a wagon trail: felling, grubbing out stumps, filling holes",
+        "blurb": "As the valley trail was cut: wide enough for wagons, trees felled, stumps out, holes filled. Wagons manage a rise of about 1 in 8."}
+    },
+    "order": ["woods_trail", "footpath", "stone_walk", "lane", "wagon_trail"],
+    "min_length_m": 4,
+    "max_length_m": 1500,
+    "max_points": 40,
+    "firewood_per_tree_kg": 120,
+    "task_hours": 4,
+    "max_tasks": 2,
+    "mud_speed_factor": 0.8,
+    "pitch_factor": 1.8,
+    "route_gain": 0.97
+  },
   "traffic_kinds": {
     "merchant": "a merchant with a pack mule",
     "trapper": "a trapper with a packhorse",

@@ -55,6 +55,29 @@ the day's needs are met (step 24): ▲ ▼ reorder the queue, **Set aside** stop
 **Take up again** puts it back, **Abandon** gives it up. Help from outside (Clark, a traveler's morning, the Pratts' work)
 goes to the top of the queue. Click any building to see its record and history.
 
+**Paths, lanes and trails (step 47).** Under Build, below the buildings: woods trail, footpath, stone walk, lane and wagon
+trail. Choose one, then click its line on the ground point by point (the line follows the mouse, green where it can go
+and red with the reason where it can't, with its length and the work it takes); click the last point again, press Enter
+or use Finish to stake it out; Backspace or "Take back a point" undoes a point; Esc or "Stop plotting" stops. Right-drag
+still turns the camera. A way can't cross the creek (end it at the water or a footbridge and plot on from the far side),
+run through a building, or climb more than its kind manages (a lane about 1 in 7, a wagon trail 1 in 8, a little steeper
+for a short pitch; slant across a slope). Lanes and wagon trails fell the trees in their line, so they can't cross
+another family's land; the wood goes to the woodpile. A stone walk takes 40 kg of stone a metre from the heap (someone
+quarries more when it runs short). The household cuts them from the first point to the last, after the day's needs and
+the building projects; Projects lists them, with Show and Stop here (what's cut stays). Each is named for what it joins
+("The footpath from the house to the creek") and keeps a record: who cut it, when, the trees felled; click one to see
+it. People keep to a way when it's quicker than straight across (a footpath 4 km/h, a lane, wagon trail or stone walk
+4.5, grass 3), and you see them walk along it. On a rainy day and the day after, the ground is mud and everyone goes a
+fifth slower, except on a stone walk.
+
+**Lending a hand (step 46).** Click a neighbour's building while it's going up: the card shows what it's waiting on and
+Lend a hand: a morning (4 h), a day (8 h) or two days (16 h). Whoever's free and best at it goes once your own water,
+food and animals are seen to, and works where the building is: felling trees on their claim while it waits on logs (a
+log an hour), gathering stone, then building (on a cabin's upper walls, a Hale makes the second pair of hands). It's
+change work: the family owes you the hours and works them back once their own cabin is up, and thinks the better of you
+for it; tick "As a gift" and nothing is owed and the thanks are warmer. Hours you already owe that family are paid off
+first.
+
 **The garden and the farming year (0.0.2).** Click a garden to choose what each bed grows. With the Garden priority ticked,
 the household sows each bed when its sowing time comes, weeds and waters weekly, and harvests when the crop is ready.
 - Potatoes: sow 1 May–15 Jun, ~110 days, 2.5 kg/m². Frost-proof.
@@ -379,7 +402,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (839 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (878 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, save/load).
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or
@@ -388,7 +411,7 @@ request with a seeded random pick, checks the stores, debts and claims every mid
 days loads a save into a second simulation and plays both for three days. It ends with "no problems" or a list.
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save).
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)

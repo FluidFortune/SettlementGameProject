@@ -20,8 +20,8 @@ Bump `config/version` in project.godot when a milestone is reached.
 |---|---|---|
 | 0.0.1 | Terrain, creek, first house, persistent world | **Done** — real terrain and a living creek added 28 Nov; checklist 13/13 |
 | 0.0.2 | Survival and resource management | **Done**: individual needs, health, death; priorities; spoilage; storage |
-| 0.0.3 | Second household and exchange | **Done** 29 Nov: the Pratts (step 18); exchange of goods and work, ledger, debts, requests, regard (step 19) |
-| 0.0.4 | Paths, movement, land ownership | **Under way**: paths and informal claims (early), the creek and footbridge (step 22), visitors and Clark (step 23), the project queue (step 24), the wagon trail (step 25), claims as property (step 26), the third family (step 27), hay (step 28), the fourth family (step 29), land deals (step 30), traffic on the trail (step 31), saved states (step 32), ricks and the square lot (step 33), families learn (step 34), hay for coin (step 35); **0.0.4 extended** (30 Nov): Jonas Reed's trading post (step 36), the township and talk of irrigation (step 37), ten households in 1827 (step 38), the schoolhouse (step 39), Reed's store (step 40); holes plugged: families who come together and Reed's book (step 41), the schoolroom on the barn, the Pratts' field, Clark back (step 42) |
+| 0.0.3 | Second household and exchange | **Done** 29 Nov: the Pratts (step 18); exchange of goods and work, ledger, debts, requests, regard (step 19); lending a hand with what neighbours are building, change work (step 46) |
+| 0.0.4 | Paths, movement, land ownership | **Under way**: paths and informal claims (early), the creek and footbridge (step 22), visitors and Clark (step 23), the project queue (step 24), the wagon trail (step 25), claims as property (step 26), the third family (step 27), hay (step 28), the fourth family (step 29), land deals (step 30), traffic on the trail (step 31), saved states (step 32), ricks and the square lot (step 33), families learn (step 34), hay for coin (step 35); **0.0.4 extended** (30 Nov): Jonas Reed's trading post (step 36), the township and talk of irrigation (step 37), ten households in 1827 (step 38), the schoolhouse (step 39), Reed's store (step 40); holes plugged: families who come together and Reed's book (step 41), the schoolroom on the barn, the Pratts' field, Clark back (step 42); paths the player plots: footpaths, stone walks, lanes, woods trails, wagon trails (step 47) |
 | 0.0.5 | Agriculture and occupations | Garden **done** early (crops, seasons, frost); livestock **done** early (cow, pigs, chickens, hay, butchering, hunting); fields, occupations not started |
 | 0.1.0 | Functioning settlement | — |
 | 0.2.0 | Commerce and communal buildings | — |
@@ -145,6 +145,14 @@ The Hales died of thirst on 23 January 1826 in the owner's game: ten pigs had ea
 task waited from 15 November), and with seven trips of foraging he'd asked for waiting, no water was planned. Now a
 store about to run out comes first (water before all), butchering comes in the morning, they hunt in winter, the
 animals eat only what the family can spare, the family drinks first, and neighbors look in (and stop asking the dead).
+
+## Building the settlement (owner, 2 Dec) — steps 46 and 47
+"This is, after all, a city/world/settlement building sim." Two ideas, both built: lending neighbours a hand by
+clicking what they're building (step 46: change work, the hours worked back, or a gift), and paths the player plots
+(step 47: woods trails, footpaths, stone walks, lanes up to the houses, wagon trails; cut by the household, walked by
+everyone). These belong to 0.0.4's "paths, movement" and to the exchange of 0.0.3. Open from them: ways growing over
+and mending, travellers keeping to them, a network of ways for routing, neighbours asking for a hand and making
+their own paths.
 
 ## The first two years, filled in (owner, 1 Dec) — proposed, not started
 "Are there any gaps in the first two years' game play that we've missed that should be filled?" Proposed (design notes,

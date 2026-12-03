@@ -75,13 +75,15 @@ static func to_display(unit: String, value: float) -> float:
 			return value / 2.54
 		"mm":
 			return value / 25.4
+		"kmh":
+			return value * 0.621371
 	return value
 
 
 ## The unit's name in the display system.
 static func label(unit: String) -> String:
-	var metric := {"kg": "kg", "L": "L", "C": "°C", "m": "m", "ft": "m", "m2": "m²", "cm": "cm", "mm": "mm", "land": "ha"}
-	var us := {"kg": "lb", "L": "gal", "C": "°F", "m": "yd", "ft": "ft", "m2": "sq ft", "cm": "in", "mm": "in", "land": "acres"}
+	var metric := {"kg": "kg", "L": "L", "C": "°C", "m": "m", "ft": "m", "m2": "m²", "cm": "cm", "mm": "mm", "land": "ha", "kmh": "km/h"}
+	var us := {"kg": "lb", "L": "gal", "C": "°F", "m": "yd", "ft": "ft", "m2": "sq ft", "cm": "in", "mm": "in", "land": "acres", "kmh": "mph"}
 	return str((metric if is_metric() else us).get(unit, unit))
 
 
@@ -92,7 +94,7 @@ static func q(unit: String, value: float) -> String:
 		return "%d%s" % [roundi(v), label(unit)]
 	if unit == "mm" and not is_metric():
 		return "%.1f in" % v
-	if unit == "land":
+	if unit == "land" or unit == "kmh":
 		return "%.1f %s" % [v, label(unit)]
 	return "%s %s" % [num(v), label(unit)]
 

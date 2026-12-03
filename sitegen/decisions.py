@@ -368,6 +368,35 @@ PAGES=[
      'The owner\'s game, 23 January 1826: "Another reset point."'),
   ]),
  ]),
+ ('building-the-settlement', 'Building the settlement: a hand, and the paths', [
+  ('Lending a hand', 'The owner, 2 December: help the neighbors with what they\'re building, by clicking it.', [
+   D('decided','Can the player help the neighbors with their work?','Yes. Click a neighbor\'s building while it\'s going up (a cabin, a woodshed, a root cellar, a rain barrel, Reed\'s store): Lend a hand, a morning, a day or two days.',
+     'Owner, 2 December: "as much as I love the building of the story and the plotting of primitive items, this is, after all, a city/world/settlement building sim. Right now rudimentary coin amounts are available but labor and barter are the trade economy for the most part as well as how a family sustains. We should make it so that when neighbors are doing projects we can volunteer to help them with their work by clicking on what they are building."', S(46),[
+     D('decided','Paid back how?','Change work, as frontier families did it: the family owes the Hales the hours and works them back once their own cabin is up, as it does any hours owed. As a gift, nothing is owed and the thanks are warmer. Hours the Hales already owe that family are paid off first.',
+       'Claude\'s call, from the owner\'s "labor and barter are the trade economy". One running account a family, within the 48 hours a family can owe; regard up by one for four hours, two and a half as a gift.', S(46)),
+     D('decided','Who goes, and when?','Whoever\'s free and best at the work, in stints of four hours, once the household\'s own water, food and animals are seen to, like any work owed to neighbors. At most 32 hours waiting on one building.',
+       'The rule since the families raised the schoolhouse and the Hales died of thirst doing it (step 39): work for others waits on the household\'s own.', S(46)),
+     D('decided','What does the help do?','What the building is waiting on, at the family\'s own rates: logs felled on their claim (a log an hour; a tree for every six), then stone, then the building. On a cabin\'s upper walls a Hale is the second pair of hands. The Hale works where the work is: at the tree coming down, at the rock, at the stakes.',
+       'Found in the first render: the Hale stood at the log pile while trees fell elsewhere.', S(46)),
+     D('decided','A hand at the schoolhouse?','Not from the building\'s card: every family already gives its share there, and the Hales\' share is set when it\'s agreed.','Claude\'s call.', S(46)),
+     D('later','A hand with a neighbor\'s haying, garden or the trail; neighbors asking for one?','Later. Buildings first, as the owner asked.'),
+    ]),
+  ]),
+  ('Paths, lanes and trails', 'The owner, 2 December: paths the player makes, as well as the ones worn by walking.', [
+   D('decided','Can the player make paths?','Yes, five kinds, plotted point by point on the ground from the Build section: a woods trail, a footpath, a stone walk, a lane and a wagon trail. The household cuts them around the day\'s needs, after the buildings, from the first point to the last.',
+     'Owner, 2 December: "Then there is the paths. We see paths being worn as they\'re walked. We should be able to create paths too. Driveways of sorts up to the houses. Stone-lined walkways and trails. Walking paths into the wilderness. We should also be able to cut additional wagon trails and plot them."', S(47),[
+     D('decided','Where can they go?','Inside the valley; not across the creek (to the water or a footbridge, then on from the far side); not through a building; no steeper than a kind manages, taken over 12 m (a farm lane about 1 in 6, a wagon road 1 in 8, more for a short pitch; people on foot much steeper). Lanes and wagon trails fell the trees in their line, so not across another family\'s land.',
+       'Thinking Forward §40: terrain isn\'t cosmetic. Claude\'s call on the numbers. Below the valley trail the ground falls about 1 in 7 to the Hales\' house, and the bank at its foot about 1 in 3: a lane up to the house slants down it, as a real one would.', S(47)),
+     D('decided','What do they cost?','Hours a metre for the clearing: 0.03 for a woods trail, 0.08 a footpath, 0.3 a stone walk (and 40 kg of stone a metre from the heap; someone quarries more when it runs short), 0.2 a lane and 0.3 a wagon trail, as the valley trail was cut, with 4 hours for each tree in the line. Each felled tree gives 120 kg of firewood.',
+       'Claude\'s call: the valley trail\'s 0.4 hours a metre counted its trees in; here they\'re counted one by one, so a lane through the woods costs more than one across open ground.', S(47)),
+     D('decided','Do people use them?','When it\'s quicker: a trip goes onto a way, along it and off it if that beats straight across, and the figures walk it. A footpath goes at 4 km/h, a lane, wagon trail or stone walk 4.5, grass 3. On a day of rain and the day after, the ground is mud and everyone goes a fifth slower, except on a stone walk.',
+       'A path nobody walks would be decoration; the stone walk needed a reason beyond its looks.', S(47)),
+     D('decided','A record for each?','Yes, from the day it\'s staked: its line, what it joins (it\'s named for that: "The footpath from the house to the creek"), the trees felled, who cut it and for how long, the stone laid, and its history. Stop it halfway and the part that was cut stays.',
+       'Thinking Forward: a road keeps its purpose, alignment and history, so a later generation can tell why it runs where it does.', S(47)),
+     D('later','Paths that grow over, mending; travellers and carts keeping to them; a network; neighbors making their own?','Later. Made ways stay as they are; the through road is still the valley trail; a trip uses one way at most.'),
+    ]),
+  ]),
+ ]),
  ('the-project', 'How it\'s built', [
   ("How it's built", 'The project itself.', [
    D('decided','Engine and approach?','Godot 4.7 with the Compatibility renderer. World state in data records; a simulation core that knows nothing about drawing.','From the original design.', S(1)),

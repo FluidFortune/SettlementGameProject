@@ -58,6 +58,7 @@ func _run() -> void:
 	var years := float(_arg("years", "2"))
 	var profile := OS.get_cmdline_user_args().has("profile")
 	var roundtrip := OS.get_cmdline_user_args().has("roundtrip")
+	player = OS.get_cmdline_user_args().has("player")
 	if from == "":
 		_first_days()
 	var hours := int(years * 365.0 * 24.0)
@@ -85,6 +86,8 @@ func _run() -> void:
 				_compare_twin()
 		if sim.clock.hour == 0:
 			_check_day()
+			if player and twin == null:
+				_player_day()
 			if roundtrip and twin == null and (h / 24) % 90 == 45:
 				_round_trip()
 			if sim.clock.month == 1 and sim.clock.day == 1:
@@ -130,6 +133,9 @@ func _run() -> void:
 	print("fingerprint: ", JSON.stringify(parts).md5_text())
 	if roundtrip:
 		print("round trips played out: %d" % round_trips)
+	if player:
+		print("the player lent a hand %d times and plotted %d ways (%d cut): %s" % [lent, plotted, sim.ways.filter(func(w): return str(w["status"]) == "complete").size(),
+			", ".join(PackedStringArray(sim.ways.map(func(w): return "%s %s m %s" % [w["kind"], str(w["length_m"]), w["status"]])))])
 	if problems.is_empty():
 		print("no problems")
 	else:
@@ -137,6 +143,37 @@ func _run() -> void:
 		for p in problems:
 			print("  ", p)
 	quit(1 if not problems.is_empty() else 0)
+
+
+var player := false
+var lent := 0
+var plotted := 0
+
+
+## With "player": what a player of steps 46 and 47 does now and then: lends a neighbour a hand with what's going up
+## (a morning, a day or two days; sometimes as a gift), and plots a way from the door to somewhere near (any kind).
+## Not while a round trip is being played out, so the twin plays the same game.
+func _player_day() -> void:
+	if rng.randf() < 0.06:
+		var going: Array = []
+		for n in sim.neighbors:
+			for b in n.get("buildings", []):
+				if sim.Exchange.why_not_help(sim, b) == "":
+					going.append(b)
+		if not going.is_empty():
+			var b: Dictionary = going[rng.randi_range(0, going.size() - 1)]
+			if sim.Exchange.volunteer(sim, str(b["id"]), [4.0, 8.0, 16.0][rng.randi_range(0, 2)], rng.randf() < 0.3):
+				lent += 1
+	if rng.randf() < 0.04 and sim.ways.filter(func(w): return str(w["status"]) != "complete").size() < 2 and not sim.home_door.is_empty():
+		var kinds: Array = sim.Ways.order()
+		var k: String = kinds[rng.randi_range(0, kinds.size() - 1)]
+		var door := Vector2(float(sim.home_door["x"]), float(sim.home_door["z"]))
+		for tries in 12:
+			var end := door + Vector2(rng.randf_range(-90.0, 90.0), rng.randf_range(-90.0, 90.0))
+			var pts: Array = [door, door.lerp(end, 0.5) + Vector2(rng.randf_range(-15.0, 15.0), rng.randf_range(-15.0, 15.0)), end]
+			if sim.Ways.stake(sim, k, pts) != "":
+				plotted += 1
+				break
 
 
 ## What a player does in the first week, so the run isn't a family that never builds: a garden and a woodshed.
@@ -210,6 +247,17 @@ func _check_day() -> void:
 	for t in sim.tasks:
 		if t.has("building") and str(t["building"]) != "" and not ids.has(str(t["building"])):
 			_problem("%s: a %s task points at a building that is gone (%s)" % [day, str(t.get("action", "?")), str(t["building"])])
+		if t.has("help_building") and str(t["help_building"]) != "" and not ids.has(str(t["help_building"])):
+			_problem("%s: help lent to a building that is gone (%s)" % [day, str(t["help_building"])])
+		if str(t.get("action", "")) == "make_way" and sim.Ways.find(sim, str(t.get("way", ""))).is_empty():
+			_problem("%s: work on a way that is gone (%s)" % [day, str(t.get("way", ""))])
+	for w in sim.ways:
+		var hn := float(w.get("hours_needed", 0.0))
+		var hd := float(w.get("hours_done", 0.0))
+		if _bad(hn) or _bad(hd) or hd < -0.01 or hd > hn + 0.01 or float(w.get("length_m", 0.0)) <= 0.0:
+			_problem("%s: a way with %s of %s hours, %s m (%s)" % [day, str(hd), str(hn), str(w.get("length_m")), str(w.get("id"))])
+		if float(w.get("stone_laid", 0.0)) > float(w.get("stone_kg", 0.0)) + 1.0:
+			_problem("%s: more stone laid than the way needs (%s)" % [day, str(w.get("id"))])
 	for n in sim.neighbors:
 		var who := str(n.get("family", n.get("id", "?")))
 		var stores: Dictionary = n.get("stores", {})

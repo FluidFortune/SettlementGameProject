@@ -3,10 +3,18 @@ extends MultiMeshInstance3D
 ## cell, darker and wider the more it's walked. Overlapping patches read as
 ## a path. Redrawn when the simulation says the paths changed.
 
-## Colours for trail, footpath, worn path (level 1..3) and a cut wagon trail (4).
-## Grass is level 0.
-const LEVEL_COLORS := [Color(0.36, 0.5, 0.26), Color(0.45, 0.48, 0.3), Color(0.5, 0.43, 0.3), Color(0.46, 0.37, 0.26), Color(0.42, 0.33, 0.23)]
-const LEVEL_RADIUS := [0.0, 0.5, 0.7, 0.85, 1.7]
+## Colours for trail, footpath, worn path (level 1..3), a cut wagon trail (4), a lane (5) and a stone walk's
+## gravel (6; its edging stones are drawn apart). Grass is level 0.
+const LEVEL_COLORS := [Color(0.36, 0.5, 0.26), Color(0.45, 0.48, 0.3), Color(0.5, 0.43, 0.3), Color(0.46, 0.37, 0.26), Color(0.42, 0.33, 0.23),
+	Color(0.44, 0.35, 0.24), Color(0.6, 0.57, 0.5), Color(0.86, 0.8, 0.6)]
+## 7: the line of a way staked out and not yet cut (a chalked string between the stakes).
+const LEVEL_RADIUS := [0.0, 0.5, 0.7, 0.85, 1.7, 1.3, 0.62, 0.14]
+const STONE_COLOR := Color(0.62, 0.61, 0.58)
+const STAKE_COLOR := Color(0.78, 0.68, 0.48)
+
+## Edging stones of the stone walks, and the stakes along what's plotted and not yet cut (step 47).
+var _stones: MultiMeshInstance3D
+var _stakes: MultiMeshInstance3D
 
 
 func _ready() -> void:
@@ -25,6 +33,54 @@ func _ready() -> void:
 	multimesh.use_colors = true
 	multimesh.mesh = disc
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stones = _child_multimesh(_stone_mesh(), STONE_COLOR)
+	_stakes = _child_multimesh(_stake_mesh(), STAKE_COLOR)
+
+
+func _child_multimesh(mesh: Mesh, color: Color) -> MultiMeshInstance3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 1.0
+	(mesh as PrimitiveMesh).material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
+func _stone_mesh() -> Mesh:
+	var m := SphereMesh.new()
+	m.radius = 0.16
+	m.height = 0.16
+	m.radial_segments = 6
+	m.rings = 3
+	return m
+
+
+func _stake_mesh() -> Mesh:
+	var m := BoxMesh.new()
+	m.size = Vector3(0.06, 0.55, 0.06)
+	return m
+
+
+## stones: [x, z, turn in degrees, size]; stakes: [x, z].
+func redraw_extras(stones: Array, stakes: Array) -> void:
+	_stones.multimesh.instance_count = stones.size()
+	for i in stones.size():
+		var st: Array = stones[i]
+		var gy: float = ground.call(float(st[0]), float(st[1])) if ground.is_valid() else 0.0
+		var k := float(st[3])
+		var basis := Basis(Vector3.UP, deg_to_rad(float(st[2]))).scaled(Vector3(1.3 * k, 0.9 * k, 0.9 * k))
+		_stones.multimesh.set_instance_transform(i, Transform3D(basis, Vector3(float(st[0]), gy + 0.03, float(st[1]))))
+	_stakes.multimesh.instance_count = stakes.size()
+	for i in stakes.size():
+		var sk: Array = stakes[i]
+		var gy2: float = ground.call(float(sk[0]), float(sk[1])) if ground.is_valid() else 0.0
+		_stakes.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(float(sk[0]), gy2 + 0.27, float(sk[1]))))
 
 
 var _last_cells: Array = []
@@ -50,7 +106,14 @@ func redraw(cells: Array) -> void:
 		var c: Array = cells[i]
 		var level := clampi(int(c[2]), 1, LEVEL_COLORS.size() - 1)
 		var r: float = LEVEL_RADIUS[level]
-		var gy: float = ground.call(float(c[0]), float(c[1])) if ground.is_valid() else 0.0
-		var t := Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(float(c[0]), gy + 0.03 + 0.002 * level, float(c[1])))
+		var x := float(c[0])
+		var z := float(c[1])
+		var gy: float = ground.call(x, z) if ground.is_valid() else 0.0
+		# Laid on the slope, not flat: on a hillside flat patches read as steps (step 47: the lane down the bank).
+		var n := Vector3.UP
+		if ground.is_valid():
+			n = Vector3(-(float(ground.call(x + 0.5, z)) - gy) / 0.5, 1.0, -(float(ground.call(x, z + 0.5)) - gy) / 0.5).normalized()
+		var xa := (Vector3.RIGHT - n * n.x).normalized()
+		var t := Transform3D(Basis(xa * r, n, xa.cross(n) * r), Vector3(x, gy + 0.03 + 0.002 * level, z))
 		multimesh.set_instance_transform(i, t)
 		multimesh.set_instance_color(i, (LEVEL_COLORS[level] as Color).lerp(TRODDEN_SNOW, _snow))

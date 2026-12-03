@@ -79,6 +79,8 @@ func _initialize() -> void:
 	test_review()
 	test_wording()
 	test_winter_needs()
+	test_lend_a_hand()
+	test_ways()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -1853,6 +1855,197 @@ func test_winter_needs() -> void:
 	X.day_start(sim)
 	X._maybe_food_request(sim, n)
 	check(sim.requests.size() == before, "and once the Hales are gone, nobody comes asking")
+	sim.free()
+
+
+## Step 46: lending the neighbours a hand with what they're building (owner, 2 Dec).
+func test_lend_a_hand() -> void:
+	print("Lending a hand")
+	var sim := _curing_sim(true)
+	var X = sim.Exchange
+	var n: Dictionary = sim.neighbors[0]
+	var b := {"id": "%s_test_shed" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "root_cellar", "name": "The Pratts' root cellar",
+		"status": "under_construction", "position": {"x": float(n["site"]["x"]) - 6.0, "y": 0.0, "z": float(n["site"]["z"]) + 8.0}, "rotation_y_degrees": 0.0,
+		"footprint": {"width": 3.0, "depth": 3.0},
+		"construction": {"labor_needed": 10.0, "labor_done": 0.0, "timber_needed": 6.0, "timber_delivered": 0.0, "stone_needed": 0.0, "stone_delivered": 0.0, "builders": [], "started": sim.clock.date_text()},
+		"history": []}
+	(n["buildings"] as Array).append(b)
+	var bid := str(b["id"])
+	check(X.why_not_help(sim, b) == "", "a neighbour's building under way can be helped with")
+	for d in sim.debts:
+		if str(d["debtor"]) == "hales":
+			d["status"] = "paid"
+	var regard0 := float(n.get("regard", {}).get("value", 0.0))
+	check(X.volunteer(sim, bid, 8.0), "a day's work lent")
+	var lent: Array = sim.tasks.filter(func(t): return str(t.get("help_building", "")) == bid)
+	check(lent.size() == 2 and is_equal_approx(X.help_on_the_way(sim, bid), 8.0), "as two stints of four hours")
+	var at_trees := true
+	for t in lent:
+		var tr: Array = sim.trees.filter(func(x): return int(x["i"]) == int(t.get("tree", -1)))
+		if tr.is_empty() or Vector2(float(t["site"]["x"]), float(t["site"]["z"])).distance_to(Vector2(float(tr[0]["x"]), float(tr[0]["z"]))) > 2.0:
+			at_trees = false
+	check(at_trees, "while it waits on logs, the help goes to a tree on their claim")
+	var k := 0
+	while X.help_on_the_way(sim, bid) > 0.0 and k < 24 * 4:
+		sim.step_hour()
+		k += 1
+	var c: Dictionary = b["construction"]
+	check(is_equal_approx(float(c["timber_delivered"]), 6.0) and is_equal_approx(float(c["labor_done"]), 2.0), "the hours went to felling for it, then building (%s logs, %s h)" % [str(c["timber_delivered"]), str(c["labor_done"])])
+	check(sim.felled_trees.size() >= 1, "a tree on their claim is down for it")
+	check(float(n["regard"]["value"]) > regard0, "the Pratts think the better of the Hales for it")
+	check(is_equal_approx(X.hours_owed(sim, str(n["id"]), "hales"), 8.0), "change work: they owe the Hales the 8 hours (%s)" % str(X.hours_owed(sim, str(n["id"]), "hales")))
+	var r1 := float(n["regard"]["value"])
+	check(X.volunteer(sim, bid, 8.0, true), "and another day, as a gift")
+	k = 0
+	while X.help_on_the_way(sim, bid) > 0.0 and k < 24 * 4:
+		sim.step_hour()
+		k += 1
+	check(str(b["status"]) == "complete", "the cellar is finished, with the Hales among its builders: %s" % str(c.get("builders", [])))
+	check(is_equal_approx(X.hours_owed(sim, str(n["id"]), "hales"), 8.0) and float(n["regard"]["value"]) - r1 > 4.0, "a gift: nothing more owed, warmer thanks")
+	check(X.why_not_help(sim, b) == "Already built.", "nothing to help with once it's built")
+	var planned: Array = []
+	var their_cabin: Dictionary = sim.Settlers.cabin(n)
+	if not their_cabin.is_empty():
+		their_cabin["status"] = "complete"  # they work hours off once their own cabin is up
+	X.plan_neighbor_help(sim, n, func(kind, _hours, _age, _site, label, _extra):
+		planned.append([kind, label])
+		return true)
+	check(planned.any(func(p): return p[0] == "help_hales"), "the Pratts plan to work the hours back: %s" % str(planned))
+	sim.free()
+
+
+## Step 47: paths, lanes and trails the player plots (owner, 2 Dec).
+func test_ways() -> void:
+	print("Paths, lanes and trails")
+	var sim := make_sim(true)
+	_world_trees(sim)
+	var Wy = sim.Ways
+	var home := WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
+	var side := signf(home.x - sim.terrain.creek_x(home.z))
+	sim.home_door = {"x": home.x, "z": home.z + 3.0}
+	var door := Vector2(home.x, home.z + 4.0)
+	var cx: float = sim.terrain.creek_x(door.y)
+	var water := Vector2(cx + side * (sim.terrain.channel_half_width + 1.6), door.y)
+	check(not bool(Wy.plan(sim, "footpath", [door])["ok"]), "one point isn't a path yet")
+	check(str(Wy.plan(sim, "footpath", [door, Vector2(cx - side * 10.0, door.y)])["why"]).contains("creek"), "a path can't be plotted across the creek")
+	var pl: Dictionary = Wy.plan(sim, "footpath", [door, water])
+	check(bool(pl["ok"]) and str(pl["name"]) == "The footpath from the house to the creek",
+		"a footpath from the door to the water: %s, %s m, %s h %s" % [pl["name"], str(pl["length_m"]), str(pl["hours"]), pl["why"]])
+	check(is_equal_approx(float(pl["hours"]), ceilf(float(pl["length_m"]) * 0.08)) and (pl["trees"] as Array).is_empty(), "about an hour for every 12 m; a footpath goes round the trees")
+	var wid: String = Wy.stake(sim, "footpath", [door, water])
+	var w: Dictionary = Wy.find(sim, wid)
+	check(wid != "" and str(w["status"]) == "staked" and sim.log_lines.any(func(l): return "staked out" in l), "staked out, in the journal")
+	check(Wy.stakes(sim).size() >= 2 and not Wy.cells(sim).is_empty() and Wy.cells(sim).all(func(c): return int(c[2]) == 7), "stakes and a chalked line along it; nothing cut yet")
+	var k := 0
+	while str(w["status"]) != "complete" and k < 24 * 20:
+		sim.step_hour()
+		k += 1
+	check(str(w["status"]) == "complete" and not (w["builders"] as Dictionary).is_empty(), "the household cuts it around the day's needs: %d hours, by %s" % [k, str(w["builders"])])
+	check(Wy.cells(sim).size() >= int(float(w["length_m"])) and Wy.cells(sim).all(func(c): return int(c[2]) == 2) and Wy.stakes(sim).is_empty(), "drawn as a footpath; the stakes are gone")
+	check(sim.visible_path_cells().filter(func(c): return int(c[2]) == 2).size() >= int(float(w["length_m"])), "and with the worn paths")
+	# A lane: through the trees in its line, which are felled for the woodpile.
+	var lane := {}
+	var lane_pts: Array = []
+	var cands: Array = sim.trees.filter(func(t):
+		var d := Vector2(float(t["x"]), float(t["z"])).distance_to(door)
+		return d > 12.0 and d < 70.0 and signf(float(t["x"]) - sim.terrain.creek_x(float(t["z"]))) == side)
+	cands.sort_custom(func(a, b): return Vector2(float(a["x"]), float(a["z"])).distance_to(door) < Vector2(float(b["x"]), float(b["z"])).distance_to(door))
+	for t in cands:
+		var tp := Vector2(float(t["x"]), float(t["z"]))
+		var pts := [door, tp + (tp - door).normalized() * 5.0]
+		var lp: Dictionary = Wy.plan(sim, "lane", pts)
+		if bool(lp["ok"]) and not (lp["trees"] as Array).is_empty():
+			lane = lp
+			lane_pts = pts
+			break
+	check(not lane.is_empty(), "a lane can be plotted from the house through the trees: %s" % str(lane.get("trees", [])))
+	if not lane.is_empty():
+		check(float(lane["hours"]) >= ceilf(float(lane["length_m"]) * 0.2 + 4.0 * (lane["trees"] as Array).size()) - 1.0, "its hours count the trees in its line (%s h, %d trees)" % [str(lane["hours"]), (lane["trees"] as Array).size()])
+		sim.stock["firewood"] = 0.0
+		var lid: String = Wy.stake(sim, "lane", lane_pts)
+		var lw: Dictionary = Wy.find(sim, lid)
+		k = 0
+		while str(lw["status"]) != "complete" and k < 24 * 30:
+			sim.step_hour()
+			k += 1
+		var all_down := (lw["trees"] as Array).all(func(t): return sim.is_felled(int(t[0])))
+		check(str(lw["status"]) == "complete" and all_down and int(lw["felled"]) == (lw["trees"] as Array).size() and float(lw["firewood_kg"]) > 0.0,
+			"cut in %d hours; its %d trees felled, %s kg of firewood to the woodpile" % [k, int(lw["felled"]), str(lw["firewood_kg"])])
+		# Walking: by the lane when that's quicker, even round its corner.
+		var far := Wy.point_at(lw["points"], float(lw["length_m"]))
+		check(not Wy.route(sim, door, far).is_empty(), "a trip to the far end goes by the lane")
+		var m: Dictionary = sim.household.living()[0]
+		var task := {"site": {"x": far.x, "z": far.y}}
+		m["labor_used_today"] = 0.0
+		sim._walk(m, task, {"trips": 1})
+		var with_ways := float(m["labor_used_today"])
+		var keep: Array = sim.ways
+		sim.ways = []
+		sim.way_cache = {}
+		m["labor_used_today"] = 0.0
+		sim._walk(m, task, {"trips": 1})
+		var without := float(m["labor_used_today"])
+		sim.ways = keep
+		sim.way_cache = {}
+		check(with_ways < without * 0.9, "the walk is quicker on it (%.1f min there and back, against %.1f on the grass)" % [with_ways * 60.0, without * 60.0])
+	# Not through another family's land, for a lane that fells their trees.
+	var cs := _curing_sim(true)
+	var n: Dictionary = cs.neighbors[0]
+	var cl: Dictionary = cs.Settlers.claim_of(cs, n)
+	var inside: Array = []
+	for t in 400:
+		var q := Vector2(float(cl["x"]) + float(t % 20) * 2.0, float(cl["z"]) + float(t / 20) * 2.0)
+		if Simulation.in_claim(cl, q.x, q.y) and cs.terrain.distance_to_creek(q.x, q.y) > 8.0 \
+				and (inside.is_empty() or signf(q.x - cs.terrain.creek_x(q.y)) == signf((inside[0] as Vector2).x - cs.terrain.creek_x((inside[0] as Vector2).y))):
+			inside.append(q)
+	var why_lane: String = str(cs.Ways.plan(cs, "lane", [inside[0], inside[-1]])["why"]) if inside.size() >= 2 else "no ground inside their claim"
+	check(why_lane.contains("another family's land"), "a lane can't be cut across the Pratts' land (%s)" % why_lane)
+	cs.free()
+	# A stone walk takes stone from the heap; with none, someone quarries it first.
+	sim.stock["stone"] = 0.0
+	var sp := [door + Vector2(-side * 3.0, 2.0), door + Vector2(-side * 3.0, 12.0)]
+	var sw_plan: Dictionary = Wy.plan(sim, "stone_walk", sp)
+	check(bool(sw_plan["ok"]) and is_equal_approx(float(sw_plan["stone_kg"]), snappedf(float(sw_plan["length_m"]) * 40.0, 10.0)), "a stone walk: %s kg of stone for %s m (%s)" % [str(sw_plan["stone_kg"]), str(sw_plan["length_m"]), sw_plan["why"]])
+	var sid: String = Wy.stake(sim, "stone_walk", sp)
+	var sw: Dictionary = Wy.find(sim, sid)
+	sim._plan_ways()
+	check(sim.tasks.any(func(t): return str(t.get("for_way", "")) == sid and str(t["action"]) == "quarry_stone") and not sim.tasks.any(func(t): return str(t.get("way", "")) == sid),
+		"with no stone in the heap, someone goes to quarry it first")
+	sim.stock["stone"] = 1000.0
+	k = 0
+	while str(sw["status"]) != "complete" and k < 24 * 20:
+		sim.step_hour()
+		k += 1
+	check(str(sw["status"]) == "complete" and absf(float(sw["stone_laid"]) - float(sw["stone_kg"])) < 1.0, "laid in %d hours, %s kg of stone from the heap" % [k, str(sw["stone_laid"])])
+	check(Wy.stones(sim).size() >= 2 * int(float(sw["length_m"]) / 0.55) - 2, "edging stones along both sides (%d)" % Wy.stones(sim).size())
+	# Wet days are mud, except on the stone walk.
+	sim.weather_enabled = true
+	sim.weather = {"type": "rain", "temp_c": 12.0, "precip_mm": 6.0, "snow_cm": 0.0}
+	check(sim.muddy(), "a rainy day is a muddy one")
+	var mid := Wy.point_at(sw["points"], float(sw["length_m"]) / 2.0)
+	check(bool(Wy.speed_at(sim, sim._cell_key(mid.x, mid.y))[1]), "a stone walk is dry underfoot")
+	sim.weather = {"type": "clear", "temp_c": 12.0, "precip_mm": 0.0, "snow_cm": 0.0, "was_wet": false}
+	check(not sim.muddy(), "a dry day after a dry day isn't")
+	sim.weather_enabled = false
+	# Called off: not begun, the stakes come up; partly cut, it stays as far as it's cut.
+	var c1: String = Wy.stake(sim, "woods_trail", [door + Vector2(side * 6.0, -4.0), door + Vector2(side * 6.0, -40.0)])
+	Wy.call_off(sim, c1)
+	check(Wy.find(sim, c1).is_empty(), "a trail called off before it's begun is gone")
+	var c2_pts := [door + Vector2(side * 8.0, -4.0), door + Vector2(side * 8.0, -44.0)]
+	var c2: String = Wy.stake(sim, "footpath", c2_pts)
+	var cw: Dictionary = Wy.find(sim, c2)
+	check(not cw.is_empty(), "a footpath staked (%s)" % str(Wy.plan(sim, "footpath", c2_pts)["why"]))
+	if cw.is_empty():
+		sim.free()
+		return
+	Wy.add_hours(sim, cw, float(cw["hours_needed"]) / 2.0, sim.household.living()[0])
+	Wy.call_off(sim, c2)
+	check(str(cw["status"]) == "complete" and absf(float(cw["length_m"]) - 20.0) < 1.0, "a footpath stopped halfway is kept as far as it's cut (%s m)" % str(cw["length_m"]))
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var b := Simulation.new()
+	b.from_dict(d)
+	check(b.ways.size() == sim.ways.size() and str(b.ways[0]["name"]) == str(sim.ways[0]["name"]) and b.Ways.cells(b).size() == sim.Ways.cells(sim).size(), "the ways are saved and loaded (%d)" % b.ways.size())
+	b.free()
 	sim.free()
 
 func test_save_roundtrip() -> void:

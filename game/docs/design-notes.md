@@ -1074,6 +1074,64 @@ a couple hundred days"; "the Hales have two piglets named Piglet".
 - **Names:** the twelve pig names ran out in the third spring. Eighteen more; then the name of a pig no longer living;
   then "Piglet 2". Two living pigs with one name in an older save: the second is renamed on loading.
 
+## Lending a hand (2 Dec, step 46)
+
+The owner: "as much as I love the building of the story and the plotting of primitive items, this is, after all, a
+city/world/settlement building sim. Right now rudimentary coin amounts are available but labor and barter are the trade
+economy for the most part as well as how a family sustains. We should make it so that when neighbors are doing projects
+we can volunteer to help them with their work by clicking on what they are building."
+- **Where:** the card of a neighbour's building while it's going up (cabins, woodsheds, root cellars, rain barrels, Reed's
+  store): Lend a hand, a morning, a day or two days (4, 8, 16 hours), as a gift or not. Not the schoolhouse: every family
+  already gives its share there, and the Hales' share is set when it's agreed.
+- **Who and when:** stints of four hours, done by whoever's free and best at the work, ranked with the other work for
+  neighbours (after the household's own water, food and animals; step 39). At most 32 hours waiting on one building.
+- **What it does:** the hours go where the building is: logs while it waits on timber (a log an hour, as the families
+  fell; a tree comes down for every six, on the family's claim and not one they've picked out for themselves), then
+  stone (at the quarrying rate), then building; a stint runs on from one to the next. On a cabin's upper walls a Hale
+  makes the second pair of hands: with one of the family building that day neither is slowed (alone, half as much).
+  The work spot follows the building: the tree coming down next, a rock on their claim, or the stakes.
+- **The reckoning (labour as currency):** change work, as frontier families did it. Hours the Hales owe that family are
+  paid off first; the rest the family owes back ("Change work: the Hales lent them a hand", one running account, due in
+  120 days, within the 48 hours a family can owe), and they work it off for the Hales once their own cabin is up, as
+  they do any hours owed. Regard: +1 per four hours, +2.5 as a gift (nothing owed). The ledger and the person's history
+  record it; the builders' list on the building includes the Hales by full name (the family's own fellers and stone
+  gatherers are listed now too).
+- Not yet: lending a hand with a neighbour's haying, garden or the wagon trail; neighbours asking for it.
+
+## Paths, lanes and trails (2 Dec, step 47)
+
+The owner: "Then there is the paths. We see paths being worn as they're walked. We should be able to create paths too.
+Driveways of sorts up to the houses. Stone-lined walkways and trails. Walking paths into the wilderness. We should also
+be able to cut additional wagon trails and plot them."
+- **Kinds** (roads.json "ways"): woods trail (blazed, brush cut back; 0.03 h a metre; 3.5 km/h; goes round the trees),
+  footpath (sod, roots and stones out; 0.08 h/m; 4 km/h), stone walk (edged and laid; 0.3 h/m and 40 kg of stone a metre
+  from the heap; 4.5 km/h; dry in the wet), lane (cart-width, the trees within 1.6 m felled, stumps out; 0.2 h/m and 4 h
+  a tree; 4.5 km/h for walkers), wagon trail (as the valley trail: 2.5 m either side cleared; 0.3 h/m and 4 h a tree).
+  Grass is 3 km/h.
+- **Plotting:** point by point on the ground, the line drawn green or red with the reason, its length and work as you
+  go. Rules: inside the valley; not across the creek (to the water or a footbridge, and on from the far side); not
+  through a building (the last 2.5 m at either end may come up to one); grades a kind manages, over 12 m (lane 1 in 7,
+  wagon trail 1 in 8, stone walk 1 in 4, footpath 1 in 3, woods trail 1 in 1.7) and 1.6 times that for a 4 m pitch;
+  lanes and wagon trails not across another family's land (they fell trees there). Terrain isn't cosmetic (Thinking
+  Forward §40): the slope from the valley trail down to the Hales' house is about 1 in 7, and the terrace below it 1 in
+  3, so a lane up to the house slants.
+- **A record from the day it's staked** (Thinking Forward: a road keeps its purpose, alignment and history): its line,
+  the names of what it joins ("The footpath from the house to the creek", "The lane from the valley trail up to the
+  house", "The trail into the woods"), the trees in its line, who cut it and for how long, the stone laid, the firewood
+  it gave, and its history; the house's history notes a way to it. Saved and loaded with the game.
+- **Cutting:** after the day's needs, the building projects and the valley trail, a couple of four-hour jobs at a time on
+  the first staked, from its first point to its last; the trees in a stretch come down as it's cut (120 kg of firewood
+  each, as there's room). A stone walk waits for stone in the heap: someone quarries it first. Stop here: a way not begun
+  is taken up; a way partly cut stays as far as it's cut.
+- **Using them:** a trip goes by a made way when getting onto it, along it and off it is quicker than straight across
+  (3% at least); the walking hours are reckoned along it and the figures walk it (the Hales and the neighbours). A
+  cell's pace is the better of its wear and the way. Mud: on a day of rain (not snow, above freezing) and the day after,
+  everyone goes at four-fifths of the pace, except on a stone walk.
+- **Drawn:** the cut stretch as its kind (a lane wider and darker; a stone walk light gravel with edging stones), stakes
+  every 5 m along what's still to cut.
+- Not yet: made ways growing over without use, mending; travellers or carts keeping to them (the through road stays the
+  valley trail); joining ways into a network for routing (a trip uses one way at most); neighbours making their own.
+
 ## Considering (not built yet — shape later steps around these)
 
 **When the whole household dies (the owner's game, 23 Jan 1826: "Another reset point.").** The valley goes on without them

@@ -349,9 +349,11 @@ for e in bucket[5]:
 STANDS = {
     1: [('done', 'In the game', 'Geography before infrastructure: the valley has real terrain, a creek that floods and freezes, and slopes that cost work to build on. The footbridge is placed by the player and has a history (step 22).'),
         ('done', 'In the game', 'The valley trail follows the creek, where wagons can manage the grade, not the shortest line, and keeps outside the Hales\' claim (step 25).'),
+        ('done', 'In the game', 'The player plots paths, lanes and trails, and the terrain decides where they can go: a lane manages about 1 in 6 and a wagon trail 1 in 8, so a lane down to the Hales\' house from the valley trail slants across the bank below it (step 47).'),
         ('part', 'Not yet', 'Directional movements at junctions (the Hollywood Split): there are no junctions yet to need them.')],
     2: [('done', 'In the game', 'Stable identifiers and dated records for every building, claim, road, right of way, lease and agreement, each with its own history; the founding agreement\'s public ways to the water; property and access rights (claims, parcels, easements, leases); a versioned save format; the simulation kept separate from the drawing (§37, §55).'),
         ('done', 'In the game', 'The wagon road\'s alignment, purpose (one stretch of the road between two towns), who cut it, its ford, its condition and every mending (steps 25 and 31).'),
+        ('done', 'In the game', 'Every path, lane and trail the player plots is a record from the day it\'s staked: its line, what it joins ("The footpath from the house to the creek"), the trees felled for it, who cut it and when, and its history; one stopped halfway keeps the part that was cut (step 47).'),
         ('next', 'Gap', 'The corridor isn\'t yet separate from the physical road (§21): the trail record is both. Nor are crossings (the footbridge, the ford) records of their own.'),
         ('next', 'Gap', 'An unbuilt proposal is erased: a trail put off with "later" is deleted the next year. §28 says it should stay in the record.'),
         ('next', 'Gap', 'No dated geometry or historical map yet: a road\'s alignment is kept only as it is now (§36, §38).'),
@@ -369,7 +371,7 @@ STANDS = {
 def stands_box(p):
     lis = ''.join(f'<li><span class="badge {c}">{lab}</span> {t}</li>' for c, lab, t in STANDS[p])
     return ('<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-            '<p>Against this part of the document, as of step 43 (1 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
+            '<p>Against this part of the document, as of step 47 (2 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
             f'<ul>{lis}</ul></aside>')
 
 
@@ -411,9 +413,9 @@ ov = f'''<section class="section narrow dhandoff"><p class="eyebrow"><a href="..
 <h2>{html.escape(TITLE)}</h2><p class="dcredit">{CREDIT}</p>
 <div class="why"><strong>Why this document is here.</strong> The owner, 30 November 2026: "There's a lot of philosophy involved in how the game is being sketched because the plan is obviously not to just have this be a build out for an American frontier or something." And: "We're not thinking about 1830. We're thinking about what an 1830 landscape may look like in 1880, 1930 … 2030." It isn't a design document in the usual sense. It's the study behind why the game is built the way it is: to record the first footpath, crossing and wagon road so that a player generations later can tell why a road curves, why a bridge crosses nothing, or why a park runs unusually straight through a city.</div>
 <h3>What it means for the build now</h3>
-<p>The document is clear that the early game shouldn't simulate freeways. It should keep the information that later eras will need (§37, §55), and keep the guardrails (§40). Against the game as of step 43:</p>
+<p>The document is clear that the early game shouldn't simulate freeways. It should keep the information that later eras will need (§37, §55), and keep the guardrails (§40). Against the game as of step 47:</p>
 <ul>
-<li><strong>Already recorded:</strong> stable identifiers and histories for every building, claim, road, right of way, lease and agreement; the founding agreement's public ways to the water; ownership and access rights; the wagon road's alignment, purpose, builders, ford, condition and mending; the creek's floods; a versioned save; the simulation separate from the drawing.</li>
+<li><strong>Already recorded:</strong> stable identifiers and histories for every building, claim, road, right of way, lease and agreement; the founding agreement's public ways to the water; ownership and access rights; the wagon road's alignment, purpose, builders, ford, condition and mending; each path, lane and trail the player makes, with what it joins and who cut it; the creek's floods; a versioned save; the simulation separate from the drawing.</li>
 <li><strong>Gaps it points out:</strong> a corridor kept separate from the road that serves it (§21); crossings as records of their own; unbuilt proposals kept rather than deleted (§28); dated geometry, so a historical map can be drawn (§36, §38); a project's lifecycle recorded stage by stage (§27).</li>
 <li><strong>Guardrails (§40):</strong> don't force urbanization; don't bring in technologies before their time; terrain isn't cosmetic; don't erase inconvenient history; allow disagreement and more than one kind of success; a community may stay small.</li>
 </ul>

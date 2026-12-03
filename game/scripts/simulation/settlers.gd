@@ -1145,6 +1145,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 				sim.tree_felled.emit(i)
 				if not b.is_empty():
 					b["construction"]["timber_delivered"] = minf(float(b["construction"]["timber_delivered"]) + 6.0, float(b["construction"]["timber_needed"]))
+					_add_builder(b["construction"], Household.first_name(m))
 		"quarry":
 			var r := int(j.get("rock", -1))
 			var b2 := _job_building(n, j)
@@ -1154,6 +1155,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 				sim.rock_quarried.emit(r, sim.rock_fraction_left(r))
 				var c2: Dictionary = b2["construction"]
 				c2["stone_delivered"] = minf(float(c2["stone_delivered"]) + got, float(c2["stone_needed"]))
+				_add_builder(c2, Household.first_name(m))
 		"build":
 			var b3 := _job_building(n, j)
 			if not b3.is_empty() and str(b3.get("status", "")) != "complete" and str(b3.get("type", "")) in ["woodshed", "root_cellar", "rain_barrel", "store"]:
@@ -1180,7 +1182,8 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 					var uniq := {}
 					for p in crew:
 						uniq[p] = true
-					if uniq.size() < 2:
+					# A Hale lending a hand that day makes the second pair (step 46).
+					if uniq.size() < 2 and int(c3.get("helped_on", -1)) != sim.Exchange.today(sim):
 						hours *= 0.5
 				c3["labor_done"] = float(c3["labor_done"]) + hours
 				var names: Array = c3.get("builders", [])
@@ -1189,6 +1192,114 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 				c3["builders"] = names
 				if float(c3["labor_done"]) >= float(c3["labor_needed"]):
 					_finish_cabin(sim, n, b3)
+	sim.world_changed.emit()
+
+
+## The Hales' lent hours on a neighbour's building (step 46): into whatever it's waiting on, at the family's own
+## rates: logs felled for it on their claim (a tree, six logs, in six hours), then stone gathered (as quarrying goes),
+## then the building itself; the hours run on from one to the next. Returns what was done, for the journal.
+static func volunteer_work(sim, n: Dictionary, b: Dictionary, hours: float, m: Dictionary, at_tree := -1) -> String:
+	var c: Dictionary = b["construction"]
+	var label: String = sim.Exchange._their_building(b)
+	var where := WorldData.vec3(b.get("position", {}))
+	var left := hours
+	var done: Array[String] = []
+	var need_logs := float(c.get("timber_needed", 0)) - float(c.get("timber_delivered", 0))
+	if need_logs > 0.01 and left > 0.01:
+		var before := float(c.get("volunteer_logs", 0.0))
+		var logs := minf(left, need_logs)
+		c["timber_delivered"] = float(c["timber_delivered"]) + logs
+		c["volunteer_logs"] = before + logs
+		# A tree down for every six logs: the one they were working at first, then the nearest on their claim that
+		# the family hasn't picked out for themselves.
+		var reserved := _planned_trees(n)
+		for k in floori((before + logs) / 6.0) - floori(before / 6.0):
+			var ti := at_tree if k == 0 and at_tree >= 0 and not sim.is_felled(at_tree) else -1
+			if ti < 0:
+				var tr := _nearest_tree_on_claim(sim, n, where, reserved)
+				if tr.is_empty():
+					break
+				ti = int(tr["i"])
+			reserved[ti] = true
+			sim.felled_trees.append(ti)
+			sim.tree_felled.emit(ti)
+		left -= logs
+		done.append("%d log%s felled" % [roundi(logs), "" if roundi(logs) == 1 else "s"])
+	var need_stone := float(c.get("stone_needed", 0)) - float(c.get("stone_delivered", 0))
+	if need_stone > 0.01 and left > 0.01:
+		var q: Dictionary = sim.actions().get("quarry_stone", {})
+		var rate := float(q.get("amount", 150)) / maxf(float(q.get("hours", 4)), 1.0)
+		var kg := minf(left * rate, need_stone)
+		c["stone_delivered"] = float(c["stone_delivered"]) + kg
+		left -= kg / rate
+		done.append("%s of stone gathered" % sim.tok("kg", kg))
+	if left > 0.01:
+		var h := left
+		# The upper walls of a cabin need two pairs of hands: with one of the family at it the same day, the Hale
+		# makes the pair (and their own hours that day count in full); alone, half as much gets done.
+		var ph: Dictionary = sim.build_phase(b)
+		if int(ph.get("needs_crew", 1)) > 1:
+			var family_at_it := false
+			for job in n.get("plan", []):
+				if str(job.get("kind", "")) == "build":
+					family_at_it = true
+			if not family_at_it:
+				h *= 0.5
+			c["helped_on"] = sim.Exchange.today(sim)
+		c["labor_done"] = float(c["labor_done"]) + h
+		done.append("%d hour%s of building" % [roundi(left), "" if roundi(left) == 1 else "s"])
+	_add_builder(c, str(m.get("name", Household.first_name(m))))
+	var what := "%s for %s" % [" and ".join(PackedStringArray(done)), label]
+	if float(c["labor_done"]) >= float(c["labor_needed"]) and float(c["timber_delivered"]) >= float(c["timber_needed"]) - 0.01 \
+			and float(c.get("stone_delivered", 0)) >= float(c.get("stone_needed", 0)) - 0.01:
+		finish_building(sim, n, b)
+		what = "%s, and it's finished" % what
+	return what
+
+
+## Where a Hale lending a hand works next on this building (step 46): at the tree that comes down next for it, at a
+## rock on their claim while it waits on stone, else at the stakes. {x, z} and, for a tree, "tree".
+static func volunteer_spot(sim, n: Dictionary, b: Dictionary) -> Dictionary:
+	var c: Dictionary = b["construction"]
+	var where := WorldData.vec3(b.get("position", {}))
+	if float(c.get("timber_delivered", 0)) < float(c.get("timber_needed", 0)):
+		var tr := _nearest_tree_on_claim(sim, n, where, _planned_trees(n))
+		if not tr.is_empty():
+			return {"x": float(tr["x"]) + 1.2, "z": float(tr["z"]), "tree": int(tr["i"])}
+	elif float(c.get("stone_delivered", 0)) < float(c.get("stone_needed", 0)):
+		var rk := _nearest_rock_on_claim(sim, n, where)
+		if not rk.is_empty():
+			return {"x": float(rk["x"]) + 1.0, "z": float(rk["z"])}
+	return {"x": where.x + 2.5, "z": where.z + 2.5}
+
+
+## Trees a family has picked out in today's plan.
+static func _planned_trees(n: Dictionary) -> Dictionary:
+	var out := {}
+	for job in n.get("plan", []):
+		if int(job.get("tree", -1)) >= 0:
+			out[int(job["tree"])] = true
+	return out
+
+
+static func _add_builder(c: Dictionary, who: String) -> void:
+	var names: Array = c.get("builders", [])
+	if not names.has(who):
+		names.append(who)
+	c["builders"] = names
+
+
+## Finishes any of a family's buildings, the way its own kind is finished.
+static func finish_building(sim, n: Dictionary, b: Dictionary) -> void:
+	match str(b.get("type", "")):
+		"log_cabin", "trading_post":
+			_finish_cabin(sim, n, b)
+		"woodshed":
+			_finish_woodshed(sim, n, b)
+		"store":
+			sim.Trader.finish(sim, n, b)
+		_:
+			_finish_practice(sim, n, b)
 	sim.world_changed.emit()
 
 

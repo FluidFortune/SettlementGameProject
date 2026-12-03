@@ -280,10 +280,133 @@ static func hales_help_done(sim, task: Dictionary, m: Dictionary) -> void:
 	var hours := float(task["hours"])
 	if n.is_empty():
 		return
+	if str(task.get("purpose", "")) == "volunteer":
+		_volunteer_done(sim, n, task, m)
+		return
 	var what := _apply_work_to_neighbor(sim, n, hours)
 	_pay_hours(sim, HALES, str(n["id"]), hours)
 	_record(sim, HALES, str(n["id"]), {"hours": hours}, "%s worked %d hours for them: %s" % [Household.first_name(m), roundi(hours), what])
 	Household.add_history(m, sim.clock.date_text(), "Helped the %s: %s" % [Settlers.plural(n), what])
+
+
+# --- Lending a hand (step 46) --------------------------------------------------------
+
+## Why the Hales can't lend a hand with this building just now, or "" if they can: a neighbour's, staked and not finished.
+static func why_not_help(sim, b: Dictionary) -> String:
+	var n: Dictionary = Settlers.find(sim, str(b.get("owner", "")))
+	if n.is_empty():
+		return "Not a neighbour's building."
+	if str(b.get("status", "complete")) == "complete" or not b.has("construction"):
+		return "Already built."
+	if sim.household.living().is_empty():
+		return "There's nobody at the Hales' to go."
+	if Settlers.living(n).is_empty() or n.has("left"):
+		return "Nobody there to build it."
+	if help_on_the_way(sim, str(b["id"])) >= float(R(sim, "volunteer_max_waiting_hours", 32)):
+		return "Enough of the Hales' help is already on the way."
+	return ""
+
+
+## Hours of the Hales' help promised to a building and not yet given.
+static func help_on_the_way(sim, building_id: String) -> float:
+	var t := 0.0
+	for task in sim.tasks:
+		if str(task.get("action", "")) == "help_neighbor" and str(task.get("help_building", "")) == building_id:
+			t += float(task["hours"]) - float(task.get("done", 0.0))
+	return t
+
+
+## The player lends a hand with a neighbour's building (owner, 2 Dec: "when neighbors are doing projects we can
+## volunteer to help them with their work by clicking on what they are building"): stints of a few hours, done by
+## whoever's free and best at it once the household's own water, food and animals are seen to. Change work, as on
+## any frontier: the neighbour works the hours back for the Hales later; or, ticked as a gift, nothing owed and
+## warmer thanks. Hours the Hales already owe that family are paid off first.
+static func volunteer(sim, building_id: String, hours: float, gift := false) -> bool:
+	var b: Dictionary = sim.find_any_building(building_id)
+	if why_not_help(sim, b) != "":
+		return false
+	var n: Dictionary = Settlers.find(sim, str(b["owner"]))
+	var per := float(R(sim, "help_task_hours", 4))
+	var left := hours
+	while left > 0.01:
+		var h := minf(per, left)
+		sim._queue("help_neighbor", false, {"hours": h, "for": str(n["id"]), "purpose": "volunteer", "help_building": building_id,
+			"gift": gift, "site": {}})
+		left -= h
+	_volunteer_sites(sim, n, b)
+	sim._assign_tasks()
+	sim.log_event("The %s will give the %s %s on their %s%s." % [sim.household.plural(), Settlers.plural(n), _stint_text(hours),
+		_kind_word(b), ", as a gift" if gift else ""])
+	sim.changed.emit()
+	return true
+
+
+static func _stint_text(hours: float) -> String:
+	if hours <= 4.0:
+		return "a morning's work"
+	if hours <= 8.0:
+		return "a day's work"
+	var days := roundi(hours / 8.0)
+	return "%s days' work" % str({2: "two", 3: "three", 4: "four"}.get(days, str(days)))
+
+
+## "cabin", "root cellar": what the building is, without whose.
+static func _kind_word(b: Dictionary) -> String:
+	var t := str(b.get("type", "building"))
+	return {"log_cabin": "cabin", "trading_post": "trading post"}.get(t, t.replace("_", " "))
+
+
+static func _their_building(b: Dictionary) -> String:
+	var label := str(b.get("name", "their building"))
+	return label.replace("The ", "the ") if label.begins_with("The ") else label
+
+
+## Stints not yet started go where the work is now: the tree coming down next, a rock, or the stakes.
+static func _volunteer_sites(sim, n: Dictionary, b: Dictionary) -> void:
+	var spot: Dictionary = Settlers.volunteer_spot(sim, n, b)
+	for t in sim.tasks:
+		if str(t.get("help_building", "")) == str(b["id"]) and str(t.get("person", "")) == "":
+			t["site"] = {"x": float(spot["x"]), "z": float(spot["z"])}
+			if spot.has("tree"):
+				t["tree"] = int(spot["tree"])
+			else:
+				t.erase("tree")
+
+
+## A stint of lent work done: into the building, then the reckoning (step 46).
+static func _volunteer_done(sim, n: Dictionary, task: Dictionary, m: Dictionary) -> void:
+	var hours := float(task["hours"])
+	var b: Dictionary = sim.find_any_building(str(task.get("help_building", "")))
+	var what := ""
+	if b.is_empty() or str(b.get("status", "complete")) == "complete" or not b.has("construction"):
+		what = _apply_work_to_neighbor(sim, n, hours)  # finished before they got there: their next need instead
+	else:
+		what = Settlers.volunteer_work(sim, n, b, hours, m, int(task.get("tree", -1)))
+		if str(b.get("status", "")) != "complete":
+			_volunteer_sites(sim, n, b)
+	var left := _pay_hours(sim, HALES, str(n["id"]), hours)
+	var nid := str(n["id"])
+	var gift := bool(task.get("gift", false))
+	_record(sim, HALES, nid, {"hours": hours}, "%s lent a hand, %d hours: %s%s" % [Household.first_name(m), roundi(hours), what, " (a gift)" if gift else ""])
+	Household.add_history(m, sim.clock.date_text(), "Lent the %s a hand: %s" % [Settlers.plural(n), what])
+	var rg: Dictionary = R(sim, "regard", {})
+	_regard(sim, n, float(rg.get("volunteered_gift" if gift else "volunteered", 2.5 if gift else 1.0)) * hours / 4.0,
+		"The %s gave us a hand%s" % [sim.household.plural(), " and would take nothing for it" if gift else ""])
+	if not gift and left > 0.01:
+		# Change work: the hours come back to the Hales (one running account for each family).
+		var cap := float(R(sim, "max_hours_owed", 48))
+		var owe_now := hours_owed(sim, nid, HALES)
+		var add := minf(left, maxf(cap - owe_now, 0.0))
+		if add > 0.01:
+			var acc: Dictionary = {}
+			for d in open_debts(sim, nid):
+				if str(d["debtor"]) == nid and str(d["creditor"]) == HALES and str(d["good"]) == "hours" and str(d.get("why", "")).begins_with("Change work"):
+					acc = d
+			if acc.is_empty():
+				add_debt(sim, nid, HALES, "hours", add, int(R(sim, "change_work_due_days", 120)), "Change work: the %s lent them a hand" % sim.household.plural())
+			else:
+				acc["amount"] = snappedf(float(acc["amount"]) + add, 0.1)
+	sim.log_event("%s lent the %s a hand: %s." % [Household.first_name(m), Settlers.plural(n), what])
 
 
 static func _apply_work_to_neighbor(sim, n: Dictionary, hours: float) -> String:
@@ -374,7 +497,7 @@ static func _apply_work_to_hales(sim, hours: float, m: Dictionary = {}, kind := 
 	return "cutting firewood (%s)" % sim.tok("kg", wood)
 
 
-static func _pay_hours(sim, debtor: String, creditor: String, hours: float) -> void:
+static func _pay_hours(sim, debtor: String, creditor: String, hours: float) -> float:
 	var left := hours
 	for d in open_debts(sim, debtor):
 		if left <= 0.0:
@@ -386,6 +509,7 @@ static func _pay_hours(sim, debtor: String, creditor: String, hours: float) -> v
 		left -= pay
 		if owed(d) <= 0.01:
 			_settle(sim, d)
+	return maxf(left, 0.0)
 
 
 static func _settle(sim, d: Dictionary) -> void:

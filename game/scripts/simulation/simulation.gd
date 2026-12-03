@@ -47,6 +47,7 @@ const Settlers = preload("res://scripts/simulation/settlers.gd")
 const Exchange = preload("res://scripts/simulation/exchange.gd")
 const Visitors = preload("res://scripts/simulation/visitors.gd")
 const Roads = preload("res://scripts/simulation/roads.gd")
+const Ways = preload("res://scripts/simulation/ways.gd")
 const Property = preload("res://scripts/simulation/property.gd")
 const Cattle = preload("res://scripts/simulation/cattle.gd")
 const Land = preload("res://scripts/simulation/land.gd")
@@ -143,6 +144,10 @@ var visits: Array = []
 var project_order: Array = []
 ## Roads cut by the households (the valley trail first): see roads.gd.
 var roads: Array = []
+## Paths, lanes and trails the player plots (step 47): see ways.gd.
+var ways: Array = []
+## Worked out from the ways when needed (walking pace per cell, the lines to route along); not saved.
+var way_cache: Dictionary = {}
 ## The founding households, and leases of buildings: see property.gd.
 var founding: Array = []
 var leases: Array = []
@@ -295,6 +300,8 @@ func new_world() -> void:
 	visits = []
 	project_order = []
 	roads = []
+	ways = []
+	way_cache = {}
 	founding = []
 	leases = []
 	easements = []
@@ -722,7 +729,9 @@ func why_not(action_id: String) -> String:
 	var action: Dictionary = actions().get(action_id, {})
 	if action.is_empty():
 		return "Unknown work."
-	if tasks.size() >= int(rules.get("max_queued_tasks", 8)) and not urgent_need(need_of(action_id)):
+	# Work lent or owed to others doesn't count against it (step 46: two days lent to the Pratts filled the list).
+	var own := tasks.filter(func(t): return not str(t.get("action", "")) in ["help_neighbor", "school_work"]).size()
+	if own >= int(rules.get("max_queued_tasks", 8)) and not urgent_need(need_of(action_id)):
 		return "Enough work is already waiting."  # but a store about to run out can always be asked for (step 45)
 	if action_id == "butcher":
 		if tasks.any(func(t): return t["action"] == "butcher" and t["person"] == ""):
@@ -902,6 +911,7 @@ func _plan_work() -> void:
 	_plan_garden()
 	_plan_construction()
 	_plan_trail()
+	_plan_ways()
 
 
 ## In winter a day's hunting brings in more than a day's foraging (a deer is 25 kg, and the woods give 1.5 kg for
@@ -1091,6 +1101,9 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 			return
 		"trail":
 			_complete_trail_work(task, m)
+			return
+		"way":
+			_complete_way_work(task, m)
 			return
 		"animals":
 			_complete_tending(task, m)
@@ -1389,6 +1402,16 @@ func firewood_use_today() -> float:
 			* maxf(0.0, float(ft.get("comfort_c", 15.0)) - float(weather["temp_c"]))
 	var by_season: Dictionary = rules.get("firewood_per_household_per_day", {})
 	return float(by_season.get(clock.season(), 0))
+
+
+## Wet ground: on a day of rain and the day after, out of the frost and the snow, the paths and the grass are mud
+## and slow everyone down; a stone walk stays dry (step 47).
+func muddy() -> bool:
+	if not weather_enabled:
+		return false
+	if float(weather.get("temp_c", 10.0)) <= 0.5 or float(weather.get("snow_cm", 0.0)) > 1.0:
+		return false
+	return (float(weather.get("precip_mm", 0.0)) > 0.5 and not str(weather.get("type", "")).ends_with("snow")) or bool(weather.get("was_wet", false))
 
 
 ## Wears the ground along a route (for trips that aren't the Hales' own tasks).
@@ -1775,7 +1798,7 @@ func _construction_count() -> int:
 
 
 func _is_construction_task(t: Dictionary) -> bool:
-	if t["action"] == "build" or t["action"] == "fell_timber" or t["action"] == "cut_trail":
+	if t["action"] == "build" or t["action"] == "fell_timber" or t["action"] == "cut_trail" or t["action"] == "make_way":
 		return true
 	return t["action"] == "quarry_stone" and str(t.get("building", "")) != ""
 
@@ -1853,6 +1876,64 @@ func _plan_trail() -> void:
 	while free > 0 and tasks.filter(func(x): return x["action"] == "cut_trail").size() < (1 if mending else int(t.get("max_tasks", 2))):
 		_queue("cut_trail", true, {"road": str(r["id"]), "site": Roads.work_site(self, r)})
 		free -= 1
+
+
+## The paths and lanes the player has staked (step 47): a couple of jobs at a time on the first of them, after the
+## day's needs, the building projects and the wagon trail. A stone walk waits for stone in the heap: someone
+## quarries it first.
+func _plan_ways() -> void:
+	var w: Dictionary = Ways.next_to_cut(self)
+	if w.is_empty():
+		return
+	var t: Dictionary = Ways.W()
+	var per := float(t.get("task_hours", 4))
+	var free := _free_people_for("make_way") - _waiting_count(3)
+	var mine: Array = tasks.filter(func(x): return str(x.get("way", "")) == str(w["id"]) and str(x["action"]) == "make_way")
+	# The way's hours go up only when a job is finished: a job under way counts in full.
+	var ahead := 0.0
+	for x in mine:
+		ahead += float(x["hours"])
+	var stone_promised := 0.0
+	for x in mine:
+		stone_promised += Ways.stone_for_hours(w, float(x["hours"]))
+	while free > 0 and mine.size() < int(t.get("max_tasks", 2)):
+		var h := minf(per, Ways.hours_left(w) - ahead)
+		if h <= 0.01:
+			break
+		var stone := Ways.stone_for_hours(w, h)
+		if stone > 0.0 and float(stock["stone"]) - stone_promised < stone:
+			if not tasks.any(func(x): return str(x.get("for_way", "")) == str(w["id"])):
+				var rock := _nearest_rock_with_stone()
+				if not rock.is_empty():
+					_queue("quarry_stone", true, {"site": {"x": float(rock["x"]), "z": float(rock["z"]), "rock": int(rock["i"])}, "for_way": str(w["id"])})
+			break
+		var task := {"way": str(w["id"]), "hours": h, "site": Ways.work_site(w, ahead)}
+		_queue("make_way", true, task)
+		mine.append(task)
+		ahead += h
+		stone_promised += stone
+		free -= 1
+
+
+func _complete_way_work(task: Dictionary, m: Dictionary) -> void:
+	tasks.erase(task)
+	m["task"] = 0
+	var w: Dictionary = Ways.find(self, str(task.get("way", "")))
+	if w.is_empty():
+		return
+	var what := Ways.add_hours(self, w, float(task["hours"]), m)
+	if what != "":
+		log_event("%s: %s." % [Household.first_name(m), what])
+		if not (m.get("history", []) as Array).any(func(h): return str(h.get("event", "")) == "Worked on %s" % str(w["name"]).replace("The ", "the ")):
+			Household.add_history(m, clock.date_text(), "Worked on %s" % str(w["name"]).replace("The ", "the "))
+
+
+## A way was staked, cut further, finished or called off: the paces and the drawing are worked out again.
+func ways_changed() -> void:
+	way_cache = {}
+	paths_changed.emit()
+	world_changed.emit()
+	changed.emit()
 
 
 func _complete_trail_work(task: Dictionary, m: Dictionary) -> void:
@@ -2368,7 +2449,7 @@ func _new_weather_day(first: bool) -> void:
 	snow *= 1.0 - float(w.get("snow_settle_per_day", 0.08))
 	snow = maxf(snow, 0.0)
 	weather = {"type": kind, "temp_c": snappedf(temp, 0.1), "precip_mm": snappedf(mm, 0.1),
-		"snow_cm": snappedf(snow, 0.1), "melt_cm": snappedf(melt, 0.1), "anomaly": anomaly}
+		"snow_cm": snappedf(snow, 0.1), "melt_cm": snappedf(melt, 0.1), "anomaly": anomaly, "was_wet": was_wet}
 	if first:
 		return
 	if heavy and mm > float(w.get("extreme_mm", 65.0)) * 0.75:
@@ -2457,9 +2538,14 @@ func _walk(m: Dictionary, task: Dictionary, action: Dictionary) -> void:
 	var grass_hours := 0.0
 	var wear_per := float(path_rules().get("wear_per_pass", 1.0)) * passes
 	var seen := {}
+	# Wet ground slows everyone, except on a stone walk (step 47).
+	var mud := muddy()
+	var mud_factor := float(Ways.W().get("mud_speed_factor", 0.8))
+	var grass_now := grass_speed * (mud_factor if mud else 1.0)
 	# Across the creek: by the footbridge if there is one, else wading (owner, doc §2).
 	var legs: Array = [[a, b]]
 	var crossing := crossing_for(m, a, b)
+	var by_way := false
 	if str(crossing.get("by", "")) == "bridge":
 		legs = [[a, crossing["near"]], [crossing["far"], b]]
 		hours += float(crossing["span"]) * passes / grass_speed
@@ -2469,13 +2555,29 @@ func _walk(m: Dictionary, task: Dictionary, action: Dictionary) -> void:
 		if float(weather.get("temp_c", 10.0)) < float(cr.get("cold_wading_below_c", 10.0)) and weather_enabled:
 			household.wellbeing = maxf(household.wellbeing - float(cr.get("cold_wading_wellbeing", 0.3)) * passes, 0.0)
 		m["waded_today"] = true
+	else:
+		# By a made path, when that's quicker than straight across (step 47).
+		var via: Array = Ways.route(self, a, b)
+		if not via.is_empty():
+			by_way = true
+			legs = [[a, via[0]]]
+			for i in range(1, via.size()):
+				legs.append([via[i - 1], via[i]])
+			legs.append([via[-1], b])
+			grass_hours += a.distance_to(b) * passes / grass_now
 	for leg in legs:
 		for c in _route_cells(leg[0], leg[1]):
 			var key: String = c[0]
 			var metres: float = c[1]
-			var speed := float(path_level(float(path_wear.get(key, 0.0))).get("speed_kmh", 3.0)) * 1000.0
+			var kmh := float(path_level(float(path_wear.get(key, 0.0))).get("speed_kmh", 3.0))
+			var made: Array = Ways.speed_at(self, key) if not ways.is_empty() else [0.0, false]
+			kmh = maxf(kmh, float(made[0]))
+			if mud and not bool(made[1]):
+				kmh *= mud_factor
+			var speed := kmh * 1000.0
 			hours += metres * passes / speed
-			grass_hours += metres * passes / grass_speed
+			if not by_way:
+				grass_hours += metres * passes / grass_now
 			if not seen.has(key):
 				seen[key] = true
 				path_wear[key] = float(path_wear.get(key, 0.0)) + wear_per
@@ -2679,6 +2781,7 @@ func visible_path_cells() -> Array:
 	var out: Array = []
 	for c in Roads.cells(self):
 		out.append([float(c[0]), float(c[1]), 4])
+	out.append_array(Ways.cells(self))
 	# Most worn cells are still grass (thousands of them, with ten households walking about): one comparison
 	# passes over those, and only the cells worn to a trail are worked out.
 	var levels: Array = path_rules().get("levels", [])
@@ -4442,6 +4545,13 @@ func _update_activities() -> void:
 				var b := find_building(str(task.get("building", "")))
 				var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
 				activity = str(t.get("doing", "Building"))
+			elif task["action"] == "make_way":
+				var wy: Dictionary = Ways.find(self, str(task.get("way", "")))
+				activity = str(Ways.kind(str(wy.get("kind", ""))).get("doing", "Cutting a path"))
+			elif task["action"] == "help_neighbor" and str(task.get("purpose", "")) == "volunteer":
+				var nb: Dictionary = Settlers.find(self, str(task.get("for", "")))
+				var hb: Dictionary = find_any_building(str(task.get("help_building", "")))
+				activity = "Lending the %s a hand with their %s" % [Settlers.plural(nb), Exchange._kind_word(hb)] if not nb.is_empty() else "Helping the neighbors"
 			place = "site"
 		elif is_sleep_hour(clock.hour):
 			activity = "Asleep"
@@ -4552,6 +4662,7 @@ func to_dict() -> Dictionary:
 		"visits": visits.duplicate(true),
 		"project_order": project_order.duplicate(),
 		"roads": roads.duplicate(true),
+		"ways": ways.duplicate(true),
 		"founding": founding.duplicate(true),
 		"leases": leases.duplicate(true),
 		"easements": easements.duplicate(true),
@@ -4658,6 +4769,8 @@ func from_dict(d: Dictionary) -> bool:
 	visits = (d.get("visits", []) as Array).duplicate(true)
 	project_order = (d.get("project_order", []) as Array).duplicate()
 	roads = (d.get("roads", []) as Array).duplicate(true)
+	ways = (d.get("ways", []) as Array).duplicate(true)
+	way_cache = {}
 	founding = (d.get("founding", []) as Array).duplicate(true)
 	leases = (d.get("leases", []) as Array).duplicate(true)
 	easements = (d.get("easements", []) as Array).duplicate(true)

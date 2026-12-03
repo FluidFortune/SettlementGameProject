@@ -73,6 +73,12 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("panel"):
 		await _run_panel()
 		return
+	if OS.get_cmdline_user_args().has("lend"):
+		await _run_lend()
+		return
+	if OS.get_cmdline_user_args().has("paths"):
+		await _run_paths()
+		return
 	if OS.get_cmdline_user_args().has("winter"):
 		await _run_winter()
 		return
@@ -2818,3 +2824,471 @@ func _run_winter() -> void:
 	await _shot("winter_5_work")
 	quit()
 
+
+
+# --- Step 46: lending the neighbours a hand ----------------------------------------
+## A new world, the player's usual first moves; when the Pratts have their first logs down for their cabin, the
+## player clicks it and lends two days. Whatever the game does with that is shown, through to the hours coming back.
+func _run_lend() -> void:
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var home: Vector3 = main.homestead_position
+	var side := signf(home.x - sim.terrain.creek_x(home.z))
+	sim.priorities["hay"]["days"] = 365.0
+	for i in 26:
+		sim.step_hour()
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	var cid: String = sim.place_structure("log_cabin", home.x + side * 26.0, home.z - 14.0, 0.0)
+	sim.move_project(cid, -2)
+	var moved := false
+	var rick_placed := false
+	var guard := 0
+	while guard < 24 * 700:
+		sim.step_hour()
+		guard += 1
+		if not moved and str(sim.find_building(cid).get("status", "")) == "complete":
+			moved = sim.move_home(cid)
+		if not rick_placed and sim.clock.year == 1825 and sim.clock.month == 5:
+			rick_placed = true
+			var rx: Vector3 = home + Vector3(side * 24.0, 0, 18.0)
+			sim.place_structure("hay_rick", rx.x, rx.z, 0.0)
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		_answer_all_step25(picks)
+		if not sim.neighbors.is_empty() and sim.clock.hour == 9:
+			var cb: Dictionary = sim.Settlers.cabin(sim.neighbors[0])
+			if not cb.is_empty() and float(cb["construction"].get("timber_delivered", 0.0)) >= 6.0:
+				break
+		if sim.clock.hour == 0:
+			await process_frame
+	var n: Dictionary = sim.neighbors[0]
+	var cab: Dictionary = sim.Settlers.cabin(n)
+	var bid := str(cab["id"])
+	var cp := Vector3(float(cab["position"]["x"]), 0, float(cab["position"]["z"]))
+	print("the Pratts' cabin: ", sim.clock.date_text(), " ", cab["construction"])
+	main._hud.set_panel_collapsed(true, false)
+	main._hud.show_building(bid)
+	await _settle()
+	_look(cp, 34.0, -30.0, 160.0)
+	await _frames(12)
+	await _shot("lend_1_the_card")
+	# The player's click: two days.
+	main._hud._card_help_buttons[2].pressed.emit()
+	await _frames(6)
+	await _shot("lend_2_promised")
+	print("promised: ", sim.Exchange.help_on_the_way(sim, bid), " h")
+	var at := ""
+	while at == "" and guard < 24 * 800:
+		sim.step_hour()
+		guard += 1
+		for m in sim.household.living():
+			var t: Dictionary = sim.task_of(m)
+			if str(t.get("help_building", "")) == bid and str(m.get("place", "")) == "site" and float(t.get("done", 0.0)) >= 1.0:
+				at = str(m["id"])
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		_answer_all_step25(picks)
+	await _settle()
+	var v: Node3D = main._views.get(at)
+	print("at work: ", sim.clock.date_text(), " ", sim.find_person(at).get("name", at))
+	main._hud._card.visible = false
+	_look(v.position if v else cp, 15.0, -20.0, 140.0)
+	await _frames(8)
+	await _shot("lend_3_at_work")
+	while sim.Exchange.help_on_the_way(sim, bid) > 0.0 and guard < 24 * 900:
+		sim.step_hour()
+		guard += 1
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		_answer_all_step25(picks)
+	if sim.clock.hour < 18:
+		_advance_to(sim.clock.month, sim.clock.day, 18)
+	main._hud.show_building(bid)
+	await _settle()
+	_look(cp, 34.0, -30.0, 160.0)
+	await _frames(12)
+	await _shot("lend_4_after")
+	main._hud._card.visible = false
+	main._hud.set_panel_collapsed(false, false)
+	_only_section("Neighbors")
+	main._hud._family_open = str(n["id"])
+	main._hud._refresh_family_folds()
+	main._hud._fit_pane()
+	await _frames(12)
+	# Scrolled down to what they owe and the latest dealings.
+	var tl: Control = main._hud._neighbor_trade.get(str(n["id"]))
+	var sc: Node = tl.get_parent() if tl else null
+	while sc and not (sc is ScrollContainer):
+		sc = sc.get_parent()
+	if sc:
+		(sc as ScrollContainer).ensure_control_visible(tl)
+	await _frames(8)
+	await _shot("lend_5_the_reckoning")
+	main._hud._family_open = ""
+	main._hud._refresh_family_folds()
+	main._hud.set_panel_collapsed(true, false)
+	# The hours come back: one of the Pratts at work for the Hales.
+	var back := false
+	while not back and guard < 24 * 1100:
+		sim.step_hour()
+		guard += 1
+		if main._hud._announce.visible:
+			main._hud._close_announce()
+		_answer_all_step25(picks)
+		if sim.clock.hour == 0:
+			await process_frame
+		for j in n.get("plan", []):
+			if str(j.get("kind", "")) == "help_hales" and sim.clock.hour == int(j["start"]) + 2:
+				var pm: Dictionary = {}
+				for m in sim.Settlers.living(n):
+					if str(m["id"]) == str(j["person"]):
+						pm = m
+				if not pm.is_empty():
+					back = true
+					await _settle()
+					var pv: Node3D = main._views.get(str(pm["id"]))
+					main._hud.show_person(str(pm["id"]))
+					_look(pv.position if pv else home, 15.0, -20.0, 150.0)
+					await _frames(10)
+					await _shot("lend_6_worked_back")
+					print("worked back: ", sim.clock.date_text(), " ", pm["name"], ": ", j["label"])
+					break
+	var f := FileAccess.open(out_dir + "/journal_lend.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
+	sim.save_game(true, "user://lend_1825.json")
+	quit()
+
+
+# --- Step 47: paths, lanes and trails --------------------------------------------------
+## From the 1827 town game: the player plots a lane up to the house from the valley trail, a stone walk to the
+## garden, a footpath to the creek, a trail into the woods and a wagon trail out to the woodlot, by the Build
+## buttons and clicks on the ground; then the household cuts them, around the day's needs.
+func _run_paths() -> void:
+	if not sim.load_game("user://town_1827.json"):
+		push_error("no town_1827.json: run the town mode first")
+		quit(1)
+		return
+	await _frames(10)
+	var k0 := 0
+	while main._hud._announce.visible and k0 < 8:
+		main._hud._close_announce()
+		k0 += 1
+	var W = sim.Ways
+	var house: Dictionary = sim.find_building(sim.household.home)
+	var hp := Vector3(float(house["position"]["x"]), 0, float(house["position"]["z"]))
+	var door := Vector2(float(sim.home_door["x"]), float(sim.home_door["z"]))
+	var out_dir2 := (door - Vector2(hp.x, hp.z)).normalized()
+	var side := signf(hp.x - sim.terrain.creek_x(hp.z))
+	print("house ", hp, " door ", door, " side ", side, " ", sim.clock.date_text())
+	main._hud.set_panel_collapsed(true, false)
+	# 1. A lane up to the house from the valley trail: down the hillside on a slant, as a cart can manage it.
+	var tr: Dictionary = sim.Roads.trail(sim)
+	var starts: Array = []
+	for p in tr["points"]:
+		var q := Vector2(float(p[0]), float(p[1]))
+		if q.distance_to(door) < 150.0:
+			starts.append(q)
+	starts.sort_custom(func(a, b): return a.distance_to(door) < b.distance_to(door))
+	var lane_pts: Array = _search_line(W, "lane", starts.slice(0, 14), door + out_dir2 * 3.0)
+	if lane_pts.is_empty():
+		lane_pts = _slanting_lane(W, tr, door + out_dir2 * 3.0, out_dir2)
+	# 2. A stone walk from the door to the garden.
+	var garden := {}
+	for b in sim.buildings:
+		if str(b.get("type", "")) == "garden_plot" and str(b.get("status", "")) == "complete":
+			if garden.is_empty() or Vector2(float(b["position"]["x"]), float(b["position"]["z"])).distance_to(door) < Vector2(float(garden["position"]["x"]), float(garden["position"]["z"])).distance_to(door):
+				garden = b
+	var gp := Vector2(float(garden["position"]["x"]), float(garden["position"]["z"])) if not garden.is_empty() else door + Vector2(side * 10.0, 6.0)
+	var walk_pts: Array = _search_line(W, "stone_walk", [door + out_dir2 * 1.2], gp + (door - gp).normalized() * (float(garden.get("footprint", {}).get("depth", 6)) / 2.0 + 1.0))
+	# 3. A footpath to the creek, round the garden.
+	var wz := door.y + 10.0
+	var wx: float = sim.terrain.creek_x(wz) - side * (sim.terrain.channel_half_width + 2.0) * signf(hp.x - sim.terrain.creek_x(hp.z))
+	wx = sim.terrain.creek_x(wz) + signf(hp.x - sim.terrain.creek_x(hp.z)) * (sim.terrain.channel_half_width + 2.0)
+	var foot_pts: Array = _search_line(W, "footpath", [door + out_dir2 * 1.2], Vector2(wx, wz))
+	# 4. A trail into the woods: the thickest stand of trees within reach on this side of the creek.
+	var woods := _thickest_trees(Vector2(hp.x, hp.z), 170.0)
+	var trail_pts: Array = _search_line(W, "woods_trail", [door + out_dir2 * 1.5 + Vector2(-out_dir2.y, out_dir2.x) * 4.0], woods)
+	# 5. A wagon trail from the valley trail out to a stand of timber on open ground.
+	var wagon_pts: Array = []
+	var stands: Array = []
+	for t in sim.trees:
+		if sim.is_felled(int(t["i"])):
+			continue
+		var q := Vector2(float(t["x"]), float(t["z"]))
+		var on_trail: Array = W.project(tr["points"], q)
+		if float(on_trail[2]) < 30.0 or float(on_trail[2]) > 90.0 or q.distance_to(door) > 260.0 or sim.on_others_land(q.x, q.y):
+			continue
+		var dense := 0
+		for u in sim.trees:
+			if not sim.is_felled(int(u["i"])) and Vector2(float(u["x"]), float(u["z"])).distance_squared_to(q) < 144.0:
+				dense += 1
+		stands.append([dense, q, on_trail[1]])
+	stands.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	for st in stands.slice(0, 40):
+		var pts2: Array = [st[2], st[1]]
+		if bool(W.plan(sim, "wagon_trail", pts2)["ok"]):
+			wagon_pts = pts2
+			break
+	var plots := [["lane", lane_pts], ["stone_walk", walk_pts], ["footpath", foot_pts], ["woods_trail", trail_pts], ["wagon_trail", wagon_pts]]
+	for pl in plots:
+		print(pl[0], ": ", (pl[1] as Array).size(), " points ", W.plan(sim, pl[0], pl[1]) if (pl[1] as Array).size() >= 2 else "none")
+	# The player plots them, by the Build buttons and clicks on the ground.
+	var centre := Vector3(hp.x + side * 25.0, 0, hp.z)
+	_look(centre, 120.0, -62.0, 180.0)
+	await _frames(8)
+	var shot_plotting := false
+	for pl in plots:
+		var pts: Array = pl[1]
+		if pts.size() < 2:
+			continue
+		# The camera over this one, so every point is on the screen to click.
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for q in pts:
+			lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
+			hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+		var cen := (lo + hi) / 2.0
+		_look(Vector3(cen.x, 0, cen.y), clampf((hi - lo).length() * 1.25, 30.0, 200.0), -60.0, 180.0)
+		await _frames(6)
+		main._hud._way_buttons[pl[0]].pressed.emit()
+		await _frames(2)
+		for i in pts.size():
+			await _click_ground(pts[i])
+			if not shot_plotting and pl[0] == "lane" and i == pts.size() - 2:
+				# Mid-plot: the line so far, out to the mouse.
+				var cam := root.get_viewport().get_camera_3d()
+				var last: Vector2 = pts[-1]
+				root.get_viewport().warp_mouse(cam.unproject_position(Vector3(last.x, main.terrain.height(last.x, last.y), last.y)))
+				await _frames(10)
+				await _shot("paths_1_plotting")
+				shot_plotting = true
+		print(pl[0], " clicked: ", main._plot_points.size(), " of ", pts.size())
+		if main._plot_points.size() < pts.size():
+			# A click that didn't reach the ground: the points as planned.
+			main._plot_points = pts.map(func(q): return Vector3(q.x, main.terrain.height(q.x, q.y), q.y))
+		(main._hud._plot_bar.get_child(0) as Button).pressed.emit()
+		await _frames(2)
+	print("staked: ", sim.ways.map(func(w): return "%s (%s m, %s h)" % [w["name"], w["length_m"], w["hours_needed"]]))
+	await _settle()
+	var bend: Vector2 = lane_pts[1] if lane_pts.size() > 2 else (lane_pts[0] if not lane_pts.is_empty() else Vector2(centre.x, centre.z))
+	_look(Vector3(bend.x, 0, bend.y), 38.0, -34.0, 150.0)
+	await _frames(10)
+	await _shot("paths_2_staked")
+	main._hud.set_panel_collapsed(false, false)
+	_only_section("Projects")
+	await _frames(10)
+	await _shot("paths_3_projects")
+	main._hud.set_panel_collapsed(true, false)
+	# The household cuts them, around the day's needs.
+	var shots := {}
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	var guard := 0
+	while guard < 24 * 70 and sim.ways.any(func(w): return str(w["status"]) != "complete"):
+		sim.step_hour()
+		guard += 1
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+		if sim.clock.hour == 10 and not shots.has("cutting"):
+			for m in sim.household.living():
+				var t: Dictionary = sim.task_of(m)
+				var wy: Dictionary = W.find(sim, str(t.get("way", "")))
+				if not wy.is_empty() and str(wy["kind"]) in ["lane", "wagon_trail"] and str(m.get("place", "")) == "site":
+					shots["cutting"] = true
+					await _settle()
+					main._hud.show_person(str(m["id"]))
+					var v: Node3D = main._views.get(str(m["id"]))
+					_look(v.position if v else centre, 18.0, -24.0, 150.0)
+					await _frames(10)
+					await _shot("paths_4_cutting")
+					main._hud._card.visible = false
+					print("cutting: ", sim.clock.date_text(), " ", m["name"], " on ", wy["name"])
+					break
+		for w in sim.ways:
+			if str(w["status"]) == "complete" and not shots.has(str(w["id"])):
+				shots[str(w["id"])] = true
+				print("done: ", w["name"], " ", w.get("built", ""), " by ", w["builders"])
+	print("all cut by ", sim.clock.date_text(), " (", guard, " hours)")
+	await _settle()
+	# The lane, and its card.
+	var lane: Dictionary = {}
+	var walk: Dictionary = {}
+	for w in sim.ways:
+		if str(w["kind"]) == "lane":
+			lane = w
+		if str(w["kind"]) == "stone_walk":
+			walk = w
+	if not lane.is_empty():
+		var mid: Vector2 = W.point_at(lane["points"], float(lane["length_m"]) * 0.4)
+		_look(Vector3(mid.x, 0, mid.y), 30.0, -30.0, 120.0)
+		await _frames(6)
+		await _click_ground(mid)
+		await _frames(10)
+		await _shot("paths_5_the_lane")
+		main._hud._card.visible = false
+	if not walk.is_empty():
+		var wm: Vector2 = W.point_at(walk["points"], float(walk["length_m"]) * 0.5)
+		_look(Vector3(wm.x, 0, wm.y), 11.0, -32.0, 200.0)
+		await _frames(10)
+		await _shot("paths_6_stone_walk")
+	_look(centre, 140.0, -58.0, 200.0)
+	await _frames(10)
+	await _shot("paths_7_aerial")
+	# Out to work along them, in real time: the first figure seen walking on one of them.
+	sim.step_hour()
+	while sim.clock.hour != 8:
+		sim.step_hour()
+	await _settle()
+	sim.set_speed(2)
+	var caught := false
+	for f in 900:
+		await process_frame
+		if f % 6 != 0:
+			continue
+		for v in main._views.values():
+			var via = v.get("via")
+			if via == null or (via as Array).is_empty():
+				continue
+			var p := Vector2(v.position.x, v.position.z)
+			var on: Dictionary = W.nearest(sim, p, 1.5)
+			if on.is_empty():
+				continue
+			var s_on: float = W.project(on["points"], p)[0]
+			if s_on < 6.0 or s_on > float(on["length_m"]) - 6.0:
+				continue
+			sim.set_speed(0)
+			_look(v.position, 16.0, -26.0, 160.0)
+			await _frames(4)
+			await _shot("paths_8_out_along_them")
+			print("walking on ", on["name"], ": ", v.name, " at ", sim.clock.date_text(), " ", sim.clock.hour, ":00")
+			caught = true
+			break
+		if caught:
+			break
+	sim.set_speed(0)
+	var f2 := FileAccess.open(out_dir + "/journal_paths.txt", FileAccess.WRITE)
+	f2.store_string("\n".join(PackedStringArray(journal)))
+	f2.close()
+	sim.save_game(true, "user://paths_1827.json")
+	quit()
+
+
+## The shortest line from one of the starts to the end that can be cut: straight if it can be, else bent once
+## (the bend tried on a grid either side of the straight line).
+func _search_line(W, kind_id: String, starts: Array, end: Vector2) -> Array:
+	var best: Array = []
+	var best_len := INF
+	for st in starts:
+		var a: Vector2 = st
+		if a.distance_to(end) >= best_len:
+			continue
+		if bool(W.plan(sim, kind_id, [a, end])["ok"]):
+			best = [a, end]
+			best_len = a.distance_to(end)
+			continue
+		var dir := (end - a).normalized()
+		var perp := Vector2(-dir.y, dir.x)
+		var mid := a.lerp(end, 0.5)
+		for o1 in [-45.0, -35.0, -25.0, -15.0, 15.0, 25.0, 35.0, 45.0]:
+			for o2 in [-0.3, 0.0, 0.3]:
+				var m: Vector2 = mid + perp * o1 + dir * o2 * a.distance_to(end)
+				var l := a.distance_to(m) + m.distance_to(end)
+				if l >= best_len:
+					continue
+				if bool(W.plan(sim, kind_id, [a, m, end])["ok"]):
+					best = [a, m, end]
+					best_len = l
+	if best.is_empty():
+		print("no line for ", kind_id, ": ", W.plan(sim, kind_id, [starts[0], end])["why"])
+	return best
+
+
+## A lane down to the house the way a cart could manage it: across the hillside from the trail, down the steep bank
+## below the trail on a long slant, and along its foot to the door, round the buildings. The bends are tried at
+## random (seeded) and the shortest line that can be cut is kept, as a player would try a few.
+func _slanting_lane(W, tr: Dictionary, end: Vector2, _out_dir: Vector2) -> Array:
+	var side := signf(end.x - sim.terrain.creek_x(end.y))
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var best: Array = []
+	var best_len := INF
+	for i in 800:
+		var b := end + Vector2(r.randf_range(-6.0, 14.0) * side, r.randf_range(-25.0, 25.0))
+		var a := end + Vector2(r.randf_range(12.0, 45.0) * side, r.randf_range(-70.0, 70.0))
+		var t: Vector2 = W.project(tr["points"], a + Vector2(side * 30.0, r.randf_range(-40.0, 40.0)))[1]
+		var pts: Array = [t, a, b, end]
+		var l: float = W.length_of(pts)
+		if l < best_len and bool(W.plan(sim, "lane", pts)["ok"]):
+			best = pts
+			best_len = l
+	if best.is_empty():
+		print("no slanting lane either")
+	return best
+
+
+## A line that can be cut: the points as given if they plan, else nudged a little until they do.
+func _good_line(W, kind_id: String, pts: Array) -> Array:
+	if bool(W.plan(sim, kind_id, pts)["ok"]):
+		return pts
+	for tries in 40:
+		var r := RandomNumberGenerator.new()
+		r.seed = tries + 1
+		var q: Array = []
+		for i in pts.size():
+			var p: Vector2 = pts[i]
+			if i > 0 and i < pts.size() - 1:
+				p += Vector2(r.randf_range(-12.0, 12.0), r.randf_range(-12.0, 12.0))
+			elif i == pts.size() - 1:
+				p += Vector2(r.randf_range(-6.0, 6.0), r.randf_range(-6.0, 6.0))
+			q.append(p)
+		var pl: Dictionary = W.plan(sim, kind_id, q)
+		if bool(pl["ok"]):
+			return q
+	print("no good line for ", kind_id, ": ", W.plan(sim, kind_id, pts)["why"])
+	return []
+
+
+## The middle of the thickest stand of trees within r of a point, on its side of the creek.
+func _thickest_trees(near: Vector2, r: float) -> Vector2:
+	var best := near
+	var best_n := -1
+	var my_side := signf(near.x - sim.terrain.creek_x(near.y))
+	for t in sim.trees:
+		if sim.is_felled(int(t["i"])):
+			continue
+		var tp := Vector2(float(t["x"]), float(t["z"]))
+		if tp.distance_to(near) > r or tp.distance_to(near) < 40.0 or sim.on_others_land(tp.x, tp.y) or signf(tp.x - sim.terrain.creek_x(tp.y)) != my_side:
+			continue
+		var n := 0
+		for u in sim.trees:
+			if not sim.is_felled(int(u["i"])) and Vector2(float(u["x"]), float(u["z"])).distance_squared_to(tp) < 144.0:
+				n += 1
+		if n > best_n:
+			best_n = n
+			best = tp
+	return best
+
+
+## A left-click on the ground at p, as the player's mouse would make it.
+func _click_ground(p: Vector2) -> void:
+	var cam := root.get_viewport().get_camera_3d()
+	var sp := cam.unproject_position(Vector3(p.x, main.terrain.height(p.x, p.y), p.y))
+	root.get_viewport().warp_mouse(sp)
+	await process_frame
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = sp
+	ev.global_position = sp
+	Input.parse_input_event(ev)
+	await process_frame
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = sp
+	up.global_position = sp
+	Input.parse_input_event(up)
+	await process_frame

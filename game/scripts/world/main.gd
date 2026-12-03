@@ -97,6 +97,13 @@ var _scene_stale := true  # the simulation has changed since the scene was last 
 var _claims_stale := true  # and a claim, a lot or a building may have, too
 var _paths_drawn := -1  # a fingerprint of the path cells last drawn
 var _rig: CameraRig
+# Plotting a path, lane or trail (step 47): the points clicked so far, and the line shown as it's drawn.
+var _plot_kind := ""
+var _plot_points: Array = []  # Vector3, on the ground
+var _plot_view: MultiMeshInstance3D
+var _plot_marks: MultiMeshInstance3D
+var _plot_seen := ""
+var _plot_plan := {}
 
 
 func _ready() -> void:
@@ -190,6 +197,8 @@ func _ready() -> void:
 	_hud.follow_requested.connect(_follow)
 	_hud.build_requested.connect(_start_placing)
 	_hud.claim_edit_requested.connect(_start_claim_edit)
+	_hud.way_requested.connect(start_plotting)
+	_hud.plot_command.connect(_plot_command)
 	_hud.land_preview.connect(_show_land_preview)
 	_hud.bounds_toggled.connect(func(on: bool):
 		show_bounds = on
@@ -226,6 +235,7 @@ func _process(_delta: float) -> void:
 	_update_daylight()
 	_update_ghost()
 	_update_claim_preview()
+	_update_plot_preview()
 	# Walking pace scales with game speed so trips keep up with the clock.
 	var walk := 0.0
 	if sim.speed > 0:
@@ -237,6 +247,9 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _plot_kind != "" and _plot_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if _placing_type != "" and _placement_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -263,6 +276,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if bid != "":
 			_hud.show_building(bid)
 			get_viewport().set_input_as_handled()
+			return
+		# A path, lane or trail the player made (step 47).
+		if not sim.ways.is_empty():
+			var hit = _mouse_ground(pos)
+			if hit != null:
+				var w: Dictionary = sim.Ways.nearest(sim, Vector2((hit as Vector3).x, (hit as Vector3).z), 2.0)
+				if not w.is_empty():
+					_hud.show_way(str(w["id"]))
+					get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).physical_keycode:
@@ -348,11 +370,14 @@ func _redraw_paths() -> void:
 	if not (_paths and _paths.multimesh):
 		return
 	var cells: Array = sim.visible_path_cells()
-	var mark := hash(cells)
+	var stones: Array = sim.Ways.stones(sim) if not sim.ways.is_empty() else []
+	var stakes: Array = sim.Ways.stakes(sim) if not sim.ways.is_empty() else []
+	var mark := hash([cells, stones.size(), stakes])
 	if mark == _paths_drawn:
 		return
 	_paths_drawn = mark
 	_paths.redraw(cells)
+	_paths.redraw_extras(stones, stakes)
 
 
 # --- Rocks -------------------------------------------------------------------
@@ -410,6 +435,7 @@ func _tree_standing(i: int) -> bool:
 func _start_placing(type_id: String) -> void:
 	_cancel_placing()
 	_end_claim_edit()
+	_end_plotting()
 	var t: Dictionary = sim.structure_types.get(type_id, {})
 	if t.is_empty():
 		return
@@ -549,6 +575,183 @@ func _update_ghost() -> void:
 
 
 ## Where the mouse ray meets the ground (y = 0), or null.
+# --- Plotting a path (step 47) ---------------------------------------------------------
+
+## Click by click: each left-click puts down a point; clicking the last point again (or Enter) finishes; Backspace
+## takes the last point back; Esc stops. Right-drag still turns the camera, so a long line can be followed round.
+func start_plotting(kind_id: String) -> void:
+	_cancel_placing()
+	_end_claim_edit()
+	_end_plotting()
+	if sim.Ways.kind(kind_id).is_empty():
+		return
+	_plot_kind = kind_id
+	_plot_points = []
+	_plot_seen = ""
+	if _plot_view == null:
+		_plot_view = _plot_multimesh(0.5, 0.02)
+		_plot_marks = _plot_multimesh(0.9, 0.05)
+	_plot_view.visible = true
+	_plot_marks.visible = true
+	_hud.set_plotting(str(sim.Ways.kind(kind_id).get("label", "")), "Click where it starts.", "", "")
+
+
+func _plot_multimesh(radius: float, height: float) -> MultiMeshInstance3D:
+	var disc := CylinderMesh.new()
+	disc.top_radius = radius
+	disc.bottom_radius = radius
+	disc.height = height
+	disc.radial_segments = 10
+	disc.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	disc.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = disc
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
+func _end_plotting() -> void:
+	if _plot_kind == "":
+		return
+	_plot_kind = ""
+	_plot_points = []
+	_plot_plan = {}
+	if _plot_view:
+		_plot_view.visible = false
+		_plot_marks.visible = false
+	if _hud:
+		_hud.set_plotting("", "", "", "")
+
+
+func _plot_command(what: String) -> void:
+	if what == "finish":
+		plot_finish()
+	elif what == "undo":
+		plot_undo()
+	else:
+		_end_plotting()
+
+
+func plot_undo() -> void:
+	if _plot_kind != "" and not _plot_points.is_empty():
+		_plot_points.pop_back()
+		_plot_seen = ""
+
+
+## Stakes the way out if it can go where it's plotted; otherwise says why and keeps plotting.
+func plot_finish() -> void:
+	if _plot_kind == "":
+		return
+	var pts: Array = _plot_points.map(func(p): return Vector2((p as Vector3).x, (p as Vector3).z))
+	var pl: Dictionary = sim.Ways.plan(sim, _plot_kind, pts)
+	if not bool(pl["ok"]):
+		_hud.set_plotting(str(sim.Ways.kind(_plot_kind).get("label", "")), _plot_instruction(), str(pl["why"]), "")
+		return
+	var kind_id := _plot_kind
+	_end_plotting()
+	sim.Ways.stake(sim, kind_id, pts)
+
+
+func _plot_instruction() -> String:
+	if _plot_points.is_empty():
+		return "Click where it starts."
+	if _plot_points.size() == 1:
+		return "Click where it goes next."
+	return "Click where it goes next, or click the last point again (or Enter) to finish."
+
+
+func _plot_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			var hit = _mouse_ground(mb.position)
+			if hit == null:
+				return true
+			var p: Vector3 = hit
+			if _plot_points.size() >= 2 and Vector2(p.x, p.z).distance_to(Vector2((_plot_points[-1] as Vector3).x, (_plot_points[-1] as Vector3).z)) < 1.5:
+				plot_finish()
+				return true
+			if not _plot_points.is_empty() and Vector2(p.x, p.z).distance_to(Vector2((_plot_points[-1] as Vector3).x, (_plot_points[-1] as Vector3).z)) < 0.5:
+				return true
+			_plot_points.append(p)
+			_plot_seen = ""
+			return true
+		return false  # right-drag turns the camera; the wheel zooms
+	if event is InputEventKey and event.pressed and not event.echo:
+		match (event as InputEventKey).physical_keycode:
+			KEY_ESCAPE:
+				_end_plotting()
+				return true
+			KEY_BACKSPACE, KEY_DELETE:
+				plot_undo()
+				return true
+			KEY_ENTER, KEY_KP_ENTER:
+				plot_finish()
+				return true
+	return false
+
+
+## The line as plotted so far, out to the mouse: green where it can go, red where it can't, with the length and the
+## work it would take.
+func _update_plot_preview() -> void:
+	if _plot_kind == "" or _plot_view == null:
+		return
+	var pts: Array = _plot_points.duplicate()
+	var hit = _mouse_ground(get_viewport().get_mouse_position())
+	if hit != null:
+		pts.append(hit)
+	var key := "%d|%s" % [pts.size(), str(pts[-1].snapped(Vector3(0.25, 0.25, 0.25))) if not pts.is_empty() else ""]
+	if key == _plot_seen:
+		return
+	_plot_seen = key
+	var flat: Array = pts.map(func(p): return Vector2((p as Vector3).x, (p as Vector3).z))
+	var k: Dictionary = sim.Ways.kind(_plot_kind)
+	var pl: Dictionary = sim.Ways.plan(sim, _plot_kind, flat) if flat.size() >= 2 else {"ok": false, "why": "", "length_m": 0.0}
+	_plot_plan = pl
+	var ok := bool(pl.get("ok", false)) or (flat.size() < 2)
+	var col := Color(0.35, 0.95, 0.45, 0.55) if ok else Color(0.95, 0.3, 0.25, 0.6)
+	if str(pl.get("why", "")) == "Click where it goes next.":
+		col = Color(0.35, 0.95, 0.45, 0.55)
+	var length := sim.Ways.length_of(flat)
+	var n := mini(maxi(ceili(length / 0.8), 1), 3000) if flat.size() >= 2 else 0
+	_plot_view.multimesh.instance_count = n + 1 if n > 0 else 0
+	var r := float(PathView.LEVEL_RADIUS[clampi(int(k.get("level", 2)), 1, PathView.LEVEL_RADIUS.size() - 1)]) / 0.5
+	for i in (n + 1 if n > 0 else 0):
+		var q: Vector2 = sim.Ways.point_at(flat, length * float(i) / float(n))
+		var t := Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(q.x, terrain.height(q.x, q.y) + 0.06, q.y))
+		_plot_view.multimesh.set_instance_transform(i, t)
+		_plot_view.multimesh.set_instance_color(i, col)
+	_plot_marks.multimesh.instance_count = _plot_points.size()
+	for i in _plot_points.size():
+		var pv: Vector3 = _plot_points[i]
+		_plot_marks.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3(pv.x, terrain.height(pv.x, pv.z) + 0.08, pv.z)))
+		_plot_marks.multimesh.set_instance_color(i, Color(1.0, 0.85, 0.4, 0.85))
+	var info := ""
+	if flat.size() >= 2:
+		info = "%s · about %d hours" % [Units.q("m", length), int(pl.get("hours", 0.0))]
+		if float(pl.get("stone_kg", 0.0)) > 0.0:
+			info += " · %s of stone (%s in the heap)" % [Units.q("kg", float(pl["stone_kg"])), Units.q("kg", float(sim.stock.get("stone", 0.0)))]
+		var nt := (pl.get("trees", []) as Array).size()
+		if nt > 0:
+			info += " · %d tree%s to fell, for firewood" % [nt, "" if nt == 1 else "s"]
+		var ends := str(pl.get("name", ""))
+		if ends != "" and not ends.begins_with("A "):
+			info += "\n%s" % ends
+	var why := str(pl.get("why", ""))
+	if why == "Click where it goes next.":
+		why = ""
+	_hud.set_plotting(str(k.get("label", "")), _plot_instruction(), why, info)
+
+
 func _mouse_ground(screen_pos: Vector2) -> Variant:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -717,6 +920,12 @@ func _route_over_bridge(v: PersonView, m: Dictionary, target: Vector3) -> void:
 		return
 	var c: Dictionary = sim.crossing_for(m, Vector2(v.position.x, v.position.z), Vector2(target.x, target.z))
 	if str(c.get("by", "")) != "bridge":
+		# Along a made path when that's the quicker way (step 47).
+		if c.is_empty() and not sim.ways.is_empty() and Vector2(v.position.x - target.x, v.position.z - target.z).length() > 6.0:
+			var via: Array = sim.Ways.route(sim, Vector2(v.position.x, v.position.z), Vector2(target.x, target.z))
+			if not via.is_empty():
+				v.via = via.map(func(q): return Vector3((q as Vector2).x, 0.0, (q as Vector2).y))
+				v.deck = {}
 		return
 	var near: Vector2 = c["near"]
 	var far: Vector2 = c["far"]
@@ -794,6 +1003,7 @@ func _sync_people() -> void:
 			nv.set_state(place, target, place == "site", Household.is_alive(m), "%s\n%d–%d" % [m.get("name", "?"), int(nb.get("year", 0)), int(nd.get("year", 0))])
 			if Household.is_alive(m):
 				nv.set_body_size(_body_size(m))
+				_route_over_bridge(nv, m, target)
 	if count + sim.household.members.size() != _views.size():
 		_rebuild_people.call_deferred()
 	_sync_visitors()

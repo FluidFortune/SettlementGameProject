@@ -80,7 +80,7 @@ TRACK = [
     ('A family that leaves when it is treated badly', 'In the game', 'done', f'The Pratts leave when they think badly of the Hales for long enough; hunger counts only after the curing offer. A warning first, a chance to mend ({L(21)}).', 'Owner; handoff §15–17'),
     ('Community character from behavior (cohesion, trust, autonomy…)', 'Groundwork', 'part', f'The Hales\' children now watch how their father deals with the neighbors, and each child keeps a tally (shared, traded, kept, refused) ({L(20)}); from 1826 it takes in the hay money too, and Thomas\'s card says what he\'s learning from it ({L(35)}). Whether the Hales build a co-op or become the valley\'s proprietors is left to the player.', 'Handoff §15–17, §29'),
     ('The creek as a real barrier; a footbridge the player places', 'In the game', 'done', f'Wading by depth, current and age; ice; floods stop everyone. The footbridge snaps square to the creek, a path wears in to it, and a big flood can take it ({L(22)}).', 'Early game §2, §25'),
-    ('Paths to wagon tracks, as traffic grows', 'In the game', 'done', f'Traffic up the valley is counted; in summer 1826 a wagon trail is cut behind the Hales\' lot, together or not ({L(25)}).', 'Early game §3; owner'),
+    ('Paths to wagon tracks, as traffic grows', 'In the game', 'done', f'Traffic up the valley is counted; in summer 1826 a wagon trail is cut behind the Hales\' lot, together or not ({L(25)}). The player cuts more ({L(47)}).', 'Early game §3; owner'),
     ('A project queue with priorities, suspend and resume', 'In the game', 'done', f'Projects in the player\'s order, set aside and taken up again; outside help goes to the top ({L(24)}).', 'Early game §21'),
     ('The original cabin put to use (guests, storage, workshop, rental)', 'In the game', 'done', f'Leased: to Clark Beddows for his work ({L(26)}), and to the Ashbys on terms the Hales set ({L(29)}).', 'Early game §4; handoff §26'),
     ('Visitors before the Pratts, and salt by barter', 'In the game', 'done', f'A merchant with salt in June and September, a trapper in October, travelers now and then; each pauses the game ({L(23)}). From 1826 the merchant takes coin as well ({L(35)}).', 'Early game §5, §11'),
@@ -103,6 +103,8 @@ TRACK = [
     ('Credit: a family\'s standing with the storekeeper', 'In the game', 'done', f'Reed\'s book: flour or a cow on account, settled at harvest; standing rises and falls ({L(41)}).', 'Owner, 1 Dec'),
     ('A side panel like The Clinician: solid, one section at a time', 'In the game', 'done', f'Twelve sections in a grid, a line of summary each; only the one clicked opens ({L(44)}).', 'Owner, 1 Dec'),
     ('A family running short acts: water first, butchering, hunting in winter, the animals fed only from what the family can spare', 'In the game', 'done', f'After the Hales died of thirst in the owner\'s winter of 1825–26 ({L(45)}).', 'Owner, 1 Dec'),
+    ('Lending a neighbour a hand with what they\'re building; work as currency', 'In the game', 'done', f'Click a neighbour\'s building going up: a morning, a day or two days, as change work they pay back in hours, or as a gift ({L(46)}).', 'Owner, 2 Dec'),
+    ('Paths, lanes and trails the player plots, each a record of what it joins and who cut it', 'In the game', 'done', f'Woods trails, footpaths, stone walks, lanes up to the houses, wagon trails; the terrain decides where they go, people walk them ({L(47)}). Not yet: growing over, mending, travellers keeping to them.', 'Owner, 2 Dec; Thinking Forward §21, §40'),
     ('The first two years, filled in: a working year, wood, the first field, chores, the work of the house, births, sickness', 'Proposed', 'part', 'From a two-year run in which the adults worked under four hours a day and the children played eleven; seventeen proposals, <a href="decisions/the-first-two-years.html">open for the owner</a>.', 'Owner, 1 Dec'),
     ('An inherited route; the road kept apart from its services', 'Open', 'next', 'From Thinking Forward §67A–B (the Early Routes Amendment).', 'Thinking Forward §67A–B'),
     ('Irrigation talked over from 1826', 'In the game', 'part', f'The talk, with the Ashbys, October 1826: a shared ditch, each family to its own, or later ({L(37)}). The ditch itself is later.', 'Owner, 30 Nov'),
@@ -116,7 +118,7 @@ TRACK = [
     ('Regional settlements', 'Later', 'todo', f'Groundwork only ({L(10)}).', 'Handoff §5'),
     ('Parties, elections, money economy, police, surveillance', 'Not yet, by design', 'todo', f'Until the community needs them. Money has begun, from the road: travellers pay coin for hay from 1826 ({L(35)}), and Jonas Reed buys and sells for coin at his post and store ({L(36)}, {L(40)}); no wider economy runs on it yet.', 'Handoff §34'),
 ]
-STEP = 45
+STEP = 47
 ORDER = ['In the game', 'Agreed', 'Modified', 'Groundwork', 'Proposed', 'Open', 'Later', 'Not yet, by design']
 tally = {k: sum(1 for t in TRACK if t[1] == k) for k in ORDER}
 assert sum(tally.values()) == len(TRACK), [t[1] for t in TRACK if t[1] not in ORDER]

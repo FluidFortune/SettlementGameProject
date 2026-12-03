@@ -7,6 +7,8 @@ signal follow_requested(person_id: String)
 signal build_requested(structure_type: String)
 signal units_changed
 signal claim_edit_requested
+signal way_requested(kind_id: String)
+signal plot_command(what: String)
 signal bounds_toggled(on: bool)
 signal land_preview(corners: Array)
 
@@ -107,6 +109,13 @@ var _card_garden_for := ""
 var _card_animal_box: HBoxContainer
 var _card_move: Button
 var _card_thatch: Button
+var _way_buttons := {}  # kind id -> Button (Build section, step 47)
+var _card_way_stop: Button
+var _plot_bar: HBoxContainer
+var _card_help_box: VBoxContainer
+var _card_help_note: Label
+var _card_help_buttons: Array[Button] = []
+var _card_help_gift: CheckBox
 var _money_label: Label
 var _money_row: HBoxContainer
 var _money_buttons := {}
@@ -166,6 +175,7 @@ func _ready() -> void:
 	Units.load_preference()
 	_build_hint()
 	_build_placing_label()
+	_build_plot_bar()
 	_build_panel()
 	_build_card()
 	# The panel is rewritten once a frame at most, however many hours the simulation played in between; at the
@@ -218,6 +228,76 @@ func show_building(building_id: String) -> void:
 	_card_kind = "building"
 	_card.visible = true
 	_refresh()
+
+
+## A path, lane or trail the player made (step 47).
+func show_way(way_id: String) -> void:
+	_card_id = way_id
+	_card_kind = "way"
+	_card.visible = true
+	_refresh()
+
+
+func _refresh_way_card() -> void:
+	var w: Dictionary = sim.Ways.find(sim, _card_id)
+	if w.is_empty():
+		_card.visible = false
+		return
+	_card_name.text = str(w["name"])
+	var lines: Array[String] = []
+	for l in sim.Ways.card_lines(sim, w):
+		lines.append(str(l))
+	var k: Dictionary = sim.Ways.kind(str(w["kind"]))
+	lines.append(str(k.get("blurb", "")))
+	_card_info.text = Units.render("\n".join(PackedStringArray(lines)))
+	_card_garden_box.visible = false
+	_card_way_stop.visible = str(w.get("status", "")) != "complete"
+	for key in _card_bars:
+		_card_bar_labels[key].visible = false
+		_card_bars[key].visible = false
+	_card_skills.text = ""
+	var hist: Array[String] = []
+	for e in w.get("history", []):
+		hist.append("%s — %s" % [str(e.get("date", "")), str(e.get("event", ""))])
+	hist.reverse()
+	_card_history.text = Units.render("\n".join(PackedStringArray(hist)))
+
+
+## The Build section's path rows: what each costs, in the units shown.
+func _refresh_way_buttons() -> void:
+	var per := 100.0 / Units.to_display("m", 1.0)  # metres in 100 of the units shown
+	for kind_id in _way_buttons:
+		var k: Dictionary = sim.Ways.kind(kind_id)
+		var cost := "%s h per 100 %s" % [Simulation.fmt(float(k.get("hours_per_m", 0.1)) * per), Units.label("m")]
+		if float(k.get("stone_kg_per_m", 0.0)) > 0.0:
+			cost += " · %s of stone" % Units.q("kg", float(k["stone_kg_per_m"]) * per)
+		if bool(k.get("fells_trees", false)):
+			cost += " · %s h a tree in its way" % Simulation.fmt(float(k.get("hours_per_tree", 4)))
+		var b: Button = _way_buttons[kind_id]
+		_set_row(b, str(k.get("label", kind_id)), cost)
+		b.tooltip_text = "%s\nClick, then click its line on the ground." % str(k.get("blurb", ""))
+		b.set_meta("tip", b.tooltip_text)
+
+
+## The plotting hint across the top, and its buttons (step 47). An empty label hides them.
+func set_plotting(label: String, instruction: String, problem: String, info: String) -> void:
+	if _placing_label == null:
+		return
+	_placing_label.visible = label != ""
+	# The buttons where the hint starts, the hint below them (it runs to three or four lines).
+	_placing_label.position.y = 146.0 if label != "" else 108.0
+	if _plot_bar:
+		_plot_bar.visible = label != ""
+		_plot_bar.position = Vector2(16, 108)
+	if label == "":
+		return
+	var text := "Plotting a %s  ·  %s  ·  Backspace takes a point back  ·  Esc to stop" % [label.to_lower(), instruction]
+	if problem != "":
+		text += "\n%s" % problem
+	elif info != "":
+		text += "\n%s" % info
+	_placing_label.text = Units.render(text)
+	_placing_label.add_theme_color_override("font_color", Color(1, 0.6, 0.55) if problem != "" else Color(0.75, 1, 0.75))
 
 
 # --- Modals: pause the game while open, put it back after --------------------------
@@ -1018,6 +1098,21 @@ func set_placing(label: String, problem: String, info := "") -> void:
 
 # --- Layout ----------------------------------------------------------------
 
+func _build_plot_bar() -> void:
+	_plot_bar = HBoxContainer.new()
+	_plot_bar.theme = _panel_theme()
+	_plot_bar.position = Vector2(16, 108)
+	_plot_bar.add_theme_constant_override("separation", 6)
+	_plot_bar.visible = false
+	for spec in [["Finish", "finish"], ["Take back a point", "undo"], ["Stop plotting", "cancel"]]:
+		var b := _button(spec[0])
+		var what: String = spec[1]
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func(): plot_command.emit(what))
+		_plot_bar.add_child(b)
+	add_child(_plot_bar)
+
+
 func _build_placing_label() -> void:
 	_placing_label = Label.new()
 	_placing_label.position = Vector2(16, 108)
@@ -1512,6 +1607,16 @@ func _sec_build(box: VBoxContainer) -> void:
 		b.pressed.connect(func(): build_requested.emit(type_id))
 		box.add_child(b)
 		_build_buttons[type_id] = b
+	# Paths, lanes and trails, plotted point by point (step 47).
+	box.add_child(_caps("Paths, lanes and trails"))
+	box.add_child(_note("Choose one, then click its line on the ground, point by point; click the last point again to finish."))
+	for kind_id in sim.Ways.order():
+		var k: Dictionary = sim.Ways.kind(kind_id)
+		var wb := _row_button("Button", true)
+		wb.pressed.connect(func(): way_requested.emit(kind_id))
+		box.add_child(wb)
+		_way_buttons[kind_id] = wb
+	_refresh_way_buttons()
 
 
 ## The queue of everything staked out and not yet built.
@@ -1561,6 +1666,7 @@ func _sec_game(box: VBoxContainer) -> void:
 		ub.set_pressed_no_signal(Units.system == choice[0])
 		ub.pressed.connect(func():
 			Units.set_system(choice[0])
+			_refresh_way_buttons()
 			_refresh()
 			units_changed.emit())
 		units_row.add_child(ub)
@@ -1814,6 +1920,38 @@ func _build_card() -> void:
 		if sim.request_thatch(_card_id):
 			_refresh_card())
 	box.add_child(_card_thatch)
+	# Lending a hand with a neighbour's building (step 46), at the top too.
+	_card_help_box = VBoxContainer.new()
+	_card_help_box.visible = false
+	_card_help_box.add_theme_constant_override("separation", 4)
+	_card_help_box.add_child(_caps("Lend a hand"))
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 4)
+	for spec in [["A morning", 4.0], ["A day", 8.0], ["Two days", 16.0]]:
+		var hb := _button("%s (%d h)" % [spec[0], int(spec[1])])
+		hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var hours: float = spec[1]
+		hb.pressed.connect(func():
+			if sim.Exchange.volunteer(sim, _card_id, hours, _card_help_gift.button_pressed):
+				_refresh())
+		hrow.add_child(hb)
+		_card_help_buttons.append(hb)
+	_card_help_box.add_child(hrow)
+	_card_help_gift = CheckBox.new()
+	_card_help_gift.text = "As a gift: ask nothing back"
+	_card_help_gift.focus_mode = Control.FOCUS_NONE
+	_card_help_box.add_child(_card_help_gift)
+	_card_help_note = _wrapping_label(12)
+	_card_help_note.theme_type_variation = "Muted"
+	_card_help_box.add_child(_card_help_note)
+	box.add_child(_card_help_box)
+	_card_way_stop = _button("Stop work here (what's cut stays)")
+	_card_way_stop.visible = false
+	_card_way_stop.pressed.connect(func():
+		if _card_kind == "way":
+			sim.Ways.call_off(sim, _card_id)
+			_refresh())
+	box.add_child(_card_way_stop)
 
 	_card_info = Label.new()
 	_card_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2091,7 +2229,9 @@ func _refresh_summaries() -> void:
 	_summary("Build", "%d to choose" % _build_buttons.keys().filter(func(k): return _build_buttons[k].visible and not _build_buttons[k].disabled).size(), UiTheme.INK3)
 	var sites: Array = sim.projects()
 	var aside := sites.filter(func(b): return bool(b.get("suspended", false))).size()
-	_summary("Projects", "none" if sites.is_empty() else ("%d staked%s" % [sites.size(), (", %d aside" % aside) if aside > 0 else ""]), UiTheme.INK3)
+	var paths_going := sim.ways.filter(func(w): return str(w.get("status", "")) != "complete").size()
+	var staked_n: int = sites.size() + paths_going
+	_summary("Projects", "none" if staked_n == 0 else ("%d staked%s" % [staked_n, (", %d aside" % aside) if aside > 0 else ""]), UiTheme.INK3)
 	var last := str(sim.log_lines[sim.log_lines.size() - 1]) if not sim.log_lines.is_empty() else ""
 	_summary("Journal", last.get_slice(" · ", 0) if last != "" else "empty", UiTheme.INK3)
 	_summary("Game", "US units" if Units.system == "us" else "metric", UiTheme.INK3)
@@ -2324,8 +2464,11 @@ func _refresh_construction() -> void:
 	# The project queue: every building staked and not finished, in the order the
 	# household will work on them (after the day's needs). Up/down reorders it.
 	var sites: Array = sim.projects()
-	_projects_note.text = "Nothing staked out. Choose something under Build." if sites.is_empty() else "Worked in this order, when the day's needs are met. ▲ ▼ to reorder."
+	var going: Array = sim.ways.filter(func(w): return str(w.get("status", "")) != "complete")
+	_projects_note.text = "Nothing staked out. Choose something under Build." if sites.is_empty() and going.is_empty() else "Worked in this order, when the day's needs are met. ▲ ▼ to reorder."
 	var ids := sites.map(func(b): return str(b["id"]))
+	for w in going:
+		ids.append("way:" + str(w["id"]))
 	for id in _construction_rows.keys():
 		if not ids.has(id):
 			_construction_rows[id]["box"].queue_free()
@@ -2394,6 +2537,53 @@ func _refresh_construction() -> void:
 		r["up"].disabled = idx == 0
 		r["down"].disabled = idx == sites.size() - 1
 		idx += 1
+	# Paths, lanes and trails staked out (step 47): after the buildings, one at a time in the order they were staked.
+	for w in going:
+		var wid := str(w["id"])
+		var key := "way:" + wid
+		if not _construction_rows.has(key):
+			var card2 := PanelContainer.new()
+			card2.theme_type_variation = "SubCard"
+			var rbox2 := VBoxContainer.new()
+			rbox2.add_theme_constant_override("separation", 3)
+			card2.add_child(rbox2)
+			var l2 := _wrapping_label(12)
+			var bar2 := _bar()
+			var buttons2 := HBoxContainer.new()
+			var look := _button("Show")
+			look.add_theme_font_size_override("font_size", 12)
+			look.pressed.connect(func(): show_way(wid))
+			var stop := _button("Stop here")
+			stop.add_theme_font_size_override("font_size", 12)
+			stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			stop.tooltip_text = "Pull up the stakes: what's cut stays as a path (click twice)"
+			var row2 := {"box": card2, "label": l2, "bar": bar2, "button": stop, "armed": false}
+			stop.pressed.connect(func():
+				if not row2["armed"]:
+					row2["armed"] = true
+					stop.text = "Sure?"
+					get_tree().create_timer(3.0).timeout.connect(func():
+						if is_instance_valid(stop):
+							row2["armed"] = false
+							stop.text = "Stop here")
+					return
+				sim.Ways.call_off(sim, wid))
+			buttons2.add_child(look)
+			buttons2.add_child(stop)
+			rbox2.add_child(l2)
+			rbox2.add_child(bar2)
+			rbox2.add_child(buttons2)
+			_construction_box.add_child(card2)
+			_construction_rows[key] = row2
+		var r2: Dictionary = _construction_rows[key]
+		_construction_box.move_child(r2["box"], idx)
+		var pc := 100.0 * float(w.get("hours_done", 0.0)) / maxf(float(w["hours_needed"]), 1.0)
+		var state := "staked out, waiting for hands" if str(w.get("status", "")) == "staked" else "being cut, %s of %s h" % [Simulation.fmt(float(w["hours_done"])), Simulation.fmt(float(w["hours_needed"]))]
+		if float(w.get("stone_kg", 0.0)) > float(w.get("stone_laid", 0.0)) and float(sim.stock.get("stone", 0.0)) < 50.0:
+			state += " · waiting on stone"
+		r2["label"].text = Units.render("%d. %s (%s): %d%% · %s" % [idx + 1, w["name"], Simulation.tok("m", float(w["length_m"])), roundi(pc), state])
+		r2["bar"].value = pc
+		idx += 1
 
 
 func _refresh_card() -> void:
@@ -2408,8 +2598,13 @@ func _refresh_card() -> void:
 	_card_animal_box.visible = false
 	_card_move.visible = false
 	_card_thatch.visible = false
+	_card_help_box.visible = false
+	_card_way_stop.visible = false
 	if _card_kind == "building":
 		_refresh_building_card()
+		return
+	if _card_kind == "way":
+		_refresh_way_card()
 		return
 	if _card_kind == "animal":
 		_refresh_animal_card()
@@ -3017,6 +3212,9 @@ func _refresh_neighbor_building_card(b: Dictionary, n: Dictionary) -> void:
 		lines.append("Under construction: %s (%d%%)" % [sim.construction_phase(b), roundi(100.0 * sim.construction_progress(b))])
 		lines.append("Logs %d / %d · stone %s / %s · work %d / %d hours" % [roundi(float(c.get("timber_delivered", 0))), roundi(float(c.get("timber_needed", 0))),
 			Units.q("kg", float(c.get("stone_delivered", 0))), Units.q("kg", float(c.get("stone_needed", 0))), roundi(float(c.get("labor_done", 0))), roundi(float(c.get("labor_needed", 0)))])
+		var bl: Array = c.get("builders", [])
+		if not bl.is_empty():
+			lines.append("Working on it so far: %s" % ", ".join(PackedStringArray(bl.map(func(x): return str(x)))))
 	if b.has("garden"):
 		var area := float(b["garden"].get("bed_area_m2", 70))
 		var i := 0
@@ -3044,6 +3242,26 @@ func _refresh_neighbor_building_card(b: Dictionary, n: Dictionary) -> void:
 	_card_move.visible = false
 	_card_thatch.visible = false
 	_card_garden_box.visible = false
+	# Lend a hand (step 46).
+	if not complete and b.has("construction"):
+		_card_help_box.visible = true
+		var why: String = sim.Exchange.why_not_help(sim, b)
+		for hb in _card_help_buttons:
+			hb.disabled = why != ""
+			hb.tooltip_text = why
+		var notes: Array[String] = []
+		var coming: float = sim.Exchange.help_on_the_way(sim, str(b["id"]))
+		if coming > 0.0:
+			notes.append("Your help on the way: %d hours." % roundi(coming))
+		notes.append("Whoever's free and best at it goes, once your own water, food and animals are seen to: felling for it, then stone, then building.")
+		var owed: float = sim.Exchange.hours_owed(sim, str(n["id"]), "hales")
+		var owe_them: float = sim.Exchange.hours_owed(sim, "hales", str(n["id"]))
+		if owe_them > 0.0:
+			notes.append("You owe the %s %d hours: these pay that off first." % [fam, roundi(owe_them)])
+		notes.append("Change work: they'll work the hours back for you%s." % (" (they owe you %d already)" % roundi(owed) if owed > 0.0 else ""))
+		if why != "":
+			notes.append(why)
+		_card_help_note.text = " ".join(PackedStringArray(notes))
 	for key in _card_bars:
 		_card_bar_labels[key].visible = false
 		_card_bars[key].visible = false
