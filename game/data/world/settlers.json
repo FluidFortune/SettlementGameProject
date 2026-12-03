@@ -145,9 +145,10 @@
       "claim_rule": "under the first agreement: one side of the creek (the Hales' side), a public way to the water between it and the next claim, and running back from the creek no farther than the line the valley trail takes",
       "builds": "log_cabin",
       "brings": [
-        "root_cellar"
+        "root_cellar",
+        "hay_meadow"
       ],
-      "brings_note": "Owner, 30 Nov: families learn from incoming families. The Whitcombs come from an older farm and dig a root cellar once they're settled; the others may copy it.",
+      "brings_note": "Owner, 30 Nov: families learn from incoming families. The Whitcombs come from an older farm and dig a root cellar once they're settled; the others may copy it. Step 48: and they lay down a hay meadow, as they did back east.",
       "garden": {
         "width": 20,
         "depth": 15,
@@ -582,7 +583,26 @@
         ],
         "note": "As the other families."
       },
-      "party": "river_kin"
+      "party": "river_kin",
+      "animals": [
+        {
+          "id": "household_000006_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Clover",
+          "born": {
+            "year": 1821,
+            "month": 4,
+            "day": 12
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000006"
+        }
+      ],
+      "animals_note": "Step 48 (owner, 3 Dec: \"Why these folks wouldn't be working with hay in the 1820's with animals just seems weird. They aren't stupid.\"): nearly every family brought a cow; the poorest and the village tradesmen not always."
     },
     {
       "id": "household_000007",
@@ -689,7 +709,26 @@
         "note": "As the other families."
       },
       "trade": "blacksmith",
-      "party": "mechanics"
+      "party": "mechanics",
+      "animals": [
+        {
+          "id": "household_000007_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Duchess",
+          "born": {
+            "year": 1822,
+            "month": 5,
+            "day": 3
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000007"
+        }
+      ],
+      "animals_note": "Step 48 (owner, 3 Dec: \"Why these folks wouldn't be working with hay in the 1820's with animals just seems weird. They aren't stupid.\"): nearly every family brought a cow; the poorest and the village tradesmen not always."
     },
     {
       "id": "household_000008",
@@ -835,7 +874,46 @@
         "note": "As the other families."
       },
       "plural": "Fosses",
-      "party": "river_kin"
+      "party": "river_kin",
+      "animals": [
+        {
+          "id": "household_000008_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Brindle",
+          "born": {
+            "year": 1819,
+            "month": 3,
+            "day": 30
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000008"
+        },
+        {
+          "id": "household_000008_cow_2",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Patience",
+          "born": {
+            "year": 1823,
+            "month": 4,
+            "day": 18
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000008"
+        }
+      ],
+      "animals_note": "Step 48 (owner, 3 Dec: \"Why these folks wouldn't be working with hay in the 1820's with animals just seems weird. They aren't stupid.\"): nearly every family brought a cow; the poorest and the village tradesmen not always.",
+      "brings": [
+        "hay_meadow"
+      ],
+      "brings_note": "Step 48: from the hill farms to the north, where every farm keeps a meadow: they lay one down for their cattle once settled."
     },
     {
       "id": "household_000010",
@@ -1149,7 +1227,26 @@
         ],
         "note": "As the other families."
       },
-      "trade": "surveyor"
+      "trade": "surveyor",
+      "animals": [
+        {
+          "id": "household_000011_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Star",
+          "born": {
+            "year": 1822,
+            "month": 6,
+            "day": 9
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000011"
+        }
+      ],
+      "animals_note": "Step 48 (owner, 3 Dec: \"Why these folks wouldn't be working with hay in the 1820's with animals just seems weird. They aren't stupid.\"): nearly every family brought a cow; the poorest and the village tradesmen not always."
     },
     {
       "id": "household_000012",
@@ -1363,7 +1460,26 @@
         ],
         "note": "As the other families."
       },
-      "party": "late_party"
+      "party": "late_party",
+      "animals": [
+        {
+          "id": "household_000013_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Rose",
+          "born": {
+            "year": 1820,
+            "month": 5,
+            "day": 14
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000013"
+        }
+      ],
+      "animals_note": "Step 48 (owner, 3 Dec: \"Why these folks wouldn't be working with hay in the 1820's with animals just seems weird. They aren't stupid.\"): nearly every family brought a cow; the poorest and the village tradesmen not always."
     },
     {
       "id": "household_000014",
@@ -1468,7 +1584,26 @@
         ],
         "note": "As the other families."
       },
-      "trade": "cooper"
+      "trade": "cooper",
+      "animals": [
+        {
+          "id": "household_000014_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Daisy",
+          "born": {
+            "year": 1821,
+            "month": 4,
+            "day": 2
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000014"
+        }
+      ],
+      "animals_note": "Step 48 (owner, 3 Dec: \"Why these folks wouldn't be working with hay in the 1820's with animals just seems weird. They aren't stupid.\"): nearly every family brought a cow; the poorest and the village tradesmen not always."
     },
     {
       "id": "household_000015",
@@ -1599,7 +1734,46 @@
         ],
         "note": "As the other families."
       },
-      "party": "late_party"
+      "party": "late_party",
+      "animals": [
+        {
+          "id": "household_000015_cow_1",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Buttercup",
+          "born": {
+            "year": 1820,
+            "month": 4,
+            "day": 25
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000015"
+        },
+        {
+          "id": "household_000015_cow_2",
+          "species": "cow",
+          "sex": "female",
+          "role": "milk",
+          "name": "Lady",
+          "born": {
+            "year": 1823,
+            "month": 5,
+            "day": 30
+          },
+          "alive": true,
+          "health": 100.0,
+          "history": [],
+          "owner": "household_000015"
+        }
+      ],
+      "animals_note": "Step 48 (owner, 3 Dec: \"Why these folks wouldn't be working with hay in the 1820's with animals just seems weird. They aren't stupid.\"): nearly every family brought a cow; the poorest and the village tradesmen not always.",
+      "brings": [
+        "hay_meadow"
+      ],
+      "brings_note": "Step 48: from the hill farms to the north, where every farm keeps a meadow: they lay one down for their cattle once settled."
     },
     {
       "id": "household_000016",

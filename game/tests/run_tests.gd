@@ -81,6 +81,7 @@ func _initialize() -> void:
 	test_winter_needs()
 	test_lend_a_hand()
 	test_ways()
+	test_hay_1827()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -2048,6 +2049,103 @@ func test_ways() -> void:
 	b.free()
 	sim.free()
 
+
+## Step 48: hay for 1827, all the owner's options (3 Dec): the newcomers' cows, Reed selling hay, meadows, and
+## families with spare hay selling or lending it to those short; the firewood gauge at the winter burn.
+func test_hay_1827() -> void:
+	print("Hay for 1827")
+	var sim := _trader_sim("share")
+	var arrivals: Array = sim.Settlers.data(sim).get("arrivals", [])
+	var cows_of := func(fam: String) -> int:
+		for a in arrivals:
+			if str(a["family_name"]) == fam:
+				return (a.get("animals", []) as Array).filter(func(x): return str(x["species"]) == "cow").size()
+		return -1
+	check(cows_of.call("Kemble") == 1 and cows_of.call("Foss") == 2 and cows_of.call("Holbrook") == 2 and cows_of.call("Pell") == 0 and cows_of.call("Tuttle") == 0,
+		"the 1827 families bring their cows (the Kembles one, the Fosses and Holbrooks two; the Pells and Tuttles none)")
+	var w: Dictionary = sim.neighbors[1]
+	check((w.get("brings", []) as Array).has("hay_meadow") and sim.Learning.to_build(w).has("hay_meadow"), "the Whitcombs know a hay meadow, and mean to lay one down")
+	var C = sim.Cattle
+	var T = sim.Trader
+	var reed: Dictionary = T.trader(sim)
+	check(T.open(sim) and not reed.is_empty(), "Reed is trading")
+	# The Ashbys come in October with two cows and no hay; the Whitcombs have more than their winter needs.
+	var k := 0
+	while sim.neighbors.filter(func(n): return str(n.get("family_name", "")) == "Ashby").is_empty() and k < 40:
+		_step_days(sim, 1)
+		k += 1
+	var a: Dictionary = sim.neighbors.filter(func(n): return str(n.get("family_name", "")) == "Ashby")[0] if k < 40 else {}
+	check(not a.is_empty() and C.herd(a).size() == 2, "the Ashbys come on %s with two cows" % sim.clock.date_text())
+	if a.is_empty():
+		sim.free()
+		return
+	C.ensure(sim, a)
+	C.ensure(sim, w)
+	a["stock"]["hay"] = 0.0
+	a["stock"]["coin"] = 5000
+	w["stock"]["hay"] = 8500.0
+	var w_coin := int(w["stock"].get("coin", 0))
+	sim.clock.from_dict({"year": 1826, "month": 10, "day": 20, "hour": 6, "total_hours": 21980})
+	var got: float = sim.Exchange.hay_market(sim, a)
+	check(got >= 1000.0 and float(a["stock"]["hay"]) >= got - 1.0 and int(w["stock"]["coin"]) > w_coin and sim.log_lines.any(func(l): return "bought" in l and "of hay from the Whitcombs" in l),
+		"short of hay, the Ashbys buy %.0f kg from the Whitcombs (nearest with spare) for coin, before they come to you" % got)
+	check(sim.Exchange.hay_market(sim, a) == 0.0, "and look again in a week, not every day")
+	# No coin: lent against next summer's cutting.
+	a["stock"]["hay"] = 0.0
+	a["stock"]["coin"] = 0
+	w["stock"]["hay"] = 8500.0
+	a["hay_sought_no"] = -9999
+	var lent: float = sim.Exchange.hay_market(sim, a)
+	check(lent > 0.0 and sim.debts.any(func(d): return str(d["debtor"]) == str(a["id"]) and str(d["creditor"]) == str(w["id"]) and str(d["good"]) == "hay"),
+		"with no coin, the Whitcombs lend it, to be paid back from next summer's cutting")
+	# Reed buys what families can spare, and sells it to those short.
+	w["stock"]["hay"] = 9500.0
+	reed["stock"]["hay"] = 0.0
+	T._hay_month(sim, reed)
+	check(float(reed["stock"]["hay"]) >= 100.0, "Reed buys %.0f kg the Whitcombs can spare" % float(reed["stock"]["hay"]))
+	w["stock"]["hay"] = 0.0
+	a["stock"]["hay"] = 0.0
+	a["stock"]["coin"] = 5000
+	a["hay_sought_no"] = -9999
+	var before_reed := float(reed["stock"]["hay"])
+	var from_reed: float = sim.Exchange.hay_market(sim, a)
+	check(from_reed >= 100.0 and float(reed["stock"]["hay"]) < before_reed and sim.log_lines.any(func(l): return "of hay at Reed's" in l),
+		"with nobody else to spare any, they buy %.0f kg at Reed's stack" % from_reed)
+	reed["stock"]["hay"] = 1000.0
+	sim.Money.purse(sim)["cents"] = 5000
+	var hay0 := float(sim.stock["hay"])
+	var offer: Array = T.offers(sim).filter(func(o): return str(o["id"]) == "buy_hay")
+	check(not offer.is_empty() and bool(offer[0]["ok"]), "the Hales can buy hay at Reed's too: %s" % (str(offer[0]["label"]) if not offer.is_empty() else "no offer"))
+	T.trade(sim, "buy_hay")
+	check(float(sim.stock["hay"]) > hay0, "bought: %.0f kg more in the barn" % (float(sim.stock["hay"]) - hay0))
+	# A meadow: half as much again for the work, up to what it cuts in a summer.
+	sim.clock.from_dict({"year": 1827, "month": 5, "day": 1, "hour": 6, "total_hours": 26500})
+	check(sim.meadow_from_year() == 1827, "laid down before the haying starts, it cuts that summer")
+	sim.clock.from_dict({"year": 1827, "month": 7, "day": 1, "hour": 6, "total_hours": 28000})
+	check(sim.meadow_from_year() == 1828, "after, the next")
+	var mb := _add_building(sim, "hay_meadow", 120.0, 40.0)
+	mb["meadow_from"] = 1827
+	var site := sim._pick_site("hay")
+	check(str(site.get("meadow", "")) == str(mb["id"]), "haying goes to the meadow first")
+	check(is_equal_approx(sim.meadow_yield(mb, 150.0), 225.0), "a stint there brings 225 kg where the wild grass gives 150")
+	while sim.meadow_room(mb) > 0.0:
+		sim.meadow_yield(mb, 150.0)
+	check(is_equal_approx(float(mb["meadow_cut"]), sim.meadow_season_kg(mb)) and sim._pick_site("hay").get("meadow", "") == "", "it cuts %.0f kg in a summer; then it's the wild grass again" % sim.meadow_season_kg(mb))
+	check(is_equal_approx(sim.meadow_yield(mb, 150.0), 150.0), "mown out: 150 kg a stint")
+	sim.clock.from_dict({"year": 1828, "month": 7, "day": 1, "hour": 6, "total_hours": 36800})
+	check(is_equal_approx(sim.meadow_room(mb), sim.meadow_season_kg(mb)), "next summer it has its hay again")
+	# Theirs too.
+	var wm := {"id": "w_meadow", "owner": w["id"], "type": "hay_meadow", "status": "complete", "meadow_from": 1828, "footprint": {"width": 20, "depth": 50}, "position": {"x": 0, "y": 0, "z": 0}, "history": []}
+	(w["buildings"] as Array).append(wm)
+	check(is_equal_approx(sim.meadow_yield(C.meadow(w), 100.0), 150.0) and is_equal_approx(sim.meadow_season_kg(wm), 400.0), "the Whitcombs' smaller meadow does the same, up to %.0f kg a summer" % sim.meadow_season_kg(wm))
+	# The firewood gauge reads at the winter burn.
+	sim.stock["firewood"] = 1000.0
+	check(sim.gauge_days("firewood") < sim.days_of_supply("firewood") and is_equal_approx(sim.gauge_days("firewood"), 1000.0 / sim.winter_firewood_use()),
+		"in July 1,000 kg of firewood shows %.0f days (at the winter burn), not %.0f" % [sim.gauge_days("firewood"), sim.days_of_supply("firewood")])
+	var p: Dictionary = sim.neighbors[0]
+	check(C.herd(p).is_empty() and sim.Exchange.hay_market(sim, p) == 0.0, "the Pratts have no cattle and look for no hay")
+	sim.free()
+
 func test_save_roundtrip() -> void:
 	print("save round-trip")
 	var a := make_sim()
@@ -3465,13 +3563,14 @@ func test_land_deals() -> void:
 	check(not bool(L.judge(sim, nid, "buy", "south", 10.0, {"food": 500.0})["ok"]), "a family that thinks badly of the Hales won't deal in land at all")
 	# A family leaving offers its claim, cabin and all.
 	var cab := _pratts_cabin_done(sim, n)
+	_add_building(sim, "root_cellar", 130, 70)  # room for enough food to spare for it (only what's offered can be chosen)
+	sim.add_food("provisions", 800.0)
 	sim.Settlers.leave(sim, n, "They thought badly of the Hales")
 	var q := {}
 	for x in sim.requests:
 		if str(x["kind"]) == "land_leaving_sale" and str(x["status"]) == "pending":
 			q = x
 	check(not q.is_empty() and str(q["text"]).contains("hasn't forgotten"), "leaving, Ezra offers their claim for provisions, and asks more, remembering how they were treated: %s" % str(q.get("text", "")).left(160))
-	sim.add_food("provisions", 500.0)
 	sim.Exchange.answer(sim, str(q["id"]), "buy")
 	check(str(pc["holder"]) == sim.household.id and not sim.find_building(str(cab["id"])).is_empty(), "bought: the claim and the cabin are the Hales' now")
 	# An absent owner's cabin, rented by the fourth family.

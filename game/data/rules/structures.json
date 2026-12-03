@@ -132,6 +132,34 @@
       }
     }
   },
+  "hay_meadow": {
+    "label": "Hay meadow",
+    "type": "agricultural",
+    "description": "A strip of the creek flat cleared of trees, brush and stones, harrowed, and sown with hayseed swept from the barn floor: timothy and clover. Haying there gets half as much again for the work as the wild grass, up to [[kg:640]] a summer. The trees on it are felled as it's laid down (4 hours each, the wood to the woodpile). Laid down before the haying starts (15 June), it cuts that summer; after, the next. Lay down as many as the cattle need (up to six).",
+    "footprint": {
+      "width": 20,
+      "depth": 80
+    },
+    "labor_hours": 40,
+    "timber_logs": 0,
+    "max_count": 6,
+    "max_fall_m": 6,
+    "reach_m": 250,
+    "doing": "Laying down a hay meadow: clearing, harrowing, sowing",
+    "neighbor_footprint": {
+      "width": 20,
+      "depth": 50
+    },
+    "clears_trees": true,
+    "hours_per_tree": 4,
+    "effects": {
+      "hay_meadow": {
+        "kg_per_m2": 0.4,
+        "yield_factor": 1.5
+      }
+    },
+    "note": "Step 48 (owner, 3 Dec, on hay for 1827: \"All options.\"). Sown timothy and clover in the 1820s cut about 1.5 to 2 tons an acre over two cuttings (4 t/ha); the wild creek-flat grass gives far less for the mowing. 20 m by 80 m, a strip along the creek flat (the flats here are narrow between the water and the bank): 0.16 ha, 640 kg a summer, a third of a winter for a cow. A family's meadow is smaller (20 m by 50 m, 400 kg a summer). Trees on it are felled as it's laid down."
+  },
   "chicken_coop": {
     "label": "Chicken coop",
     "type": "farm",

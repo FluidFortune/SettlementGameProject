@@ -58,6 +58,18 @@ func _run() -> void:
 	var years := float(_arg("years", "2"))
 	var profile := OS.get_cmdline_user_args().has("profile")
 	var roundtrip := OS.get_cmdline_user_args().has("roundtrip")
+	sim.logged.connect(func(l: String):
+		var k := ""
+		if "of hay from the" in l:
+			k = "between families, for coin"
+		elif "lent the" in l and "of hay, to be paid back" in l:
+			k = "lent between families"
+		elif "of hay at Reed's" in l:
+			k = "bought at Reed's"
+		elif "sold Jonas Reed" in l and "of hay" in l:
+			k = "sold to Reed"
+		if k != "":
+			hay_deals[k] = int(hay_deals.get(k, 0)) + 1)
 	player = OS.get_cmdline_user_args().has("player")
 	if from == "":
 		_first_days()
@@ -133,6 +145,8 @@ func _run() -> void:
 	print("fingerprint: ", JSON.stringify(parts).md5_text())
 	if roundtrip:
 		print("round trips played out: %d" % round_trips)
+	if not hay_deals.is_empty():
+		print("hay changing hands: %s" % str(hay_deals))
 	if player:
 		print("the player lent a hand %d times and plotted %d ways (%d cut): %s" % [lent, plotted, sim.ways.filter(func(w): return str(w["status"]) == "complete").size(),
 			", ".join(PackedStringArray(sim.ways.map(func(w): return "%s %s m %s" % [w["kind"], str(w["length_m"]), w["status"]])))])
@@ -148,6 +162,7 @@ func _run() -> void:
 var player := false
 var lent := 0
 var plotted := 0
+var hay_deals := {}  # step 48: hay bought, lent and sold in the valley, by kind
 
 
 ## With "player": what a player of steps 46 and 47 does now and then: lends a neighbour a hand with what's going up

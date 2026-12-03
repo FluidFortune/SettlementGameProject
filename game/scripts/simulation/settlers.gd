@@ -27,6 +27,23 @@ static func data(sim) -> Dictionary:
 	return sim.settler_data
 
 
+## Saves from before step 48: what a family brought with it is read again from the data, so the Whitcombs who came in
+## 1826 know their hay meadow too.
+static func refresh_brings(sim) -> void:
+	var by_id := {}
+	for a in data(sim).get("arrivals", []):
+		by_id[str(a.get("id", ""))] = a
+	for n in sim.neighbors:
+		var a: Dictionary = by_id.get(str(n.get("id", "")), {})
+		if not a.has("brings") or str(n.get("kind", "")) == "trader":
+			continue
+		var b: Array = n.get("brings", [])
+		for p in a["brings"]:
+			if not b.has(p):
+				b.append(p)
+		n["brings"] = b
+
+
 static func arrival_date(sim, a: Dictionary) -> Array:
 	var start: Dictionary = sim.rules.get("start_date", {})
 	var ar: Dictionary = a.get("arrive", {})
@@ -880,9 +897,16 @@ static func _plan_practice(sim, n: Dictionary, type: String, add: Callable) -> v
 		var off := {"root_cellar": Vector2(-6.0, 8.0), "rain_barrel": Vector2(3.2, -2.5)}.get(type, Vector2(-6.0, -6.0)) as Vector2
 		# Stone for a cellar is gathered as part of the work: an hour for each 40 kg.
 		var hours := float(t.get("labor_hours", 20)) + float(t.get("stone_kg", 0)) / 40.0
+		var pos := {"x": float(n["site"]["x"]) + off.x * hs, "y": 0.0, "z": float(n["site"]["z"]) + off.y}
+		var fp: Dictionary = (t.get("footprint", {}) as Dictionary).duplicate()
+		if type == "hay_meadow":
+			# On the creek flat where they cut their hay, smaller than the Hales' (step 48).
+			var ms: Dictionary = sim.Cattle.meadow_spot(n)
+			pos = {"x": float(ms["x"]), "y": 0.0, "z": float(ms["z"])}
+			fp = (t.get("neighbor_footprint", fp) as Dictionary).duplicate()
 		b = {"id": "%s_%s" % [n["id"], type], "owner": n["id"], "zone": sim.active_zone, "type": type, "name": "The %s' %s" % [plural(n), label],
-			"status": "under_construction", "position": {"x": float(n["site"]["x"]) + off.x * hs, "y": 0.0, "z": float(n["site"]["z"]) + off.y}, "rotation_y_degrees": 0.0,
-			"footprint": (t.get("footprint", {}) as Dictionary).duplicate(),
+			"status": "under_construction", "position": pos, "rotation_y_degrees": 0.0,
+			"footprint": fp,
 			"construction": {"labor_needed": hours, "labor_done": 0.0, "timber_needed": float(t.get("timber_logs", 0)),
 				"timber_delivered": 0.0, "stone_needed": 0.0, "stone_delivered": 0.0, "builders": [], "started": sim.clock.date_text()},
 			"history": [{"date": sim.clock.date_text(), "event": "Staked out"}]}
@@ -906,6 +930,11 @@ static func _finish_practice(sim, n: Dictionary, b: Dictionary) -> void:
 	b["status"] = "complete"
 	b["completed"] = sim.clock.date_text()
 	b["construction_year"] = sim.clock.year
+	if str(b.get("type", "")) == "hay_meadow":
+		b["meadow_from"] = sim.meadow_from_year()
+		for i in sim.trees_on(float(b["position"]["x"]), float(b["position"]["z"]), 0.0, b.get("footprint", {})):
+			sim.felled_trees.append(int(i))
+			sim.tree_felled.emit(int(i))
 	var names: Array = b["construction"].get("builders", [])
 	(b["history"] as Array).append({"date": sim.clock.date_text(), "event": "Built by %s" % " and ".join(PackedStringArray(names))})
 	sim.Learning.built(sim, n, str(b["type"]))

@@ -88,6 +88,14 @@
     },
     "neighbor_sell_above_days": 75,
     "neighbor_buy_below_days": 15,
+    "hay": {
+      "note": "Step 48 (owner, 3 Dec: \"All options\"): Reed buys hay from families with more than they need and sells it to those short, the Hales included, at half again what he pays. He keeps it in an open stack by the store.",
+      "sell_markup": 1.5,
+      "stack_cap_kg": 8000,
+      "buy_when_spare_above_kg": 400,
+      "buy_share": 0.4,
+      "lot_kg": 200
+    },
     "store": {
       "note": "1827: the post becomes a store once the newcomers start coming (four households, or 1 August 1827).",
       "after_households": 4,

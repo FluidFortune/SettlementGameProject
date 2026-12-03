@@ -81,7 +81,24 @@ static func ensure(sim, n: Dictionary) -> void:
 		n["stock"]["hay"] = 0.0
 
 
-## Where they cut hay: the creek flat on their claim, between the house and the water.
+## Their meadow (step 48), once it's laid down, or {}.
+static func meadow(n: Dictionary) -> Dictionary:
+	for b in n.get("buildings", []):
+		if str(b.get("type", "")) == "hay_meadow" and str(b.get("status", "")) == "complete":
+			return b
+	return {}
+
+
+## Where they cut hay: their meadow while it has hay this summer, else the creek flat on their claim, between the
+## house and the water.
+static func hay_site(sim, n: Dictionary) -> Dictionary:
+	var mb := meadow(n)
+	if not mb.is_empty() and sim.meadow_room(mb) > 1.0:
+		var sp: Dictionary = sim.meadow_spot(mb)
+		return {"x": float(sp["x"]), "z": float(sp["z"])}
+	return meadow_spot(n)
+
+
 static func meadow_spot(n: Dictionary) -> Dictionary:
 	var w: Dictionary = n.get("water_spot", n.get("camp", {}))
 	var s: Dictionary = n.get("site", n.get("camp", w))
@@ -114,7 +131,7 @@ static func plan(sim, n: Dictionary, add: Callable) -> void:
 	if need > 0.0 and float(n["stock"].get("hay", 0.0)) < need:
 		add.call("browse", float(c.get("browse_hours", 3)), 14, meadow_spot(n), "Cutting browse for the cattle", {"skill": "chop_firewood"})
 	for i in hay_jobs_today(sim, n):
-		if not add.call("hay", float(c.get("hay_job_hours", 6)), 14, meadow_spot(n), "Cutting and stacking hay", {"skill": "make_hay", "prefer_skill": "make_hay"}):
+		if not add.call("hay", float(c.get("hay_job_hours", 6)), 14, hay_site(sim, n), "Cutting and stacking hay", {"skill": "make_hay", "prefer_skill": "make_hay"}):
 			break
 
 
@@ -124,6 +141,7 @@ static func deliver(sim, n: Dictionary, j: Dictionary, m: Dictionary) -> void:
 		"hay":
 			var kg := float(c.get("hay_job_kg", 150)) * float(j["hours"]) / float(c.get("hay_job_hours", 6))
 			kg *= sim.weather_work_rate() * (0.75 + 0.5 * Household.skill(m, "make_hay"))
+			kg = sim.meadow_yield(meadow(n), kg)  # half as much again on their meadow, while it lasts (step 48)
 			var st: Dictionary = n["stock"]
 			st["hay"] = minf(float(st.get("hay", 0.0)) + kg, float(n["capacity"].get("hay", c.get("stack_capacity_kg", 9000))))
 			n["hay_made"] = float(n.get("hay_made", 0.0)) + kg

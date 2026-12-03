@@ -79,6 +79,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("paths"):
 		await _run_paths()
 		return
+	if OS.get_cmdline_user_args().has("hay"):
+		await _run_hay()
+		return
 	if OS.get_cmdline_user_args().has("winter"):
 		await _run_winter()
 		return
@@ -1347,6 +1350,9 @@ func _answer_all_step25(picks: Dictionary) -> void:
 				if str(o).begins_with("accept") or o in ["cut_all", "lend", "trade", "work", "give"]:
 					pick = str(o)
 					break
+		if not ids.has(pick) and not ids.is_empty():
+			# Not every request can be declined (the township's plan, the talk of irrigation): the usual pick, or the first.
+			pick = str(TOWN_PICKS.get(kind, ids[0])) if ids.has(str(TOWN_PICKS.get(kind, ""))) else str(ids[0])
 		main._hud._answer_request(str(r["id"]), pick)
 		print("answer ", kind, " ", sim.clock.date_text(), " -> ", pick)
 		sim.set_speed(0)
@@ -3292,3 +3298,173 @@ func _click_ground(p: Vector2) -> void:
 	up.global_position = sp
 	Input.parse_input_event(up)
 	await process_frame
+
+
+# --- Step 48: hay for 1827 --------------------------------------------------------------
+## From June 1825 (the end of the lending run): the player lays down a hay meadow by the Build button and a click; the
+## household mows it in July; the Stores read firewood at the winter burn. Then on to the autumn of 1826 (the Ashbys
+## come with two cows and no hay; Reed's stack) and the summer and autumn of 1827 (the newcomers' cows, the families'
+## meadows, and those short buying from those with spare).
+func _run_hay() -> void:
+	if not sim.load_game("user://lend_1825.json"):
+		push_error("no lend_1825.json: run the lend mode first")
+		quit(1)
+		return
+	await _frames(10)
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	var home: Vector3 = main.homestead_position
+	# Somewhere open near the house for a meadow, as a player would find it by moving the mouse.
+	var spot := Vector3.ZERO
+	var t: Dictionary = sim.structure_types["hay_meadow"]
+	var w := float(t["footprint"]["width"])
+	var d := float(t["footprint"]["depth"])
+	var best := INF
+	for gx in range(-90, 91, 6):
+		for gz in range(-90, 91, 6):
+			var c := Vector3(home.x + gx, 0.0, home.z + gz)
+			if Vector2(gx, gz).length() >= best:
+				continue
+			if main.placement_problem(c, w, d, 0.0, "hay_meadow") == "":
+				best = Vector2(gx, gz).length()
+				spot = c
+	print("meadow spot ", spot, " ", best, " m from the house")
+	main._hud.set_panel_collapsed(false, false)
+	_only_section("Build")
+	_look(spot, 95.0, -55.0, 180.0)
+	await _frames(8)
+	main._hud._build_buttons["hay_meadow"].pressed.emit()
+	await _frames(2)
+	var cam := root.get_viewport().get_camera_3d()
+	var sp := cam.unproject_position(Vector3(spot.x, main.terrain.height(spot.x, spot.z), spot.z))
+	root.get_viewport().warp_mouse(sp)
+	await _frames(10)
+	await _shot("hay_1_placing")
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = sp
+	ev.global_position = sp
+	Input.parse_input_event(ev)
+	await _frames(3)
+	var placed := sim.buildings.filter(func(b): return str(b.get("type", "")) == "hay_meadow")
+	if placed.is_empty():
+		print("the click didn't place it; placing as planned")
+		sim.place_structure("hay_meadow", spot.x, spot.z, 0.0)
+		placed = sim.buildings.filter(func(b): return str(b.get("type", "")) == "hay_meadow")
+	var mb: Dictionary = placed[0]
+	main._hud.set_panel_collapsed(true, false)
+	print("meadow staked ", sim.clock.date_text())
+	var guard := 0
+	var shots := {}
+	while guard < 24 * 120:
+		sim.step_hour()
+		guard += 1
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+		if not shots.has("done") and str(mb.get("status", "")) == "complete":
+			shots["done"] = true
+			print("meadow laid down ", sim.clock.date_text(), " cuts from ", mb.get("meadow_from"))
+		if not shots.has("mowing") and sim.clock.hour == 10 and str(mb.get("status", "")) == "complete":
+			for m in sim.household.living():
+				var tk: Dictionary = sim.task_of(m)
+				if str(tk.get("action", "")) == "make_hay" and str(tk.get("site", {}).get("meadow", "")) == str(mb["id"]) and str(m.get("place", "")) == "site" \
+						and float(mb.get("meadow_cut", 0.0)) > 150.0:
+					shots["mowing"] = true
+					await _settle()
+					var v: Node3D = main._views.get(str(m["id"]))
+					_look(v.position if v else Vector3(float(mb["position"]["x"]), 0, float(mb["position"]["z"])), 26.0, -32.0, 160.0)
+					await _frames(10)
+					await _shot("hay_2_mowing")
+					print("mowing ", sim.clock.date_text(), " ", m["name"], " cut so far ", mb.get("meadow_cut"))
+					# The Stores in July: firewood at the winter burn.
+					main._hud.set_panel_collapsed(false, false)
+					_only_section("Stores")
+					main._hud._refresh()
+					await _frames(10)
+					await _shot("hay_4_firewood_gauge")
+					print("firewood: ", sim.stock["firewood"], " kg, ", sim.gauge_days("firewood"), " winter days, ", sim.days_of_supply("firewood"), " at today's burn")
+					main._hud.set_panel_collapsed(true, false)
+					break
+		if shots.has("mowing") and sim.meadow_room(mb) < 1.0 and sim.clock.hour == 11:
+			await _settle()
+			main._hud.show_building(str(mb["id"]))
+			_look(Vector3(float(mb["position"]["x"]), 0, float(mb["position"]["z"])), 70.0, -45.0, 160.0)
+			await _frames(10)
+			await _shot("hay_3_meadow_card")
+			main._hud._card.visible = false
+			print("mown out ", sim.clock.date_text(), " ", mb.get("meadow_cut"))
+			break
+	# On to the autumn of 1826 and 1827: the hay market.
+	var market_lines := 0
+	var counter_shot := false
+	var families_shot := false
+	var journal_shot := false
+	var journal_day := ""
+	var seen_lines := journal.size()
+	while guard < 24 * 1000 and not (sim.clock.year == 1827 and sim.clock.month == 11 and sim.clock.day >= 20):
+		sim.step_hour()
+		guard += 1
+		# A hay dealing between families in the autumn of 1827: the Journal, later that morning (in daylight).
+		if journal_day == "" and sim.clock.year == 1827 and sim.clock.month >= 9:
+			for i in range(seen_lines, journal.size()):
+				var l: String = journal[i]
+				if "of hay from the" in l or "of hay at Reed's" in l or ("lent the" in l and "of hay" in l):
+					journal_day = sim.clock.date_text()
+		if not journal_shot and journal_day != "" and sim.clock.hour == 11:
+			journal_shot = true
+			if journal_shot:
+				await _settle()
+				main._hud.set_panel_collapsed(false, false)
+				_only_section("Journal")
+				main._hud._refresh()
+				await _frames(10)
+				await _shot("hay_7_journal")
+				main._hud.set_panel_collapsed(true, false)
+				print("journal shot ", sim.clock.date_text())
+		seen_lines = journal.size()
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+		if sim.clock.day == 2 and sim.clock.hour == 0 and sim.Trader.open(sim):
+			print("Reed's stack ", sim.clock.date_text(), ": ", snappedf(float(sim.Trader.trader(sim)["stock"].get("hay", 0.0)), 1.0), " kg")
+		# Reed's counter, the first morning he has a lot of hay on his stack (from the autumn of 1826), or on 2 November 1827.
+		if not counter_shot and (sim.clock.year > 1826 or sim.clock.month >= 10) and sim.clock.hour == 10 and sim.Trader.open(sim) \
+				and (float(sim.Trader.trader(sim)["stock"].get("hay", 0.0)) >= 200.0 or (sim.clock.year == 1827 and sim.clock.month == 11 and sim.clock.day == 2)):
+			counter_shot = true
+			await _settle()
+			main._hud._open_trade()
+			await _frames(10)
+			await _shot("hay_5_reeds_counter")
+			main._hud._trade_close()
+			print("Reed's counter ", sim.clock.date_text(), " his stack ", sim.Trader.trader(sim)["stock"].get("hay", 0.0))
+		if not families_shot and sim.clock.year == 1827 and sim.clock.month == 7 and sim.clock.day == 20 and sim.clock.hour == 11:
+			families_shot = true
+			await _settle()
+			var mw: Array = []
+			for n in sim.neighbors:
+				for b in n.get("buildings", []):
+					if str(b.get("type", "")) == "hay_meadow" and str(b.get("status", "")) == "complete":
+						mw.append([n["family_name"], b["position"]])
+			print("families' meadows, July 1827: ", mw)
+			if not mw.is_empty():
+				var pos: Dictionary = mw[0][1]
+				_look(Vector3(float(pos["x"]), 0, float(pos["z"])), 60.0, -45.0, 160.0)
+				await _frames(10)
+				await _shot("hay_6_a_familys_meadow")
+	# The journal's hay lines through the two autumns.
+	for l in journal:
+		if "of hay" in l and ("bought" in l or "lent" in l or "sold" in l):
+			market_lines += 1
+	print("hay dealings in the journal: ", market_lines)
+	var f := FileAccess.open(out_dir + "/journal_hay.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
+	sim.save_game(true, "user://hay_1827.json")
+	quit()

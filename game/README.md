@@ -70,6 +70,19 @@ it. People keep to a way when it's quicker than straight across (a footpath 4 km
 4.5, grass 3), and you see them walk along it. On a rainy day and the day after, the ground is mud and everyone goes a
 fifth slower, except on a stone walk.
 
+**Hay for 1827 (step 48).** The families who come in 1827 bring their cows (most one or two; the Pells, Merrows and
+Tuttles none) and make hay for them through the summer, as the Whitcombs do. A family short of hay for the winter looks
+for it in the valley before it comes to you: a family with hay to spare, the nearest first, sells it for coin or lends
+it against next summer's cutting; then Reed's stack. Reed buys hay from families with more than their winter needs and
+from you, and sells it at half again what he pays, to them and to you ("Buy hay" at his counter). A **hay meadow**
+(Build; a strip 20 m by 80 m of the creek flat, up to 250 m from the house, 40 h of work and 4 h more for each tree on
+it, the wood to the woodpile; up to six) is sown with timothy and clover: haying there gets half as much again for the
+work as the wild grass, up to 640 kg a summer; laid down before 15 June it cuts that summer, else the next, and the
+household mows it first. Families who keep cattle lay down their own (20 m by 50 m, 400 kg; the Whitcombs, Fosses and
+Holbrooks bring the knowing of it), and families short of hay buy or borrow from those with spare before they ask
+you. The **firewood gauge** counts days at the winter burn all year, so a summer's slow
+burn doesn't read as years of wood.
+
 **Lending a hand (step 46).** Click a neighbour's building while it's going up: the card shows what it's waiting on and
 Lend a hand: a morning (4 h), a day (8 h) or two days (16 h). Whoever's free and best at it goes once your own water,
 food and animals are seen to, and works where the building is: felling trees on their claim while it waits on logs (a
@@ -402,7 +415,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (878 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (899 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, save/load).
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or
@@ -411,7 +424,7 @@ request with a seeded random pick, checks the stores, debts and claims every mid
 days loads a save into a second simulation and plays both for three days. It ends with "no problems" or a list.
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game).
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)

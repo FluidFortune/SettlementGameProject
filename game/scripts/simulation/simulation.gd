@@ -507,6 +507,132 @@ func need_of(action_id: String) -> String:
 	return ""
 
 
+# --- Hay meadows (step 48) ------------------------------------------------------------
+# The owner, 3 Dec, on hay for 1827: "All options." A meadow sown with timothy and clover cuts half as much again
+# for the work as the wild grass by the creek, up to what its ground gives in a summer.
+
+func meadow_rules() -> Dictionary:
+	return structure_types.get("hay_meadow", {}).get("effects", {}).get("hay_meadow", {})
+
+
+## The year a meadow finished today first cuts: this summer if it's laid down before the haying starts.
+func meadow_from_year() -> int:
+	var w: Array = actions().get("make_hay", {}).get("window", [[6, 15], [9, 15]])
+	var before := clock.month < int(w[0][0]) or (clock.month == int(w[0][0]) and clock.day < int(w[0][1]))
+	return clock.year if before else clock.year + 1
+
+
+## What a meadow cuts in a summer, by its ground.
+func meadow_season_kg(b: Dictionary) -> float:
+	var fp := meadow_fp(b)
+	return float(fp["width"]) * float(fp["depth"]) * float(meadow_rules().get("kg_per_m2", 0.4))
+
+
+## A meadow's footprint: its own, or the type's.
+func meadow_fp(b: Dictionary) -> Dictionary:
+	var fp: Dictionary = b.get("footprint", structure_types.get("hay_meadow", {}).get("footprint", {}))
+	return {"width": float(fp.get("width", 20)), "depth": float(fp.get("depth", 80))}
+
+
+## Hay still to cut from a meadow this summer (0 before it's established, or once it's mown).
+func meadow_room(b: Dictionary) -> float:
+	if b.is_empty() or str(b.get("status", "")) != "complete" or clock.year < int(b.get("meadow_from", clock.year)):
+		return 0.0
+	var cut := float(b.get("meadow_cut", 0.0)) if int(b.get("meadow_year", 0)) == clock.year else 0.0
+	return maxf(meadow_season_kg(b) - cut, 0.0)
+
+
+## Haying on a meadow: what the work would have got from the wild grass, half as much again, while the meadow
+## lasts; past that, the rest of the work goes on the wild grass. Counts it against the meadow's summer.
+func meadow_yield(b: Dictionary, wild_kg: float) -> float:
+	var room := meadow_room(b)
+	if room <= 0.0:
+		return wild_kg
+	var f := float(meadow_rules().get("yield_factor", 1.5))
+	var full := wild_kg * f
+	var from_meadow := minf(full, room)
+	if int(b.get("meadow_year", 0)) != clock.year:
+		b["meadow_year"] = clock.year
+		b["meadow_cut"] = 0.0
+	b["meadow_cut"] = float(b["meadow_cut"]) + from_meadow
+	return from_meadow + (full - from_meadow) / f
+
+
+## The household's meadow with hay to cut this summer, or {}.
+func meadow_to_cut() -> Dictionary:
+	for b in buildings:
+		if str(b.get("type", "")) == "hay_meadow" and meadow_room(b) > 1.0:
+			return b
+	return {}
+
+
+## Somewhere in a meadow to mow: the next stretch along it as it's cut.
+func meadow_spot(b: Dictionary) -> Dictionary:
+	var fp := meadow_fp(b)
+	var c := WorldData.vec3(b.get("position", {}))
+	var share := 1.0 - meadow_room(b) / maxf(meadow_season_kg(b), 1.0)
+	var lx := (rng.randf() - 0.5) * float(fp["width"]) * 0.8
+	var lz := (share - 0.5) * float(fp["depth"]) * 0.9
+	var th := deg_to_rad(float(b.get("rotation_y_degrees", 0.0)))
+	return {"x": snappedf(c.x + lx * cos(th) + lz * sin(th), 0.1), "z": snappedf(c.z - lx * sin(th) + lz * cos(th), 0.1), "meadow": str(b["id"])}
+
+
+## The meadows to draw, April to October: tiles of standing grass and of stubble, in the order they're mown.
+## [x, z, level] (8 standing, 9 mown).
+func meadow_cells() -> Array:
+	var out: Array = []
+	if clock.month < 4 or clock.month > 10:
+		return out
+	var all: Array = buildings.filter(func(b): return str(b.get("type", "")) == "hay_meadow" and str(b.get("status", "")) == "complete")
+	for n in neighbors:
+		all.append_array((n.get("buildings", []) as Array).filter(func(b): return str(b.get("type", "")) == "hay_meadow" and str(b.get("status", "")) == "complete"))
+	for b in all:
+		var fp := meadow_fp(b)
+		var w := float(fp["width"])
+		var d := float(fp["depth"])
+		var c := WorldData.vec3(b.get("position", {}))
+		var th := deg_to_rad(float(b.get("rotation_y_degrees", 0.0)))
+		var cut := float(b.get("meadow_cut", 0.0)) if int(b.get("meadow_year", 0)) == clock.year else 0.0
+		var share := clampf(cut / maxf(meadow_season_kg(b), 1.0), 0.0, 1.0)
+		var step := 2.4
+		var nx := maxi(floori(w / step), 1)
+		var nz := maxi(floori(d / step), 1)
+		var mown := roundi(nx * nz * share)
+		var k := 0
+		for iz in nz:
+			for ix in nx:
+				var lx := -w / 2.0 + step * (ix + 0.5)
+				var lz := -d / 2.0 + step * (iz + 0.5)
+				out.append([c.x + lx * cos(th) + lz * sin(th), c.z - lx * sin(th) + lz * cos(th), 9 if k < mown else 8])
+				k += 1
+	return out
+
+
+## Firewood at the winter burn, all year: what the gauge shows, so a summer's slow burn doesn't read as
+## years of wood (owner, 3 Dec: "always show the winter burn rate so that I don't think I have 5 years of
+## firewood"). Other stores: days at today's use.
+func gauge_days(resource: String) -> float:
+	if resource != "firewood":
+		return days_of_supply(resource)
+	var use := winter_firewood_use()
+	return INF if use <= 0.0 else float(stock["firewood"]) / use
+
+
+## A winter day's firewood: the coldest months' mean temperature (or the winter rate), less the stove's saving.
+func winter_firewood_use() -> float:
+	if household.living().is_empty():
+		return 0.0
+	var saving := clampf(building_effect("firewood_saving"), 0.0, 0.6)
+	if weather_enabled:
+		var means: Array = weather_rules.get("monthly_mean_temp_c", [])
+		var cold := 0.0
+		if means.size() == 12:
+			cold = (float(means[11]) + float(means[0]) + float(means[1])) / 3.0
+		var ft: Dictionary = weather_rules.get("firewood_by_temperature", {})
+		return (float(ft.get("base_kg", 4.0)) + float(ft.get("kg_per_degree_below", 1.0)) * maxf(0.0, float(ft.get("comfort_c", 15.0)) - cold)) * (1.0 - saving)
+	return float(rules.get("firewood_per_household_per_day", {}).get("winter", 25)) * (1.0 - saving)
+
+
 func days_of_supply(resource: String) -> float:
 	var use := daily_use(resource)
 	if use <= 0.0:
@@ -886,7 +1012,10 @@ func _plan_work() -> void:
 		var deficit := priority_target(r) - (_on_hand_for_planning(r) + pending_amount(r))
 		# No trips for a store with no room left: in summer the family plans on its fresh food, so with food ordered
 		# for 270 days both adults foraged all day into a full store, and nobody made hay (owner, 2 Dec).
-		deficit = minf(deficit, capacity(r) - float(stock[r]) - pending_amount(r))
+		var room := capacity(r) - float(stock[r]) - pending_amount(r)
+		if room < per_trip * 0.25 and not urgent:
+			continue  # no room worth the trip: with the hay stack full, Abel spent six hours a day bringing back 2 kg
+		deficit = minf(deficit, room)
 		if r == "food" and _eats_fresh_now():
 			# Outside winter the household eats fresh and keeps the long-keeping stores for winter, but it gathers only
 			# a week of fresh food ahead, not the whole standing order of it (owner, 2 Dec: "They keep gathering food
@@ -993,6 +1122,11 @@ func _firewood_trees_off_others_land() -> Array:
 
 
 func _pick_site(resource: String) -> Dictionary:
+	if resource == "hay":
+		# A meadow with hay still to cut this summer is mown first (step 48).
+		var mb := meadow_to_cut()
+		if not mb.is_empty():
+			return meadow_spot(mb)
 	if resource == "water":
 		var w := water_source(true)
 		if not w.is_empty():
@@ -1132,6 +1266,8 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 		amount *= rng.randf_range(1.0 - variation, 1.0 + variation)
 	if action.get("skill_affects", false):
 		amount *= 0.75 + 0.5 * Household.skill(m, task["action"])
+	if r == "hay" and str(task.get("site", {}).get("meadow", "")) != "":
+		amount = meadow_yield(find_building(str(task["site"]["meadow"])), amount)
 	amount = snappedf(amount, 0.1)
 	var gained := 0.0
 	if r == "food":
@@ -1282,7 +1418,7 @@ func slope_need(type_id: String, x: float, z: float, rotation_deg: float, w := 0
 	if d <= 0.0:
 		d = float(fp.get("depth", 4))
 	var fall := float(terrain.ground_under(Vector3(x, 0.0, z), w, d, rotation_deg)["range"])
-	var plain := float(sr.get("max_fall_m", 1.0))
+	var plain := float(t.get("max_fall_m", sr.get("max_fall_m", 1.0)))  # a hay meadow needn't be level (step 48)
 	if fall <= plain:
 		return {}
 	var framed: bool = float(t.get("timber_logs", 0)) > 0.0 and not bool(t.get("spans_creek", false)) and str(t.get("attach", "")) == ""
@@ -1319,7 +1455,7 @@ func place_structure(type_id: String, x: float, z: float, rotation_deg: float) -
 		"rotation_y_degrees": snappedf(rotation_deg, 0.1),
 		"footprint": (t.get("footprint", {}) as Dictionary).duplicate(),
 		"construction": {
-			"labor_needed": float(t.get("labor_hours", 0)),
+			"labor_needed": float(t.get("labor_hours", 0)) + float(t.get("hours_per_tree", 0)) * trees_on(x, z, rotation_deg, t.get("footprint", {})).size() * (1.0 if bool(t.get("clears_trees", false)) else 0.0),
 			"labor_done": 0.0,
 			"timber_needed": float(t.get("timber_logs", 0)),
 			"timber_delivered": 0.0,
@@ -1719,7 +1855,9 @@ func _hay_warning_day() -> void:
 	var key := "hay_warned_%d" % (clock.year if clock.month >= 9 else clock.year - 1)
 	var text := "The hay won't last the winter: %s in the stack, and the cow needs about %s to the spring grass, %d days short." % [
 		tok("kg", float(o["have"])), tok("kg", float(o["need"])), int(o["short_days"])]
-	if action_available("make_hay") or _in_window(actions().get("make_hay", {}).get("window", [])):
+	if capacity("hay") - float(stock.get("hay", 0.0)) < 100.0:
+		text += " The stack is full: a hay rick or a barn would keep more."
+	elif action_available("make_hay") or _in_window(actions().get("make_hay", {}).get("window", [])):
 		text += " There's still grass to cut: raise Hay under Household priorities."
 	else:
 		text += " With the grass gone, hay can only come from a neighbor now."
@@ -2027,8 +2165,8 @@ func _complete_building_work(task: Dictionary, m: Dictionary) -> void:
 	var b := find_building(str(task.get("building", "")))
 	tasks.erase(task)
 	m["task"] = 0
-	if b.is_empty():
-		return
+	if b.is_empty() or str(b.get("status", "")) == "complete":
+		return  # (finished by another pair of hands this hour: it was finished twice, "Built by" twice in its record)
 	var c: Dictionary = b["construction"]
 	var hours := float(task["hours"])
 	# Some stages need more than one pair of hands (raising the upper wall logs).
@@ -2050,6 +2188,7 @@ func _complete_building_work(task: Dictionary, m: Dictionary) -> void:
 			hours *= rate
 			c["lone_hours"] = float(c.get("lone_hours", 0.0)) + float(task["hours"])
 	c["labor_done"] = float(c["labor_done"]) + hours
+	_clear_as_it_goes(b)
 	var before := str(ph.get("label", ""))
 	_add_builder(c, m)
 	var after := str(build_phase(b).get("label", ""))
@@ -2059,6 +2198,48 @@ func _complete_building_work(task: Dictionary, m: Dictionary) -> void:
 	if float(c["labor_done"]) >= float(c["labor_needed"]):
 		_finish_structure(b)
 	world_changed.emit()
+
+
+## Standing trees inside a footprint.
+func trees_on(x: float, z: float, rotation_deg: float, fp: Dictionary) -> Array:
+	var out: Array = []
+	var w := float(fp.get("width", 4)) / 2.0
+	var d := float(fp.get("depth", 4)) / 2.0
+	var th := deg_to_rad(rotation_deg)
+	for tr in trees:
+		var i := int(tr["i"])
+		if is_felled(i):
+			continue
+		var dx := float(tr["x"]) - x
+		var dz := float(tr["z"]) - z
+		if absf(dx * cos(th) - dz * sin(th)) <= w and absf(dx * sin(th) + dz * cos(th)) <= d:
+			out.append(i)
+	return out
+
+
+## Ground that has to be cleared (a hay meadow, step 48): its trees come down as the work goes, the wood to the
+## woodpile, as there's room.
+func _clear_as_it_goes(b: Dictionary) -> void:
+	var t: Dictionary = structure_types.get(str(b.get("type", "")), {})
+	if not bool(t.get("clears_trees", false)):
+		return
+	var c: Dictionary = b["construction"]
+	var on: Array = trees_on(float(b["position"]["x"]), float(b["position"]["z"]), float(b.get("rotation_y_degrees", 0.0)), b.get("footprint", {}))
+	if on.is_empty():
+		return
+	# Of what's still standing, as many as the share of the work done says should be down.
+	var total := int(c.get("trees_at_start", -1))
+	if total < 0:
+		total = on.size()
+		c["trees_at_start"] = total
+	var due := floori(float(total) * clampf(float(c["labor_done"]) / maxf(float(c["labor_needed"]), 1.0), 0.0, 1.0))
+	var down := total - on.size()
+	var per := float(Ways.W().get("firewood_per_tree_kg", 120))
+	for k in maxi(due - down, 0):
+		var i := int(on[k])
+		felled_trees.append(i)
+		tree_felled.emit(i)
+		stock["firewood"] = minf(float(stock.get("firewood", 0.0)) + per, capacity("firewood"))
 
 
 func _add_builder(c: Dictionary, m: Dictionary) -> void:
@@ -2074,6 +2255,8 @@ func _finish_structure(b: Dictionary) -> void:
 	b["status"] = "complete"
 	b["construction_year"] = clock.year
 	b["completed"] = clock.date_text()
+	if str(b.get("type", "")) == "hay_meadow":
+		b["meadow_from"] = meadow_from_year()
 	var names: Array = c.get("builders", [])
 	var by := ""
 	if names.size() == 1:
@@ -3420,6 +3603,8 @@ func _plan_animals() -> void:
 				log_event("Food is short: the %s will butcher %s." % [household.plural(), str(best.get("name", "a pig"))])
 	# Salting fresh meat while there's salt.
 	var fresh := float(food_lots.get("fresh_meat", 0.0))
+	if float(stock.get("salt", 0.0)) >= 0.5:
+		_no_salt_logged = false  # salt again: the warning may come again when it runs out
 	if fresh > 5.0 and not tasks.any(func(t): return t["action"] == "salt_meat"):
 		if float(stock.get("salt", 0.0)) >= 0.5:
 			_queue("salt_meat", true, {"site": _animal_site()})
@@ -4663,6 +4848,7 @@ func to_dict() -> Dictionary:
 		"project_order": project_order.duplicate(),
 		"roads": roads.duplicate(true),
 		"ways": ways.duplicate(true),
+		"no_salt_logged": _no_salt_logged,
 		"founding": founding.duplicate(true),
 		"leases": leases.duplicate(true),
 		"easements": easements.duplicate(true),
@@ -4757,6 +4943,7 @@ func from_dict(d: Dictionary) -> bool:
 	claims = (d.get("claims", []) as Array).duplicate(true)
 	water_conc = float(d.get("water_conc", 0.0))
 	neighbors = (d.get("neighbors", []) as Array).duplicate(true)
+	Settlers.refresh_brings(self)
 	agreements = (d.get("agreements", []) as Array).duplicate(true)
 	announcements = (d.get("announcements", []) as Array).duplicate(true)
 	ledger = (d.get("ledger", []) as Array).duplicate(true)
@@ -4771,6 +4958,8 @@ func from_dict(d: Dictionary) -> bool:
 	roads = (d.get("roads", []) as Array).duplicate(true)
 	ways = (d.get("ways", []) as Array).duplicate(true)
 	way_cache = {}
+	# Said once per shortage, and a loaded game remembers it said it (the step 48 soak: a twin said it again).
+	_no_salt_logged = bool(d.get("no_salt_logged", false))
 	founding = (d.get("founding", []) as Array).duplicate(true)
 	leases = (d.get("leases", []) as Array).duplicate(true)
 	easements = (d.get("easements", []) as Array).duplicate(true)

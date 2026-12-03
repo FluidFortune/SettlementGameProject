@@ -370,6 +370,7 @@ func _redraw_paths() -> void:
 	if not (_paths and _paths.multimesh):
 		return
 	var cells: Array = sim.visible_path_cells()
+	cells.append_array(sim.meadow_cells())  # hay meadows, standing and mown (step 48)
 	var stones: Array = sim.Ways.stones(sim) if not sim.ways.is_empty() else []
 	var stakes: Array = sim.Ways.stakes(sim) if not sim.ways.is_empty() else []
 	var mark := hash([cells, stones.size(), stakes])
@@ -568,6 +569,10 @@ func _update_ghost() -> void:
 			risk += "  ·  " + Units.render("Sloping: on stone piers, %s more stone and %d more hours" % [sim.tok("kg", float(piers["stone"])), int(piers["hours"])])
 		if _placing_type == "privy" or _placing_type == "well":
 			risk += "  ·  " + Units.render(sim.water_placement_note(_placing_type, p.x, p.z))
+		if bool(t.get("clears_trees", false)):
+			var nt: int = sim.trees_on(p.x, p.z, _ghost_rot, fp).size()
+			if nt > 0:
+				risk += "  ·  %d tree%s to fell, %s h more (the wood to the woodpile)" % [nt, "" if nt == 1 else "s", Simulation.fmt(nt * float(t.get("hours_per_tree", 4)))]
 		var mine := sim.my_claim()
 		if not mine.is_empty():
 			risk += "  ·  " + ("On your claim" if Simulation.in_claim(mine, p.x, p.z) else "Outside your claim: you can, but the land isn't yours")
@@ -799,7 +804,7 @@ static func _in_rect(p: Vector3, center: Vector3, w: float, d: float, rot_deg: f
 
 ## Empty if a structure fits here, otherwise what's in the way.
 func placement_problem(center: Vector3, w: float, d: float, rot_deg: float, type_id := "") -> String:
-	var reach := float(sim.land_rules.get("build_within_m_of_home", 100))
+	var reach := float(sim.structure_types.get(type_id, {}).get("reach_m", sim.land_rules.get("build_within_m_of_home", 100)))  # a meadow may lie farther out (step 48)
 	if Vector2(center.x - homestead_position.x, center.z - homestead_position.z).length() > reach:
 		return "Too far from the house (keep within %s)" % Units.q("m", reach)
 	var pts := _rect_points(center, w, d, rot_deg)
@@ -811,8 +816,9 @@ func placement_problem(center: Vector3, w: float, d: float, rot_deg: float, type
 	var sl: Dictionary = sim.slope_need(type_id, center.x, center.z, rot_deg, w, d)
 	if sl.has("why"):
 		return Units.render(str(sl["why"]))
+	var clears := bool(sim.structure_types.get(type_id, {}).get("clears_trees", false))  # a meadow fells its trees (step 48)
 	for i in _tree_positions.size():
-		if _tree_standing(i) and _in_rect(_tree_positions[i], center, w, d, rot_deg, 1.0):
+		if not clears and _tree_standing(i) and _in_rect(_tree_positions[i], center, w, d, rot_deg, 1.0):
 			return "A tree is in the way"
 	for rock in _rock_spots:
 		if float(rock["r"]) > 0.0 and _in_rect(rock["pos"], center, w, d, rot_deg, float(rock["r"]) * 0.8):
@@ -825,11 +831,19 @@ func placement_problem(center: Vector3, w: float, d: float, rot_deg: float, type
 		var br := float(b.get("rotation_y_degrees", 0))
 		for p in pts:
 			if _in_rect(p, bc, bw, bd, br, 1.5):
-				return "Too close to the %s" % str(b.get("name", "building")).to_lower()
+				return "Too close to %s" % _the_name(b)
 		for p in _rect_points(bc, bw, bd, br):
 			if _in_rect(p, center, w, d, rot_deg, 1.5):
-				return "Too close to the %s" % str(b.get("name", "building")).to_lower()
+				return "Too close to %s" % _the_name(b)
 	return ""
+
+
+## "the woodshed", "the Pratts' cabin" (not "the the pratts' cabin").
+func _the_name(b: Dictionary) -> String:
+	var nm := str(b.get("name", "building"))
+	if nm.begins_with("The "):
+		return "the " + nm.substr(4)
+	return "the " + nm.substr(0, 1).to_lower() + nm.substr(1)
 
 
 # --- People ------------------------------------------------------------------

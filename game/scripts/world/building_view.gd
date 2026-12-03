@@ -82,6 +82,8 @@ func refresh(record: Dictionary, firewood_fraction: float, extra := {}) -> void:
 			_log_cabin(w, d, float(fp4.get("wall_height", 2.6)), built)
 			if built >= 1.0:
 				_belfry(float(fp4.get("wall_height", 2.6)) + 0.35)
+		"hay_meadow":
+			pass  # the grass itself is drawn with the paths (step 48); stakes while it's laid down
 		"garden_plot":
 			if record.has("garden"):
 				_garden_beds(w, d, record["garden"]["beds"], extra.get("growth", []), extra.get("crops", {}))

@@ -146,6 +146,12 @@ task waited from 15 November), and with seven trips of foraging he'd asked for w
 store about to run out comes first (water before all), butchering comes in the morning, they hunt in winter, the
 animals eat only what the family can spare, the family drinks first, and neighbors look in (and stop asking the dead).
 
+## Hay for 1827 (owner, 3 Dec) — step 48
+"All options." The newcomers bring their cows; families with spare sell or lend to those short, before they come to the
+Hales; Reed buys and sells hay; hay meadows for the Hales and the families; the firewood gauge at the winter burn.
+Known gap (owner, 3 Dec): the wild grass never runs out, so a household can hay faster than its land grows grass. Next:
+grass that grows each summer, runs out as it's cut and comes back the next year (step 49).
+
 ## Building the settlement (owner, 2 Dec) — steps 46 and 47
 "This is, after all, a city/world/settlement building sim." Two ideas, both built: lending neighbours a hand by
 clicking what they're building (step 46: change work, the hours worked back, or a gift), and paths the player plots

@@ -604,6 +604,7 @@ static func day_start(sim) -> void:
 		_maybe_curing_work(sim, n)
 		_maybe_food_request(sim, n)
 		_maybe_firewood_request(sim, n)
+		hay_market(sim, n)
 		_maybe_hay_request(sim, n)
 		_mingle(sim, n)
 		_maybe_bull_service(sim, n)
@@ -742,6 +743,72 @@ static func _maybe_firewood_request(sim, n: Dictionary) -> void:
 
 ## Once the haying window has closed, a family whose stack won't see its cattle to the grass
 ## asks the Hales for the shortfall (step 28; owner, 29 Nov).
+## A family short of hay for the winter looks for it in the valley before it comes to the Hales (step 48; the owner,
+## 3 Dec: "All options. Why these folks wouldn't be working with hay in the 1820's with animals just seems weird.
+## They aren't stupid."): first a family with hay to spare, the nearest first, who sells it for coin or lends it
+## against next summer's cutting; then Reed's stack, for coin or on his book. Once a week. Returns the kg found.
+static func hay_market(sim, n: Dictionary) -> float:
+	if sim.Cattle.herd(n).is_empty() or str(n.get("kind", "")) == "trader":
+		return 0.0
+	var q: Dictionary = R(sim, "requests", {}).get("hay_short", {})
+	var cm: Dictionary = sim.Cattle.C(sim).get("market", {})
+	var m: int = sim.clock.month
+	var d: int = sim.clock.day
+	var after := m > int(q.get("from_month", 9)) or (m == int(q.get("from_month", 9)) and d >= int(q.get("from_day", 16)))
+	if not (after or m <= int(q.get("to_month", 3))):
+		return 0.0
+	var nid := str(n["id"])
+	var need: float = sim.Cattle.winter_take(sim, n)
+	var short := need - has(sim, nid, "hay")
+	if need <= 0.0 or short < need * float(q.get("short_share", 0.08)):
+		return 0.0
+	var t := today(sim)
+	if t - int(n.get("hay_sought_no", -9999)) < int(cm.get("look_every_days", 7)):
+		return 0.0
+	n["hay_sought_no"] = t
+	var want := snappedf(short * 1.05, 50.0)
+	var min_lot := float(cm.get("min_lot_kg", 100))
+	var got := 0.0
+	# 1. A family with hay to spare, the nearest first.
+	var here := WorldData.vec3(sim.find_any_building(str(n.get("home", n.get("lodging", "")))).get("position", n.get("site", {})))
+	var others: Array = []
+	for o in sim.neighbors:
+		if str(o["id"]) == nid or o.has("left") or str(o.get("kind", "")) == "trader" or Settlers.living(o).is_empty() or sim.Cattle.herd(o).is_empty():
+			continue
+		var op := WorldData.vec3(sim.find_any_building(str(o.get("home", o.get("lodging", "")))).get("position", o.get("site", {})))
+		others.append([Vector2(op.x - here.x, op.z - here.z).length(), str(o["id"]), o])
+	others.sort()
+	for e in others:
+		if want - got < min_lot:
+			break
+		var o: Dictionary = e[2]
+		var oid := str(o["id"])
+		var can := floorf(minf(minf(want - got, spare(sim, oid, "hay")), room(sim, nid, "hay")) / 50.0) * 50.0
+		if can < min_lot:
+			continue
+		var moved := transfer(sim, oid, nid, "hay", can, "Hay from the %s" % Settlers.plural(o))
+		if moved <= 0.0:
+			continue
+		var cents: int = sim.Trader.hay_buy_cents(sim, moved)
+		if int(n["stock"].get("coin", 0)) >= cents:
+			n["stock"]["coin"] = int(n["stock"]["coin"]) - cents
+			o["stock"]["coin"] = int(o["stock"].get("coin", 0)) + cents
+			sim.log_event("The %s bought %s of hay from the %s for %s." % [Settlers.plural(n), sim.tok("kg", moved), Settlers.plural(o), sim.Money.dollars(cents)])
+			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bought %s of hay from the %s" % [sim.tok("kg", moved), Settlers.plural(o)]})
+			(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Sold the %s %s of hay" % [Settlers.plural(n), sim.tok("kg", moved)]})
+		else:
+			var due: Array = cm.get("lend_due", [9, 20])
+			add_debt(sim, nid, oid, "hay", moved, _days_to(sim, int(due[0]), int(due[1])), "Hay lent by the %s" % Settlers.plural(o))
+			sim.log_event("The %s lent the %s %s of hay, to be paid back from next summer's cutting." % [Settlers.plural(o), Settlers.plural(n), sim.tok("kg", moved)])
+			(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "The %s lent them %s of hay" % [Settlers.plural(o), sim.tok("kg", moved)]})
+			(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Lent the %s %s of hay" % [Settlers.plural(n), sim.tok("kg", moved)]})
+		got += moved
+	# 2. Reed's stack.
+	if want - got >= min_lot:
+		got += sim.Trader.sell_hay_to(sim, n, want - got)
+	return got
+
+
 static func _maybe_hay_request(sim, n: Dictionary) -> void:
 	var q: Dictionary = R(sim, "requests", {}).get("hay_short", {})
 	var nid := str(n["id"])
@@ -1044,6 +1111,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 			req = r
 	if req.is_empty() or str(req["status"]) != "pending":
 		return false
+	var offered: Array = (req.get("options", []) as Array).map(func(o): return str(o.get("id", "")))
+	if not offered.is_empty() and not offered.has(option_id):
+		return false  # only one of the answers offered (a "decline" where none was offered laid out a township "by decline")
 	if str(req["kind"]) == "young_boars":
 		_answer_young_boars(sim, req, option_id)
 		return true

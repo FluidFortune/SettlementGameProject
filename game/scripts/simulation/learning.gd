@@ -29,6 +29,7 @@ const LESSON_TEXT := {
 	"more_hay": "put up more hay than they think they'll need",
 	"root_cellar": "dig a root cellar, so food keeps",
 	"rain_barrel": "set a barrel under the eaves to catch the rain",
+	"hay_meadow": "lay down a meadow of timothy and clover for hay",
 }
 
 
@@ -186,8 +187,11 @@ static func food_spoil_factor(n: Dictionary) -> float:
 ## Practices a family should build now (copied or brought with them), once their cabin and woodshed stand.
 static func to_build(n: Dictionary) -> Array:
 	var out: Array = []
-	for p in ["root_cellar", "rain_barrel"]:
+	for p in ["root_cellar", "rain_barrel", "hay_meadow"]:
 		if (knows(n, p) or (n.get("brings", []) as Array).has(p)) and not has_built(n, p):
+			# A meadow is for a family that keeps cattle (step 48).
+			if p == "hay_meadow" and not (n.get("animals", []) as Array).any(func(a): return str(a.get("species", "")) == "cow" and bool(a.get("alive", true))):
+				continue
 			out.append(p)
 	return out
 

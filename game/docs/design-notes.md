@@ -1132,6 +1132,50 @@ be able to cut additional wagon trails and plot them."
 - Not yet: made ways growing over without use, mending; travellers or carts keeping to them (the through road stays the
   valley trail); joining ways into a network for routing (a trip uses one way at most); neighbours making their own.
 
+## Hay for 1827 (3 Dec, step 48)
+
+The owner, 3 Dec, on the hay problem: "All options. Why these folks wouldn't be working with hay in the 1820's with
+animals just seems weird. They aren't stupid." They weren't: every family with cattle already reckoned its winter's
+hay and made it (step 28). The gaps were who had cattle and when they came: the Ashbys came in October 1826, after the
+hay was in; the ten families of 1827 came with no animals at all; and Reed bought hay but never sold it.
+- **The newcomers' cows** (settlers.json): Whitlocks 1, Kembles 1, Fosses 2, Dunnings 1, Lathams 1, Orcutts 1,
+  Holbrooks 2; the Pells (behind a hired yoke), Merrows and Tuttles none. They make hay as the Whitcombs do; the
+  Lathams and Holbrooks, coming in September, are short their first winter.
+- **The market** (exchange.gd hay_market, before a family asks the Hales; once a week; from 16 September through March,
+  when they're short of the winter's need by more than 8%): a family with spare (beyond its own winter with a margin),
+  the nearest first, sells for coin at Reed's buying price ($8 a ton), or, if the buyer has none, lends it against next
+  summer's cutting (repaid 20 September, as any lent goods); then Reed's stack, for coin or on his book. Only then the
+  request to the Hales, for what's still short.
+- **Reed's hay** (town.json trader.hay): on the first of the month he buys up to 40% of what a family has spare beyond
+  400 kg, as his coin and his stack (8,000 kg, open, weathering as an open stack) allow; he sells at 1.5 times what he
+  pays, to the families and to the Hales (200 kg at the counter). The Hales' "Sell hay" needs room in his stack.
+- **Hay meadows** (structures.json hay_meadow): ground cleared, harrowed and sown with hayseed from the barn floor,
+  timothy and clover. A strip 20 by 80 m along the creek flat (the flats here are narrow between the water and the
+  bank; a 40 by 50 m block found almost nowhere to go near the house), up to 250 m from the house, not level (fall up to
+  6 m); 40 hours and 4 more for each tree on it, felled as the work goes on, the wood to the woodpile; up to six.
+  Haying on it gets 1.5 times the wild grass's kg for the same work, up to 0.4 kg a square metre a summer (about 4 t/ha
+  over two cuttings, the 1820s' 1.5 to 2 tons an acre): 640 kg, a third of a cow's winter. Laid down before the haying
+  starts (15 June) it cuts that summer; after, the next. The household mows it first (the site moves along it as it's
+  cut); drawn April to October as standing grass and stubble, row by row. Families with cattle lay one down when they
+  know how (20 by 50 m, 400 kg; trees on it felled): the Whitcombs, Fosses and Holbrooks bring it; saves from before
+  read what families bring again from the data.
+- **No salt, once.** A long run found the "No salt left" line could come twice after a load (the flag that it had been
+  said wasn't saved); it's saved now, and cleared when salt comes in, so it can be said again the next time it runs
+  out.
+- **Found while playing it.** With the stack full (2,500 kg and no rick), Abel spent six hours a day haying for 2 kg
+  of room, all summer: no routine trip now for less room than a quarter of what the trip brings, and the hay warning
+  says the stack is full (a rick or a barn) instead of "raise Hay". Two people finishing a building in the same hour
+  finished it twice ("Built by Abel and Martha" twice in its record); the second now finds it done. An answer a request
+  didn't offer is refused (the render's "decline" laid out the township "by decline").
+- **The wild grass never runs out** (owner, 3 Dec: "they might be hay-ing at a pace faster than what the grass
+  grows/re-grows at. Are we re-growing grass every year?"). Not yet: a stint brings the same anywhere, however much
+  has been cut; only the sown meadow is counted. In his 1826 game the Hales had 14 t up by 15 September, about 14
+  acres at the 1820s' ton an acre. Next: grass on the land that grows each summer, runs out as it's cut and comes back
+  the next year.
+- **The firewood gauge** (owner: "Yes always show the winter burn rate so that I don't think I have 5 years of
+  firewood"): days at the winter burn (the coldest three months' mean temperature, less the stove's saving) in the
+  gauge and the Stores; the warning in the tile still reads days at today's burn, since it's about running out.
+
 ## Considering (not built yet — shape later steps around these)
 
 **When the whole household dies (the owner's game, 23 Jan 1826: "Another reset point.").** The valley goes on without them

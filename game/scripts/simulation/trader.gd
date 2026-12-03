@@ -214,8 +214,14 @@ static func offers(sim) -> Array:
 	var his := int(n["stock"].get("coin", 0))
 	var hay_kg := 200.0
 	var hay_c := roundi(hay_kg / 907.2 * price(sim, "hay_cents_per_ton") / hp)
-	out.append({"id": "sell_hay", "label": "Sell %s of hay: %s" % [sim.tok("kg", hay_kg), sim.Money.dollars(hay_c)], "ok": sim.hay_spare() >= hay_kg and his >= hay_c,
+	out.append({"id": "sell_hay", "label": "Sell %s of hay: %s" % [sim.tok("kg", hay_kg), sim.Money.dollars(hay_c)], "ok": sim.hay_spare() >= hay_kg and his >= hay_c and hay_room(sim) >= hay_kg,
 		"detail": "From what's spare beyond the winter (%s)." % sim.tok("kg", sim.hay_spare()), "kg": hay_kg, "cents": hay_c})
+	# Step 48: he sells hay too, from what the families have sold him.
+	var bh_kg := float(HR(sim).get("lot_kg", 200))
+	var bh_c := roundi(hay_sell_cents(sim, bh_kg) * hp)
+	out.append({"id": "buy_hay", "label": "Buy %s of hay: %s" % [sim.tok("kg", bh_kg), sim.Money.dollars(bh_c)],
+		"ok": float(n["stock"].get("hay", 0.0)) >= bh_kg and cents >= bh_c and sim.capacity("hay") - float(sim.stock.get("hay", 0.0)) >= bh_kg,
+		"detail": "He has %s in his stack." % sim.tok("kg", float(n["stock"].get("hay", 0.0))), "kg": bh_kg, "cents": bh_c})
 	var food_kg := 40.0
 	var food_c := roundi(food_kg * price(sim, "food_cents_per_kg") / hp)
 	out.append({"id": "sell_food", "label": "Sell %s of food: %s" % [sim.tok("kg", food_kg), sim.Money.dollars(food_c)], "ok": sim.Exchange.spare(sim, HALES, "food") >= food_kg and his >= food_c,
@@ -279,6 +285,8 @@ static func trade(sim, id: String) -> String:
 		var what := "flour for the household"
 		if id == "buy_salt":
 			what = "salt"
+		elif id == "buy_hay":
+			what = "%s of hay" % sim.tok("kg", kg)
 		elif id == "buy_tools":
 			what = "a set of good tools"
 		elif not for_n.is_empty():
@@ -293,6 +301,9 @@ static func trade(sim, id: String) -> String:
 				sim.stock["salt"] = minf(float(sim.stock.get("salt", 0.0)) + kg, sim.capacity("salt"))
 			"buy_tools":
 				sim.knowledge["good_tools"] = {"date": sim.clock.date_text(), "from": "Reed's store"}
+			"buy_hay":
+				st["hay"] = float(st.get("hay", 0.0)) - kg
+				sim.stock["hay"] = minf(float(sim.stock.get("hay", 0.0)) + kg, sim.capacity("hay"))
 			_:
 				st["flour"] = float(st.get("flour", 0.0)) - kg
 				if for_n.is_empty():
@@ -366,6 +377,8 @@ static func _month_day(sim) -> void:
 				st["food"] = float(st.get("food", 0.0)) + kg
 		elif days < float(R(sim).get("neighbor_buy_below_days", 15)):
 			buy_flour_for(sim, o)
+	# Hay (step 48): families with more than their winter takes sell him some; his open stack weathers.
+	_hay_month(sim, n)
 	# Harvest: the accounts on his book are settled, in coin or in kind (owner, 1 Dec).
 	var col: Dictionary = CR(sim).get("collect", {"month": 10, "day": 1})
 	if sim.clock.month == int(col.get("month", 10)):
@@ -382,6 +395,87 @@ static func _month_day(sim) -> void:
 			pu["cents"] = int(pu["cents"]) + share
 			pu["earned"] = int(pu["earned"]) + share
 			sim.log_event("Jonas Reed paid the Hales their tenth of his takings: %s." % sim.Money.dollars(share))
+
+
+# --- Hay (step 48) ---------------------------------------------------------------------
+# The owner, 3 Dec, on hay for 1827: "All options." Reed buys hay from families with more than they need and sells it
+# to those short, the Hales included, at half again what he pays, from an open stack by the store.
+
+static func HR(sim) -> Dictionary:
+	return R(sim).get("hay", {})
+
+
+static func hay_buy_cents(sim, kg: float) -> int:
+	return roundi(kg / 907.2 * price(sim, "hay_cents_per_ton"))
+
+
+static func hay_sell_cents(sim, kg: float) -> int:
+	return roundi(hay_buy_cents(sim, kg) * float(HR(sim).get("sell_markup", 1.5)))
+
+
+static func hay_room(sim) -> float:
+	var n := trader(sim)
+	if n.is_empty():
+		return 0.0
+	return maxf(float(HR(sim).get("stack_cap_kg", 8000)) - float(n["stock"].get("hay", 0.0)), 0.0)
+
+
+static func _hay_month(sim, n: Dictionary) -> void:
+	var st: Dictionary = n["stock"]
+	var rate := float(sim.animal_rules.get("hay", {}).get("spoil_per_day_outside", 0.0008))
+	st["hay"] = float(st.get("hay", 0.0)) * pow(1.0 - rate, 30.0)
+	var above := float(HR(sim).get("buy_when_spare_above_kg", 400))
+	for o in sim.neighbors:
+		if o.has("left") or str(o.get("kind", "")) == "trader" or Settlers.living(o).is_empty():
+			continue
+		var spare: float = sim.Cattle.hay_spare(sim, o) if not sim.Cattle.herd(o).is_empty() else 0.0
+		if spare < above:
+			continue
+		var kg := floorf(minf(spare * float(HR(sim).get("buy_share", 0.4)), hay_room(sim)) / 50.0) * 50.0
+		var c := hay_buy_cents(sim, kg)
+		if kg < 100.0 or int(st.get("coin", 0)) < c:
+			continue
+		o["stock"]["hay"] = float(o["stock"]["hay"]) - kg
+		o["stock"]["coin"] = int(o["stock"].get("coin", 0)) + c
+		st["coin"] = int(st.get("coin", 0)) - c
+		st["hay"] = float(st.get("hay", 0.0)) + kg
+		(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Sold %s of hay to Jonas Reed for %s" % [sim.tok("kg", kg), sim.Money.dollars(c)]})
+		sim.log_event("The %s sold Jonas Reed %s of hay they could spare, for %s." % [Settlers.plural(o), sim.tok("kg", kg), sim.Money.dollars(c)])
+
+
+## A family short of hay buys it at his stack, for coin or on his book if he trusts them. Returns the kg sold.
+static func sell_hay_to(sim, o: Dictionary, want_kg: float) -> float:
+	if not open(sim):
+		return 0.0
+	var n := trader(sim)
+	var st: Dictionary = n["stock"]
+	var os: Dictionary = o["stock"]
+	var kg := floorf(minf(want_kg, float(st.get("hay", 0.0))) / 50.0) * 50.0
+	kg = minf(kg, maxf(float(o.get("capacity", {}).get("hay", 9000)) - float(os.get("hay", 0.0)), 0.0))
+	if kg < 50.0:
+		return 0.0
+	var c := hay_sell_cents(sim, kg)
+	var credit := false
+	if int(os.get("coin", 0)) < c:
+		if not may_carry(sim, o, c):
+			return 0.0
+		credit = true
+	if credit:
+		var bk := book(sim, o)
+		if int(bk.get("owed", 0)) == 0:
+			bk["since_no"] = Settlers.today_no(sim)
+		bk["owed"] = int(bk.get("owed", 0)) + c
+		o["store_debt"] = int(bk["owed"])
+		(bk["history"] as Array).append({"date": sim.clock.date_text(), "event": "%s of hay on account, %s" % [sim.tok("kg", kg), sim.Money.dollars(c)]})
+	else:
+		os["coin"] = int(os.get("coin", 0)) - c
+		st["coin"] = int(st.get("coin", 0)) + c
+	_takings(sim, n, c)
+	st["hay"] = float(st.get("hay", 0.0)) - kg
+	os["hay"] = float(os.get("hay", 0.0)) + kg
+	(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bought %s of hay at Reed's%s" % [sim.tok("kg", kg), " on credit" if credit else ""]})
+	sim.log_event("The %s bought %s of hay at Reed's%s." % [Settlers.plural(o), sim.tok("kg", kg), " on credit" if credit else ""])
+	return kg
 
 
 ## A family short of food buys a barrel of flour at the post if they have the coin, or on his book if he trusts them.

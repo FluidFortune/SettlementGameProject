@@ -278,7 +278,13 @@
     "browse_share": 0.5,
     "hungry_health_loss": 3.0,
     "recover_per_day": 2.0,
-    "stack_capacity_kg": 9000
+    "stack_capacity_kg": 9000,
+    "market": {
+      "note": "Step 48: a family short of hay for the winter looks for it in the valley before it comes to the Hales: a family with hay to spare (the nearest first) sells it for coin, or lends it against next summer's cutting; then Reed's stack. Once a week at most.",
+      "look_every_days": 7,
+      "min_lot_kg": 100,
+      "lend_due": [9, 20]
+    }
   },
   "hunting": {
     "chance_by_season": {

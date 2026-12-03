@@ -2149,7 +2149,7 @@ func _refresh_gauges() -> void:
 		var g: Dictionary = _gauges[r]
 		var have := float(sim.stock[r])
 		var cap := sim.capacity(r)
-		var days := sim.days_of_supply(r)
+		var days := sim.gauge_days(r)  # firewood at the winter burn (step 48)
 		var unit: String = Simulation.UNITS[r]
 		var p: Dictionary = sim.priorities.get(r, {})
 		var target := float(p.get("days", 0)) if bool(p.get("enabled", false)) else 0.0
@@ -2281,8 +2281,11 @@ func _refresh_stores() -> void:
 		var have := float(sim.stock[r])
 		var cap := sim.capacity(r)
 		var unit: String = Simulation.UNITS[r]
-		var days := sim.days_of_supply(r)
+		var days := sim.gauge_days(r)
 		var detail := "uses %s a day" % Units.q(unit, sim.daily_use(r))
+		if r == "firewood":
+			# Days at the winter burn, whatever the season (step 48).
+			detail = "burns %s a day now, %s on a winter day: days are at the winter burn" % [Units.q(unit, sim.daily_use(r)), Units.q(unit, sim.winter_firewood_use())]
 		if r == "food" or r == "water":
 			# Who it goes to: the animals can eat and drink more than the family (step 45).
 			var family := sim.family_use(r)
@@ -3136,6 +3139,16 @@ func _refresh_building_card() -> void:
 			lines.append("Heavy lifting: goes at half pace with only one adult on it.")
 	if t.has("description"):
 		lines.append(Units.render(str(t["description"])))
+	if str(b.get("type", "")) == "hay_meadow" and complete:
+		# Step 48: what it cuts, and what's been cut this summer.
+		var season := sim.meadow_season_kg(b)
+		var from := int(b.get("meadow_from", sim.clock.year))
+		if sim.clock.year < from:
+			lines.append("Sown; it cuts from the summer of %d: about %s a summer" % [from, Units.q("kg", season)])
+		else:
+			var cut := float(b.get("meadow_cut", 0.0)) if int(b.get("meadow_year", 0)) == sim.clock.year else 0.0
+			lines.append("This summer: %s cut of about %s" % [Units.q("kg", cut), Units.q("kg", season)])
+		lines.append("Haying here gets %d%% more for the work than the wild grass" % roundi((float(sim.meadow_rules().get("yield_factor", 1.5)) - 1.0) * 100.0))
 	if complete and str(b.get("type", "")) == "hay_rick":
 		var hr: Dictionary = sim.animal_rules.get("hay", {})
 		var kg := float(sim.rick_loads().get(str(b["id"]), 0.0))
@@ -3159,7 +3172,7 @@ func _refresh_building_card() -> void:
 		lines.append("Water here: %s" % sim.water_level_label(sim.well_conc(b)))
 		var wp := WorldData.vec3(b["position"])
 		lines.append(Units.render(sim.water_placement_note("well", wp.x, wp.z)))
-	if complete and sim.terrain:
+	if complete and sim.terrain and not str(b.get("type", "")) in ["hay_meadow", "garden_plot"]:  # no floor to flood
 		var margin := sim.floor_above_banks(b)
 		lines.append("Floor %s the creek banks · flood risk %s" % [
 			(Units.q("ft", absf(margin)) + (" above" if margin >= 0.0 else " below")), Simulation.flood_risk_label(margin)])

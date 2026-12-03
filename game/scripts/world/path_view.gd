@@ -6,9 +6,10 @@ extends MultiMeshInstance3D
 ## Colours for trail, footpath, worn path (level 1..3), a cut wagon trail (4), a lane (5) and a stone walk's
 ## gravel (6; its edging stones are drawn apart). Grass is level 0.
 const LEVEL_COLORS := [Color(0.36, 0.5, 0.26), Color(0.45, 0.48, 0.3), Color(0.5, 0.43, 0.3), Color(0.46, 0.37, 0.26), Color(0.42, 0.33, 0.23),
-	Color(0.44, 0.35, 0.24), Color(0.6, 0.57, 0.5), Color(0.86, 0.8, 0.6)]
-## 7: the line of a way staked out and not yet cut (a chalked string between the stakes).
-const LEVEL_RADIUS := [0.0, 0.5, 0.7, 0.85, 1.7, 1.3, 0.62, 0.14]
+	Color(0.44, 0.35, 0.24), Color(0.6, 0.57, 0.5), Color(0.86, 0.8, 0.6), Color(0.33, 0.56, 0.2), Color(0.62, 0.61, 0.4)]
+## 7: the line of a way staked out and not yet cut (a chalked string between the stakes). 8 and 9: a hay meadow's
+## standing grass and its stubble once mown (step 48).
+const LEVEL_RADIUS := [0.0, 0.5, 0.7, 0.85, 1.7, 1.3, 0.62, 0.14, 1.55, 1.55]
 const STONE_COLOR := Color(0.62, 0.61, 0.58)
 const STAKE_COLOR := Color(0.78, 0.68, 0.48)
 
