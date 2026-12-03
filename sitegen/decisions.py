@@ -434,6 +434,23 @@ PAGES=[
      'Owner, 3 December: "Yes always show the winter burn rate so that I don\'t think I have 5 years of firewood."', S(48)),
   ]),
  ]),
+ ('learning-from-each-other', 'Learning from each other', [
+  ('Learning from what they see', 'The owner, 3 December, on two of the open questions: how newcomers learn, and whether they copy the Hales.', [
+   D('decided','Do newcomers learn only after a winter?','No: from the day they come, they do what they see. Once a week a family looks around, and the best example it can see of something it doesn\'t know adds to its understanding, until it has learned it. Lessons from their own troubles still come at the spring reckoning, after a winter, so the first year stays hard; and what they see they take up at half the pace in their first year.',
+     'Owner, 3 December: "They should do what they see and hopefully come with knowledge which they also share." Until then a family copied a root cellar or a rain barrel only at the spring reckoning, after its first winter, with a flat chance.', S(50),[
+     D('decided','What do newcomers bring?','Knowledge from where they came: the Whitlocks a big garden, the Kembles a root cellar, the Fosses a meadow and a full larder, the Pells a field, the Merrows and the Lathams the woodpile started in August, the Tuttles a rain barrel, the Orcutts a full larder, the Holbrooks a meadow and more hay, Clark Beddows more hay. They do it from the start, and the others learn it from them.',
+       'Claude\'s call on who brings what, from their trades and where they came from: the Kembles are a smith\'s family from a town, the Tuttles a carpenter\'s, the Pells came to farm.', S(50)),
+     D('decided','Who sees what?','Everyone sees what the Hales do: their root cellar, rain barrel or meadow, a woodpile big by autumn, a full larder, hay to spare in the fall, a garden bigger than theirs. Other families they see within 400 m, and any they came with or are close to. A building is learned from once it\'s built; a way of doing things once the family does it.',
+       'Claude\'s call. The Hales are the founding family: the road runs past them, the school is on their barn.', S(50)),
+    ]),
+   D('decided','Does thinking well of the Hales make a family copy them?','Yes. Nothing from a family that resents them; about two-thirds as much as from a neighbor they\'re close to when neutral; half as much again when warm toward them, and then the Hales show them how. A family that learns from the Hales thinks a little the better of them.',
+     'Owner, 3 December: "The more \'well\' the others think of the Hales, the more likely they should be to copy things they do, although other pre-knowledge factors and community relationships can also deepen their learning and understanding."', S(50),[
+     D('decided','What deepens it?','What they know and can do already, and who they\'re close to. Farmers take up farm work half as fast again, and cattle hands hay work; knowing something close to it (a root cellar and a full larder, a big garden and a field, a meadow and more hay) a quarter faster. Families who came together start close; helping raise each other\'s cabins, sharing food and dealing in hay bring them closer; close families show each other how, twice as fast.',
+       'The owner\'s "pre-knowledge factors and community relationships". Claude\'s call on the numbers: about five months to take something up from a neutral neighbor; two or three weeks from close family, ready for it.', S(50)),
+    ]),
+   D('later','The Hales learning from the newcomers?','Later: a smith\'s or a carpenter\'s ways the Hales could take up; knowledge that leaves the valley with a person; a family that teaches badly or learns it wrong.'),
+  ]),
+ ]),
  ('the-project', 'How it\'s built', [
   ("How it's built", 'The project itself.', [
    D('decided','Engine and approach?','Godot 4.7 with the Compatibility renderer. World state in data records; a simulation core that knows nothing about drawing.','From the original design.', S(1)),

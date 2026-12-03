@@ -289,7 +289,7 @@ STANDS = {
         ('In the game', 'done', f'Organic waste: spoiled food and kitchen scraps feed the pigs and hens first, and the rest goes to a compost heap that later improves a bed ({L(21)}). Spoiled meat isn\'t pig feed: it\'s buried ({L(23)}).'),
         ('In the game', 'part', f'Knowledge as a resource: the Hales\' knowledge is recorded (curing, {L(20)}), and skills grow by doing, the Pratts\' included ({L(19)}). Understand → practice → proficiency is roughly how it works now: a taught skill starts low and grows with use.'),
         ('In the game', 'done', f'Salt from visitors: the merchant twice a year ({L(23)}); from 1826 he takes coin too, from hay sold on the road ({L(35)}). Not yet: manure and garden residue as separate kinds of waste.'),
-        ('In the game', 'done', f'Families learn from each other: a root cellar or rain barrel seen working next door is copied, and newcomers bring practices of their own, the Whitcombs a root cellar and the Ashbys a rain barrel ({L(34)}). In 1827 the Whitcombs, Fosses and Holbrooks bring the knowing of a sown hay meadow ({L(48)}).')],
+        ('In the game', 'done', f'Families learn from each other: a root cellar or rain barrel seen working next door is copied, and newcomers bring practices of their own, the Whitcombs a root cellar and the Ashbys a rain barrel ({L(34)}). In 1827 the Whitcombs, Fosses and Holbrooks bring the knowing of a sown hay meadow ({L(48)}). From step 50 they learn all year, from the day they come, from what they see: the Hales\' ways most when they think well of them, and each other\'s, faster when they\'re close ({L(50)}).')],
     3: [('Not yet', 'todo', 'Exploration and the levels of understanding (observed, identified, evaluated …). The whole valley is visible and known from the start.'),
         ('In the game', 'done', f'Visitors before the Pratts ({L(23)}): Jonas Reed with salt in June and September, Eli Crane the trapper in October, travelers now and then, each pausing the game. Clark Beddows comes on the first morning on or after 4 November 1824 if the log cabin is built and lived in, the old cabin is empty and someone visited before him: his labor, a bull for Bessie (she calves the next summer) and the improved stove, until 10 March 1825. Turned away, or not met: a later neighbor\'s bull; the stove from a traveling carpenter in the autumn of 1825.'),
         ('In the game', 'done', f'Requests that come to the player and reputation from behavior: the Pratts\' requests and what they think of the Hales ({L(19)}), and the children watching what their father does ({L(20)}). In its first year a family with a thin larder and time to spare offers the Hales work for food; from the second, families learn from their own troubles ({L(34)}).')],
@@ -307,7 +307,7 @@ STANDS = {
 def stands_box(p):
     lis = ''.join(f'<li><span class="badge {c}">{lab}</span> {t}</li>' for lab, c, t in STANDS[p])
     return ('<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-            '<p>Against this part of the document, as of step 49 (3 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
+            '<p>Against this part of the document, as of step 50 (3 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
             f'<ul>{lis}</ul></aside>')
 
 

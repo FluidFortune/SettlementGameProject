@@ -91,7 +91,7 @@ TRACK = [
     ('Unbuilt and cancelled proposals kept in the record', 'Open', 'next', 'Today a trail put off with "later" is deleted the next year.', 'Thinking Forward §28'),
     ('Historical maps and a planning archive', 'Later', 'todo', 'Needs dated geometry; nothing is old enough to need it yet.', 'Thinking Forward §36, §56'),
     ('Guardrails: no forced urbanization, no technology before its time, terrain that matters, history kept', 'Agreed', 'done', 'How the build has gone so far; now written down.', 'Thinking Forward §40'),
-    ('Knowledge held by people, passed on by teaching and practice', 'In the game', 'part', f'Curing from Ezra ({L(20)}); skills grow by doing; families copy what they see working and newcomers bring practices ({L(34)}). Not yet: observed versus identified resources, or knowledge that leaves with a person.', 'Early game §7, §9'),
+    ('Knowledge held by people, passed on by teaching and practice', 'In the game', 'part', f'Curing from Ezra ({L(20)}); skills grow by doing; families copy what they see working and newcomers bring practices ({L(34)}); from step 50 all year, from the day they come, the Hales\' ways most when they\'re well thought of ({L(50)}). Not yet: observed versus identified resources, or knowledge that leaves with a person.', 'Early game §7, §9'),
     ('Spoilage to the pigs, the rest to compost', 'In the game', 'done', f'({L(21)}); spoiled meat buried, not fed ({L(23)}).', 'Early game §6'),
     ('Exploration without a completion mechanic', 'Agreed', 'todo', 'Discovery through ordinary work and limited, chosen trips; no map percentages.', 'Early game §8–10'),
     ('Thomas Hale: records kept from childhood, no ideology assigned', 'Groundwork', 'part', f'Children record what they see ({L(20)}); Thomas\'s card now says what he\'s learning from where the hay money goes ({L(35)}). Thomas is eight at the start (owner; the document was edited to match).', 'Early game §17–19'),
@@ -107,6 +107,7 @@ TRACK = [
     ('Paths, lanes and trails the player plots, each a record of what it joins and who cut it', 'In the game', 'done', f'Woods trails, footpaths, stone walks, lanes up to the houses, wagon trails; the terrain decides where they go, people walk them ({L(47)}). Not yet: growing over, mending, travellers keeping to them.', 'Owner, 2 Dec; Thinking Forward §21, §40'),
     ('Hay for every family with cattle: their own meadows, hay bought and lent between families, Reed\'s stack', 'In the game', 'done', f'The families of 1827 bring cows and make hay; a family short buys or borrows from one with spare before it asks the Hales; Reed buys and sells; hay meadows of timothy and clover for the Hales and the families who know how ({L(48)}). The firewood gauge counts days at the winter burn.', 'Owner, 3 Dec'),
     ('Grass that grows back: haying and grazing no more than the land grows each summer', 'In the game', 'done', f'The creek flats about a ton an acre, the hillsides half that; mown nearest home first, on the family\'s own ground or nobody\'s; a light second crop; the cattle graze the same grass; all back the next summer ({L(49)}). Not yet: dry and wet years, fences.', 'Owner, 3 Dec'),
+    ('Families learn from what they see, the Hales\' ways most when they\'re well thought of', 'In the game', 'done', f'Once a week each family looks around, from the day it comes; the better it thinks of the Hales, the more it copies them; families who came together or deal together show each other how; what they know already helps; newcomers bring knowledge of their own ({L(50)}).', 'Owner, 3 Dec'),
     ('The first two years, filled in: a working year, wood, the first field, chores, the work of the house, births, sickness', 'Proposed', 'part', 'From a two-year run in which the adults worked under four hours a day and the children played eleven; seventeen proposals, <a href="decisions/the-first-two-years.html">open for the owner</a>.', 'Owner, 1 Dec'),
     ('An inherited route; the road kept apart from its services', 'Open', 'next', 'From Thinking Forward §67A–B (the Early Routes Amendment).', 'Thinking Forward §67A–B'),
     ('Irrigation talked over from 1826', 'In the game', 'part', f'The talk, with the Ashbys, October 1826: a shared ditch, each family to its own, or later ({L(37)}). The ditch itself is later.', 'Owner, 30 Nov'),
@@ -120,7 +121,7 @@ TRACK = [
     ('Regional settlements', 'Later', 'todo', f'Groundwork only ({L(10)}).', 'Handoff §5'),
     ('Parties, elections, money economy, police, surveillance', 'Not yet, by design', 'todo', f'Until the community needs them. Money has begun, from the road: travellers pay coin for hay from 1826 ({L(35)}), and Jonas Reed buys and sells for coin at his post and store ({L(36)}, {L(40)}); no wider economy runs on it yet.', 'Handoff §34'),
 ]
-STEP = 49
+STEP = 50
 ORDER = ['In the game', 'Agreed', 'Modified', 'Groundwork', 'Proposed', 'Open', 'Later', 'Not yet, by design']
 tally = {k: sum(1 for t in TRACK if t[1] == k) for k in ORDER}
 assert sum(tally.values()) == len(TRACK), [t[1] for t in TRACK if t[1] not in ORDER]
