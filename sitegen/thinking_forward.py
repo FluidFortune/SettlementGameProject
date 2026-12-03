@@ -372,7 +372,7 @@ STANDS = {
 def stands_box(p):
     lis = ''.join(f'<li><span class="badge {c}">{lab}</span> {t}</li>' for c, lab, t in STANDS[p])
     return ('<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-            '<p>Against this part of the document, as of step 50 (3 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
+            '<p>Against this part of the document, as of step 51 (3 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
             f'<ul>{lis}</ul></aside>')
 
 
@@ -414,10 +414,11 @@ ov = f'''<section class="section narrow dhandoff"><p class="eyebrow"><a href="..
 <h2>{html.escape(TITLE)}</h2><p class="dcredit">{CREDIT}</p>
 <div class="why"><strong>Why this document is here.</strong> The owner, 30 November 2026: "There's a lot of philosophy involved in how the game is being sketched because the plan is obviously not to just have this be a build out for an American frontier or something." And: "We're not thinking about 1830. We're thinking about what an 1830 landscape may look like in 1880, 1930 … 2030." It isn't a design document in the usual sense. It's the study behind why the game is built the way it is: to record the first footpath, crossing and wagon road so that a player generations later can tell why a road curves, why a bridge crosses nothing, or why a park runs unusually straight through a city.</div>
 <h3>What it means for the build now</h3>
-<p>The document is clear that the early game shouldn't simulate freeways. It should keep the information that later eras will need (§37, §55), and keep the guardrails (§40). Against the game as of step 50:</p>
+<p>The document is clear that the early game shouldn't simulate freeways. It should keep the information that later eras will need (§37, §55), and keep the guardrails (§40). Against the game as of step 51:</p>
 <ul>
 <li><strong>Already recorded:</strong> stable identifiers and histories for every building, claim, road, right of way, lease and agreement; the founding agreement's public ways to the water; ownership and access rights; the wagon road's alignment, purpose, builders, ford, condition and mending; each path, lane and trail the player makes, with what it joins and who cut it; the creek's floods; a versioned save; the simulation separate from the drawing.</li>
 <li><strong>Gaps it points out:</strong> a corridor kept separate from the road that serves it (§21); crossings as records of their own; unbuilt proposals kept rather than deleted (§28); dated geometry, so a historical map can be drawn (§36, §38); a project's lifecycle recorded stage by stage (§27).</li>
+<li><strong>Real history, or a path it didn't take:</strong> the owner, 3 December, sees a later game that leaves the family to follow the building of the place, with the game's history and real history shaping its decisions, or not ("building a rail-centric Los Angeles with evolved rails in the 1960's instead of focusing on building as many freeways"). The first step is in: when the household dies the player carries on as another family, and a family's place keeps its record when they're gone (<a href="../log/step-51.html">step 51</a>).</li>
 <li><strong>Guardrails (§40):</strong> don't force urbanization; don't bring in technologies before their time; terrain isn't cosmetic; don't erase inconvenient history; allow disagreement and more than one kind of success; a community may stay small.</li>
 </ul>
 <p>Those gaps are recorded as open in the <a href="../decisions.html">decision tree</a>. Each part of the document ends with where the game stands against it.</p>

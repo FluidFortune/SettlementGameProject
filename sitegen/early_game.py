@@ -307,7 +307,7 @@ STANDS = {
 def stands_box(p):
     lis = ''.join(f'<li><span class="badge {c}">{lab}</span> {t}</li>' for lab, c, t in STANDS[p])
     return ('<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-            '<p>Against this part of the document, as of step 50 (3 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
+            '<p>Against this part of the document, as of step 51 (3 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
             f'<ul>{lis}</ul></aside>')
 
 

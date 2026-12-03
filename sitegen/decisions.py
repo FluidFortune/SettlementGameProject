@@ -364,8 +364,8 @@ PAGES=[
      'Owner: "They keep gathering food even though they\'re above the threshold by a couple hundred days." Only the fresh food was counted against the order in summer, so with 270 days ordered both adults foraged all day.', S(45)),
    D('decided','Two piglets named Piglet?','Eighteen more pig names; after those, the name of a pig no longer living; then "Piglet 2". Two living pigs sharing a name in an older save: the second is renamed on loading.',
      'Owner: "the Hales have two piglets named Piglet." "Obviously not a huge deal since we are going to eat them anyway. But still."', S(45)),
-   D('open','When the whole household dies?','The valley goes on without them ("The Hale homestead falls silent.") and the owner starts again from a saved state. An ending, or another family to follow, is still to be decided.',
-     'The owner\'s game, 23 January 1826: "Another reset point."'),
+   D('decided','When the whole household dies?','Not the end: the valley asks who you follow now, a family living in a house of its own or nobody, and you carry on as them or watch the valley go on. See <a href="decisions/carrying-on.html">When the household dies</a>.',
+     'The owner\'s game, 23 January 1826: "Another reset point." Then, 3 December: "No, not the end of the game. Select to take over another family. Or role."', S(51)),
   ]),
  ]),
  ('building-the-settlement', 'Building the settlement: a hand, and the paths', [
@@ -449,6 +449,28 @@ PAGES=[
        'The owner\'s "pre-knowledge factors and community relationships". Claude\'s call on the numbers: about five months to take something up from a neutral neighbor; two or three weeks from close family, ready for it.', S(50)),
     ]),
    D('later','The Hales learning from the newcomers?','Later: a smith\'s or a carpenter\'s ways the Hales could take up; knowledge that leaves the valley with a person; a family that teaches badly or learns it wrong.'),
+  ]),
+ ]),
+ ('carrying-on', 'When the household dies', [
+  ('Carrying on', 'The owner, 3 December, on what happens when the last of the household dies.', [
+   D('decided','Is it the end of the game?','No. The game pauses and the valley asks who you follow now: one of the families living in a house of its own (with a line about each: who they are, their home, their food and stock), or nobody, and you watch the valley go on. Families still camped while their cabins go up can\'t be followed yet: the valley asks again when one moves in. An older save with the household dead asks when it\'s loaded.',
+     'Owner, 3 December: "No, not the end of the game. Select to take over another family. Or role." In his game of 23 January 1826 the Hales had died and he went back to a saved state ("Another reset point").', S(51),[
+     D('decided','What does the family bring, and take on?','Everything of theirs: their people, cabin, land, stores, coin and animals, and their unfinished buildings as the household\'s projects. Their dealings too: what they were owed is owed to the household now. The other families think of them as they thought of their neighbors (half how close they were, up to friendly); Jonas Reed the same.',
+       'Claude\'s call. In every deal the player\'s side is whoever the household is.', S(51)),
+     D('decided','What do the dead leave?','Their place stays as they left it: their house and buildings, their graves by the house, their card among the neighbors ("all gone"), their claim abandoned, their coin. The family carrying on takes in their animals and their hay, food and firewood. What was agreed with them ends with them: what they owed or were owed, Jonas Reed\'s tenth of his takings, the rent on what they leased out (whoever lives there stays to the end of the lease, rent-free). A family come late can winter in their empty cabin, with nobody to ask rent.',
+       'Claude\'s call, after frontier practice: neighbors took in a dead family\'s stock and stores ("nobody leaves a cow to starve"), and the land waited for heirs or the county.', S(51)),
+     D('decided','"The Hales" in what the game says?','Said of the household now: "the Pratts\' barn", "Jonas Reed asks the Pratts for leave to build". What happened before stays as it happened ("the drover the Hales turned away in the winter of 1824"). Who speaks for the household is the eldest man living, else the eldest grown woman; when Abel and Thomas aren\'t there to lead the township, it\'s the household\'s head or the families together.',
+       'Claude\'s call.', S(51)),
+    ]),
+   D('open','Or role?','Taking up a role rather than a family. Which roles: Jonas Reed\'s store, the school, the valley\'s council, the township itself?','Owner, 3 December: "Or role." Asked what he means; not answered yet.'),
+   D('later','A game that leaves the family to follow the building of the place','In time the game detaches from a family and follows the settlement, with one of its people as the follow-point, and both the game\'s own history and real history shaping the decisions, or a path history didn\'t take.',
+     'Owner, 3 December: "At some point the game will begin to detach from a feature family and focus more on building. Possibly utilizing one of the characters as the follow-point and having both game history and real historical progress influencing their decisions (as well as possibly the decision to NOT follow real historical progress and pave different paths, for example, building a rail-centric Los Angeles with evolved rails in the 1960\'s instead of focusing on building as many freeways...)"'),
+  ]),
+  ('Found while building it', 'What carrying on as the Pratts showed.', [
+   D('decided','Water trips for nothing?','No trip for a store without room for a quarter of a load, urgent or not, and never more trips than there\'s room for.',
+     'Carrying on as the Pratts in November 1827, with five cows and the pigs in for the winter and a barrel that held less than a day\'s water, all four of them went for water 51 times in a day, most bringing nothing back.', S(51)),
+   D('decided','Hay hauled over to a full stack?','It comes anyway, and stands in the open where it keeps less well; a store over-full takes nothing more from a trip and loses nothing.',
+     'The Hales left nearly seven tonnes of hay; the Pratts\' stack holds two and a half. Found in the code on the way: a trip to a store already over-full would have counted less than nothing.', S(51)),
   ]),
  ]),
  ('the-project', 'How it\'s built', [
