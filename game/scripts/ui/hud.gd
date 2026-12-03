@@ -2313,6 +2313,10 @@ func _refresh_stores() -> void:
 			var ho: Dictionary = sim.hay_outlook()
 			if not ho.is_empty():
 				detail += (" · won't last the winter: %d days short" % int(ho["short_days"])) if int(ho["short_days"]) > 0 else " · enough to the spring grass"
+			if sim.Grass.growth(sim) > 0.0:
+				# What the land around the house still has standing (step 49).
+				var gr: Dictionary = sim.Grass.in_reach(sim, sim.household.id, sim.hay_home())
+				detail += " · grass in reach of the house: about %s standing; %s made from it this year" % [Units.q("kg", snappedf(float(gr["standing"]), 50.0)), Units.q("kg", snappedf(sim.Grass.made(sim, sim.household.id), 10.0))]
 		if r == "salt":
 			detail = "for curing meat (%s per %s)" % [Units.q("kg", 1.0), Units.q("kg", 10.0)]
 		if r == "water" and sim.rain_caught_today >= 1.0:
@@ -3057,7 +3061,12 @@ func _refresh_animal_card() -> void:
 		var shelter := sim.has_shelter(sp)
 		match sp:
 			"cow":
-				lines.append("Now: " + ("in the barn" if housed and shelter else ("kept in by the house, fed hay" if housed else "out at pasture")))
+				var out_now := "out at pasture"
+				if not housed and not sim.grazing.is_empty():
+					# Where the grass is (step 49): the near ground, or the woods once it's eaten down.
+					var share := float(sim.grazing.get("found", 0.0)) / maxf(float(sim.grazing.get("want", 1.0)), 0.01)
+					out_now = "out at pasture near the house" if share >= 0.95 else ("ranging the woods: the grass near the house is eaten down" if share < 0.2 else "at pasture near the house, and ranging the woods for the rest")
+				lines.append("Now: " + ("in the barn" if housed and shelter else ("kept in by the house, fed hay" if housed else out_now)))
 				lines.append("Milk: %s today (%d%% of her best)" % [Units.q("kg", float(a.get("milk_today", 0.0))), roundi(100.0 * float(a.get("milk_factor", 1.0)))])
 				if housed:
 					lines.append("Eats %s of hay a day" % Units.q("kg", sim.animal_hay_need() ))

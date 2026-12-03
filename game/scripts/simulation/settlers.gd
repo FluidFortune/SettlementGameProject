@@ -1104,7 +1104,8 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 	var cap: Dictionary = n["capacity"]
 	var rate: float = sim.weather_work_rate()
 	var door := door_of(n)
-	sim.wear_between(Vector2(float(door["x"]), float(door["z"])), Vector2(float(j["site"]["x"]), float(j["site"]["z"])), 2)
+	if str(j["kind"]) != "hay":  # out to wherever the grass stands, a different patch each day: no path (step 49)
+		sim.wear_between(Vector2(float(door["x"]), float(door["z"])), Vector2(float(j["site"]["x"]), float(j["site"]["z"])), 2)
 	match str(j["kind"]):
 		"water":
 			st["water"] = minf(float(st.get("water", 0)) + 60.0, float(cap.get("water", 160)))

@@ -152,6 +152,12 @@ Hales; Reed buys and sells hay; hay meadows for the Hales and the families; the 
 Known gap (owner, 3 Dec): the wild grass never runs out, so a household can hay faster than its land grows grass. Next:
 grass that grows each summer, runs out as it's cut and comes back the next year (step 49).
 
+## Grass that grows back (owner, 3 Dec) — step 49
+"Are we re-growing grass every year?" Now the ground grows a summer's grass (the creek flats about a ton an acre, the
+hillsides half that, little among the trees); haying takes the nearest standing grass on the family's own ground or
+nobody's and stops when it's cut; ground cut early grows a light second crop; the cattle graze the same grass from
+spring; it's all back the next summer. Open from it: fences; dry and wet years; the woods' browse running out.
+
 ## Building the settlement (owner, 2 Dec) — steps 46 and 47
 "This is, after all, a city/world/settlement building sim." Two ideas, both built: lending neighbours a hand by
 clicking what they're building (step 46: change work, the hours worked back, or a gift), and paths the player plots

@@ -371,6 +371,7 @@ func _redraw_paths() -> void:
 		return
 	var cells: Array = sim.visible_path_cells()
 	cells.append_array(sim.meadow_cells())  # hay meadows, standing and mown (step 48)
+	cells.append_array(sim.Grass.drawn_cells(sim))  # the wild grass mown for hay (step 49)
 	var stones: Array = sim.Ways.stones(sim) if not sim.ways.is_empty() else []
 	var stakes: Array = sim.Ways.stakes(sim) if not sim.ways.is_empty() else []
 	var mark := hash([cells, stones.size(), stakes])

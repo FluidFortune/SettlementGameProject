@@ -82,6 +82,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("hay"):
 		await _run_hay()
 		return
+	if OS.get_cmdline_user_args().has("grass"):
+		await _run_grass()
+		return
 	if OS.get_cmdline_user_args().has("winter"):
 		await _run_winter()
 		return
@@ -3305,6 +3308,100 @@ func _click_ground(p: Vector2) -> void:
 ## household mows it in July; the Stores read firewood at the winter burn. Then on to the autumn of 1826 (the Ashbys
 ## come with two cows and no hay; Reed's stack) and the summer and autumn of 1827 (the newcomers' cows, the families'
 ## meadows, and those short buying from those with spare).
+## Step 49: grass that grows back. From the save of the lend run (a new world in June 1825, no meadow): the first
+## wild grass mown, the Stores, the cows at grass, late summer from above, the next spring, and the 1827 valley.
+func _run_grass() -> void:
+	if not sim.load_game("user://lend_1825.json"):
+		push_error("no lend_1825.json: run the lend mode first")
+		quit(1)
+		return
+	await _frames(10)
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	var shots := {}
+	var guard := 0
+	var journal: Array = []
+	sim.logged.connect(func(l): journal.append(l))
+	while guard < 24 * 1000 and not shots.has("valley"):
+		sim.step_hour()
+		guard += 1
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+			if sim.clock.day == 1 and sim.clock.month >= 5 and sim.clock.month <= 10:
+				var r: Dictionary = sim.Grass.in_reach(sim, sim.household.id, sim.hay_home())
+				print("%s grass in reach %d kg standing of %d; made %d; grazing %s; hay %d" % [sim.clock.date_text(), roundi(float(r["standing"])), roundi(float(r["full"])),
+					roundi(sim.Grass.made(sim, sim.household.id)), str(sim.grazing), roundi(float(sim.stock["hay"]))])
+		var home: Vector3 = main.homestead_position
+		# Someone mowing the wild grass, once a few hundred kilos are in.
+		if not shots.has("mow") and sim.clock.hour == 10 and sim.Grass.made(sim, sim.household.id) > 300.0:
+			for m in sim.household.living():
+				var tk: Dictionary = sim.task_of(m)
+				if str(tk.get("action", "")) == "make_hay" and tk.get("site", {}).has("grass") and str(m.get("place", "")) == "site":
+					shots["mow"] = true
+					await _settle()
+					var v: Node3D = main._views.get(str(m["id"]))
+					_look(v.position if v else home, 30.0, -34.0, 200.0)
+					await _frames(10)
+					await _shot("grass_1_mowing")
+					print("mowing ", sim.clock.date_text(), " ", m["name"], " at ", tk["site"], " made so far ", sim.Grass.made(sim, sim.household.id))
+					main._hud.set_panel_collapsed(false, false)
+					_only_section("Stores")
+					main._hud._refresh()
+					await _frames(6)
+					main._hud._panel_scroll.scroll_vertical = 100000  # down to the hay
+					await _frames(6)
+					await _shot("grass_2_stores")
+					main._hud._panel_scroll.scroll_vertical = 0
+					main._hud.set_panel_collapsed(true, false)
+					if OS.get_cmdline_user_args().has("stores_only"):
+						quit()
+						return
+					break
+		var clear_now := str(sim.weather.get("type", "clear")) == "clear"
+		# Late summer from above, the first clear day from 20 August: the mown ground and the grazed, and the cow's card.
+		if not shots.has("late") and sim.clock.year == 1825 and sim.clock.month == 8 and sim.clock.day >= 20 and sim.clock.hour == 11 and (clear_now or sim.clock.day == 31):
+			shots["late"] = true
+			await _settle()
+			_look(home, 110.0, -55.0, 200.0)
+			await _frames(10)
+			await _shot("grass_3_late_summer")
+			var cows: Array = sim.living_animals("cow")
+			if not cows.is_empty():
+				main._hud.show_animal(str(cows[0]["id"]))
+				var av: Node3D = main._views.get(str(cows[0]["id"]))
+				_look(av.position if av else home, 40.0, -40.0, 200.0)
+				await _frames(10)
+				await _shot("grass_4_the_cow")
+				main._hud._card.visible = false
+			print("late summer ", sim.clock.date_text(), " grazing ", sim.grazing)
+		# The next June, the first clear day from the 5th: it's all back.
+		if not shots.has("spring") and sim.clock.year == 1826 and sim.clock.month == 6 and sim.clock.day >= 5 and sim.clock.hour == 11 and (clear_now or sim.clock.day == 30):
+			shots["spring"] = true
+			await _settle()
+			_look(home, 110.0, -55.0, 200.0)
+			await _frames(10)
+			await _shot("grass_5_next_june")
+		# August 1827, the first clear day from the 15th: the valley from above, each farm's mown and grazed ground.
+		if sim.clock.year == 1827 and sim.clock.month == 8 and sim.clock.day >= 15 and sim.clock.hour == 11 and (clear_now or sim.clock.day == 31):
+			shots["valley"] = true
+			await _settle()
+			_look(Vector3(home.x - 30.0, 0.0, home.z + 40.0), 230.0, -58.0, 200.0)
+			await _frames(12)
+			await _shot("grass_6_the_valley_1827")
+			print("valley ", sim.clock.date_text())
+	var f := FileAccess.open(out_dir + "/journal_grass.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
+	for l in journal:
+		if "grass within reach" in str(l):
+			print("journal: ", l)
+	quit()
+
+
 func _run_hay() -> void:
 	if not sim.load_game("user://lend_1825.json"):
 		push_error("no lend_1825.json: run the lend mode first")

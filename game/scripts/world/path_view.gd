@@ -6,10 +6,12 @@ extends MultiMeshInstance3D
 ## Colours for trail, footpath, worn path (level 1..3), a cut wagon trail (4), a lane (5) and a stone walk's
 ## gravel (6; its edging stones are drawn apart). Grass is level 0.
 const LEVEL_COLORS := [Color(0.36, 0.5, 0.26), Color(0.45, 0.48, 0.3), Color(0.5, 0.43, 0.3), Color(0.46, 0.37, 0.26), Color(0.42, 0.33, 0.23),
-	Color(0.44, 0.35, 0.24), Color(0.6, 0.57, 0.5), Color(0.86, 0.8, 0.6), Color(0.33, 0.56, 0.2), Color(0.62, 0.61, 0.4)]
+	Color(0.44, 0.35, 0.24), Color(0.6, 0.57, 0.5), Color(0.86, 0.8, 0.6), Color(0.33, 0.56, 0.2), Color(0.62, 0.61, 0.4),
+	Color(0.52, 0.56, 0.32), Color(0.4, 0.49, 0.27)]
 ## 7: the line of a way staked out and not yet cut (a chalked string between the stakes). 8 and 9: a hay meadow's
-## standing grass and its stubble once mown (step 48).
-const LEVEL_RADIUS := [0.0, 0.5, 0.7, 0.85, 1.7, 1.3, 0.62, 0.14, 1.55, 1.55]
+## standing grass and its stubble once mown (step 48). 10: wild grass mown for hay, an 8 m cell; 11: grass the cattle
+## have eaten down (step 49).
+const LEVEL_RADIUS := [0.0, 0.5, 0.7, 0.85, 1.7, 1.3, 0.62, 0.14, 1.55, 1.55, 5.2, 5.2]
 const STONE_COLOR := Color(0.62, 0.61, 0.58)
 const STAKE_COLOR := Color(0.78, 0.68, 0.48)
 
@@ -85,6 +87,9 @@ func redraw_extras(stones: Array, stakes: Array) -> void:
 
 
 var _last_cells: Array = []
+## Where each disc lies, by its place and level: the ground doesn't move, and with the mown and grazed grass of a
+## valley (step 49) there are thousands to lay each day.
+var _laid: Dictionary = {}
 ## Height of the ground at (x, z); paths lie on it.
 var ground: Callable
 var _snow := 0.0
@@ -109,12 +114,21 @@ func redraw(cells: Array) -> void:
 		var r: float = LEVEL_RADIUS[level]
 		var x := float(c[0])
 		var z := float(c[1])
-		var gy: float = ground.call(x, z) if ground.is_valid() else 0.0
-		# Laid on the slope, not flat: on a hillside flat patches read as steps (step 47: the lane down the bank).
-		var n := Vector3.UP
-		if ground.is_valid():
-			n = Vector3(-(float(ground.call(x + 0.5, z)) - gy) / 0.5, 1.0, -(float(ground.call(x, z + 0.5)) - gy) / 0.5).normalized()
-		var xa := (Vector3.RIGHT - n * n.x).normalized()
-		var t := Transform3D(Basis(xa * r, n, xa.cross(n) * r), Vector3(x, gy + 0.03 + 0.002 * level, z))
+		var key := Vector3i(roundi(x * 10.0), roundi(z * 10.0), level)
+		var t: Transform3D
+		if _laid.has(key):
+			t = _laid[key]
+		else:
+			var gy: float = ground.call(x, z) if ground.is_valid() else 0.0
+			# Laid on the slope, not flat: on a hillside flat patches read as steps (step 47: the lane down the bank).
+			var n := Vector3.UP
+			if ground.is_valid():
+				n = Vector3(-(float(ground.call(x + 0.5, z)) - gy) / 0.5, 1.0, -(float(ground.call(x, z + 0.5)) - gy) / 0.5).normalized()
+			var xa := (Vector3.RIGHT - n * n.x).normalized()
+			var lift := 0.012 + 0.002 * (level - 10) if level >= 10 else 0.03 + 0.002 * level  # mown and grazed grass lie under the paths
+			t = Transform3D(Basis(xa * r, n, xa.cross(n) * r), Vector3(x, gy + lift, z))
+			if _laid.size() > 60000:
+				_laid.clear()
+			_laid[key] = t
 		multimesh.set_instance_transform(i, t)
 		multimesh.set_instance_color(i, (LEVEL_COLORS[level] as Color).lerp(TRODDEN_SNOW, _snow))

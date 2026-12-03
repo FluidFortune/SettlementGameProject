@@ -1178,6 +1178,55 @@ hay was in; the ten families of 1827 came with no animals at all; and Reed bough
   firewood"): days at the winter burn (the coldest three months' mean temperature, less the stove's saving) in the
   gauge and the Stores; the warning in the tile still reads days at today's burn, since it's about running out.
 
+## Grass that grows back (3 Dec, step 49)
+
+The owner, 3 Dec: "my concern about the 'hay mowing' here is that they might be hay-ing at a pace faster than what
+the grass grows/re-grows at. Are we re-growing grass every year?" No: a stint of haying brought 150 kg wherever it
+was, however much had been cut, and nothing kept count. In his 1826 game the Hales had 14 t up by 15 September, about
+14 acres of mown grass at the 1820s' ton an acre, near the whole 16-acre home zone, trees included. Built (grass.gd,
+animals.json "grass"):
+- **The ground** in 8 m cells over the zone. Each grows a summer's grass, counted as the hay it makes: 0.25 kg a square
+  metre within 34 m of the creek (the flats below the terrace: wild meadow hay, about a ton an acre), 0.12 on the
+  hillsides; each standing tree shades about a third of its cell; the creek and a metre of bank none (a cell it runs
+  through grows on what's left); nothing under a building, a garden or a meadow, or anything staked (a sown meadow is
+  counted on its own, step 48). Worked out from the trees, buildings and claims, and looked at again once a simulated
+  hour (a tree felled opens its cell); only what's cut and grazed is saved.
+- **The season**: nothing in March; 45% by mid-May, 90% by mid-June, all of it from 10 July to the end of October.
+  The haying window (15 June to 15 September) is unchanged.
+- **Mowing**: the household's haying goes to its meadow first (step 48), then to the nearest cell with grass
+  standing, on its own claim or land nobody holds, within 400 m of the door (a family within 300 m of theirs), and
+  that the household can get to today. A stint mows about 600 square metres (as much more or less as the stint's hay,
+  with skill and weather) from the cells around the site, nearest first, within 40 m: 150 kg on the flats, about 70
+  on the hillside, less where the trees stand. Cut cells are drawn as stubble from April to October.
+- **Rowen**: a cell cut 30 days back regrows over the next 40, up to 30% of its summer, for a light second cut by
+  September.
+- **When it's cut**: no more haying is planned (for the household or a family) once nothing stands in reach, and the
+  journal says so once a summer ("The grass within reach of the house is cut for this summer..."). The hay warning
+  says the grass is cut rather than "raise Hay". More hay then comes from a meadow, a neighbor, or Reed's stack.
+- **Grazing** (proposed with the plan; the owner didn't ask to leave it out): from the cows' grazing window (20 April
+  to 5 November) the cattle eat as much grass a day as they'd eat hay, the nearest to the house first, on the
+  household's own ground or nobody's, within 250 m (a family's within 200 m). What isn't there they find ranging the
+  woods, as frontier cattle did: no hay is used and no harm comes of it yet. Grazed ground is drawn as short grass,
+  and the cow's card says where she is. A cow eats about 2.4 t of grass a summer, so the pasture by the house is the
+  first thing the mowers lose.
+- **Next year** it's all back: the year's cutting and grazing start again on 1 January.
+- **What the player sees**: the Stores (hay) say how much grass still stands in reach of the house and how much the
+  household has made from it this year.
+- **Walking to it**: the household now walks out to where it mows (the wild haying had no place before, so no walk);
+  no path wears in from haying, since it's a different patch each day (with ten families it wore thousands of cells and
+  the save grew by half).
+- **Found while playing it**: a cell with a gram of grass left took a whole cell's ground from a stint, and whether it
+  had a gram or none could differ in the last digit between a game and the same game saved and loaded (the long run
+  caught the two mowing differently); a cell with less than 50 g isn't mown over now. A family's garden dug bigger in
+  the spring wasn't seen by the grass until something else changed (the loaded game saw it at once); the land is
+  looked at again when any footprint changes. Looking for the nearest grass from the start of the list took 2 ms a
+  time: where today's look starts is kept (and saved). The year's cutting and grazing are kept in whole numbers
+  (hundredths of a kilo), and the record starts again the first time anything is cut in a new year, not when it's
+  looked at.
+Not done: fences (the open question "Stock that roams, and fences?"); grass that grows less after a dry summer or more
+after a wet one; ground grazed or mown hard growing less the next year; the woods' browse running out as the valley
+fills.
+
 ## Considering (not built yet — shape later steps around these)
 
 **When the whole household dies (the owner's game, 23 Jan 1826: "Another reset point.").** The valley goes on without them

@@ -102,6 +102,18 @@ func _run() -> void:
 				_player_day()
 			if roundtrip and twin == null and (h / 24) % 90 == 45:
 				_round_trip()
+			if sim.clock.month == 10 and sim.clock.day == 1:
+				# The summer's hay from the wild grass (step 49), and who's short for the winter.
+				var fam := 0.0
+				var short: Array = []
+				for n in sim.neighbors:
+					if n.has("left") or sim.Settlers.living(n).is_empty():
+						continue
+					fam += sim.Grass.made(sim, str(n["id"]))
+					if not sim.Cattle.herd(n).is_empty() and float(n["stock"].get("hay", 0.0)) < sim.Cattle.hay_wanted(sim, n) * 0.9:
+						short.append("%s %d of %d" % [str(n.get("family_name", "?")), roundi(float(n["stock"].get("hay", 0.0))), roundi(sim.Cattle.hay_wanted(sim, n))])
+				print("  %d hay from the grass: the Hales %d kg, the families %d kg; the Hales have %d kg; short on 1 October: %s" % [sim.clock.year,
+					roundi(sim.Grass.made(sim, sim.household.id)), roundi(fam), roundi(float(sim.stock.get("hay", 0.0))), ", ".join(PackedStringArray(short)) if not short.is_empty() else "nobody"])
 			if sim.clock.month == 1 and sim.clock.day == 1:
 				var now := Time.get_ticks_usec()
 				print("  %d: the year before took %.1f s; save %d KB; %d path cells; %d requests; %d ledger lines; %d households" % [sim.clock.year,
@@ -266,6 +278,14 @@ func _check_day() -> void:
 			_problem("%s: help lent to a building that is gone (%s)" % [day, str(t["help_building"])])
 		if str(t.get("action", "")) == "make_way" and sim.Ways.find(sim, str(t.get("way", ""))).is_empty():
 			_problem("%s: work on a way that is gone (%s)" % [day, str(t.get("way", ""))])
+	sim.Grass.made(sim, "")  # a new year starts the cutting again before it's looked at
+	var cuts: Dictionary = sim.grass.get("cut", {})
+	for k in cuts:
+		var cv: Array = cuts[k]
+		var fk: float = sim.Grass.full_kg(sim, int(k))
+		var ck := float(cv[0]) / 100.0
+		if _bad(ck) or ck < -0.01 or (fk > 0.0 and ck > fk * 1.31 + 0.5):
+			_problem("%s: grass cell %s cut %s of %s" % [day, str(k), str(ck), str(fk)])
 	for w in sim.ways:
 		var hn := float(w.get("hours_needed", 0.0))
 		var hd := float(w.get("hours_done", 0.0))

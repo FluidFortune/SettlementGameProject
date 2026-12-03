@@ -70,6 +70,16 @@ it. People keep to a way when it's quicker than straight across (a footpath 4 km
 4.5, grass 3), and you see them walk along it. On a rainy day and the day after, the ground is mud and everyone goes a
 fifth slower, except on a stone walk.
 
+**Grass that grows back (step 49).** The ground grows a summer's grass, counted as the hay it makes: about a ton an
+acre on the creek flats, half that on the hillsides, little among the trees, none under a building, a garden or a
+meadow. It comes up from April and stands full from July. Haying takes the standing grass nearest home first, on the
+family's own claim or land nobody holds (the household within 400 m of the door, a family within 300 m), and walks
+farther as the near ground is cut; a stint mows about 600 square metres, so thin grass gives less for the work. Ground
+cut by mid-summer grows a light second crop by September; the next summer it's all back. When the grass in reach is
+cut, haying stops and the journal says so. The cattle graze the same grass from spring to the fall, nearest the house
+first, as much a day as they'd eat in hay; when it's eaten down they range the woods. Mown and grazed ground is drawn
+from April to October, and the Stores say how much grass is still standing in reach.
+
 **Hay for 1827 (step 48).** The families who come in 1827 bring their cows (most one or two; the Pells, Merrows and
 Tuttles none) and make hay for them through the summer, as the Whitcombs do. A family short of hay for the winter looks
 for it in the valley before it comes to you: a family with hay to spare, the nearest first, sells it for coin or lends

@@ -264,6 +264,26 @@
     "thatch_months": [4, 5, 6, 7, 8, 9, 10, 11],
     "note": "Where the Hales' hay is kept: under the barn roof first (if there's a barn), then the stack by the house, then the thatched ricks, then the plain ones. Owner, 30 Nov: improve the ricks. Rates per day give about 5% a year under a roof, 25% in an open stack or plain rick, 10% in a thatched rick (modern bale studies: ~4% inside, ~26% outside on the ground, ~8% covered and raised). Thatching a rick with rushes or long grass takes a day and lasts about three years; in 1825 it was standard practice, as were raised bases."
   },
+  "grass": {
+    "note": "Step 49 (owner, 3 Dec: \"they might be hay-ing at a pace faster than what the grass grows/re-grows at. Are we re-growing grass every year?\"). The ground in 8 m cells, each growing a summer's grass counted as the hay it makes: wild meadow hay on the creek flats about a ton an acre (0.25 kg a square metre), the drier hillsides about half that; each standing tree shades about a third of its cell; nothing under buildings, gardens or meadows (a sown meadow is counted on its own). Up from April, full from July. Haying takes the nearest standing grass, on the family's own claim or land nobody holds (the household within 400 m of the door, a family within 300 m), and a stint mows about 600 square metres for its 150 kg, so thin grass gives less for the work. Ground cut by mid-summer grows a second crop of up to 30% (rowen) over the 40 days after a month's rest. Next year it's all back.",
+    "cell_m": 8,
+    "kg_per_m2": {"flat": 0.25, "upland": 0.12},
+    "flat_within_m": 34,
+    "per_tree_shade": 0.35,
+    "growth": [[4, 1, 0.0], [5, 15, 0.45], [6, 15, 0.9], [7, 10, 1.0], [10, 31, 1.0]],
+    "rowen_share": 0.3,
+    "rowen_after_days": 30,
+    "rowen_days": 40,
+    "stint_m2": 600,
+    "stint_kg": 150,
+    "reach_m": 400,
+    "families_reach_m": 300,
+    "min_site_kg": 6,
+    "cut_drawn_share": 0.5,
+    "pasture_m": 250,
+    "families_pasture_m": 200,
+    "grazing_note": "At grass (the cows' grazing window), the cattle eat as much grass a day as they'd eat hay in the winter, the nearest to the house first, on the household's own ground or nobody's, within the pasture reach; what they don't find there they find ranging the woods, as frontier cattle did."
+  },
   "neighbor_cattle": {
     "note": "Owner, 29 Nov: set the Whitcombs' cattle up to graze and need hay, and let the Whitcombs plan for it themselves. They graze in the same window as Bessie and eat the same hay when housed. Through the haying window they reckon what the winter will take, counting what the open stack loses to the weather, with a margin, and put people on haying at the rate that gets it in before the window closes. If the hay runs out they cut browse (it feeds about half, and the cattle lose condition), and ask the Hales.",
     "hay_kg_per_day_housed": 12,

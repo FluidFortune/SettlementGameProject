@@ -12,6 +12,7 @@ extends RefCounted
 
 const Household = preload("res://scripts/simulation/household.gd")
 const Settlers = preload("res://scripts/simulation/settlers.gd")
+const Grass = preload("res://scripts/simulation/grass.gd")
 
 
 static func C(sim) -> Dictionary:
@@ -91,12 +92,15 @@ static func meadow(n: Dictionary) -> Dictionary:
 
 ## Where they cut hay: their meadow while it has hay this summer, else the creek flat on their claim, between the
 ## house and the water.
+## Where a family mows next: its meadow while it has hay to cut, then the nearest standing grass on its own
+## ground or nobody's (step 49); {} if there's none in reach.
 static func hay_site(sim, n: Dictionary) -> Dictionary:
 	var mb := meadow(n)
 	if not mb.is_empty() and sim.meadow_room(mb) > 1.0:
 		var sp: Dictionary = sim.meadow_spot(mb)
-		return {"x": float(sp["x"]), "z": float(sp["z"])}
-	return meadow_spot(n)
+		return {"x": float(sp["x"]), "z": float(sp["z"]), "meadow": str(mb["id"])}
+	var d: Dictionary = Settlers.door_of(n)
+	return Grass.site(sim, str(n["id"]), Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))))
 
 
 static func meadow_spot(n: Dictionary) -> Dictionary:
@@ -113,6 +117,8 @@ static func hay_jobs_today(sim, n: Dictionary) -> int:
 	var short := hay_wanted(sim, n) - float(n["stock"].get("hay", 0.0))
 	if short <= 0.0:
 		return 0
+	if hay_site(sim, n).is_empty():
+		return 0  # the grass in their reach is cut (step 49)
 	var jobs_needed := ceili(short / float(c.get("hay_job_kg", 150)))
 	var w: Array = sim.actions().get("make_hay", {}).get("window", [[6, 15], [9, 15]])
 	var end_no := Settlers._day_no(sim.clock.year, int(w[1][0]), int(w[1][1]))
@@ -131,7 +137,8 @@ static func plan(sim, n: Dictionary, add: Callable) -> void:
 	if need > 0.0 and float(n["stock"].get("hay", 0.0)) < need:
 		add.call("browse", float(c.get("browse_hours", 3)), 14, meadow_spot(n), "Cutting browse for the cattle", {"skill": "chop_firewood"})
 	for i in hay_jobs_today(sim, n):
-		if not add.call("hay", float(c.get("hay_job_hours", 6)), 14, hay_site(sim, n), "Cutting and stacking hay", {"skill": "make_hay", "prefer_skill": "make_hay"}):
+		var site := hay_site(sim, n)
+		if site.is_empty() or not add.call("hay", float(c.get("hay_job_hours", 6)), 14, site, "Cutting and stacking hay", {"skill": "make_hay", "prefer_skill": "make_hay"}):
 			break
 
 
@@ -141,7 +148,11 @@ static func deliver(sim, n: Dictionary, j: Dictionary, m: Dictionary) -> void:
 		"hay":
 			var kg := float(c.get("hay_job_kg", 150)) * float(j["hours"]) / float(c.get("hay_job_hours", 6))
 			kg *= sim.weather_work_rate() * (0.75 + 0.5 * Household.skill(m, "make_hay"))
-			kg = sim.meadow_yield(meadow(n), kg)  # half as much again on their meadow, while it lasts (step 48)
+			var at: Dictionary = j.get("site", {})
+			if at.has("grass"):
+				kg = Grass.mow(sim, str(n["id"]), at, kg)  # what the ground there has standing (step 49)
+			else:
+				kg = sim.meadow_yield(meadow(n), kg)  # half as much again on their meadow, while it lasts (step 48)
 			var st: Dictionary = n["stock"]
 			st["hay"] = minf(float(st.get("hay", 0.0)) + kg, float(n["capacity"].get("hay", c.get("stack_capacity_kg", 9000))))
 			n["hay_made"] = float(n.get("hay_made", 0.0)) + kg
@@ -159,6 +170,10 @@ static func day_end(sim, n: Dictionary) -> void:
 	var st: Dictionary = n["stock"]
 	st["hay"] = float(st.get("hay", 0.0)) * (1.0 - float(sim.animal_rules.get("hay", {}).get("spoil_per_day_outside", 0.0015)))
 	var need := hay_per_day(sim, n)
+	if need <= 0.0:
+		# At grass: they eat down the grass nearest the house first, then range the woods (step 49).
+		var d: Dictionary = Settlers.door_of(n)
+		Grass.graze(sim, str(n["id"]), Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))), hay_per_day(sim, n, true))
 	var fed_share := 1.0
 	if need > 0.0:
 		var eat := minf(need, float(st["hay"]))

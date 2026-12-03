@@ -82,6 +82,7 @@ func _initialize() -> void:
 	test_lend_a_hand()
 	test_ways()
 	test_hay_1827()
+	test_grass()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -2052,6 +2053,143 @@ func test_ways() -> void:
 
 ## Step 48: hay for 1827, all the owner's options (3 Dec): the newcomers' cows, Reed selling hay, meadows, and
 ## families with spare hay selling or lending it to those short; the firewood gauge at the winter burn.
+## A cell of each kind near x0 along z: the first with no tree and the most grass for its kind.
+func _grass_cell(sim: Simulation, z: float, dx_from: float, dx_to: float) -> int:
+	var G = sim.Grass
+	var best := -1
+	var x := dx_from
+	while x <= dx_to:
+		var idx: int = G.cell_at(sim, sim.terrain.creek_x(z) + x, z)
+		if idx >= 0 and (best < 0 or G.full_kg(sim, idx) > G.full_kg(sim, best)):
+			best = idx
+		x += 8.0
+	return best
+
+
+func test_grass() -> void:
+	print("Grass that grows back")
+	var sim := make_sim(true, true)
+	_world_trees(sim)
+	var G = sim.Grass
+	var home: Vector2 = sim.hay_home()
+	var flat := _grass_cell(sim, home.y, 8.0, 30.0)
+	var up := _grass_cell(sim, home.y, 60.0, 140.0)
+	var creek: int = G.cell_at(sim, sim.terrain.creek_x(home.y), home.y)
+	check(G.full_kg(sim, flat) > 1.5 * G.full_kg(sim, up) and G.full_kg(sim, up) > 0.0 and G.full_kg(sim, creek) < 0.75 * G.full_kg(sim, flat),
+		"a summer on the creek flat grows %.0f kg of hay in a cell (8 m), on the hillside %.0f, where the creek runs through %.0f" % [G.full_kg(sim, flat), G.full_kg(sim, up), G.full_kg(sim, creek)])
+	# Trees shade it: a cell with trees grows less; a tree felled opens it.
+	var treed := -1
+	for t in sim.trees:
+		var ti: int = G.cell_at(sim, float(t["x"]), float(t["z"]))
+		if ti >= 0 and int((G.maps(sim)["trees"] as PackedInt32Array)[ti]) == 1 and G.full_kg(sim, ti) > 0.0:
+			treed = ti
+			var before: float = G.full_kg(sim, ti)
+			sim.felled_trees.append(int(t["i"]))
+			sim.clock.total_hours += 1  # the land is looked at again the next hour
+			check(G.full_kg(sim, ti) > before, "a tree shades its cell: %.0f kg under it, %.0f once it's felled" % [before, G.full_kg(sim, ti)])
+			break
+	check(treed >= 0, "found a cell with one tree")
+	# The season.
+	sim.clock.from_dict({"year": 1824, "month": 3, "day": 20, "hour": 8, "total_hours": 500})
+	check(G.growth(sim) == 0.0 and sim.Grass.site(sim, sim.household.id, home).is_empty(), "in March there's no grass to mow")
+	sim.clock.from_dict({"year": 1824, "month": 7, "day": 15, "hour": 8, "total_hours": 3200})
+	check(is_equal_approx(G.growth(sim), 1.0), "by July the summer's grass is standing")
+	# The cows graze the same grass, nearest the house first; past what the near ground has, they range the woods.
+	var g1: float = G.graze(sim, sim.household.id, home, 12.0)
+	var gz: Dictionary = sim.grass.get("grazed", {})
+	var near := true
+	for k in gz:
+		if G.centre(sim, int(k)).distance_to(home) > 20.0:
+			near = false
+	check(is_equal_approx(g1, 12.0) and not gz.is_empty() and near, "a day at grass, the cow eats 12 kg of it (as hay), by the house")
+	G.G(sim)["pasture_m"] = 12.0
+	sim.grass_cache = {}
+	var g2: float = G.graze(sim, sim.household.id, home, 400.0)
+	check(g2 < 400.0 and g2 > 0.0, "with only the ground by the door to graze, they find %.0f kg of the 400 there and range the woods for the rest" % g2)
+	G.G(sim)["pasture_m"] = 250.0
+	sim.grass_cache = {}
+	# The household mows the nearest standing grass, on its own ground or nobody's.
+	var site: Dictionary = sim._pick_site("hay")
+	check(site.has("grass") and Vector2(float(site["x"]), float(site["z"])).distance_to(home) < 30.0, "haying goes to the nearest standing grass, %.0f m from the door" % Vector2(float(site.get("x", 0)), float(site.get("z", 0))).distance_to(home))
+	var got: float = G.mow(sim, sim.household.id, site, 150.0)
+	check(got > 0.0 and G.standing(sim, int(site["grass"])) < 0.5, "a stint mows it: %.0f kg of hay, and the cell is cut" % got)
+	check(not G.drawn_cells(sim).is_empty(), "the cut ground is drawn as stubble")
+	var site2: Dictionary = sim._pick_site("hay")
+	check(int(site2.get("grass", -1)) != int(site["grass"]), "the next stint goes to grass still standing")
+	# Thin grass gives less for the work: a stint on the hillside.
+	var up_site := {"x": G.centre(sim, up).x, "z": G.centre(sim, up).y, "grass": up}
+	var flat_site := {"x": G.centre(sim, flat).x, "z": G.centre(sim, flat).y, "grass": flat}
+	var on_flat: float = G.mow(sim, sim.household.id, flat_site, 150.0)
+	var on_hill: float = G.mow(sim, sim.household.id, up_site, 150.0)
+	check(on_flat > on_hill and on_hill > 0.0, "a stint on the creek flat brings %.0f kg, on the hillside %.0f: the same ground mown, thinner grass" % [on_flat, on_hill])
+	# Saved and loaded, the cut ground stays cut.
+	var d := sim.to_dict()
+	var sim2 := Simulation.new()
+	sim2.from_dict(JSON.parse_string(JSON.stringify(d)))
+	sim2.trees = sim.trees
+	check(is_equal_approx(sim2.Grass.standing(sim2, int(site["grass"])), G.standing(sim, int(site["grass"]))) and not sim2.Grass.drawn_cells(sim2).is_empty(), "saved and loaded, the mown ground is still mown")
+	sim2.free()
+	# Rowen: cut in June, a light second crop by September.
+	sim.clock.from_dict({"year": 1824, "month": 9, "day": 10, "hour": 8, "total_hours": 4500})
+	var rowen: float = G.standing(sim, int(site["grass"]))
+	check(rowen > 0.0 and rowen < 0.5 * G.full_kg(sim, int(site["grass"])), "cut in July, it grows a light second crop by September: %.1f kg of the %.0f" % [rowen, G.full_kg(sim, int(site["grass"]))])
+	# Another family's ground is theirs to mow.
+	var other := {"id": "claim_test", "holder": "household_test", "status": "claimed", "x": home.x + 30.0, "z": home.y, "width": 40.0, "depth": 40.0, "zone": sim.active_zone, "history": []}
+	sim.claims.append(other)
+	sim.clock.total_hours += 1
+	var theirs_mown := false
+	for i in 60:
+		var st: Dictionary = G.site(sim, sim.household.id, home)
+		if st.is_empty():
+			break
+		if sim.in_claim(other, float(st["x"]), float(st["z"])):
+			theirs_mown = true
+		G.mow(sim, sim.household.id, st, 150.0)
+	check(not theirs_mown, "the Hales don't mow on another family's claim")
+	sim.claims.erase(other)
+	sim.clock.total_hours += 1
+	# A small reach runs out: haying stops, with a line in the journal.
+	G.G(sim)["reach_m"] = 40.0
+	sim.grass_cache = {}
+	var k := 0
+	while not G.site(sim, sim.household.id, home).is_empty() and k < 80:
+		G.mow(sim, sim.household.id, G.site(sim, sim.household.id, home), 150.0)
+		k += 1
+	check(G.site(sim, sim.household.id, home).is_empty() and not sim.hay_ground_left(), "within 40 m of the door the grass is all cut after %d stints" % k)
+	var said: Array = []
+	sim.logged.connect(func(l): said.append(l))
+	sim.stock["hay"] = 0.0
+	sim.set_priority("hay", true, 200.0)
+	for i in 24:
+		sim.step_hour()
+	check(not sim.tasks.any(func(t): return str(t["action"]) == "make_hay"), "with the grass in reach cut, nobody is sent haying")
+	check(said.any(func(l): return "grass within reach of the house is cut" in str(l)), "and the journal says so")
+	# Next summer it's all back.
+	sim.clock.from_dict({"year": 1825, "month": 7, "day": 15, "hour": 8, "total_hours": 12000})
+	check(not G.site(sim, sim.household.id, home).is_empty() and is_equal_approx(G.standing(sim, int(site["grass"])), G.full_kg(sim, int(site["grass"]))), "next summer the grass is back")
+	G.G(sim)["reach_m"] = 400.0
+	sim.free()
+	# A family's haying takes from its own ground or nobody's, and stops when that's cut.
+	var ts := _trader_sim("share")
+	ts.clock.from_dict({"year": 1827, "month": 7, "day": 15, "hour": 8, "total_hours": 28400})
+	var w: Dictionary = ts.neighbors[1]
+	var ws: Dictionary = ts.Cattle.hay_site(ts, w)
+	var held: String = ts.Grass.holder_of(ts, int(ws.get("grass", -1))) if ws.has("grass") else "?"
+	check(ws.has("grass") and (held == "" or held == str(w["id"])), "the Whitcombs mow the nearest standing grass, on %s" % ("their own claim" if held == str(w["id"]) else "land nobody holds"))
+	var wkg: float = ts.Grass.mow(ts, str(w["id"]), ws, 150.0)
+	check(wkg > 0.0 and is_equal_approx(ts.Grass.made(ts, str(w["id"])), wkg), "a stint of theirs brings %.0f kg, and it's counted as theirs" % wkg)
+	ts.Grass.G(ts)["families_reach_m"] = 30.0
+	ts.grass_cache = {}
+	var kk := 0
+	while not ts.Cattle.hay_site(ts, w).is_empty() and kk < 60:
+		ts.Grass.mow(ts, str(w["id"]), ts.Cattle.hay_site(ts, w), 150.0)
+		kk += 1
+	w["stock"]["hay"] = 0.0
+	check(ts.Cattle.hay_site(ts, w).is_empty() and ts.Cattle.hay_jobs_today(ts, w) == 0, "with the grass within 30 m of their door cut, they plan no more haying")
+	ts.Grass.G(ts)["families_reach_m"] = 300.0
+	ts.free()
+
+
 func test_hay_1827() -> void:
 	print("Hay for 1827")
 	var sim := _trader_sim("share")

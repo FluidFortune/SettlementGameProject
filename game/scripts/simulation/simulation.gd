@@ -58,6 +58,7 @@ const Trader = preload("res://scripts/simulation/trader.gd")
 const School = preload("res://scripts/simulation/school.gd")
 const Drover = preload("res://scripts/simulation/drover.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
+const Grass = preload("res://scripts/simulation/grass.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
@@ -148,6 +149,12 @@ var roads: Array = []
 var ways: Array = []
 ## Worked out from the ways when needed (walking pace per cell, the lines to route along); not saved.
 var way_cache: Dictionary = {}
+## This year's cutting of the wild grass (step 49): see grass.gd.
+var grass: Dictionary = {}
+## What the ground grows and who holds it, worked out from the trees, buildings and claims; not saved.
+var grass_cache: Dictionary = {}
+## Yesterday's grazing for the Animals section: {"want", "found"} (kg, as hay); not saved.
+var grazing: Dictionary = {}
 ## The founding households, and leases of buildings: see property.gd.
 var founding: Array = []
 var leases: Array = []
@@ -302,6 +309,8 @@ func new_world() -> void:
 	roads = []
 	ways = []
 	way_cache = {}
+	grass = {}
+	grass_cache = {}
 	founding = []
 	leases = []
 	easements = []
@@ -556,6 +565,34 @@ func meadow_yield(b: Dictionary, wild_kg: float) -> float:
 		b["meadow_cut"] = 0.0
 	b["meadow_cut"] = float(b["meadow_cut"]) + from_meadow
 	return from_meadow + (full - from_meadow) / f
+
+
+## Where the household's haying is reckoned from: the door of the house (step 49).
+func hay_home() -> Vector2:
+	if not home_door.is_empty():
+		return Vector2(float(home_door["x"]), float(home_door["z"]))
+	var h := find_building(str(household.home)) if household else {}
+	if not h.is_empty():
+		return Vector2(float(h["position"]["x"]), float(h["position"]["z"]) + 3.2)
+	return Vector2(128.0, 128.0)
+
+
+## Is there hay to make: a meadow with hay to cut, or standing grass in reach (step 49)?
+func hay_ground_left() -> bool:
+	return not meadow_to_cut().is_empty() or not Grass.site(self, household.id, hay_home(), reachable_now).is_empty()
+
+
+## Once a summer: the grass in reach is all cut.
+func _note_no_grass() -> void:
+	if int(grass.get("noted", 0)) == clock.year or growth_of_grass() <= 0.0:
+		return
+	grass["noted"] = clock.year
+	var r := Grass.in_reach(self, household.id, hay_home())
+	log_event("The grass within reach of the house is cut for this summer (%s made from it). More hay must come from a meadow, a neighbor or Reed's stack." % tok("kg", float(r["cut"])))
+
+
+func growth_of_grass() -> float:
+	return Grass.growth(self)
 
 
 ## The household's meadow with hay to cut this summer, or {}.
@@ -1015,6 +1052,9 @@ func _plan_work() -> void:
 		var room := capacity(r) - float(stock[r]) - pending_amount(r)
 		if room < per_trip * 0.25 and not urgent:
 			continue  # no room worth the trip: with the hay stack full, Abel spent six hours a day bringing back 2 kg
+		if r == "hay" and deficit > 0.0 and not hay_ground_left():
+			_note_no_grass()
+			continue  # the grass in reach is all cut (step 49)
 		deficit = minf(deficit, room)
 		if r == "food" and _eats_fresh_now():
 			# Outside winter the household eats fresh and keeps the long-keeping stores for winter, but it gathers only
@@ -1123,10 +1163,11 @@ func _firewood_trees_off_others_land() -> Array:
 
 func _pick_site(resource: String) -> Dictionary:
 	if resource == "hay":
-		# A meadow with hay still to cut this summer is mown first (step 48).
+		# A meadow with hay still to cut this summer is mown first (step 48); then the nearest standing grass (step 49).
 		var mb := meadow_to_cut()
 		if not mb.is_empty():
 			return meadow_spot(mb)
+		return Grass.site(self, household.id, hay_home(), reachable_now)
 	if resource == "water":
 		var w := water_source(true)
 		if not w.is_empty():
@@ -1268,6 +1309,8 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 		amount *= 0.75 + 0.5 * Household.skill(m, task["action"])
 	if r == "hay" and str(task.get("site", {}).get("meadow", "")) != "":
 		amount = meadow_yield(find_building(str(task["site"]["meadow"])), amount)
+	elif r == "hay" and task.get("site", {}).has("grass"):
+		amount = Grass.mow(self, household.id, task["site"], amount)  # what the ground around it has standing (step 49)
 	amount = snappedf(amount, 0.1)
 	var gained := 0.0
 	if r == "food":
@@ -1857,8 +1900,10 @@ func _hay_warning_day() -> void:
 		tok("kg", float(o["have"])), tok("kg", float(o["need"])), int(o["short_days"])]
 	if capacity("hay") - float(stock.get("hay", 0.0)) < 100.0:
 		text += " The stack is full: a hay rick or a barn would keep more."
-	elif action_available("make_hay") or _in_window(actions().get("make_hay", {}).get("window", [])):
+	elif (action_available("make_hay") or _in_window(actions().get("make_hay", {}).get("window", []))) and hay_ground_left():
 		text += " There's still grass to cut: raise Hay under Household priorities."
+	elif _in_window(actions().get("make_hay", {}).get("window", [])):
+		text += " The grass in reach is cut: hay can come from a meadow next summer, a neighbor, or Reed's stack."
 	else:
 		text += " With the grass gone, hay can only come from a neighbor now."
 	var offers: Array = []
@@ -2720,6 +2765,8 @@ func _walk(m: Dictionary, task: Dictionary, action: Dictionary) -> void:
 	var hours := 0.0
 	var grass_hours := 0.0
 	var wear_per := float(path_rules().get("wear_per_pass", 1.0)) * passes
+	if str(task.get("action", "")) == "make_hay":
+		wear_per = 0.0  # out to wherever the grass stands, a different patch each day: no path wears in (step 49)
 	var seen := {}
 	# Wet ground slows everyone, except on a stone walk (step 47).
 	var mud := muddy()
@@ -2761,7 +2808,7 @@ func _walk(m: Dictionary, task: Dictionary, action: Dictionary) -> void:
 			hours += metres * passes / speed
 			if not by_way:
 				grass_hours += metres * passes / grass_now
-			if not seen.has(key):
+			if not seen.has(key) and wear_per > 0.0:
 				seen[key] = true
 				path_wear[key] = float(path_wear.get(key, 0.0)) + wear_per
 	m["labor_used_today"] = float(m["labor_used_today"]) + hours
@@ -3786,6 +3833,13 @@ func _complete_hunt(task: Dictionary, m: Dictionary) -> void:
 ## Once a day: feeding, health, growth, births, foxes, cheese and hay.
 func _animals_day() -> void:
 	_decide_feeding()
+	# At grass, the cows eat down the grass nearest the house first (step 49).
+	if not is_housed("cow") and not living_animals("cow").is_empty():
+		var want := animal_hay_need(true)
+		var found := Grass.graze(self, household.id, hay_home(), want)
+		grazing = {"want": want, "found": found}
+	else:
+		grazing = {}
 	var temp := float(weather.get("temp_c", 10.0)) if weather_enabled else 10.0
 	var tended := tended_on == Clock.format_date(clock.year, clock.month, clock.day) or _was_yesterday(tended_on)
 	for a in living_animals():
@@ -4848,6 +4902,7 @@ func to_dict() -> Dictionary:
 		"project_order": project_order.duplicate(),
 		"roads": roads.duplicate(true),
 		"ways": ways.duplicate(true),
+		"grass": grass.duplicate(true),
 		"no_salt_logged": _no_salt_logged,
 		"founding": founding.duplicate(true),
 		"leases": leases.duplicate(true),
@@ -4957,6 +5012,8 @@ func from_dict(d: Dictionary) -> bool:
 	project_order = (d.get("project_order", []) as Array).duplicate()
 	roads = (d.get("roads", []) as Array).duplicate(true)
 	ways = (d.get("ways", []) as Array).duplicate(true)
+	grass = (d.get("grass", {}) as Dictionary).duplicate(true)
+	grass_cache = {}
 	way_cache = {}
 	# Said once per shortage, and a loaded game remembers it said it (the step 48 soak: a twin said it again).
 	_no_salt_logged = bool(d.get("no_salt_logged", false))
