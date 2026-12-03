@@ -105,6 +105,7 @@ TRACK = [
     ('A family running short acts: water first, butchering, hunting in winter, the animals fed only from what the family can spare', 'In the game', 'done', f'After the Hales died of thirst in the owner\'s winter of 1825–26 ({L(45)}).', 'Owner, 1 Dec'),
     ('Lending a neighbour a hand with what they\'re building; work as currency', 'In the game', 'done', f'Click a neighbour\'s building going up: a morning, a day or two days, as change work they pay back in hours, or as a gift ({L(46)}).', 'Owner, 2 Dec'),
     ('Paths, lanes and trails the player plots, each a record of what it joins and who cut it', 'In the game', 'done', f'Woods trails, footpaths, stone walks, lanes up to the houses, wagon trails; the terrain decides where they go, people walk them ({L(47)}). Not yet: growing over, mending, travellers keeping to them.', 'Owner, 2 Dec; Thinking Forward §21, §40'),
+    ('Hay for every family with cattle: their own meadows, hay bought and lent between families, Reed\'s stack', 'In the game', 'done', f'The families of 1827 bring cows and make hay; a family short buys or borrows from one with spare before it asks the Hales; Reed buys and sells; hay meadows of timothy and clover for the Hales and the families who know how ({L(48)}). The firewood gauge counts days at the winter burn.', 'Owner, 3 Dec'),
     ('The first two years, filled in: a working year, wood, the first field, chores, the work of the house, births, sickness', 'Proposed', 'part', 'From a two-year run in which the adults worked under four hours a day and the children played eleven; seventeen proposals, <a href="decisions/the-first-two-years.html">open for the owner</a>.', 'Owner, 1 Dec'),
     ('An inherited route; the road kept apart from its services', 'Open', 'next', 'From Thinking Forward §67A–B (the Early Routes Amendment).', 'Thinking Forward §67A–B'),
     ('Irrigation talked over from 1826', 'In the game', 'part', f'The talk, with the Ashbys, October 1826: a shared ditch, each family to its own, or later ({L(37)}). The ditch itself is later.', 'Owner, 30 Nov'),
@@ -118,7 +119,7 @@ TRACK = [
     ('Regional settlements', 'Later', 'todo', f'Groundwork only ({L(10)}).', 'Handoff §5'),
     ('Parties, elections, money economy, police, surveillance', 'Not yet, by design', 'todo', f'Until the community needs them. Money has begun, from the road: travellers pay coin for hay from 1826 ({L(35)}), and Jonas Reed buys and sells for coin at his post and store ({L(36)}, {L(40)}); no wider economy runs on it yet.', 'Handoff §34'),
 ]
-STEP = 47
+STEP = 48
 ORDER = ['In the game', 'Agreed', 'Modified', 'Groundwork', 'Proposed', 'Open', 'Later', 'Not yet, by design']
 tally = {k: sum(1 for t in TRACK if t[1] == k) for k in ORDER}
 assert sum(tally.values()) == len(TRACK), [t[1] for t in TRACK if t[1] not in ORDER]

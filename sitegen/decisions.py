@@ -327,8 +327,8 @@ PAGES=[
      'In the game corn is food as it comes, and flour comes from traders.'),
    D('open','Maple sugar?','Proposed: the game starts on 1 March, in sugaring season: tapping, and boiling the sap in kettles. Sugar was the settlers\' sweetener and a trade good. Kettles first; a sugar camp from the second spring.',
      'Not in the game.'),
-   D('open','A day of rest?','Proposed: a day of rest each week (or not, by family), a preacher riding through now and then, husking bees and quiltings as work done together.',
-     'Every day is the same in the game.'),
+   D('later','A day of rest?','Later, not in 1827: no Sundays off at this phase. A day of rest would follow a preacher coming and a church being built, and whether religion is to be a focus of the community isn\'t decided.',
+     'Proposed: a day of rest each week (or not, by family), a preacher riding through now and then, husking bees and quiltings as work done together. Owner, 3 December: "Wouldn\'t make sense to have the day of rest unless a preacher comes and a church is built, and I haven\'t decided if religion should be a focal point for the community although others may swear by it. So no Sundays off at this phase. Later decision. Not in 1827."'),
    D('open','Land title?','Proposed: the claim is unrecorded and the 1826 township has no deeds. On federal land after the 1820 Land Act: cash only, $1.25 an acre, at least 80 acres ($100). In northern New England or New York: a proprietor or land company, often on credit. Either way the hay money has something to be saved for.',
      'The game\'s climate is "roughly New England in the 1820s"; where the valley is decides which.'),
    D('open','Letters?','Proposed: letters from back east now and then, paid for by the one receiving them (up to 25 cents a sheet from far away): news, and a cost in coin.',
@@ -395,6 +395,31 @@ PAGES=[
        'Thinking Forward: a road keeps its purpose, alignment and history, so a later generation can tell why it runs where it does.', S(47)),
      D('later','Paths that grow over, mending; travellers and carts keeping to them; a network; neighbors making their own?','Later. Made ways stay as they are; the through road is still the valley trail; a trip uses one way at most.'),
     ]),
+  ]),
+ ]),
+ ('hay-for-1827', 'Hay for 1827, and the firewood gauge', [
+  ('Hay for 1827', 'The owner, 3 December, on the open question of where the families of 1827 get their hay.', [
+   D('decided','Where do the families of 1827 get hay?','All of it: the newcomers bring cows and make hay for them; a family short of hay buys or borrows from a family with spare before it asks the Hales; Jonas Reed buys hay and sells it; and the Hales and the families lay down hay meadows.',
+     'Owner, 3 December: "All options. Why these folks wouldn\'t be working with hay in the 1820\'s with animals just seems weird. They aren\'t stupid." Before, the ten families of 1827 came with no animals at all, every family short of hay came to the Hales, and Reed bought hay but never sold it.', S(48),[
+     D('decided','Which newcomers bring cows?','Seven of the ten families: the Whitlocks, Kembles, Dunnings, Lathams and Orcutts one each, the Fosses and Holbrooks two. The Pells (who came behind a hired yoke), the Merrows and the Tuttles none. They make hay for them through the summer as the Whitcombs do; the Lathams and Holbrooks, coming in September, are short their first winter.',
+       'Claude\'s call on who. A family moving west then drove a cow or two behind the wagon when it could.', S(48)),
+     D('decided','Where does a family short of hay go first?','To the valley: once a week from mid-September through March, a family short of its winter\'s hay by more than 8% goes to the nearest family with hay to spare beyond its own winter. That family sells for coin at Reed\'s buying price ($8 a ton), or, if the buyer has none, lends it against next summer\'s cutting, to be paid back on 20 September. Then Reed\'s stack, for coin or on his book. Only then to the Hales, for what\'s still short.',
+       'Claude\'s call on the order: the nearest spare is the cheapest, and lending hay against the next cutting is how neighbors with no coin dealt. The Hales stop being the valley\'s only haystack.', S(48)),
+     D('decided','Does Reed deal in hay?','Yes. On the first of each month he buys up to 40% of what a family has spare beyond 400 kg, as his coin and his stack allow (8 tons, open, weathering like any open stack), and sells at half again what he pays: to the families, and to the Hales at his counter, 200 kg at a time. The Hales\' "Sell hay" needs room in his stack.',
+       'Claude\'s call on the numbers. A storekeeper in a valley of cattle keeps hay to sell in the hungry months.', S(48)),
+     D('decided','Hay meadows?','Yes, under Build: a strip 20 m by 80 m of the creek flat, up to 250 m from the house, cleared, harrowed and sown with timothy and clover from the barn floor (40 hours, and 4 more for each tree on it, the wood to the woodpile). Haying there gets half as much again for the work as the wild grass, up to 640 kg a summer; laid down before 15 June it cuts that summer. Up to six. The household mows it first.',
+       'Sown "English hay", timothy and clover, cut about 1.5 to 2 tons an acre in the 1820s, well above the wild meadow grass. Claude\'s call on the shape: a 40 by 50 m block found almost nowhere to go near the house, where the flats are narrow between the water and the bank.', S(48)),
+     D('decided','Do the families lay down meadows too?','Those with cows, once they know how: 20 m by 50 m, 400 kg a summer. The Whitcombs, Fosses and Holbrooks bring the knowing of it. The others don\'t yet learn it from them or from the Hales: that\'s the next step, on learning.',
+       'Owner, 3 December: the newcomers "should do what they see and hopefully come with knowledge which they also share."', S(48)),
+    ]),
+  ]),
+  ('The grass itself', 'The owner, 3 December, on haying faster than the grass grows.', [
+   D('open','Does the grass grow back?','Not yet, because it never runs out: a stint of haying anywhere on the open ground brings 150 kg for 6 hours however much has been cut, and the neighbors\' haying is the same. Only the sown meadow is counted (640 kg a summer, back every summer). Proposed as the next step: open ground grows a summer\'s grass (the creek flats the most, under trees almost none); mowing takes the nearest standing grass on the family\'s own claim and then unclaimed land, walking farther as it\'s cut, and stops when none is left in reach; it\'s back the next summer; the cattle graze the same grass from spring to fall.',
+     'Owner, 3 December: "my concern about the \'hay mowing\' here is that they might be hay-ing at a pace faster than what the grass grows/re-grows at. Are we re-growing grass every year?" In his 1826 game the Hales had 14 tons up by 15 September: about 14 acres of mown grass at the 1820s\' ton an acre, near the whole home zone.'),
+  ]),
+  ('The firewood gauge', 'What the firewood days mean in summer.', [
+   D('decided','Days of firewood at what burn?','At the winter burn, all year: the gauge and the Stores count days at what a winter day burns (the three coldest months, less the stove\'s saving), so a summer\'s slow burn doesn\'t read as years of wood. The Stores say both. The warning when it\'s about to run out still goes by today\'s burn.',
+     'Owner, 3 December: "Yes always show the winter burn rate so that I don\'t think I have 5 years of firewood."', S(48)),
   ]),
  ]),
  ('the-project', 'How it\'s built', [
