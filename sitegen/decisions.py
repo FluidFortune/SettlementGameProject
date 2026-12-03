@@ -414,8 +414,20 @@ PAGES=[
     ]),
   ]),
   ('The grass itself', 'The owner, 3 December, on haying faster than the grass grows.', [
-   D('open','Does the grass grow back?','Not yet, because it never runs out: a stint of haying anywhere on the open ground brings 150 kg for 6 hours however much has been cut, and the neighbors\' haying is the same. Only the sown meadow is counted (640 kg a summer, back every summer). Proposed as the next step: open ground grows a summer\'s grass (the creek flats the most, under trees almost none); mowing takes the nearest standing grass on the family\'s own claim and then unclaimed land, walking farther as it\'s cut, and stops when none is left in reach; it\'s back the next summer; the cattle graze the same grass from spring to fall.',
-     'Owner, 3 December: "my concern about the \'hay mowing\' here is that they might be hay-ing at a pace faster than what the grass grows/re-grows at. Are we re-growing grass every year?" In his 1826 game the Hales had 14 tons up by 15 September: about 14 acres of mown grass at the 1820s\' ton an acre, near the whole home zone.'),
+   D('decided','Does the grass grow back?','Yes, every summer, and it runs out when it\'s cut. The ground grows a summer\'s grass, counted as the hay it makes; haying takes the nearest standing grass on the family\'s own claim or land nobody holds and walks farther as it\'s cut; when none is left in reach, haying stops and the journal says so. The next summer it\'s all back.',
+     'Owner, 3 December: "my concern about the \'hay mowing\' here is that they might be hay-ing at a pace faster than what the grass grows/re-grows at. Are we re-growing grass every year?" Until then a stint of haying brought 150 kg anywhere, however much had been cut: in his 1826 game the Hales had 14 tons up by 15 September, about 14 acres at the 1820s\' ton an acre.', S(49),[
+     D('decided','How much does the ground grow?','About a ton of hay an acre on the creek flats (wild meadow hay), half that on the hillsides; each standing tree takes about a third of its cell (8 m); nothing grows under a building, a garden or a meadow, or in the creek. It comes up from April and stands full from July.',
+       'The 1820s\' yields for wild meadow and for drier upland grass. Claude\'s call on the shade and the size of the cells. The sown meadow is still counted on its own (step 48): half as much again for the work.', S(49)),
+     D('decided','Where may a family mow?','On its own claim and on land nobody holds: the household within 400 m of the door, a family within 300 m of theirs. The nearest standing grass first.',
+       'Claude\'s call. Unclaimed meadow was cut by whoever needed it; another family\'s claim is theirs.', S(49)),
+     D('decided','Does thin grass take as long to mow?','Yes: a stint mows about 600 square metres. On the flats that makes 150 kg, on the hillside about 70, less among the trees.',
+       'Mowing takes as long whatever stands on the ground. The old 150 kg a stint anywhere was the flats\' figure.', S(49)),
+     D('decided','A second cut?','A light one: ground cut by mid-summer grows back up to 30% by September, the rowen.',
+       'A good meadow\'s aftermath was mown again or grazed. Claude\'s call on the share.', S(49)),
+     D('decided','Do the cattle eat the same grass?','Yes, from 20 April to 5 November: as much a day as they\'d eat in hay, the nearest to the house first. When that\'s eaten down they range the woods, as frontier cattle did, and no hay is used. Grazed ground is drawn as short grass; the cow\'s card says where she is.',
+       'Claude\'s call, put to the owner with the plan; he didn\'t ask to leave it out. A cow eats about 2.4 tons of grass a summer, so the pasture by the house is the first thing the mowers lose.', S(49)),
+     D('later','Dry and wet years, ground grazed or mown hard, fences, the woods\' browse?','Later. Every summer grows the same; ground cut hard grows back in full; the woods feed any number of cattle.'),
+    ]),
   ]),
   ('The firewood gauge', 'What the firewood days mean in summer.', [
    D('decided','Days of firewood at what burn?','At the winter burn, all year: the gauge and the Stores count days at what a winter day burns (the three coldest months, less the stove\'s saving), so a summer\'s slow burn doesn\'t read as years of wood. The Stores say both. The warning when it\'s about to run out still goes by today\'s burn.',

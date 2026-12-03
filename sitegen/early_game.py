@@ -293,7 +293,7 @@ STANDS = {
     3: [('Not yet', 'todo', 'Exploration and the levels of understanding (observed, identified, evaluated …). The whole valley is visible and known from the start.'),
         ('In the game', 'done', f'Visitors before the Pratts ({L(23)}): Jonas Reed with salt in June and September, Eli Crane the trapper in October, travelers now and then, each pausing the game. Clark Beddows comes on the first morning on or after 4 November 1824 if the log cabin is built and lived in, the old cabin is empty and someone visited before him: his labor, a bull for Bessie (she calves the next summer) and the improved stove, until 10 March 1825. Turned away, or not met: a later neighbor\'s bull; the stove from a traveling carpenter in the autumn of 1825.'),
         ('In the game', 'done', f'Requests that come to the player and reputation from behavior: the Pratts\' requests and what they think of the Hales ({L(19)}), and the children watching what their father does ({L(20)}). In its first year a family with a thin larder and time to spare offers the Hales work for food; from the second, families learn from their own troubles ({L(34)}).')],
-    4: [('In the game', 'part', 'Seasons shape the work: planting and lifting in season, haying, butchering when it\'s cold, firewood by temperature. Winter crafts, maintenance and education are not modeled yet.'),
+    4: [('In the game', 'part', f'Seasons shape the work: planting and lifting in season, haying, butchering when it\'s cold, firewood by temperature. The grass comes up in April and stands full from July; what\'s mown or grazed is gone until the next summer ({L(49)}). Winter crafts, maintenance and education are not modeled yet.'),
         ('In the game', 'part', f'Children: what they can do grows with age, and they learn by doing. Since step 20 they record what they see their father do with the neighbors, with a tally of the household\'s ways ({L(20)}). From 1826 it takes in the hay money too, and Thomas\'s card says what he\'s learning from it: sharing, keeping, fair trade, or a mix ({L(35)}). Nothing yet acts on it when he grows up. This document is the one the owner said he was writing about Thomas.'),
         ('Settled', 'done', 'Thomas\'s age: eight at the start (owner: "8 not 9. Otherwise the principle is the same."). The document has been edited to match. Born 21 June 1815, he is eight when the Hales arrive on 1 March 1824.'),
         ('Not yet', 'todo', 'Aspirations, tools and their upkeep, and the long historical journal (Thomas Hale Park). Life histories and the journal already record events as they happen, which is the groundwork the document asks for.')],
@@ -307,7 +307,7 @@ STANDS = {
 def stands_box(p):
     lis = ''.join(f'<li><span class="badge {c}">{lab}</span> {t}</li>' for lab, c, t in STANDS[p])
     return ('<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-            '<p>Against this part of the document, as of step 48 (3 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
+            '<p>Against this part of the document, as of step 49 (3 December 2026). The document guides the build; each idea is taken up, changed or set aside as play shows what works.</p>'
             f'<ul>{lis}</ul></aside>')
 
 
