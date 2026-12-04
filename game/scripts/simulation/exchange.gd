@@ -1157,6 +1157,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 	if str(req["kind"]) == "lease_lodging":
 		sim.Property.answer(sim, req, option_id)
 		return true
+	if str(req["kind"]) == "summer_pasture":
+		sim.Pasture.answer(sim, req, option_id)
+		return true
 	var n: Dictionary = Settlers.find(sim, str(req["from"]))
 	if n.is_empty():
 		return false
@@ -1209,7 +1212,17 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 					sim.log_event("The %s turned down the %s' request for firewood." % [sim.household.plural(), who])
 		"hay_short":
 			var hy := float(req.get("amount", 0.0))
-			match option_id:
+			var hay_opt := option_id
+			if option_id in ["lend", "work", "give"]:
+				# No more than is spare now: the offer was reckoned when they asked, and others may have asked the same
+				# day (step 53: seven families on 16 September 1827, each offered the whole spare, and lent it all).
+				var now_spare := floorf(spare(sim, HALES, "hay") / 50.0) * 50.0
+				if now_spare < hy:
+					hy = now_spare
+				if hy < float(R(sim, "requests", {}).get("hay_short", {}).get("min_spare_kg", 100)):
+					sim.log_event("The %s have no hay left to spare: what they could spare has gone to others. They couldn't help the %s." % [sim.household.plural(), who])
+					hay_opt = "none_left"
+			match hay_opt:
 				"lend":
 					var hv := transfer(sim, HALES, nid, "hay", hy, "A loan of hay to the %s" % who)
 					add_debt(sim, nid, HALES, "hay", hv, int(req.get("due_days", 300)), "hay lent on %s" % sim.clock.date_text())
@@ -1225,6 +1238,8 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 					var hv3 := transfer(sim, HALES, nid, "hay", hy, "A gift of hay to the %s" % who)
 					_regard(sim, n, minf(value_of(sim, "hay", hv3) / 10.0 * float(R(sim, "regard", {}).get("gift_per_10_value", 1.5)), float(R(sim, "regard", {}).get("gift_max", 12))), "The %s gave us hay for the cattle" % sim.household.plural())
 					sim.log_event("The %s gave the %s %s of hay." % [sim.household.plural(), who, sim.tok("kg", hv3)])
+				"none_left":
+					pass  # (they can see the stack: no hard feelings)
 				_:
 					if hy >= float(R(sim, "requests", {}).get("hay_short", {}).get("min_spare_kg", 100)):
 						_regard(sim, n, "declined_when_short", "The %s wouldn't spare hay for our cattle" % sim.household.plural())

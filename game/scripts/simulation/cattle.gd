@@ -117,9 +117,18 @@ static func hay_jobs_today(sim, n: Dictionary) -> int:
 	var short := hay_wanted(sim, n) - float(n["stock"].get("hay", 0.0))
 	if short <= 0.0:
 		return 0
-	if hay_site(sim, n).is_empty():
+	var at := hay_site(sim, n)
+	if at.is_empty():
 		return 0  # the grass in their reach is cut (step 49)
-	var jobs_needed := ceili(short / float(c.get("hay_job_kg", 150)))
+	# What a day's stint will bring where they mow next: 150 kg on a meadow or thick grass, less on the hillside (step 53:
+	# reckoned at 150 kg a stint where the hillside gave 70, they started too slowly and stopped at the window's end
+	# with grass still standing in reach).
+	var per_job := float(c.get("hay_job_kg", 150))
+	if at.has("grass"):
+		var g: Dictionary = sim.animal_rules.get("grass", {})
+		var cell := float(g.get("cell_m", 8.0))
+		per_job = clampf(Grass.standing(sim, int(at["grass"])) / (cell * cell) * float(g.get("stint_m2", 600.0)), float(c.get("min_job_kg", 30)), per_job)
+	var jobs_needed := ceili(short / per_job)
 	var w: Array = sim.actions().get("make_hay", {}).get("window", [[6, 15], [9, 15]])
 	var end_no := Settlers._day_no(sim.clock.year, int(w[1][0]), int(w[1][1]))
 	var days_left := maxi(end_no - Settlers.today_no(sim) + 1, 1)
@@ -170,8 +179,9 @@ static func day_end(sim, n: Dictionary) -> void:
 	var st: Dictionary = n["stock"]
 	st["hay"] = float(st.get("hay", 0.0)) * (1.0 - float(sim.animal_rules.get("hay", {}).get("spoil_per_day_outside", 0.0015)))
 	var need := hay_per_day(sim, n)
-	if need <= 0.0:
-		# At grass: they eat down the grass nearest the house first, then range the woods (step 49).
+	if need <= 0.0 and not sim.Pasture.up_for(sim, n):
+		# At grass: they eat down the grass nearest the house first, then range the woods (step 49). (Up with the valley's
+		# herd on the summer pasture, they graze there: step 53.)
 		var d: Dictionary = Settlers.door_of(n)
 		Grass.graze(sim, str(n["id"]), Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))), hay_per_day(sim, n, true))
 	var fed_share := 1.0
@@ -206,7 +216,10 @@ static func card_lines(sim, n: Dictionary) -> Array:
 	if cows.is_empty():
 		return []
 	var names: Array = cows.map(func(a): return "%s (%s)" % [str(a["name"]), "bull" if str(a.get("role", "")) == "bull" else ("calf" if str(a.get("role", "")) == "calf" else "cow")])
-	var lines: Array = ["Cattle: %s, %s." % [", ".join(PackedStringArray(names)), "out at grass" if not sim.is_housed("cow") else "in for the winter"]]
+	var where := "in for the winter" if sim.is_housed("cow") else "out at grass"
+	if sim.Pasture.up_for(sim, n):
+		where = "up on the summer pasture with the valley's herd"
+	var lines: Array = ["Cattle: %s, %s." % [", ".join(PackedStringArray(names)), where]]
 	var have := float(n["stock"].get("hay", 0.0))
 	var want: float = winter_take(sim, n)
 	lines.append("Hay: %s in the stack; the winter ahead takes about %s, with what the stack loses to the weather." % [sim.tok("kg", have), sim.tok("kg", want)])

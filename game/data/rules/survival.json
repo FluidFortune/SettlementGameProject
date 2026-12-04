@@ -144,6 +144,10 @@
       "label": "Help the neighbors", "doing": "Helping the neighbors", "kind": "help", "manual": false,
       "hours": 4, "min_age": 14, "resource": "neighbor_help", "amount": 0, "trips": 1
     },
+    "mind_herd": {
+      "label": "Mind the valley's herd", "doing": "Minding the valley's herd on the high ground", "kind": "herd", "manual": false,
+      "hours": 3, "min_age": 8, "resource": "neighbor_help", "amount": 0, "trips": 1, "prefer_young": true
+    },
     "make_way": {
       "label": "Make a path", "doing": "Cutting a path", "kind": "way", "manual": false,
       "hours": 4, "min_age": 12, "resource": "way", "amount": 0, "trips": 1

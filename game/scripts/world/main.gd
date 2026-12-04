@@ -374,6 +374,7 @@ func _redraw_paths() -> void:
 	cells.append_array(sim.Grass.drawn_cells(sim))  # the wild grass mown for hay (step 49)
 	var stones: Array = sim.Ways.stones(sim) if not sim.ways.is_empty() else []
 	var stakes: Array = sim.Ways.stakes(sim) if not sim.ways.is_empty() else []
+	stakes = stakes + sim.Pasture.stakes(sim)  # the summer pasture's edge (step 53)
 	var mark := hash([cells, stones.size(), stakes])
 	if mark == _paths_drawn:
 		return
@@ -1088,7 +1089,10 @@ func _sync_animals() -> void:
 		var jitter := Vector3(float(h % 100) / 100.0 - 0.5, 0.0, float((h >> 8) % 100) / 100.0 - 0.5)
 		match sp:
 			"cow":
-				if housed:
+				if sim.Pasture.ours_up(sim) and not sim.is_housed("cow") and (not night or not _in_milk(a)):
+					# Up with the valley's herd on the summer pasture; the cows in milk come down at night (step 53).
+					t = _herd_point(jitter)
+				elif housed:
 					t = barn.to_global(Vector3(0, 0, 4.5)) if barn else _house_point(house, Vector3(5.5, 0, -2.0))
 				else:
 					# The pasture: open ground away from the creek.
@@ -1117,6 +1121,7 @@ func _sync_animals() -> void:
 		var cab: Dictionary = sim.Settlers.cabin(n)
 		var npos := WorldData.vec3(cab.get("position", {})) if not cab.is_empty() else Vector3(float((n.get("camp", {}) as Dictionary).get("x", 0.0)), 0.0, float((n.get("camp", {}) as Dictionary).get("z", 0.0)))
 		var ni := 0
+		var herd_up: bool = sim.Pasture.up_for(sim, n) and not sim.is_housed("cow")
 		for a in n.get("animals", []):
 			if not bool(a.get("alive", true)):
 				continue
@@ -1133,6 +1138,10 @@ func _sync_animals() -> void:
 			v.refresh(a)
 			var h := hash("%s:%d" % [id, slot])
 			var jitter := Vector3(float(h % 100) / 100.0 - 0.5, 0.0, float((h >> 8) % 100) / 100.0 - 0.5)
+			if str(a.get("species", "")) == "cow" and herd_up and (not night or str(a.get("role", "")) != "milk"):
+				# Up with the valley's herd on the summer pasture (step 53).
+				v.target = _herd_point(jitter)
+				continue
 			# Their pigs keep to the creek side of the cabin, away from the garden.
 			var nside := signf(npos.x - creek_x(npos.z))
 			v.target = npos + Vector3(-nside * (6.0 + (ni % 3) * 1.4), 0.0, 5.0 + int(ni / 3) * 1.4) + (Vector3.ZERO if night else jitter * 4.0)
@@ -1161,6 +1170,17 @@ func _sync_animals() -> void:
 			var gone: AnimalView = _animal_views[id]
 			_animal_views.erase(id)
 			gone.queue_free()
+
+
+## Somewhere in the valley's herd on the summer pasture (step 53): round where it grazed today.
+func _herd_point(jitter: Vector3) -> Vector3:
+	var h: Dictionary = sim.Pasture.herd_at(sim)
+	return Vector3(float(h.get("x", 0.0)), 0.0, float(h.get("z", 0.0))) + jitter * 36.0
+
+
+## A cow giving milk (she comes down from the pasture each evening to be milked).
+func _in_milk(a: Dictionary) -> bool:
+	return str(a.get("role", "")) != "calf" and a.has("calved") and sim.cow_lactation(a) > 0.0
 
 
 func _building_of(type_id: String) -> Node3D:
@@ -1220,6 +1240,16 @@ func _sync_claims() -> void:
 			_claims_root.add_child(ev)
 			_claim_views[eid] = ev
 		ev.show_claim(Simulation.claim_corners(e), "easement", "", show_bounds)
+	# The summer pasture's edge (step 53).
+	if sim.Pasture.agreed(sim):
+		seen["pasture"] = true
+		var pv: ClaimView = _claim_views.get("pasture")
+		if pv == null:
+			pv = ClaimView.new()
+			pv.ground = terrain.height
+			_claims_root.add_child(pv)
+			_claim_views["pasture"] = pv
+		pv.show_segments(sim.Pasture.edges(sim), "pasture", show_bounds)
 	# The township's lots not yet taken up, and the school site (step 37).
 	for l in sim.township.get("lots", []):
 		if str(l.get("taken_by", "")) != "":

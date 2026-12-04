@@ -121,6 +121,8 @@ var _money_row: HBoxContainer
 var _money_buttons := {}
 var _animals_box: VBoxContainer
 var _animal_buttons := {}
+var _pasture_label: Label  # the summer pasture (step 53)
+var _pasture_button: Button
 var _animal_list_key := ""
 var _animal_checks := {}
 var _land_label: Label
@@ -1467,6 +1469,17 @@ func _sec_neighbors(box: VBoxContainer) -> void:
 
 
 func _sec_animals(box: VBoxContainer) -> void:
+	# The summer pasture on the high ground (step 53): where the herd is, whose turn it is, and ours up or home.
+	_pasture_label = _wrapping_label(12)
+	_pasture_label.theme_type_variation = "Muted"
+	_pasture_label.visible = false
+	box.add_child(_pasture_label)
+	_pasture_button = _button("Put ours up with the herd")
+	_pasture_button.visible = false
+	_pasture_button.pressed.connect(func():
+		sim.Pasture.set_ours(sim, str(sim.pasture.get("hales", "")) != "up")
+		_refresh())
+	box.add_child(_pasture_button)
 	_animals_box = VBoxContainer.new()
 	_animals_box.add_theme_constant_override("separation", 1)
 	box.add_child(_animals_box)
@@ -2360,7 +2373,8 @@ func _refresh_stores() -> void:
 					var first := "loft" if float(hs["roof_capacity"]) > 0.0 else "stack by the house"
 					var left := (float(hs["roof_capacity"]) - float(hs["roof"])) if float(hs["roof_capacity"]) > 0.0 else (float(hs["stack_capacity"]) - float(hs["stack"]))
 					where += "; the ricks stand empty until the %s is full (%s more)" % [first, Units.q("kg", maxf(left, 0.0))]
-			detail = ("%s · %s" % [detail, where]) if sim.daily_use("hay") > 0.0 else "%s · %s out at pasture" % [where, "the cow is" if sim.cows_word() == "the cow" else "the cows are"]
+			detail = ("%s · %s" % [detail, where]) if sim.daily_use("hay") > 0.0 else "%s · %s %s" % [where, "the cow is" if sim.cows_word() == "the cow" else "the cows are",
+				"up on the summer pasture" if sim.Pasture.ours_up(sim) else "out at pasture"]
 			var ho: Dictionary = sim.hay_outlook()
 			if not ho.is_empty():
 				detail += (" · won't last the winter: %d days short" % int(ho["short_days"])) if int(ho["short_days"]) > 0 else " · enough to the spring grass"
@@ -2986,7 +3000,7 @@ func _refresh_land() -> void:
 		lines.append(Units.render(str(line)))
 	for line in sim.Land.land_lines(sim):
 		lines.append(Units.render(str(line)))
-	for line in sim.Township.land_lines(sim) + sim.School.land_lines(sim) + sim.Trader.lines(sim):
+	for line in sim.Township.land_lines(sim) + sim.School.land_lines(sim) + sim.Pasture.land_lines(sim) + sim.Trader.lines(sim):
 		lines.append(Units.render(str(line)))
 	var zone_m2 := pow(float(sim.zone().get("size_m", 256)), 2.0)
 	var claimed := 0.0
@@ -3006,6 +3020,13 @@ func _refresh_land() -> void:
 
 ## The animals list: one line each, click to see the animal.
 func _refresh_animals() -> void:
+	var pl: Array = sim.Pasture.animal_lines(sim)
+	_pasture_label.visible = not pl.is_empty()
+	if not pl.is_empty():
+		_pasture_label.text = Units.render("\n".join(PackedStringArray(pl)))
+	var pb: String = sim.Pasture.toggle_label(sim)
+	_pasture_button.visible = pb != ""
+	_pasture_button.text = pb
 	var living := _animal_lines()
 	var key := ",".join(PackedStringArray(living.map(func(a): return str(a["id"]))))
 	if key != _animal_list_key:
@@ -3119,7 +3140,13 @@ func _refresh_animal_card() -> void:
 		match sp:
 			"cow":
 				var out_now := "out at pasture"
-				if not housed and not sim.grazing.is_empty():
+				if not housed and bool(sim.grazing.get("up", false)):
+					# Up with the valley's herd on the summer pasture (step 53).
+					var sh := float(sim.grazing.get("found", 0.0)) / maxf(float(sim.grazing.get("want", 1.0)), 0.01)
+					out_now = "up on the summer pasture with the valley's herd" + ("" if sh >= 0.95 else ", ranging the woods beyond it: its grass is eaten down")
+					if str(a.get("role", "")) != "calf" and a.has("calved") and sim.cow_lactation(a) > 0.0:
+						out_now += "; down each evening to be milked"
+				elif not housed and not sim.grazing.is_empty():
 					# Where the grass is (step 49): the near ground, or the woods once it's eaten down.
 					var share := float(sim.grazing.get("found", 0.0)) / maxf(float(sim.grazing.get("want", 1.0)), 0.01)
 					out_now = "out at pasture near the house" if share >= 0.95 else ("ranging the woods: the grass near the house is eaten down" if share < 0.2 else "at pasture near the house, and ranging the woods for the rest")

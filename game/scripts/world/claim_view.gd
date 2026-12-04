@@ -39,6 +39,46 @@ func show_claim(corners: Array, kind: String, corner_kind := "", show_line := tr
 		_corner(p, corner_kind if kind.ends_with("marked") else "stake")
 
 
+## Separate segments ([x1, z1, x2, z2] each) in the same dashes: the summer pasture's edge, cell by cell (step 53).
+func show_segments(segs: Array, kind: String, show_line := true) -> void:
+	var key := "segs|%d|%s|%s|%s" % [segs.size(), str(segs.front()) if not segs.is_empty() else "", kind, show_line]
+	if key == _key:
+		return
+	_key = key
+	_line.visible = show_line
+	if not show_line:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for sg in segs:
+		_dash_line(st, Vector3(float(sg[0]), 0.0, float(sg[1])), Vector3(float(sg[2]), 0.0, float(sg[3])), 2.0, 1.0)
+	_line.mesh = st.commit()
+	_line.material_override = _line_material(kind)
+
+
+func _dash_line(st: SurfaceTool, a: Vector3, b: Vector3, dash: float, width: float) -> void:
+	var along := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var length := along.length()
+	if length < 0.1:
+		return
+	var dir := along / length
+	var side := Vector3(-dir.z, 0.0, dir.x) * (width / 2.0)
+	var t := 0.0
+	while t < length:
+		var t2 := minf(t + dash, length)
+		var p1 := a + dir * t
+		var p2 := a + dir * t2
+		var y1 := _y(p1.x, p1.z) + 0.07
+		var y2 := _y(p2.x, p2.z) + 0.07
+		var v1 := Vector3(p1.x, y1, p1.z) - side
+		var v2 := Vector3(p1.x, y1, p1.z) + side
+		var v3 := Vector3(p2.x, y2, p2.z) + side
+		var v4 := Vector3(p2.x, y2, p2.z) - side
+		for v in [v1, v2, v3, v1, v3, v4]:
+			st.add_vertex(v)
+		t += dash * 2.0
+
+
 func _y(x: float, z: float) -> float:
 	return float(ground.call(x, z)) if ground.is_valid() else 0.0
 
@@ -94,6 +134,8 @@ func _line_material(kind: String) -> StandardMaterial3D:
 			m.albedo_color = Color(1.0, 0.95, 0.75, 0.75)
 		"plat_school":
 			m.albedo_color = Color(1.0, 0.95, 0.55, 0.8)
+		"pasture":
+			m.albedo_color = Color(0.86, 0.5, 0.22, 0.85)  # the summer pasture's edge, blazed (step 53)
 		"bad":
 			m.albedo_color = Color(1.0, 0.3, 0.25, 0.85)
 		_:

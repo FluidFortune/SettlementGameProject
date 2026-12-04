@@ -103,6 +103,19 @@ usual, half again), paid from the till on the 1st. He keeps his own table from t
 month more for himself and the animals, topped up from its food and flour whenever it runs within a week of that. If
 Jonas dies, the store closes with him and the valley asks again.
 
+**A summer pasture on the high ground (step 53).** From 25 April 1827 (each spring, once a family has cattle), the
+families with cattle propose the high ground beyond the road's line as common summer pasture: the cells there clear of
+every claim and lot (by the public-way gap), of buildings and of the road, on the side of the creek with the most open
+grass, taken as one piece; a dashed line and stakes mark its edge, and lots and claims keep off it. The household says
+whether its cattle go up (and can change its mind in the Animals section); the families' cattle go up either way. The
+herd goes up on 15 May and comes down on 15 October: it eats the pasture's grass, the ground nearest the gate first,
+and ranges the woods for what it can't find there; nobody mows the pasture (rules: summer_pasture.mowers_keep_off). The
+cows in milk come down each evening to be milked. Until someone takes the herd on, the households with cattle up mind
+it by turns: each day one sends its youngest hand of eight or older for three hours, by what its cattle eat; a turn the
+household misses costs it the regard of the families with cattle up. Also: families reckon their haying by what their
+next stint will bring (not 150 kg everywhere); the hay that's spare counts a calf on the way; a family's request for hay
+gets no more than is spare when it's answered; saves keep every digit, so a loaded game plays on exactly.
+
 **Grass that grows back (step 49).** The ground grows a summer's grass, counted as the hay it makes: about a ton an
 acre on the creek flats, half that on the hillsides, little among the trees, none under a building, a garden or a
 meadow. It comes up from April and stands full from July. Haying takes the standing grass nearest home first, on the
@@ -458,7 +471,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (987 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (1,008 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, save/load).
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or
@@ -467,7 +480,7 @@ request with a seeded random pick, checks the stores, debts and claims every mid
 days loads a save into a second simulation and plays both for three days. It ends with "no problems" or a list.
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same).
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same), `-- pasture` for the summer pasture through 1827 (from a save named with `from=`, by default the owner's game of 11 December 1826, `owner_1826_12_11.json`).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)

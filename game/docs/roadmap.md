@@ -164,6 +164,16 @@ week from the day they come; the best example they can see adds to their underst
 Hales, the more they copy them; families who came together or worked and dealt together show each other how; what
 they know and can do already helps; newcomers bring knowledge of their own. Open: the Hales learning from newcomers.
 
+## A summer pasture on the high ground (owner, 3 Dec) — step 53
+"On the hay issue...I think we'll set up a pasture in the highlands that gets grazed by the animals for 1827 as families
+arrive." Built: from 25 April 1827 the families with cattle propose the high ground beyond the lots as common summer
+pasture; the herd goes up on 15 May and comes down on 15 October, minded by turns until someone takes it on (who: the
+owner's call); nobody mows it. Measured against the same games without it: in 1827 the grass by the houses stands
+untouched and the families still make a little less hay (30.3 t against 31.9: those short of hay are short of hands);
+in 1828 the 1827 valley makes 14.9 t against 17.2, the high ground being the herd's. The uplands can feed the herd or
+give hay, not both.
+Next: the adjacent land from about 1828 (pasture first, farmland later; where exploration and region building start).
+
 ## Or a role: Jonas Reed's store (owner, 3 Dec) — step 52
 "Taking over and playing from Reed's perspective is an option. Or another future merchant's role (someone who hasn't
 entered the game yet...)." When the household dies, Jonas Reed is one of the choices once his post stands: the player

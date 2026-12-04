@@ -60,6 +60,7 @@ const Drover = preload("res://scripts/simulation/drover.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const Grass = preload("res://scripts/simulation/grass.gd")
 const Succession = preload("res://scripts/simulation/succession.gd")
+const Pasture = preload("res://scripts/simulation/pasture.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
@@ -164,6 +165,7 @@ var purse: Dictionary = {}  # the Hales' money: coin from hay sold on the road (
 var town_rules: Dictionary = {}  # data/rules/town.json, loaded on first use
 var township: Dictionary = {}  # the lots laid out in the winter of 1826 (step 37)
 var school: Dictionary = {}  # the schoolhouse Sarah Ashby commissions (step 39)
+var pasture: Dictionary = {}  # the summer pasture on the high ground (step 53): see pasture.gd
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -318,6 +320,7 @@ func new_world() -> void:
 	purse = {}
 	township = {}
 	school = {}
+	pasture = {}
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
@@ -405,6 +408,7 @@ func step_hour() -> void:
 	_update_activities()
 	_garden_hour()
 	if is_dawn:
+		Pasture.day_start(self)  # before the families plan their day: whose turn it is to mind the herd (step 53)
 		Settlers.day_start(self)
 		Exchange.day_start(self)
 		Visitors.day_start(self)
@@ -419,6 +423,7 @@ func step_hour() -> void:
 		_hay_warning_day()
 	Settlers.hour(self)
 	if crossed["day"]:
+		Pasture.day_end(self)  # the herd on the high ground grazes before the cattle by the houses (step 53)
 		Settlers.day_end(self)
 		School.day_end(self)
 		_check_birthdays()
@@ -896,7 +901,7 @@ func why_not(action_id: String) -> String:
 	if action.is_empty():
 		return "Unknown work."
 	# Work lent or owed to others doesn't count against it (step 46: two days lent to the Pratts filled the list).
-	var own := tasks.filter(func(t): return not str(t.get("action", "")) in ["help_neighbor", "school_work"]).size()
+	var own := tasks.filter(func(t): return not str(t.get("action", "")) in ["help_neighbor", "school_work", "mind_herd"]).size()
 	if own >= int(rules.get("max_queued_tasks", 8)) and not urgent_need(need_of(action_id)):
 		return "Enough work is already waiting."  # but a store about to run out can always be asked for (step 45)
 	if action_id == "butcher":
@@ -1138,7 +1143,7 @@ func _waiting_count(max_rank := 99) -> int:
 	# What the Hales owe others waits on their own work (step 39), so it doesn't hold their own work back either
 	# (step 45: eight jobs owed to neighbours, waiting, kept anyone from making hay).
 	return tasks.filter(func(t): return t["person"] == "" and task_rank(t) <= max_rank \
-		and not str(t.get("action", "")) in ["help_neighbor", "school_work"]).size()
+		and not str(t.get("action", "")) in ["help_neighbor", "school_work", "mind_herd"]).size()
 
 
 func _routine_count() -> int:
@@ -1306,6 +1311,11 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 			m["task"] = 0
 			Exchange.hales_help_done(self, task, m)
 			return
+		"herd":
+			tasks.erase(task)
+			m["task"] = 0
+			Pasture.turn_done(self, Pasture.HALES, m)  # the household's turn minding the valley's herd (step 53)
+			return
 	var r: String = action["resource"]
 	var amount := expected_amount(task["action"])
 	var variation := float(action.get("variation", 0.0))
@@ -1343,6 +1353,8 @@ func task_rank(task: Dictionary) -> int:
 		return -2 if need == "water" else -1
 	if str(task.get("action", "")) in ["help_neighbor", "school_work"]:
 		return 2  # what the Hales owe others waits on their own water, food and animals (step 39: with every family raising, they died of thirst)
+	if str(task.get("action", "")) == "mind_herd":
+		return 1  # the household's turn with the valley's herd: with the animals' work (step 53)
 	if not bool(task.get("routine", false)):
 		return 0
 	if _is_construction_task(task):
@@ -1388,6 +1400,8 @@ func _assign_tasks() -> void:
 		var best: Dictionary = {}
 		# Urgent work (water about to run out) goes to whoever can stand, sick or tired (step 45).
 		var urgent := task_rank(task) < 0
+		# Light work a child can do goes to the youngest who can (step 53: minding the herd, as children did).
+		var young := bool(actions().get(str(task["action"]), {}).get("prefer_young", false))
 		for m in household.living():
 			if int(m["task"]) != 0 or (m["condition"] == "sick" and not urgent) or not can_do(m, task["action"]):
 				continue
@@ -1397,7 +1411,7 @@ func _assign_tasks() -> void:
 				continue
 			if not can_reach(m, task.get("site", {})):
 				continue  # the creek is in the way
-			if best.is_empty() or Household.skill(m, task["action"]) > Household.skill(best, task["action"]):
+			if best.is_empty() or (Household.age_of(m, clock) < Household.age_of(best, clock) if young else Household.skill(m, task["action"]) > Household.skill(best, task["action"])):
 				best = m
 		if not best.is_empty():
 			task["person"] = str(best["id"])
@@ -1878,10 +1892,28 @@ func hay_days_ahead() -> int:
 	return Visitors.days_to_grass(self)
 
 
-## Hay the Hales could part with: what's in the stack beyond the winter ahead (with a margin).
+## Hay the Hales could part with: what's in the stack beyond the winter ahead (with a margin), counting the calves
+## due before the grass.
 func hay_spare() -> float:
 	var margin := float(animal_rules.get("neighbor_cattle", {}).get("spare_margin", 1.05))
-	return maxf(float(stock.get("hay", 0.0)) - animal_hay_need(true) * hay_days_ahead() * (1.0 + Cattle.spoil_allowance(self)) * margin, 0.0)
+	var days := hay_days_ahead()
+	return maxf(float(stock.get("hay", 0.0)) - (animal_hay_need(true) * days + calves_due_hay(days)) * (1.0 + Cattle.spoil_allowance(self)) * margin, 0.0)
+
+
+## Hay for the calves due in the next days, from the day each is born (a calf eats calf_hay_share of a cow's ration).
+## Step 53: Jonas Reed sold the Hales' "spare" hay in November, and Bessie's January calf left the stack six days short.
+func calves_due_hay(days: int) -> float:
+	var t := Settlers.today_no(self)
+	var per := float(species_rules("cow").get("hay_kg_per_day_housed", 12)) * float(species_rules("cow").get("calf_hay_share", 0.4))
+	var total := 0.0
+	for a in living_animals("cow"):
+		var ic: Dictionary = a.get("in_calf", {})
+		if ic.is_empty():
+			continue
+		var left := t + days - maxi(int(ic.get("due_no", 0)), t)
+		if left > 0:
+			total += per * float(left)
+	return total
 
 
 ## From September to the grass: how much hay the winter still needs, what's in the stack,
@@ -1904,9 +1936,9 @@ func hay_outlook() -> Dictionary:
 	var days := winter_feed_days() if at_grass else Visitors.days_to_grass(self)
 	if days <= 0:
 		return {}
-	var need := need_day * days
+	var need := need_day * days + calves_due_hay(days)  # and the calves due before the grass (step 53)
 	var have := float(stock.get("hay", 0.0))
-	return {"need": need, "have": have, "days": days, "short_days": maxi(ceili((need - have) / need_day), 0)}
+	return {"need": need, "have": have, "days": days, "short_days": maxi(ceili((need - have) / (need / float(days))), 0)}
 
 
 func _hay_warning_day() -> void:
@@ -2785,8 +2817,8 @@ func _walk(m: Dictionary, task: Dictionary, action: Dictionary) -> void:
 	var hours := 0.0
 	var grass_hours := 0.0
 	var wear_per := float(path_rules().get("wear_per_pass", 1.0)) * passes
-	if str(task.get("action", "")) == "make_hay":
-		wear_per = 0.0  # out to wherever the grass stands, a different patch each day: no path wears in (step 49)
+	if str(task.get("action", "")) in ["make_hay", "mind_herd"]:
+		wear_per = 0.0  # out to wherever the grass stands (or the herd grazes), a different place each day: no path wears in (step 49)
 	var seen := {}
 	# Wet ground slows everyone, except on a stone walk (step 47).
 	var mud := muddy()
@@ -3888,8 +3920,12 @@ func _animals_day() -> void:
 	# At grass, the cows eat down the grass nearest the house first (step 49).
 	if not is_housed("cow") and not living_animals("cow").is_empty():
 		var want := animal_hay_need(true)
-		var found := Grass.graze(self, household.id, hay_home(), want)
-		grazing = {"want": want, "found": found}
+		if Pasture.ours_up(self):
+			# Up with the valley's herd on the summer pasture (step 53): the grass by the house is left for hay.
+			grazing = {"want": want, "found": snappedf(want * Pasture.share_today(self), 0.1), "up": true}
+		else:
+			var found := Grass.graze(self, household.id, hay_home(), want)
+			grazing = {"want": want, "found": found}
 	else:
 		grazing = {}
 	var temp := float(weather.get("temp_c", 10.0)) if weather_enabled else 10.0
@@ -4151,6 +4187,8 @@ func animal_summary(a: Dictionary) -> String:
 	match sp:
 		"cow":
 			var state := "out at pasture" if not is_housed("cow") else ("in the barn" if has_shelter("cow") else "kept by the house")
+			if state == "out at pasture" and Pasture.ours_up(self):
+				state = "up on the summer pasture"  # with the valley's herd (step 53)
 			var milk_txt := "dry" if cow_lactation(a) <= 0.0 else "milk %d%%" % roundi(100.0 * float(a.get("milk_factor", 1.0)) * cow_lactation(a))
 			if not a.has("calved") and str(a.get("sex", "female")) == "female":
 				milk_txt = "a heifer: no milk until her first calf"
@@ -4639,6 +4677,14 @@ func why_not_claim(c: Dictionary, holder := "") -> String:
 	for other in claims:
 		if str(other.get("holder", "")) != who and claims_overlap(c, other):
 			return "It overlaps another family's claim."
+	if Pasture.agreed(self):
+		var cc := claim_corners(c)
+		for k in 49:
+			var u := float(k % 7) / 6.0
+			var v := float(k / 7) / 6.0
+			var p: Vector3 = (cc[0] as Vector3).lerp(cc[1], u).lerp((cc[3] as Vector3).lerp(cc[2], u), v)
+			if Pasture.covers(self, p.x, p.z):
+				return "It runs onto the summer pasture: that's the valley's, common to the families with cattle."
 	return ""
 
 
@@ -4992,6 +5038,7 @@ func to_dict() -> Dictionary:
 		"purse": purse.duplicate(true),
 		"township": township.duplicate(true),
 		"school": school.duplicate(true),
+		"pasture": pasture.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -5105,6 +5152,7 @@ func from_dict(d: Dictionary) -> bool:
 	purse = (d.get("purse", {}) as Dictionary).duplicate(true)
 	township = (d.get("township", {}) as Dictionary).duplicate(true)
 	school = (d.get("school", {}) as Dictionary).duplicate(true)
+	pasture = (d.get("pasture", {}) as Dictionary).duplicate(true)
 	if school.has("started_no"):
 		school["started_no"] = int(school["started_no"])
 	for k in ["cents", "earned", "spent_own", "spent_others", "sales"]:
@@ -5311,7 +5359,7 @@ func save_state(label: String, kind := "named") -> String:
 	if f == null:
 		log_event("Could not save the state (%s)." % error_string(FileAccess.get_open_error()))
 		return ""
-	f.store_string(JSON.stringify(d, "  "))
+	f.store_string(JSON.stringify(d, "  ", true, true))
 	f.close()
 	var index := _read_states_index()
 	index.append({"file": fname, "label": label, "kind": kind, "date": clock.date_text(), "time": clock.time_text(),
@@ -5374,7 +5422,9 @@ func save_game(quiet := false, path := "") -> bool:
 		log_event("Could not save (%s)." % error_string(FileAccess.get_open_error()))
 		changed.emit()
 		return false
-	file.store_string(JSON.stringify(to_dict(), "  "))
+	# Every digit (full_precision): a figure read back a hair different could tip a choice the other way, and the loaded
+	# game play on differently from the one that saved it (step 53: a family's firewood at nine-tenths of its pile).
+	file.store_string(JSON.stringify(to_dict(), "  ", true, true))
 	file.close()
 	if not quiet:
 		log_event("Game saved.")

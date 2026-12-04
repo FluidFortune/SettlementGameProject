@@ -284,6 +284,23 @@
     "families_pasture_m": 200,
     "grazing_note": "At grass (the cows' grazing window), the cattle eat as much grass a day as they'd eat hay in the winter, the nearest to the house first, on the household's own ground or nobody's, within the pasture reach; what they don't find there they find ranging the woods, as frontier cattle did."
   },
+  "summer_pasture": {
+    "note": "Step 53. The owner, 3 Dec: \"On the hay issue...I think we'll set up a pasture in the highlands that gets grazed by the animals for 1827 as families arrive.\" Asked where and how: \"We should start it in the uplands\" and \"Summer pasture.\" From the ask date each year (to ask_until), once a family has cattle, the families propose the high ground beyond the road's line (beyond_trail_m past it, road_clear_m from the road), on the side of the creek with the most open grass, clear of every claim and lot by gap_m; at least min_acres. The herd goes up on 'up' and comes down on 'down'; while up, the cattle eat its grass, nearest the gate first, and range the woods for the rest once it's eaten down; nobody mows it. Until someone takes the herd on, the households with cattle up mind it by turns: each day one sends a hand (turn_min_age or older) for turn_hours, the turns falling by what each household's cattle eat; a turn the household misses costs missed_turn_regard with each family with cattle up. Stakes mark its edge every stake_every_cells cells.",
+    "ask": {"year": 1827, "month": 4, "day": 25},
+    "ask_until": [8, 31],
+    "up": [5, 15],
+    "down": [10, 15],
+    "beyond_trail_m": 12,
+    "road_clear_m": 12,
+    "gap_m": 10,
+    "min_acres": 3,
+    "turn_hours": 3,
+    "turn_min_age": 8,
+    "missed_turn_regard": -1.0,
+    "stake_every_cells": 3,
+    "mowers_keep_off": true,
+    "mowers_note": "A pasture is grazed, not mown: the families keep their scythes off it. With false they may cut its grass too, and the herd finds less there and ranges the woods for the rest."
+  },
   "neighbor_cattle": {
     "note": "Owner, 29 Nov: set the Whitcombs' cattle up to graze and need hay, and let the Whitcombs plan for it themselves. They graze in the same window as Bessie and eat the same hay when housed. Through the haying window they reckon what the winter will take, counting what the open stack loses to the weather, with a margin, and put people on haying at the rate that gets it in before the window closes. If the hay runs out they cut browse (it feeds about half, and the cattle lose condition), and ask the Hales.",
     "hay_kg_per_day_housed": 12,
@@ -292,6 +309,8 @@
     "spare_margin": 1.05,
     "hay_job_hours": 6,
     "hay_job_kg": 150,
+    "min_job_kg": 30,
+    "job_kg_note": "Step 53: a family reckons its haying by what a stint will bring where it mows next (the standing grass there over the 600 square metres a stint mows, at most hay_job_kg, at least min_job_kg), not 150 kg everywhere.",
     "dry_day_share": 0.7,
     "max_hay_jobs_per_day": 3,
     "browse_hours": 3,

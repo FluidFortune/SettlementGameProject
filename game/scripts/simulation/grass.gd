@@ -335,6 +335,7 @@ static func _list(sim, cx: Dictionary, key: String, home: Vector2, reach: float,
 	var hz := floori((home.y - o.z) / c)
 	var cells: Array = []
 	var offs := _offsets(sim, reach)
+	var pasture: Dictionary = sim.Pasture.mowers_off(sim)  # the summer pasture's grass is the herd's (step 53)
 	for k in range(0, offs.size(), 2):
 		var ix := hx + offs[k]
 		var iz := hz + offs[k + 1]
@@ -344,6 +345,8 @@ static func _list(sim, cx: Dictionary, key: String, home: Vector2, reach: float,
 		var h := int(holder[idx])
 		if h != -1 and h != mine:
 			continue  # another family's ground
+		if pasture.has(idx):
+			continue
 		# (What a cell grows changes as trees are felled; it's looked at when the list is used, so a game loaded
 		# from a save picks the same cells as the one that saved it.)
 		cells.append(idx)
@@ -457,7 +460,8 @@ static func mow(sim, party: String, at: Dictionary, kg_max: float) -> float:
 	var seen := {start: true}
 	var frontier: Array = [start]
 	var origin := centre(sim, start)
-	while not frontier.is_empty() and area_left > 0.0 and got < kg_max - 0.01:
+	var pasture: Dictionary = sim.Pasture.mowers_off(sim)
+	while not frontier.is_empty() and area_left > 0.05 and got < kg_max - 0.01:
 		# The nearest cell on the edge of what's been looked at.
 		var best := 0
 		for k in range(1, frontier.size()):
@@ -470,6 +474,10 @@ static func mow(sim, party: String, at: Dictionary, kg_max: float) -> float:
 		# had a gram or none could differ in the last digit between a game and the same game saved and loaded).
 		if s > 0.05:
 			var take := minf(s * minf(area_left / (c * c), 1.0), kg_max - got)
+			if take < 0.01:
+				# The last sliver of the stint's ground: whether it takes a few grams or none can differ in the last digit
+				# between a game and the same game saved and loaded (step 53: a cell "cut" by 0 g, in one and not the other).
+				break
 			got += take
 			area_left -= c * c * take / s
 			var prev: Array = cuts.get(str(idx), [0, today])
@@ -485,8 +493,8 @@ static func mow(sim, party: String, at: Dictionary, kg_max: float) -> float:
 				continue
 			seen[j] = true
 			var h := int(holder[j])
-			if (h != -1 and h != mine) or _full(cx, j) <= 0.0:
-				continue
+			if (h != -1 and h != mine) or _full(cx, j) <= 0.0 or pasture.has(j):
+				continue  # (another family's, bare, or the summer pasture's: step 53)
 			if centre(sim, j).distance_to(origin) > 40.0:
 				continue  # a stint keeps to one patch
 			frontier.append(j)
@@ -516,6 +524,37 @@ static func graze(sim, party: String, home: Vector2, kg: float) -> float:
 		if got >= kg - 0.01:
 			break
 	return snappedf(got, 0.1)
+
+
+## A day's grazing for the valley's herd on the summer pasture (step 53): kg (as hay) of the standing grass in the
+## pasture's cells, in their order (nearest the gate first), coming back to ground that has grown again since. Returns
+## {"kg": what it found} and, if it found any, {"x", "z"}: where the herd grazed today.
+static func graze_cells(sim, cells: Array, kg: float) -> Dictionary:
+	if kg <= 0.0 or growth(sim) <= 0.0:
+		return {"kg": 0.0}
+	var gz: Dictionary = _year_to_write(sim)["grazed"]
+	var cx := _ctx(sim)
+	var got := 0.0
+	var sx := 0.0
+	var sz := 0.0
+	for idx in cells:
+		var i := int(idx)
+		var s := _standing(cx, i)
+		if s < 0.5:
+			continue
+		var take := minf(s, kg - got)
+		gz[str(i)] = int(gz.get(str(i), 0)) + roundi(take * 100.0)
+		got += take
+		var p := centre(sim, i)
+		sx += p.x * take
+		sz += p.y * take
+		if got >= kg - 0.01:
+			break
+	var out := {"kg": snappedf(got, 0.1)}
+	if got > 0.0:
+		out["x"] = snappedf(sx / got, 0.1)
+		out["z"] = snappedf(sz / got, 0.1)
+	return out
 
 
 ## Cells to draw as mown ground, April to October: [x, z, level] (10 for cut wild grass).

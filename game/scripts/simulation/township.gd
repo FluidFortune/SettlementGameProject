@@ -217,6 +217,8 @@ static func _fits(sim, r: Dictionary, taken: Array, pts: Array) -> bool:
 				return false
 			if _dist_to_trail(pts, px, pz) < 7.0:
 				return false
+			if sim.Pasture.covers(sim, px, pz):
+				return false  # the summer pasture is the valley's (step 53)
 			var h: float = t.height(px, pz)
 			if h - t.bank_top(pz) < 0.8:
 				return false

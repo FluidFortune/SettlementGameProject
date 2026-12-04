@@ -59,6 +59,7 @@ func _run() -> void:
 	var profile := OS.get_cmdline_user_args().has("profile")
 	die_on = _arg("die", "").replace("_", " ")
 	carry = _arg("carry", "family")
+	pasture = _arg("pasture", "up")
 	var roundtrip := OS.get_cmdline_user_args().has("roundtrip")
 	sim.logged.connect(func(l: String):
 		var k := ""
@@ -124,6 +125,14 @@ func _run() -> void:
 						short.append("%s %d of %d" % [str(n.get("family_name", "?")), roundi(float(n["stock"].get("hay", 0.0))), roundi(sim.Cattle.hay_wanted(sim, n))])
 				print("  %d hay from the grass: the %s %d kg, the families %d kg; the %s have %d kg; short on 1 October: %s" % [sim.clock.year,
 					sim.household.plural(), roundi(sim.Grass.made(sim, sim.household.id)), roundi(fam), sim.household.plural(), roundi(float(sim.stock.get("hay", 0.0))), ", ".join(PackedStringArray(short)) if not short.is_empty() else "nobody"])
+			if sim.clock.month == 10 and sim.clock.day == 16 and sim.Pasture.agreed(sim) and not (sim.pasture.get("years", []) as Array).is_empty():
+				# The summer pasture's year (step 53): the herd, what the high ground gave it, and the turns.
+				var y: Dictionary = (sim.pasture["years"] as Array)[-1]
+				if int(y["year"]) == sim.clock.year:
+					print("  %d summer pasture (%.1f acres): %d head from %d households; it gave %d of the %d kg they ate (%d%%)%s; turns minded %s, missed %s" % [
+						sim.clock.year, float(sim.pasture.get("acres", 0.0)), int(y["head"]), int(y["households"]), roundi(float(y["grazed"])), roundi(float(y["wanted"])),
+						roundi(100.0 * float(y["grazed"]) / maxf(float(y["wanted"]), 1.0)), (", eaten down from " + str(y["short_from"])) if str(y["short_from"]) != "" else "",
+						str(y.get("served", {})), str(y.get("missed", {}))])
 			if sim.clock.month == 1 and sim.clock.day == 1:
 				var now := Time.get_ticks_usec()
 				print("  %d: the year before took %.1f s; save %d KB; %d path cells; %d requests; %d ledger lines; %d households" % [sim.clock.year,
@@ -189,6 +198,8 @@ var plotted := 0
 var hay_deals := {}  # step 48: hay bought, lent and sold in the valley, by kind
 var learned_from := {}  # step 50: practices learned by looking around, by how
 var die_on := ""  # step 51: "-- die=23_January_1826": the whole household dies that day, and the run carries on with a family
+var pasture := "up"  # step 53: the household's cattle up with the valley's herd, or "home"
+var pasture_odd := 0  # days the herd has been up out of its season, or down in it
 var carry := "family"  # step 51: "-- carry=watch": nobody carries on; the run watches the valley go on without them; "carry=reed" (step 52): Jonas Reed
 
 
@@ -237,6 +248,8 @@ func _answer_everything() -> void:
 			continue
 		var pick := str(opts[rng.randi() % opts.size()]["id"])
 		var kind := str(r["kind"])
+		if kind == "summer_pasture":
+			pick = pasture  # step 53: "-- pasture=home" keeps the household's cattle by the house
 		if kind == "carry_on":
 			# Step 51: carry on as a family (the first offered), to play the game on with them; or watch.
 			pick = str(opts[0]["id"]) if carry == "family" and str(opts[0]["id"]).begins_with("family:") else "watch"
@@ -368,9 +381,36 @@ func _check_day() -> void:
 				_problem("%s: a debt with %s = %s" % [day, k, str(d[k])])
 
 
+	# The summer pasture (step 53): the herd up just in its season (it goes up and comes down at dawn, so midnight looks
+	# at yesterday), and no claim or lot on it.
+	if sim.Pasture.agreed(sim):
+		var yd: int = sim.Settlers.today_no(sim) - 1
+		var up_md: Array = sim.Pasture.R(sim).get("up", [5, 15])
+		var down_md: Array = sim.Pasture.R(sim).get("down", [10, 15])
+		var season_y: bool = yd >= sim.Settlers._day_no(sim.clock.year, int(up_md[0]), int(up_md[1])) and yd < sim.Settlers._day_no(sim.clock.year, int(down_md[0]), int(down_md[1]))
+		pasture_odd = pasture_odd + 1 if sim.Pasture.up(sim) != season_y else 0
+		if pasture_odd >= 2:
+			_problem("%s: the herd is %s out of its season" % [day, "up" if sim.Pasture.up(sim) else "down"])
+		if sim.clock.day % 7 == 1:
+			var cs: Dictionary = sim.Pasture.cell_set(sim)
+			var rects: Array = sim.claims.duplicate()
+			for l in sim.township.get("lots", []):
+				if str(l.get("taken_by", "")) == "":
+					rects.append(l)
+			for c in rects:
+				var hit := false
+				for k in 25:
+					var px := float(c["x"]) + (float(k % 5) / 4.0 - 0.5) * float(c["width"]) * 0.98
+					var pz := float(c["z"]) + (float(k / 5) / 4.0 - 0.5) * float(c["depth"]) * 0.98
+					if cs.has(sim.Grass.cell_at(sim, px, pz)):
+						hit = true
+				if hit:
+					_problem("%s: %s lies on the summer pasture" % [day, str(c.get("holder_name", c.get("id", "a lot")))])
+
+
 ## A save, loaded back, must hold everything, and must play on exactly as the game it was saved from.
 func _round_trip() -> void:
-	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var d: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict(), "", true, true))  # as the game saves it: every digit (step 53)
 	twin = Simulation.new()
 	twin.sites = sim.sites
 	twin.trees = sim.trees
@@ -479,6 +519,8 @@ func _step_profiled() -> void:
 	s._garden_hour()
 	t = _t("activities, garden", t)
 	if is_dawn:
+		s.Pasture.day_start(s)
+		t = _t("summer pasture (day start)", t)
 		s.Settlers.day_start(s)
 		t = _t("settlers day start", t)
 		s.Exchange.day_start(s)
@@ -492,11 +534,14 @@ func _step_profiled() -> void:
 		s.School.day_start(s)
 		s.Drover.day_start(s)
 		s.Property.day_start(s)
+		s.Succession.day_start(s)
 		s._hay_warning_day()
 		t = _t("town (day start)", t)
 	s.Settlers.hour(s)
 	t = _t("settlers hour", t)
 	if crossed["day"]:
+		s.Pasture.day_end(s)
+		t = _t("summer pasture (day end)", t)
 		s.Settlers.day_end(s)
 		t = _t("settlers day end", t)
 		s.School.day_end(s)

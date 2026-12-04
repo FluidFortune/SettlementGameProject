@@ -630,6 +630,10 @@ static func _plan_day(sim, n: Dictionary) -> void:
 				var sk := str(extra["prefer_skill"])
 				if pick.is_empty() or Household.skill(m, sk) > Household.skill(pick, sk):
 					pick = m
+			elif bool(extra.get("prefer_young", false)):
+				# Light work a child can do goes to the youngest old enough (step 53: minding the herd, as children did).
+				if pick.is_empty() or Household.age_of(m, sim.clock) < Household.age_of(pick, sim.clock):
+					pick = m
 			elif pick.is_empty() or float(left[m["id"]]) > float(left[pick["id"]]):
 				pick = m
 		if pick.is_empty():
@@ -684,6 +688,8 @@ static func _plan_day(sim, n: Dictionary) -> void:
 	sim.Exchange.plan_neighbor_help(sim, n, add)
 	# Their share of the schoolhouse (step 39).
 	sim.School.plan_neighbor(sim, n, add)
+	# Their turn minding the valley's herd on the summer pasture (step 53).
+	sim.Pasture.plan_neighbor(sim, n, add)
 	# A party member's raising, before their own work (owner, 1 Dec: families who came together co-op).
 	_plan_party_help(sim, n, add)
 	# The garden: dug in spring, tended through the summer, lifted in autumn.
@@ -1109,9 +1115,11 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 	var cap: Dictionary = n["capacity"]
 	var rate: float = sim.weather_work_rate()
 	var door := door_of(n)
-	if str(j["kind"]) != "hay":  # out to wherever the grass stands, a different patch each day: no path (step 49)
+	if not str(j["kind"]) in ["hay", "herd"]:  # out to wherever the grass stands (or the herd grazes), a different place each day: no path (step 49)
 		sim.wear_between(Vector2(float(door["x"]), float(door["z"])), Vector2(float(j["site"]["x"]), float(j["site"]["z"])), 2)
 	match str(j["kind"]):
+		"herd":
+			sim.Pasture.turn_done(sim, str(n["id"]), m)  # their turn minding the valley's herd (step 53)
 		"water":
 			st["water"] = minf(float(st.get("water", 0)) + 60.0, float(cap.get("water", 160)))
 		"wood":

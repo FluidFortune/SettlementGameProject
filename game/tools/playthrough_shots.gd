@@ -94,6 +94,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("reed"):
 		await _run_reed()
 		return
+	if OS.get_cmdline_user_args().has("pasture"):
+		await _run_pasture()
+		return
 	if OS.get_cmdline_user_args().has("winter"):
 		await _run_winter()
 		return
@@ -3656,6 +3659,159 @@ func _run_reed() -> void:
 	f.store_string("\n".join(PackedStringArray(said)))
 	f.close()
 	quit()
+
+
+## Step 53: the summer pasture. Played on from a save (the owner's own game as he left it, 11 December 1826, unless
+## from= says otherwise), every request answered as it comes: in April 1827 the families with cattle propose the high
+## ground (the card, then the ground staked out from above); the herd goes up in May; the household's youngest old
+## enough minds it on their turn; the valley from above in July; the hay in by October; the herd comes down.
+func _run_pasture() -> void:
+	var from := _arg_value("from", "owner_1826_12_11.json")
+	if not sim.load_game("user://" + from):
+		push_error("no save " + from)
+		quit(1)
+		return
+	await _frames(10)
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	var journal: Array = []
+	sim.logged.connect(func(l):
+		journal.append(str(l))
+		if "pasture" in str(l) or "herd" in str(l):
+			print("  ", l))
+	print("from ", from, ": ", sim.clock.date_text(), " · ", sim.household.plural())
+	main._hud.set_panel_collapsed(true, false)
+	var shots := {}
+	var guard := 0
+	var home: Vector3 = main.homestead_position
+	while guard < 24 * 340 and not shots.has("down"):
+		sim.step_hour()
+		guard += 1
+		home = main.homestead_position
+		var q := _pending_request("summer_pasture")
+		if not q.is_empty() and not shots.has("ask"):
+			# The proposal comes at dawn: the card over the valley in the morning light.
+			shots["ask"] = true
+			while sim.clock.hour != 10:
+				sim.step_hour()
+				while main._hud._announce.visible:
+					main._hud._close_announce()
+			await _settle()
+			var mid := _pasture_middle()
+			main._hud.show_request(str(q["id"]))
+			_look(mid.lerp(home, 0.5), 210.0, -42.0, 200.0)
+			await _frames(12)
+			await _shot("pasture_1_the_proposal")
+			main._hud._answer_request(str(q["id"]), "up")
+			sim.set_speed(0)
+			await _frames(4)
+			while main._hud._announce.visible:
+				main._hud._close_announce()
+			# The high ground staked out, from above, with the Animals section.
+			main._hud.set_panel_collapsed(false, false)
+			_only_section("Animals")
+			main._hud._refresh()
+			_look(mid, 230.0, -58.0, 200.0)
+			await _frames(14)
+			await _shot("pasture_2_the_high_ground")
+			main._hud.set_panel_collapsed(true, false)
+			print("pasture laid out ", sim.clock.date_text(), ": ", sim.pasture.get("acres"), " acres of ", sim.pasture.get("where"), ", ", sim.pasture.get("full_kg"), " kg a summer; gate ", sim.pasture.get("gate"))
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+			if sim.clock.day == 1 and sim.Pasture.agreed(sim):
+				var season: Dictionary = sim.pasture.get("season", {})
+				var r: Dictionary = sim.Grass.in_reach(sim, sim.household.id, sim.hay_home())
+				print("%s herd %s: head %d, grazed %d of %d; standing %d; turns %s; hay %d; grass in reach %d of %d; grazing %s" % [sim.clock.date_text(),
+					"up" if sim.Pasture.up(sim) else "down", int(season.get("head", 0)), roundi(float(season.get("grazed", 0.0))), roundi(float(season.get("wanted", 0.0))),
+					roundi(sim.Pasture._standing(sim)), str((sim.pasture.get("turns", {}) as Dictionary).get("served", {})), roundi(float(sim.stock["hay"])),
+					roundi(float(r["standing"])), roundi(float(r["full"])), str(sim.grazing)])
+		var clear_now := str(sim.weather.get("type", "clear")) in ["clear", "cloudy"]
+		# The herd up, a few days after it goes up, mid-morning: the herd on the high ground, and the Animals section.
+		if not shots.has("up") and sim.Pasture.up(sim) and sim.clock.month == 5 and sim.clock.day >= 18 and sim.clock.hour == 10 and (clear_now or sim.clock.day >= 28):
+			shots["up"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(false, false)
+			_only_section("Animals")
+			main._hud._refresh()
+			var h: Dictionary = sim.Pasture.herd_at(sim)
+			_look(Vector3(float(h["x"]), 0.0, float(h["z"])), 75.0, -36.0, 200.0)
+			await _frames(14)
+			await _shot("pasture_3_the_herd_up")
+			main._hud.set_panel_collapsed(true, false)
+		# The household's turn, from June: whoever minds the herd, at the herd.
+		if not shots.has("turn") and sim.Pasture.up(sim) and sim.clock.month >= 6 and sim.clock.hour >= 9 and sim.clock.hour <= 15:
+			for m in sim.household.living():
+				var tk: Dictionary = sim.task_of(m)
+				if str(tk.get("action", "")) == "mind_herd" and str(m.get("place", "")) == "site" and float(tk.get("done", 0.0)) >= 1.0:
+					shots["turn"] = true
+					await _settle()
+					main._hud.show_person(str(m["id"]))
+					var v: Node3D = main._views.get(str(m["id"]))
+					_look(v.position if v else home, 30.0, -28.0, 200.0)
+					await _frames(14)
+					await _shot("pasture_4_minding_the_herd")
+					main._hud._card.visible = false
+					print("turn ", sim.clock.date_text(), " ", m["name"], " ", sim.Household.age_of(m, sim.clock))
+					break
+		# Mid-July from above: the pasture grazed on the high ground, the valley's grass standing for the mowers.
+		if not shots.has("july") and sim.clock.month == 7 and sim.clock.day >= 15 and sim.clock.hour == 11 and (clear_now or sim.clock.day == 31):
+			shots["july"] = true
+			await _settle()
+			_look(_pasture_middle(), 240.0, -60.0, 200.0)
+			await _frames(14)
+			await _shot("pasture_5_july")
+		# The hay in, 1 October: the Stores.
+		if not shots.has("hay") and sim.clock.month == 10 and sim.clock.hour == 10:
+			shots["hay"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(false, false)
+			_only_section("Stores")
+			main._hud._refresh()
+			await _frames(6)
+			main._hud._panel_scroll.scroll_vertical = 100000  # down to the hay
+			await _frames(6)
+			_look(home, 90.0, -45.0, 200.0)
+			await _frames(10)
+			await _shot("pasture_6_the_hay_in")
+			main._hud._panel_scroll.scroll_vertical = 0
+			main._hud.set_panel_collapsed(true, false)
+		# 15 October, the herd down: the Journal.
+		if not shots.has("down") and sim.Pasture.agreed(sim) and not (sim.pasture.get("years", []) as Array).is_empty() and sim.clock.hour == 10:
+			shots["down"] = true
+			await _settle()
+			main._hud.set_panel_collapsed(false, false)
+			_only_section("Journal")
+			main._hud._refresh()
+			_look(_pasture_middle(), 230.0, -55.0, 200.0)
+			await _frames(14)
+			await _shot("pasture_7_the_herd_comes_down")
+	print("ended ", sim.clock.date_text(), " pasture ", sim.pasture.get("years", []))
+	for n in sim.neighbors:
+		if not sim.Cattle.herd(n).is_empty():
+			print("  ", n["family_name"], " hay ", roundi(float(n["stock"].get("hay", 0.0))), " of ", roundi(sim.Cattle.hay_wanted(sim, n)), " made ", roundi(sim.Grass.made(sim, str(n["id"]))))
+	sim.save_game(true, "user://pasture_1827.json")
+	var f := FileAccess.open(out_dir + "/journal_pasture.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(journal)))
+	f.close()
+	quit()
+
+
+## The middle of the summer pasture (where its cells are), or the house.
+func _pasture_middle() -> Vector3:
+	var cells: Array = sim.pasture.get("cells", [])
+	if cells.is_empty():
+		return main.homestead_position
+	var sx := 0.0
+	var sz := 0.0
+	for idx in cells:
+		var p: Vector2 = sim.Grass.centre(sim, int(idx))
+		sx += p.x
+		sz += p.y
+	return Vector3(sx / cells.size(), 0.0, sz / cells.size())
 
 
 ## Step 49: grass that grows back. From the save of the lend run (a new world in June 1825, no meadow): the first

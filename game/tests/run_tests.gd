@@ -86,6 +86,9 @@ func _initialize() -> void:
 	test_looking_around()
 	test_carry_on()
 	test_carry_on_reed()
+	test_summer_pasture()
+	test_calf_on_the_way()
+	test_hay_planning()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -4165,6 +4168,184 @@ func test_carry_on_reed() -> void:
 		seen[str(n["id"])] = true
 	check(sim.household.family_name == "Pratt" and (closed["members"] as Array).size() == 1 and (closed["buildings"] as Array).any(func(b): return str(b["id"]) == str(post["id"])) and not dup,
 		"the Pratts move into a cabin and are followed; the closed store's record keeps Jonas, buried by his post, and his buildings; no household twice in the valley")
+	sim.free()
+
+func test_summer_pasture() -> void:
+	print("The summer pasture on the high ground (step 53; owner, 3 Dec: \"a pasture in the highlands that gets grazed by the animals for 1827\")")
+	var sim := _township_sim()
+	_answer_kind(sim, "township_plan", "abel_thomas")
+	var said: Array = []
+	sim.logged.connect(func(l): said.append(str(l)))
+	var P = sim.Pasture
+	var G = sim.Grass
+	sim.clock.from_dict({"year": 1827, "month": 4, "day": 20, "hour": 6, "total_hours": sim.clock.total_hours})
+	for f in ["Whitcomb", "Whitlock"]:
+		if _fam(sim, f).is_empty():
+			sim.Settlers._arrive(sim, _arrival(sim, f))
+	var fams: Array = sim.neighbors.filter(func(n): return not sim.Cattle.herd(n).is_empty())
+	check(not fams.is_empty() and not sim.living_animals("cow").is_empty() and sim.pasture.is_empty(),
+		"20 April 1827: %d families with cattle (%s), the Hales' %d; no pasture yet" % [fams.size(), ", ".join(PackedStringArray(fams.map(func(n): return str(n["family_name"])))), sim.living_animals("cow").size()])
+	_step_days(sim, 6)
+	var q := _pending_kind(sim, "summer_pasture")
+	var ids: Array = (q.get("options", []) as Array).map(func(o): return str(o["id"]))
+	check(P.agreed(sim) and ids == ["up", "home"] and str(q.get("title", "")) == "A summer pasture on the high ground",
+		"25 April: the families with cattle propose a summer pasture, and ask whether the Hales' cattle go up: %s" % str((q.get("options", []) as Array).map(func(o): return str(o["label"]))))
+	# Where: the high ground beyond the road's line, one side of the creek, clear of every claim and lot.
+	var cells: Array = sim.pasture["cells"]
+	var side := int(sim.pasture["side"])
+	var off := float(sim.Roads.trail(sim).get("offset_m", sim.Roads.plan_line(sim).get("offset_m", 100.0)))
+	var beyond := true
+	var clear := true
+	for idx in cells:
+		var p: Vector2 = G.centre(sim, int(idx))
+		var dx: float = p.x - sim.terrain.creek_x(p.y)
+		if signf(dx) != float(side) or absf(dx) < off + 11.9:
+			beyond = false
+		var rects: Array = sim.claims.duplicate()
+		rects.append_array(sim.township.get("lots", []))
+		for r in rects:
+			if sim.in_claim(r, p.x, p.y):
+				clear = false
+	check(float(sim.pasture["acres"]) >= 3.0 and beyond and clear and str(sim.pasture["where"]).begins_with("the high ground"),
+		"it's %s acres of %s: every cell beyond the road's line (%.0f m from the creek), on one side, clear of every claim and lot" % [str(sim.pasture["acres"]), str(sim.pasture["where"]), off])
+	check(float(sim.pasture["full_kg"]) > 0.0 and str(q["text"]).contains(str(sim.pasture.get("proposed_by", "?"))) and not P.stakes(sim).is_empty(),
+		"a summer there grows %.1f t of grass; %s proposes it; stakes mark its edge (%d)" % [float(sim.pasture["full_kg"]) / 1000.0, str(sim.pasture.get("proposed_by", "")), P.stakes(sim).size()])
+	var home: Vector2 = sim.hay_home()
+	var mow_list: Array = G._list(sim, G._ctx(sim), sim.household.id, home, G.reach_of(sim, sim.household.id))
+	check(not mow_list.any(func(i): return P.covers(sim, G.centre(sim, int(i)).x, G.centre(sim, int(i)).y)), "nobody mows it: the pasture's grass is the herd's")
+	# 15 May, before the Hales answer: the families' cattle go up without theirs.
+	while not (sim.clock.month == 5 and sim.clock.day == 16 and sim.clock.hour == 7):
+		sim.step_hour()
+	var fam: Dictionary = fams[0]
+	check(P.up(sim) and P.up_for(sim, fam) and not P.ours_up(sim) and said.any(func(l): return l.contains("The valley's cattle went up to the summer pasture")),
+		"15 May: the valley's cattle go up (%s); the Hales' stay home while they haven't answered" % str(said.filter(func(l): return l.contains("The valley's cattle went up")).front() if said.any(func(l): return l.contains("The valley's cattle went up")) else "-"))
+	check(not bool(sim.grazing.get("up", false)) and sim.Cattle.card_lines(sim, fam)[0].contains("up on the summer pasture"),
+		"the Hales' cows graze by the house; the %s' card says theirs are up on the summer pasture" % sim.Settlers.plural(fam))
+	sim.Exchange.answer(sim, str(q["id"]), "up")
+	check(str(sim.pasture["hales"]) == "up" and P.ours_up(sim) and said.any(func(l): return l.contains("cattle go up on")), "the Hales answer: theirs go up with the herd")
+	# Grazing up there, not by the houses.
+	var gz0: Dictionary = (sim.grass.get("grazed", {}) as Dictionary).duplicate()
+	_step_days(sim, 10)
+	var gz1: Dictionary = sim.grass.get("grazed", {})
+	var on_pasture := 0
+	var by_houses := 0
+	var cs: Dictionary = P.cell_set(sim)
+	for k in gz1:
+		if int(gz1[k]) > int(gz0.get(k, 0)):
+			if cs.has(int(k)):
+				on_pasture += 1
+			else:
+				by_houses += 1
+	check(on_pasture > 0 and by_houses == 0 and bool(sim.grazing.get("up", false)),
+		"ten days on: the herd has grazed %d cells of the pasture, and no grass by the houses" % on_pasture)
+	var hd: Dictionary = P.herd_at(sim)
+	check(P.covers(sim, float(hd.get("x", 0.0)), float(hd.get("z", 0.0))) and float(sim.pasture["season"]["grazed"]) > 0.0,
+		"the herd is where it grazed today, on the pasture; %.0f kg of its grass eaten so far" % float(sim.pasture["season"]["grazed"]))
+	# Turns minding the herd, by what each household's cattle eat; the Hales' go to the youngest old enough.
+	var tr: Dictionary = sim.pasture["turns"]
+	var served: Dictionary = tr.get("served", {})
+	var minders: Array = sim.household.living().filter(func(m): return (m.get("history", []) as Array).any(func(h): return str(h["event"]).begins_with("Minded the valley's herd")))
+	var youngest := {}
+	for m in sim.household.living():
+		if Household.age_of(m, sim.clock) >= 8 and (youngest.is_empty() or Household.age_of(m, sim.clock) < Household.age_of(youngest, sim.clock)):
+			youngest = m
+	check(int(served.get("hales", 0)) >= 1 and served.size() >= 2 and not minders.is_empty() and minders.has(youngest),
+		"the turns go round: %s; the Hales' turn goes to %s, %d" % [str(served), str(youngest.get("name", "?")), Household.age_of(youngest, sim.clock)])
+	# A turn the Hales miss, the families with cattle up remember.
+	var r0 := float((fam.get("regard", {}) as Dictionary).get("value", 0.0))
+	tr["today"] = "hales"
+	tr["done"] = false
+	P._drop_turn_task(sim)
+	P._close_turn(sim)
+	check(float(fam["regard"]["value"]) < r0 and int((tr.get("missed", {}) as Dictionary).get("hales", 0)) == 1 and said.any(func(l): return l.contains("minded the valley's herd on their turn")),
+		"a turn nobody took: the families with cattle up think the less of the Hales (%.1f to %.1f)" % [r0, float(fam["regard"]["value"])])
+	# Eaten down: the herd ranges the woods beyond it.
+	var gz: Dictionary = sim.grass["grazed"]
+	for idx in cells:
+		gz[str(int(idx))] = roundi(G.full_kg(sim, int(idx)) * 100.0) + 100000
+	P.day_end(sim)
+	check(str(sim.pasture["season"].get("short_from", "")) != "" and P.share_today(sim) < 0.05 and said.any(func(l): return l.contains("The summer pasture is eaten down")),
+		"eaten down, the herd finds next to nothing there and ranges the woods for the rest")
+	# Saved and loaded.
+	var sim2 := Simulation.new()
+	sim2.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check(sim2.Pasture.agreed(sim2) and sim2.Pasture.up(sim2) and sim2.Pasture.ours_up(sim2) and (sim2.pasture["cells"] as Array).size() == cells.size() and sim2.Pasture.covers(sim2, float(hd["x"]), float(hd["z"])),
+		"saved and loaded: the pasture, the herd up, the Hales' cattle with it")
+	sim2.free()
+	# 15 October: the herd comes down.
+	sim.clock.from_dict({"year": 1827, "month": 10, "day": 14, "hour": 23, "total_hours": sim.clock.total_hours})
+	for i in 9:
+		sim.step_hour()
+	var yrs: Array = sim.pasture.get("years", [])
+	check(not P.up(sim) and yrs.size() == 1 and int(yrs[0]["year"]) == 1827 and int(yrs[0]["head"]) > 0 and said.any(func(l): return l.contains("The herd came down from the summer pasture")),
+		"15 October: the herd comes down: %s" % str(said.filter(func(l): return l.contains("The herd came down")).back() if said.any(func(l): return l.contains("The herd came down")) else "-"))
+	_step_days(sim, 1)
+	check(not sim.grazing.is_empty() and not bool(sim.grazing.get("up", false)) and not P.ours_up(sim),
+		"down from the pasture, the Hales' cows graze by the house again till they come in for the winter")
+	# Lots and claims keep off it; the Land section names it.
+	var deep := -1
+	var n: int = G.cells_across(sim)
+	for idx in cells:
+		var i := int(idx)
+		var all_in := true
+		for dz in range(-5, 6):
+			for dx2 in range(-5, 6):
+				if not cs.has(i + dx2 + dz * n):
+					all_in = false
+		if all_in:
+			deep = i
+			break
+	if deep >= 0:
+		var pc: Vector2 = G.centre(sim, deep)
+		var why: String = sim.why_not_claim({"x": pc.x, "z": pc.y, "width": 70.0, "depth": 70.0, "rotation_y_degrees": 0.0}, "someone")
+		check(why.contains("summer pasture"), "a claim staked on it is refused: \"%s\"" % why)
+	else:
+		check(false, "found a cell deep inside the pasture")
+	check(P.land_lines(sim).size() >= 2 and str(P.land_lines(sim)[0]).begins_with("The summer pasture:"), "the Land section names it and its summers: %s" % " / ".join(PackedStringArray(P.land_lines(sim).map(func(l): return Units.render(str(l))))))
+	sim.free()
+
+
+func test_hay_planning() -> void:
+	print("Families reckon their haying by what a stint brings where they mow next (step 53)")
+	var sim := _township_sim()
+	_answer_kind(sim, "township_plan", "abel_thomas")
+	sim.clock.from_dict({"year": 1827, "month": 7, "day": 1, "hour": 6, "total_hours": sim.clock.total_hours})
+	if _fam(sim, "Whitcomb").is_empty():
+		sim.Settlers._arrive(sim, _arrival(sim, "Whitcomb"))
+	var n := _fam(sim, "Whitcomb")
+	for b in n.get("buildings", []):
+		if str(b.get("type", "")) == "hay_meadow":
+			b["status"] = "staked"  # no meadow: the wild grass only
+	n["stock"]["hay"] = 0.0
+	var C = sim.Cattle
+	var at: Dictionary = C.hay_site(sim, n)
+	var c := C.C(sim)
+	var short: float = C.hay_wanted(sim, n)
+	var per_job := clampf(sim.Grass.standing(sim, int(at.get("grass", -1))) / 64.0 * 600.0, float(c.get("min_job_kg", 30)), float(c.get("hay_job_kg", 150)))
+	var w: Array = sim.actions().get("make_hay", {}).get("window", [[6, 15], [9, 15]])
+	var days_left: int = sim.Settlers._day_no(1827, int(w[1][0]), int(w[1][1])) - sim.Settlers.today_no(sim) + 1
+	var old := clampi(ceili(float(ceili(short / 150.0)) / (float(days_left) * 0.7)), 1, 3)
+	var now: int = C.hay_jobs_today(sim, n)
+	check(at.has("grass") and per_job < 150.0 and now >= old and now == clampi(ceili(float(ceili(short / per_job)) / (float(days_left) * 0.7)), 1, 3),
+		"the Whitcombs' next stint is on grass that gives %.0f kg, not 150: %d stints a day for the %.0f kg they want, where 150 a stint reckoned %d" % [per_job, now, short, old])
+	sim.free()
+
+
+func test_calf_on_the_way() -> void:
+	print("Hay that's spare counts a calf on the way (step 53: Jonas sold the Hales' \"spare\" hay, and Bessie's January calf left the stack short)")
+	var sim := make_sim(true, true)
+	sim.clock.from_dict({"year": 1825, "month": 11, "day": 20, "hour": 8, "total_hours": 14000})
+	var cow: Dictionary = sim.living_animals("cow")[0]
+	cow.erase("in_calf")
+	sim.stock["hay"] = 3000.0
+	var days: int = sim.hay_days_ahead()
+	var spare0: float = sim.hay_spare()
+	var need0: float = float(sim.hay_outlook().get("need", 0.0))
+	cow["in_calf"] = {"bred_no": sim.Settlers.today_no(sim) - 200, "due_no": sim.Settlers.today_no(sim) + 40, "by": "a bull", "noted": true}
+	var calf: float = float(sim.species_rules("cow").get("hay_kg_per_day_housed", 12)) * float(sim.species_rules("cow").get("calf_hay_share", 0.4)) * float(days - 40)
+	check(days > 40 and absf(sim.calves_due_hay(days) - calf) < 0.01 and sim.hay_spare() < spare0 - calf * 0.99,
+		"a calf due in 40 days eats %.0f kg of hay before the grass (%d days): the spare drops from %.0f to %.0f kg" % [calf, days, spare0, sim.hay_spare()])
+	check(float(sim.hay_outlook().get("need", 0.0)) > need0 + calf * 0.99 or need0 == 0.0, "and the winter's reckoning counts it")
 	sim.free()
 
 func test_looking_around() -> void:

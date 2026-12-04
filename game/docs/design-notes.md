@@ -1324,6 +1324,65 @@ trader.gd):
   his buildings and his coin. The soak checks that no household is ever in the valley twice.
 Not done: another merchant's role, someone who hasn't come yet (later).
 
+## A summer pasture on the high ground (3 Dec, step 53)
+
+The owner, 3 Dec: "On the hay issue...I think we'll set up a pasture in the highlands that gets grazed by the animals for
+1827 as families arrive. Perhaps too this could be where the second plot of land comes into play. Wild grass pasture
+that eventually becomes agricultural land." Asked where and how: "We should start it in the uplands" and "Summer
+pasture." Built (pasture.gd; rules in animals.json, summer_pasture):
+- **The proposal**: from 25 April 1827 (each spring to the end of August, once a family has cattle) the head of the
+  family with the most cattle and the others propose it. The household answers whether its cattle go up ("Put the
+  Hales' cattle up with theirs" / "Keep ours by the house"; changeable in the Animals section); the families' cattle go
+  up either way. A household with no cattle isn't asked.
+- **Where**: the high ground beyond the road's line (12 m past it, 12 m clear of the road), on the side of the creek
+  with the most open grass: the 8 m cells clear of every claim and lot by the public-way gap (10 m) and of buildings,
+  the biggest piece that hangs together, at least 3 acres. The gate is the cell nearest the founders' house; the cells
+  are kept nearest the gate first (saved, so the pasture doesn't move as claims change). A dashed rust line and stakes
+  mark its edge. Lots laid out later and claims redrawn keep off it. The 1827 valley's: 40.2 acres east of the road,
+  18.4 t of grass a summer; the owner's game: 31.7 acres, 14.5 t.
+- **The season**: up on 15 May, down on 15 October (at dawn). The herd (the household's cattle if they're up, and
+  every family's) eats the pasture's grass, the ground nearest the gate first, coming back through June to what has
+  grown again; what it can't find there it finds ranging the woods beyond (no harm, as by the houses). Once a summer
+  the journal says when it's eaten down; the summer's figures go in the journal when it comes down, and in the Land
+  section. Nobody mows the pasture (mowers_keep_off: true): mowing and grazing near the houses keep off it, and a
+  stint's spread stops at its edge. The cows in milk come down each evening to be milked (drawn so; milking as before).
+- **Minding the herd**: who does it is the owner's call. The plan (repo only, not on the website): Clark Beddows takes
+  the role. Until the owner decides, the households with cattle up mind it by turns: each day one sends its youngest
+  hand of eight or older for three hours ("Minding the valley's herd on the high ground"); the turns fall by what each
+  household's cattle eat (kept in thousandths of a turn, whole numbers). A household turn not taken by the end of the
+  day costs a point of regard with each family with cattle up (once a turn), and the journal says so.
+- **What the player sees**: the request; the Animals section (where the herd is, the grass standing there, whose turn it
+  is, the household's turns, a button to put the cattle up or bring them home); the cow's card ("up on the summer
+  pasture with the valley's herd; down each evening to be milked"); a family's card; the Land section; the journal;
+  the herd on the high ground, the grazed ground, the edge.
+- **Found while playing it**:
+  - The families reckoned their haying at 150 kg a stint; on the hillside a stint brings about 70, so they started too
+    slowly and stopped at the window with grass still standing. They reckon by the grass where they mow next now
+    (Cattle.hay_jobs_today; neighbor_cattle.min_job_kg).
+  - The hay that's spare didn't count a calf on the way (Jonas, step 52, sold the Hales' "spare" hay in November and was
+    six days short after Bessie's January calf): hay_spare and the winter's outlook count the calves due before the grass.
+  - Seven families asked the Hales for hay on 16 September 1827 (the owner's game), each offered the whole spare; lent to
+    all, the Hales were left 24 days short. A request is now answered with no more than is spare when it's answered.
+  - The long runs caught a loaded game playing on differently: a stint's last sliver of ground "cut" a cell by 0 g in one
+    game and not in its loaded twin (a stint stops at its last 10 g now); a family's firewood at exactly nine-tenths of its
+    pile tipped a choice differently after a load, because a save kept 15 digits of each figure. Saves keep every digit now
+    (JSON full_precision), so a loaded game plays on exactly as the one that saved it.
+  - Laying out the pasture took 0.6 s in one hour (each cell's grass looked up afresh); 0.1 to 0.3 s now. The profiled
+    long run's copy of the hour had fallen behind (no succession since step 51); it's in step again.
+  - Children 8 to 13 have three hours of work a day, so a turn is three hours. Families sent an adult at first (the one
+    with the most hours left); light work like this goes to the youngest old enough now, as it does in the household.
+- **Measured** (the same game played to 20 September with and without the pasture, every request answered with its
+  first option): the owner's game, 1827 (the herd up to 22 head; the pasture eaten down on 29 July, giving the herd 44%
+  of its summer): the families made 30.3 t of wild hay with it and 31.9 t without; the grass still standing in their reach
+  on 20 September was several times more with it (the Whitcombs 3.6 t to 0.6, the Fosses 3.9 to 0.4, Clark Beddows 3.4
+  to 0.4): the grass was there and nobody cut it. The families short of hay are short of hands (Clark alone with three
+  head made 3.0 of the 9.4 t he wanted). The 1827 valley, 1828 (13 head, the pasture carrying them 93% of the summer):
+  14.9 t with it, 17.2 t without: the high ground it takes is ground some families had been mowing. With the pasture
+  mown too (mowers_keep_off false), 17.7 t. So the uplands can feed the herd in summer or give hay for the winter, not
+  both: the owner's 1828.
+Not done: who minds the herd (the owner's call; the plan is Clark Beddows); the woods' browse running out (the herd is
+never short while the woods feed it at no cost); fences; driving the milk cows up and down as work; the adjacent land.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
@@ -1332,20 +1391,16 @@ progress influencing their decisions (as well as possibly the decision to NOT fo
 different paths, for example, building a rail-centric Los Angeles with evolved rails in the 1960's instead of focusing on
 building as many freeways...)". Later.
 
-**Upland summer pasture, then the adjacent land (owner, 3 Dec) — next, step 53.** "On the hay issue...I think we'll set up
-a pasture in the highlands that gets grazed by the animals for 1827 as families arrive. Perhaps too this could be where
-the second plot of land comes into play. Wild grass pasture that eventually becomes agricultural land." Asked where and
-how: "We should start it in the uplands...I'm thinking maybe 1828 as it becomes clear that the uplands will not support
-long-term hay needs, that is where the adjacent land starts to come into play." And: "Summer pasture." And: "This could
-also be where further exploration starts to occur and region building starts." So: common wild grass on this valley's
-high ground from 1827, the herds driven up in May and down in October, the valley meadows left for hay; from about 1828,
-when it's plain the uplands won't carry the valley's hay needs, the adjacent land (the second zone): pasture first,
-farmland later, and where exploration and region building start.
+**The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
+1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to
+come into play." And: "This could also be where further exploration starts to occur and region building starts." So:
+the second zone, pasture first and farmland later, and the start of exploration and region building. Step 53's
+measurements support the timing: in 1828 the high ground can feed the herd or give hay, not both.
 Who minds the herds: "much like how Reed has his store, perhaps a character could handle the pasture care. We've decided
 Clark Beddows comes back at some point. Maybe he's the guy for this. Maybe someone else. Hold off on finalizing that for
 this turn. Plan on Beddows taking on the role, but don't push that to the website yet. I want to think about it." So
-the plan is Clark Beddows; the build keeps the herder generic until the owner decides, and the website says only that
-who minds the herds is open.
+the plan is Clark Beddows; the build keeps the minding generic (turns) until the owner decides, and the website says
+only that who minds the herds is open.
 
 **The first two years: what's missing (owner, 1 Dec: "are there any gaps in the first two years' game play that
 we've missed that should be filled? Not just obvious things but subtle things that would make game play more
