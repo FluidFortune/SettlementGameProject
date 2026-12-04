@@ -91,6 +91,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("carry"):
 		await _run_carry()
 		return
+	if OS.get_cmdline_user_args().has("reed"):
+		await _run_reed()
+		return
 	if OS.get_cmdline_user_args().has("winter"):
 		await _run_winter()
 		return
@@ -3541,6 +3544,115 @@ func _run_carry() -> void:
 	print("household ", sim.household.plural(), " living ", sim.household.living().size(), " food ", roundi(float(sim.stock["food"])), " hay ", roundi(float(sim.stock["hay"])), " firewood ", roundi(float(sim.stock["firewood"])),
 		" cows ", sim.living_animals("cow").size(), " on ", sim.clock.date_text())
 	var f := FileAccess.open(out_dir + "/journal_carry.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(said)))
+	f.close()
+	quit()
+
+
+## Step 52: or a role (the owner, 3 Dec: "taking over and playing from Reed's perspective is an option"). From the
+## 1827 valley: on the first clear morning of November the render ends the Hales with an illness (the game doesn't; it's
+## how we see what comes after), carries on as Jonas Reed at his store, keeps his book open-handed, and plays five weeks.
+func _run_reed() -> void:
+	if not sim.load_game("user://town_1827.json"):
+		push_error("no town_1827.json: run the town mode first")
+		quit(1)
+		return
+	await _frames(10)
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	var said: Array = []
+	sim.logged.connect(func(l):
+		said.append(str(l))
+		print("  ", l))
+	var guard := 0
+	while guard < 24 * 90 and not (sim.clock.month == 11 and sim.clock.hour == 9 and str(sim.weather.get("type", "clear")) == "clear"):
+		sim.step_hour()
+		guard += 1
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+	print("the end of the Hales: ", sim.clock.date_text(), " ", sim.clock.hour, ":00")
+	for m in sim.household.living():
+		sim._die(m, "")
+	await _frames(4)
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	var q := _pending_request("carry_on")
+	for o in q.get("options", []):
+		print("   ", o["id"], ": ", o["label"], " — ", o.get("detail", ""))
+	main._hud.set_panel_collapsed(true, false)
+	main._hud.show_request(str(q["id"]))
+	await _settle()
+	var pst: Dictionary = sim.Trader.post(sim)
+	var sp := Vector3(float(pst["position"]["x"]), 0, float(pst["position"]["z"]))
+	_look(sp, 46.0, -28.0, 200.0)
+	await _frames(6)
+	main._hud._request_scroll.scroll_vertical = 100000  # to the end of the list: Jonas Reed, and nobody
+	await _frames(8)
+	await _shot("reed_1_or_jonas_reed")
+	main._hud._answer_request(str(q["id"]), "reed")
+	sim.set_speed(0)
+	await _frames(6)
+	await _settle()
+	_look(sp, 40.0, -26.0, 210.0)
+	await _frames(10)
+	await _shot("reed_2_jonas_carries_on")
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	# Behind the counter: the store's goods, takings and book; his standing orders. He keeps the book open-handed.
+	sim.Trader.set_policy(sim, "credit", "open")
+	main._hud.set_panel_collapsed(false, false)
+	_only_section("Stores")
+	main._hud._refresh()
+	main._hud._open_trade()
+	await _settle()
+	await _frames(10)
+	await _shot("reed_3_behind_the_counter")
+	main._hud._trade_close()
+	# His household: Jonas, and the Hales' animals.
+	for i in 24 * 2:
+		sim.step_hour()
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+	while sim.clock.hour != 10:
+		sim.step_hour()
+	_only_section("Household")
+	main._hud._refresh()
+	await _settle()
+	_look(sp, 36.0, -30.0, 160.0)
+	await _frames(12)
+	await _shot("reed_4_the_household_now")
+	# The winter at the store: the journal (the wagon from Haldane, the families buying flour on his book, his own
+	# table), to early February.
+	while not (sim.clock.year == 1828 and sim.clock.month == 2 and sim.clock.day >= 5 and sim.clock.hour == 10 and str(sim.weather.get("type", "clear")) in ["clear", "cloudy", "overcast"]) and guard < 24 * 200:
+		sim.step_hour()
+		guard += 1
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+	_only_section("Journal")
+	main._hud._refresh()
+	await _settle()
+	_look(sp, 50.0, -32.0, 200.0)
+	await _frames(12)
+	await _shot("reed_5_the_winter_at_the_store")
+	_only_section("Stores")
+	main._hud._refresh()
+	main._hud._open_trade()
+	await _frames(10)
+	await _shot("reed_6_the_counter_in_february")
+	main._hud._trade_close()
+	print("household ", sim.household.plural(), " living ", sim.household.living().size(), " food ", roundi(float(sim.stock["food"])), " till ", sim.Trader.till(sim),
+		" lines ", sim.Trader.counter_lines(sim), " on ", sim.clock.date_text())
+	var f := FileAccess.open(out_dir + "/journal_reed.txt", FileAccess.WRITE)
 	f.store_string("\n".join(PackedStringArray(said)))
 	f.close()
 	quit()

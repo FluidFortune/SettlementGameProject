@@ -1005,7 +1005,7 @@ func _sync_people() -> void:
 		i += 1
 	# Neighbours: the simulation says where each one is.
 	for n in sim.neighbors:
-		var gone := str(n.get("kind", "")) == "gone"  # a household that died (step 51): its graves by its house
+		var gone: bool = str(n.get("kind", "")) == "gone" or n.has("died_out")  # a household that died (step 51): its graves by its house
 		var their_graves := 0
 		for m in n["members"]:
 			ids[str(m["id"])] = true

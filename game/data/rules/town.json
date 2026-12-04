@@ -150,6 +150,37 @@
       "flour_kg": 44,
       "salt_kg": 10,
       "keep_coin_cents": 250
+    },
+    "policy": {
+      "note": "Step 52 (owner, 3 Dec: \"taking over Reed's store... playing from Reed's perspective is an option\"): when the player is Jonas Reed, his standing orders behind the counter. Prices: what the families and the road pay him; dear prices bring more in and cost him their good will, low prices the other way. Credit: cash only, by their standing (as he kept it), or open-handed. The wagon from Haldane: half the usual order, the usual, or half again. His own table: the family's month kept back (feeding.keep_for_family_days), and above it table_days for himself and the animals he took in, taken from the store's food, then its flour, each morning it has come within table_low_days of that; own_salt_kg of salt from its shelves.",
+      "defaults": {
+        "prices": "fair",
+        "credit": "standing",
+        "restock": "usual"
+      },
+      "prices": {
+        "low": 0.85,
+        "fair": 1.0,
+        "dear": 1.25
+      },
+      "restock": {
+        "less": 0.5,
+        "usual": 1.0,
+        "more": 1.5
+      },
+      "credit": {
+        "open": {
+          "limit_factor": 2.0,
+          "refuse_below": 10
+        }
+      },
+      "regard_per_purchase": {
+        "low": 1.0,
+        "dear": -1.0
+      },
+      "table_days": 30,
+      "table_low_days": 7,
+      "own_salt_kg": 10
     }
   },
   "township": {

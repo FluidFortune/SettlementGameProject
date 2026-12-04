@@ -2342,6 +2342,8 @@ func _finish_structure(b: Dictionary) -> void:
 		log_event("The %s is finished." % str(b["name"]).to_lower())
 	else:
 		log_event("%s finished the %s." % [by.trim_prefix(" by "), str(b["name"]).to_lower()])
+	if str(b.get("type", "")) in ["store", "trading_post"]:
+		Trader.opened(self, b)  # (the player keeps the store: step 52)
 
 
 # --- Region ---------------------------------------------------------------------
@@ -3612,9 +3614,11 @@ func _decide_feeding() -> void:
 			else "There's food enough again: the pigs and the hens are fed from the store.")
 
 
-func animal_feed_need() -> float:
+## What the housed pigs and hens eat from the family's food a day; with even_if_out, what they would if fed (step 52:
+## Jonas keeps his table for them).
+func animal_feed_need(even_if_out := false) -> float:
 	var total := 0.0
-	if pigs_out:
+	if pigs_out and not even_if_out:
 		return 0.0  # turned out for want of food: nothing from the store (step 45)
 	for a in living_animals():
 		var sp := str(a["species"])
@@ -4529,6 +4533,35 @@ func claim_side_area_m2(c: Dictionary, side: int) -> float:
 ## Which side of the creek the Hales live on (+1 east, -1 west).
 func home_side() -> int:
 	var h := WorldData.vec3(find_building(household.home).get("position", {})) if household else Vector3.ZERO
+	return 1 if h.x >= terrain.creek_x(h.z) else -1
+
+
+## The founding household (the Hales). The valley's lines were drawn from their place and stay drawn from it, whoever
+## the household is now: the trail behind their lot, their side of the creek for new claims, a newcomer's lot no bigger
+## than theirs (step 52: after the Pratts or Jonas Reed carry on, these moved with the household, and a saved and loaded
+## game refitted the families' claims to Reed's little lot).
+func founders_id() -> String:
+	if not founding.is_empty():
+		return str(founding[0].get("household", ""))
+	return household.id if household else ""
+
+
+func founders_claim() -> Dictionary:
+	return claim_of(founders_id())
+
+
+func founders_home() -> Dictionary:
+	var fid := founders_id()
+	if household != null and fid == household.id:
+		return find_building(household.home)
+	for n in neighbors:
+		if str(n["id"]) == fid:
+			return find_any_building(str(n.get("home", "")))
+	return find_building(household.home) if household else {}
+
+
+func founders_side() -> int:
+	var h := WorldData.vec3(founders_home().get("position", {}))
 	return 1 if h.x >= terrain.creek_x(h.z) else -1
 
 

@@ -189,7 +189,7 @@ var plotted := 0
 var hay_deals := {}  # step 48: hay bought, lent and sold in the valley, by kind
 var learned_from := {}  # step 50: practices learned by looking around, by how
 var die_on := ""  # step 51: "-- die=23_January_1826": the whole household dies that day, and the run carries on with a family
-var carry := "family"  # step 51: "-- carry=watch": nobody carries on; the run watches the valley go on without them
+var carry := "family"  # step 51: "-- carry=watch": nobody carries on; the run watches the valley go on without them; "carry=reed" (step 52): Jonas Reed
 
 
 ## With "player": what a player of steps 46 and 47 does now and then: lends a neighbour a hand with what's going up
@@ -240,6 +240,8 @@ func _answer_everything() -> void:
 		if kind == "carry_on":
 			# Step 51: carry on as a family (the first offered), to play the game on with them; or watch.
 			pick = str(opts[0]["id"]) if carry == "family" and str(opts[0]["id"]).begins_with("family:") else "watch"
+			if carry == "reed" and opts.any(func(o): return str(o["id"]) == "reed"):
+				pick = "reed"  # step 52: carry on as Jonas Reed, at his store
 			print("  %s: the %s are gone; carrying on with %s" % [sim.clock.date_text(), sim.household.plural(), pick])
 		answered[kind] = int(answered.get(kind, 0)) + 1
 		if not sim.Exchange.answer(sim, str(r["id"]), pick):
@@ -284,6 +286,30 @@ func _check_day() -> void:
 		for k in ["health", "hunger", "thirst", "cold"]:
 			if m.has(k) and _bad(float(m[k])):
 				_problem("%s: %s's %s is not a number" % [day, str(m["name"]), k])
+	# One record for each household, and nobody twice (the Pratts met the Pratts: step 51); and the person ids.
+	var hids := {}
+	var pids := {}
+	for m in sim.household.members:
+		pids[str(m["id"])] = true
+	for n in sim.neighbors:
+		var hid := str(n["id"])
+		if hids.has(hid):
+			_problem("%s: two households share the id %s" % [day, hid])
+		hids[hid] = true
+		if hid == str(sim.household.id) and not sim.Trader.followed(sim):
+			_problem("%s: the household %s is also a neighbour" % [day, hid])
+		for m in n["members"]:
+			if pids.has(str(m["id"])):
+				_problem("%s: %s is in two households" % [day, str(m.get("name", m["id"]))])
+			pids[str(m["id"])] = true
+	if sim.Trader.followed(sim):
+		# Step 52: the player keeps Reed's store; its till is the household's purse, its goods never below nothing.
+		var st: Dictionary = sim.Trader.trader(sim)["stock"]
+		if int(st.get("coin", 0)) != 0:
+			_problem("%s: the store keeps coin of its own (%d) while its till is the purse" % [day, int(st.get("coin", 0))])
+		for g in ["flour", "salt", "hay", "food"]:
+			if _bad(float(st.get(g, 0.0))) or float(st.get(g, 0.0)) < -0.01:
+				_problem("%s: the store's %s is %s" % [day, g, str(st.get(g, 0.0))])
 	var ids := {}
 	for b in sim.all_buildings():
 		var id := str(b["id"])

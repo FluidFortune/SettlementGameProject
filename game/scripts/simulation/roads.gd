@@ -57,12 +57,12 @@ static func traffic_count(sim) -> int:
 ## distance from the creek as the far corner of their lot on the side their house is
 ## on, plus a few metres, from one end of the zone to the other.
 static func plan_line(sim) -> Dictionary:
-	var home := WorldData.vec3(sim.find_building(sim.household.home).get("position", {}))
-	var first := WorldData.vec3(sim.find_building("building_000001").get("position", {}))
+	var home := WorldData.vec3(sim.founders_home().get("position", {}))  # (the Hales' place, whoever the household is: step 52)
+	var first := WorldData.vec3(sim.find_any_building("building_000001").get("position", {}))
 	var side := signf(first.x - sim.terrain.creek_x(first.z))
 	if side == 0.0:
 		side = 1.0
-	var claim: Dictionary = sim.my_claim()
+	var claim: Dictionary = sim.founders_claim()
 	var off := 0.0
 	if not claim.is_empty():
 		for p in sim.claim_corners(claim):

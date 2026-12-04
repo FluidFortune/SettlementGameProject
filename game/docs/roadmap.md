@@ -164,6 +164,13 @@ week from the day they come; the best example they can see adds to their underst
 Hales, the more they copy them; families who came together or worked and dealt together show each other how; what
 they know and can do already helps; newcomers bring knowledge of their own. Open: the Hales learning from newcomers.
 
+## Or a role: Jonas Reed's store (owner, 3 Dec) — step 52
+"Taking over and playing from Reed's perspective is an option. Or another future merchant's role (someone who hasn't
+entered the game yet...)." When the household dies, Jonas Reed is one of the choices once his post stands: the player
+keeps his store from behind the counter (prices, credit, the order from Haldane; the till is the purse) while the valley
+trades there as before. Later: a merchant who hasn't come yet. Next (step 53): the upland summer pasture for 1827, then
+the adjacent land from about 1828.
+
 ## Carrying on as another family (owner, 3 Dec) — step 51
 "No, not the end of the game. Select to take over another family. Or role." When the last of the household dies the
 valley asks who the player follows: a family in a house of its own (they become the household: people, home, land,

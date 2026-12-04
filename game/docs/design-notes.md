@@ -1298,15 +1298,54 @@ Not done: "or role" (taking up a role rather than a family: the store, the schoo
 game the owner describes, where the game detaches from a family and follows the building of the place, with real and
 other histories; see Considering.
 
+## Or a role: Jonas Reed's store (3 Dec, step 52)
+
+The owner, asked what "or role" meant: "yeah that makes sense, taking over Reed's store. In other words if the Hales all
+die, taking over and playing from Reed's perspective is an option. Or another future merchant's role (someone who
+hasn't entered the game yet, potentially a role we have not yet created within the game.)" Built (succession.gd,
+trader.gd):
+- **The choice**: Jonas Reed is offered with the families once his post stands (he needs somewhere to live).
+- **The data**: his record stays in the neighbours as the store's (kind "trader": its goods, its book, its ledger, its
+  terms), so every place the valley deals with the store goes on as before; his people and his buildings become the
+  household's (the household's id is his record's id, so his lot is the household's claim). The store's till is the
+  household's purse (Trader.till / till_add); the Hales' counter (offers) closes, since he can't trade with himself.
+- **Behind the counter**: standing orders kept on the store's record (policy): prices (low 0.85, fair, dear 1.25 of his
+  usual prices, on flour, salt, hay and what travellers spend; a family that buys at dear or low prices thinks the less
+  or the better of him), credit (cash only; by standing as he kept it; open-handed: twice the limit, refused only below
+  10), the wagon from Haldane (half, the usual, half again). Tuned in town.json, trader.policy.
+- **His own table**: the family's month kept back (below it the pigs are turned out and the hens go unfed, step 45), and
+  above it a month for himself and the animals he took in, from the store's food (what the families sold him), then its
+  flour, each morning it has come within a week of that (town.json, trader.policy table_days, table_low_days). Found
+  while playing it: kept to a month of his own eating on the 1st, the Hales' pig and hens ate it down by mid-January,
+  and the pigs were turned out and fed again day by day with 800 kg of flour on his shelves. And the wagon from Haldane
+  said "0 kg of flour" in a month he had flour enough: it names only what it brought now.
+- **His store, if not yet built**: when he's followed it's his own project beside the post; finishing it opens it.
+- **When Jonas dies**: the store closes that day; when someone carries on, its record keeps him (buried by his post),
+  his buildings and his coin. The soak checks that no household is ever in the valley twice.
+Not done: another merchant's role, someone who hasn't come yet (later).
+
 ## Considering (not built yet — shape later steps around these)
 
-**Or role, and the long view (owner, 3 Dec).** "Select to take over another family. Or role. At some point the game
-will begin to detach from a feature family and focus more on building. Possibly utilizing one of the characters as the
-follow-point and having both game history and real historical progress influencing their decisions (as well as possibly
-the decision to NOT follow real historical progress and pave different paths, for example, building a rail-centric Los
-Angeles with evolved rails in the 1960's instead of focusing on building as many freeways...)". Step 51 carries on as a
-family. A role (the owner hasn't said which: Reed's store? the school? the valley's council?) and the later game (a
-character as the follow-point; game history and real history shaping decisions; a path history didn't take) are open.
+**The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
+building. Possibly utilizing one of the characters as the follow-point and having both game history and real historical
+progress influencing their decisions (as well as possibly the decision to NOT follow real historical progress and pave
+different paths, for example, building a rail-centric Los Angeles with evolved rails in the 1960's instead of focusing on
+building as many freeways...)". Later.
+
+**Upland summer pasture, then the adjacent land (owner, 3 Dec) — next, step 53.** "On the hay issue...I think we'll set up
+a pasture in the highlands that gets grazed by the animals for 1827 as families arrive. Perhaps too this could be where
+the second plot of land comes into play. Wild grass pasture that eventually becomes agricultural land." Asked where and
+how: "We should start it in the uplands...I'm thinking maybe 1828 as it becomes clear that the uplands will not support
+long-term hay needs, that is where the adjacent land starts to come into play." And: "Summer pasture." And: "This could
+also be where further exploration starts to occur and region building starts." So: common wild grass on this valley's
+high ground from 1827, the herds driven up in May and down in October, the valley meadows left for hay; from about 1828,
+when it's plain the uplands won't carry the valley's hay needs, the adjacent land (the second zone): pasture first,
+farmland later, and where exploration and region building start.
+Who minds the herds: "much like how Reed has his store, perhaps a character could handle the pasture care. We've decided
+Clark Beddows comes back at some point. Maybe he's the guy for this. Maybe someone else. Hold off on finalizing that for
+this turn. Plan on Beddows taking on the role, but don't push that to the website yet. I want to think about it." So
+the plan is Clark Beddows; the build keeps the herder generic until the owner decides, and the website says only that
+who minds the herds is open.
 
 **The first two years: what's missing (owner, 1 Dec: "are there any gaps in the first two years' game play that
 we've missed that should be filled? Not just obvious things but subtle things that would make game play more

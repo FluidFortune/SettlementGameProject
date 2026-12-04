@@ -366,7 +366,7 @@ static func _arrive(sim, a: Dictionary) -> void:
 static func allowed_acres(sim, a: Dictionary) -> float:
 	var acre := float(sim.land_rules.get("acre_m2", 4046.86))
 	var want := float(a.get("claim_target_acres", 6))
-	var founders: Dictionary = sim.my_claim()
+	var founders: Dictionary = sim.founders_claim()
 	if not founders.is_empty():
 		want = minf(want, sim.claim_area_m2(founders) / acre)
 	return maxf(want, float(sim.land_rules.get("min_acres", 1)))
@@ -424,7 +424,7 @@ static func _stake_claim(sim, n: Dictionary, acres: float, frontage: float = 110
 		claim["z"] = float(claim["z"]) + (0.5 if down_room >= up_room else -0.5)
 	# Their home goes on the Hales' side of the creek; across the creek they may
 	# hold no more than the Hales do.
-	n["home_side"] = sim.home_side()
+	n["home_side"] = sim.founders_side()
 	fit_far_side(sim, claim, int(n["home_side"]))
 	(claim["history"] as Array).append({"date": sim.clock.date_text(), "event": "Claimed by the %s: %s, along the creek, with no gap between it and the next claim" % [plural(n), sim.tok("land", sim.claim_area_m2(claim))]})
 	sim.claims.append(claim)
@@ -443,7 +443,7 @@ static func _stake_claim_under_rule(sim, n: Dictionary, acres: float, ag: Dictio
 	var size := float(zone.get("size_m", 256))
 	var oz := float(o.get("z", 0))
 	var gap := float((ag.get("rule", {}) as Dictionary).get("width_m", 10))
-	var side := float(sim.home_side())
+	var side := float(sim.founders_side())
 	var lo_z := INF
 	var hi_z := -INF
 	for c in sim.claims:
@@ -1556,8 +1556,8 @@ static func _refit_far(sim, n: Dictionary, c: Dictionary, before: float, before_
 ## creek from their home than the Hales hold across from theirs (owner, 29 Nov).
 ## Moves the claim toward its home side (keeping its size) until it fits.
 static func far_side_limit_m2(sim) -> float:
-	var hales: Dictionary = sim.my_claim()
-	return sim.claim_side_area_m2(hales, -sim.home_side()) if not hales.is_empty() else INF
+	var hales: Dictionary = sim.founders_claim()
+	return sim.claim_side_area_m2(hales, -sim.founders_side()) if not hales.is_empty() else INF
 
 
 static func fit_far_side(sim, c: Dictionary, home_side: int, keep: Array = []) -> bool:

@@ -788,6 +788,7 @@ var _trade: PanelContainer
 var _tr_list: VBoxContainer
 var _tr_note: Label
 var _tr_head: Label
+var _tr_title: Label
 var _trade_button: Button
 
 
@@ -801,6 +802,7 @@ func _build_trade() -> void:
 	box.add_theme_constant_override("separation", 6)
 	var title := Label.new()
 	title.text = "Reed's"
+	_tr_title = title
 	title.theme_type_variation = "Title"
 	title.add_theme_font_size_override("font_size", 21)
 	box.add_child(title)
@@ -842,6 +844,40 @@ func _trade_refresh() -> void:
 		_tr_list.remove_child(c)
 		c.queue_free()
 	var head: Array = sim.Trader.lines(sim)
+	if sim.Trader.followed(sim):
+		# Behind the counter (step 52): the player keeps the store; his standing orders, one row each.
+		_tr_title.text = "Behind the counter"
+		_tr_head.text = Units.render("\n".join(PackedStringArray(head)))
+		for row_def in [["prices", "Prices", [["low", "Low"], ["fair", "Fair"], ["dear", "Dear"]], "What the families and the road pay. Dear brings more in and costs their good will; low the other way."],
+				["credit", "Credit", [["cash", "Cash only"], ["standing", "By standing"], ["open", "Open-handed"]], "On your book until harvest: nobody, as each family has proved good for it, or nearly anyone, twice as far."],
+				["restock", "From Haldane", [["less", "Half"], ["usual", "The usual"], ["more", "Half again"]], "The wagon's flour and salt each month, paid from the till."]]:
+			var key := str(row_def[0])
+			var row := VBoxContainer.new()
+			row.add_theme_constant_override("separation", 3)
+			var info := Label.new()
+			info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			info.custom_minimum_size = Vector2(500, 0)
+			info.text = "%s: %s" % [str(row_def[1]), str(row_def[3])]
+			info.add_theme_font_size_override("font_size", 13)
+			row.add_child(info)
+			var picks := HBoxContainer.new()
+			picks.add_theme_constant_override("separation", 6)
+			for choice in row_def[2]:
+				var val := str(choice[0])
+				var b := _button(str(choice[1]))
+				b.custom_minimum_size = Vector2(120, 30)
+				b.toggle_mode = true
+				b.button_pressed = sim.Trader.policy(sim, key) == val
+				b.pressed.connect(func():
+					sim.Trader.set_policy(sim, key, val)
+					_tr_note.text = ""
+					_trade_refresh())
+				picks.add_child(b)
+			row.add_child(picks)
+			_tr_list.add_child(row)
+		_trade.reset_size()
+		return
+	_tr_title.text = "Reed's"
 	head.append(sim.owns("The %s' purse: %s" % [sim.household.plural(), sim.Money.dollars(int(sim.Money.purse(sim).get("cents", 0)))]))
 	_tr_head.text = Units.render("\n".join(PackedStringArray(head)))
 	for o in sim.Trader.offers(sim):
@@ -2355,7 +2391,7 @@ func _refresh_stores() -> void:
 	_money_label.visible = not mlines.is_empty()
 	_money_label.text = Units.render("\n".join(PackedStringArray(mlines)))
 	_trade_button.visible = sim.Trader.open(sim)
-	_trade_button.text = "Trade at Reed's store…" if sim.Trader.has_store(sim) else "Trade at Reed's…"
+	_trade_button.text = "Behind the counter…" if sim.Trader.followed(sim) else ("Trade at Reed's store…" if sim.Trader.has_store(sim) else "Trade at Reed's…")
 	var pol := str(sim.Money.purse(sim).get("policy", ""))
 	_money_row.visible = pol != ""
 	for k in _money_buttons:
@@ -2767,6 +2803,8 @@ func _refresh_neighbors() -> void:
 			_neighbors_box.add_child(l)
 		for n in sim.neighbors:
 			var nid := str(n["id"])
+			if str(n.get("kind", "")) == "trader" and sim.Trader.followed(sim):
+				continue  # the store is the household's now: it's behind the counter, in Stores (step 52)
 			var card := PanelContainer.new()
 			card.theme_type_variation = "SubCard"
 			_neighbors_box.add_child(card)
@@ -2830,7 +2868,7 @@ func _refresh_neighbors() -> void:
 			elif str(n.get("trade", "")) != "":
 				line = "%s · %s" % [str(n["trade"]), line]
 			var short: Dictionary = n.get("short", {})
-			if str(n.get("kind", "")) == "gone":
+			if str(n.get("kind", "")) == "gone" or n.has("died_out"):
 				line = "all gone %s" % str(n["left"])  # (the household that died: step 51)
 			elif n.has("left"):
 				line = "left %s" % str(n["left"])
@@ -2905,7 +2943,7 @@ func _refresh_neighbors() -> void:
 				if not p.is_empty():
 					where = "keeping %s on the road" % str(p.get("name", "his post"))
 				head.text = Units.render("Settled %s · %s\n%s · coin %s" % [str(n["arrived"]), ("lot " + Simulation.tok("land", sim.claim_area_m2(claim))) if not claim.is_empty() else "no lot", where, sim.Money.dollars(int(st.get("coin", 0)))])
-			if str(n.get("kind", "")) == "gone":
+			if str(n.get("kind", "")) == "gone" or n.has("died_out"):
 				head.text = "Came %s · the last of them died %s. Their place stands as they left it, their graves by the house." % [str(n["arrived"]), str(n["left"])]
 			elif n.has("left"):
 				head.text = "Arrived %s · left the valley %s. %s. Their cabin stands empty." % [str(n["arrived"]), str(n["left"]), str(n.get("left_why", ""))]

@@ -32,15 +32,85 @@ static func settled(sim) -> bool:
 	return not n.is_empty() and not n.has("left")
 
 
+# --- When the player is Jonas Reed (step 52; the owner, 3 Dec: "taking over Reed's store... playing from Reed's
+# perspective is an option"). His record stays as the store's (its goods, its book, its ledger); his people and his
+# buildings are the household's, and its till is the household's purse. ------------------------------------------
+
+## The player follows Jonas Reed.
+static func followed(sim) -> bool:
+	var n := trader(sim)
+	return not n.is_empty() and sim.household != null and str(n["id"]) == str(sim.household.id)
+
+
+## Can be followed when the Hales are gone: settled, alive, and his post standing to live in.
+static func followable(sim) -> bool:
+	var n := trader(sim)
+	if n.is_empty() or n.has("left") or followed(sim) or Settlers.living(n).is_empty():
+		return false
+	return (n.get("buildings", []) as Array).any(func(b): return str(b["id"]) == str(n.get("home", "")) and str(b.get("status", "")) == "complete")
+
+
+## The player was Jonas and he has died: the store closes with him (once).
+static func close_for_death(sim) -> void:
+	var n := trader(sim)
+	if n.is_empty() or not followed(sim) or n.has("left") or not sim.household.living().is_empty():
+		return
+	n["left"] = sim.clock.date_text()
+	n["left_why"] = "Jonas Reed died"
+	n["died_out"] = true
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Jonas Reed died; his store stands closed"})
+	sim.log_event("Reed's store is closed: Jonas Reed is dead.")
+
+
+## A line about him for the question.
+static func sketch(sim) -> String:
+	var n := trader(sim)
+	var on_book: Array = sim.neighbors.filter(func(o): return int(book(sim, o).get("owed", 0)) > 0)
+	var owed := 0
+	for o in on_book:
+		owed += int(book(sim, o)["owed"])
+	return "Play from his side of the counter: %s of flour and %s of salt on his shelves, %s in the till%s; he lives at his post, on his own." % [
+		sim.tok("kg", float(n["stock"].get("flour", 0.0))), sim.tok("kg", float(n["stock"].get("salt", 0.0))), sim.Money.dollars(till(sim)),
+		("; %d %s owe him %s at harvest" % [on_book.size(), "family" if on_book.size() == 1 else "families", sim.Money.dollars(owed)]) if not on_book.is_empty() else ""]
+
+
+## His buildings: the household's when he's followed.
+static func _bld(sim, n: Dictionary) -> Array:
+	return sim.buildings if followed(sim) else n.get("buildings", [])
+
+
+## The till: the store's coin, the household's purse when he's followed.
+static func till(sim) -> int:
+	if followed(sim):
+		return int(sim.Money.purse(sim).get("cents", 0))
+	var n := trader(sim)
+	return int(n["stock"].get("coin", 0)) if not n.is_empty() else 0
+
+
+static func till_add(sim, cents: int) -> void:
+	if cents == 0:
+		return
+	if followed(sim):
+		var pu: Dictionary = sim.Money.purse(sim)
+		pu["cents"] = int(pu["cents"]) + cents
+		if cents > 0:
+			pu["earned"] = int(pu["earned"]) + cents
+		else:
+			pu["spent_own"] = int(pu["spent_own"]) - cents
+		return
+	var st: Dictionary = trader(sim)["stock"]
+	st["coin"] = int(st.get("coin", 0)) + cents
+
+
 static func post(sim) -> Dictionary:
 	var n := trader(sim)
 	if n.is_empty():
 		return {}
-	for b in n.get("buildings", []):
+	for b in _bld(sim, n):
 		if str(b.get("type", "")) in ["store", "trading_post"] and str(b.get("status", "")) == "complete":
 			if str(b["type"]) == "store":
 				return b
-	for b in n.get("buildings", []):
+	for b in _bld(sim, n):
 		if str(b.get("type", "")) == "trading_post" and str(b.get("status", "")) == "complete":
 			return b
 	return {}
@@ -59,6 +129,8 @@ static func open(sim) -> bool:
 
 static func day_start(sim) -> void:
 	if not trader(sim).is_empty():
+		if followed(sim):
+			_keep_table(sim, trader(sim))
 		_month_day(sim)
 		_maybe_store(sim)
 		return
@@ -198,6 +270,85 @@ static func _arrive(sim, far: bool) -> Dictionary:
 	return n
 
 
+# --- Behind the counter (step 52): his standing orders when the player keeps the store -------------
+
+static func PR(sim) -> Dictionary:
+	return R(sim).get("policy", {})
+
+
+## prices: low, fair, dear; credit: cash, standing, open; restock: less, usual, more. As Jonas kept it unless the
+## player is Jonas.
+static func policy(sim, key: String) -> String:
+	var dflt := str((PR(sim).get("defaults", {}) as Dictionary).get(key, ""))
+	if not followed(sim):
+		return dflt
+	return str((trader(sim).get("policy", {}) as Dictionary).get(key, dflt))
+
+
+static func set_policy(sim, key: String, value: String) -> void:
+	var n := trader(sim)
+	if n.is_empty() or not followed(sim) or not (PR(sim).get(key, {}) as Dictionary).has(value) and not (key == "credit" and value in ["cash", "standing", "open"]):
+		return
+	var pol: Dictionary = n.get("policy", {})
+	if str(pol.get(key, "")) == value:
+		return
+	pol[key] = value
+	n["policy"] = pol
+	var said := {"prices": {"low": "Prices at the store: low", "fair": "Prices at the store: fair", "dear": "Prices at the store: dear"},
+		"credit": {"cash": "Credit at the store: cash only", "standing": "Credit at the store: by each family's standing", "open": "Credit at the store: open-handed"},
+		"restock": {"less": "The order from Haldane: half the usual", "usual": "The order from Haldane: the usual", "more": "The order from Haldane: half again"}}
+	var line := str((said.get(key, {}) as Dictionary).get(value, "%s: %s" % [key, value]))
+	(n["history"] as Array).append({"date": sim.clock.date_text(), "event": line})
+	sim.log_event(line + ".")
+	sim.changed.emit()
+
+
+## What the families and the road pay, against his usual prices.
+static func price_factor(sim) -> float:
+	return float((PR(sim).get("prices", {}) as Dictionary).get(policy(sim, "prices"), 1.0))
+
+
+## A family that buys at dear or low prices thinks of the household (Jonas) accordingly.
+static func _price_felt(sim, o: Dictionary, what: String) -> void:
+	if not followed(sim):
+		return
+	var p := policy(sim, "prices")
+	var d := float((PR(sim).get("regard_per_purchase", {}) as Dictionary).get(p, 0.0))
+	if not is_zero_approx(d):
+		sim.Exchange._regard(sim, o, d, "Paid dear for %s at Reed's" % what if d < 0.0 else "Reed's %s comes cheap" % what)
+
+
+## When the player is Jonas: his own table from the store. The family's month is kept back (animals.json,
+## feeding.keep_for_family_days: below it the pigs are turned out and the hens go unfed), and above it he keeps a month
+## for himself and the animals he took in. Each morning, when what's in the house has come within a week of that month,
+## he takes more from the store's food (what the families sold him), then its flour. And his own salt from its shelves.
+## (The first playthrough kept a month of his own eating only, topped up on the 1st: the Hales' pig and hens ate it
+## down, and the pigs were turned out and fed again day by day with flour on his shelves.)
+static func _keep_table(sim, n: Dictionary, quiet := false) -> void:
+	var st: Dictionary = n["stock"]
+	var salt_want := float(PR(sim).get("own_salt_kg", 10)) - float(sim.stock.get("salt", 0.0))
+	if salt_want > 0.0:
+		var sk := minf(salt_want, float(st.get("salt", 0.0)))
+		st["salt"] = float(st.get("salt", 0.0)) - sk
+		sim.stock["salt"] = float(sim.stock.get("salt", 0.0)) + sk
+	var eat: float = sim.family_use("food") + sim.animal_feed_need(true)
+	var keep: float = sim.family_use("food") * float(sim.animal_rules.get("feeding", {}).get("keep_for_family_days", 30))
+	var have := float(sim.stock.get("food", 0.0))
+	if have >= keep + eat * float(PR(sim).get("table_low_days", 7)):
+		return
+	var want: float = keep + eat * float(PR(sim).get("table_days", 30)) - have
+	if want <= 0.0:
+		return
+	var from_food := minf(want, float(st.get("food", 0.0)))
+	var got: float = sim.add_food("provisions", from_food) if from_food > 0.0 else 0.0
+	st["food"] = float(st.get("food", 0.0)) - got
+	var from_flour := minf(want - got, float(st.get("flour", 0.0)))
+	var got2: float = sim.add_food("provisions", from_flour) if from_flour > 0.0 else 0.0
+	st["flour"] = float(st.get("flour", 0.0)) - got2
+	if got + got2 >= 1.0 and not quiet:
+		sim.log_event("Jonas keeps his own table from the store: %s." % sim.tok("kg", got + got2))
+
+
 # --- Trade --------------------------------------------------------------------------------
 
 static func price(sim, key: String) -> float:
@@ -207,13 +358,13 @@ static func price(sim, key: String) -> float:
 ## What the Hales can do at his counter now: [{id, label, detail, ok}].
 static func offers(sim) -> Array:
 	var out: Array = []
-	if not open(sim):
+	if not open(sim) or followed(sim):
 		return out
 	var n := trader(sim)
 	var hp := float(n.get("hales_price", 1.0))
 	var pu: Dictionary = sim.Money.purse(sim)
 	var cents := int(pu.get("cents", 0))
-	var his := int(n["stock"].get("coin", 0))
+	var his := till(sim)
 	var hay_kg := 200.0
 	var hay_c := roundi(hay_kg / 907.2 * price(sim, "hay_cents_per_ton") / hp)
 	out.append({"id": "sell_hay", "label": "Sell %s of hay: %s" % [sim.tok("kg", hay_kg), sim.Money.dollars(hay_c)], "ok": sim.hay_spare() >= hay_kg and his >= hay_c and hay_room(sim) >= hay_kg,
@@ -277,7 +428,7 @@ static func trade(sim, id: String) -> String:
 		else:
 			sim.stock["firewood"] = float(sim.stock.get("firewood", 0.0)) - kg
 			st["firewood"] = float(st.get("firewood", 0.0)) + kg
-		st["coin"] = int(st.get("coin", 0)) - c
+		till_add(sim, -c)
 		pu["cents"] = int(pu["cents"]) + c
 		pu["earned"] = int(pu["earned"]) + c
 		text = "Sold %s of %s at Reed's for %s." % [sim.tok("kg", kg), good, sim.Money.dollars(c)]
@@ -295,7 +446,7 @@ static func trade(sim, id: String) -> String:
 			what = "flour for the %s" % Settlers.plural(for_n)
 		if not sim.Money.spend(sim, c, not for_n.is_empty(), what, "Jonas Reed at his counter"):
 			return "Not enough coin."
-		st["coin"] = int(st.get("coin", 0)) + c
+		till_add(sim, c)
 		_takings(sim, n, c)
 		match id:
 			"buy_salt":
@@ -337,8 +488,8 @@ static func passer(sim, p: Dictionary) -> void:
 	if rng.randf() >= float(R(sim).get("post_revenue_chance", 0.5)):
 		return
 	var rr: Array = R(sim).get("post_revenue_per_passer_cents", [10, 80])
-	var c := rng.randi_range(int(rr[0]), int(rr[1])) * (2 if has_store(sim) else 1)
-	n["stock"]["coin"] = int(n["stock"].get("coin", 0)) + c
+	var c := roundi(rng.randi_range(int(rr[0]), int(rr[1])) * (2 if has_store(sim) else 1) * price_factor(sim))
+	till_add(sim, c)
 	_takings(sim, n, c)
 
 
@@ -350,19 +501,30 @@ static func _month_day(sim) -> void:
 		return
 	var st: Dictionary = n["stock"]
 	var rs: Dictionary = R(sim).get("restock", {})
-	# The wagon from Haldane.
-	var fl := minf(float(rs.get("flour", 250)), float(rs.get("flour_cap", 900)) - float(st.get("flour", 0.0)))
-	var sa := minf(float(rs.get("salt", 40)), float(rs.get("salt_cap", 200)) - float(st.get("salt", 0.0)))
+	# The wagon from Haldane (as much as he orders, when the player keeps the store).
+	var k := float((PR(sim).get("restock", {}) as Dictionary).get(policy(sim, "restock"), 1.0))
+	var fl := minf(float(rs.get("flour", 250)) * k, float(rs.get("flour_cap", 900)) * k - float(st.get("flour", 0.0)))
+	var sa := minf(float(rs.get("salt", 40)) * k, float(rs.get("salt_cap", 200)) * k - float(st.get("salt", 0.0)))
 	var cost := roundi((maxf(fl, 0.0) * price(sim, "flour_cents_per_kg") + maxf(sa, 0.0) * price(sim, "salt_cents_per_kg")) * float(rs.get("cost_share", 0.7)))
-	if int(st.get("coin", 0)) >= cost:
+	if till(sim) >= cost:
 		st["flour"] = float(st.get("flour", 0.0)) + maxf(fl, 0.0)
 		st["salt"] = float(st.get("salt", 0.0)) + maxf(sa, 0.0)
-		st["coin"] = int(st.get("coin", 0)) - cost
-	# He eats his own flour.
-	var need := Settlers.use_per_day(sim, n, "food") * 30.0
-	var take := minf(maxf(need - float(st.get("food", 0.0)), 0.0), float(st.get("flour", 0.0)))
-	st["flour"] = float(st.get("flour", 0.0)) - take
-	st["food"] = float(st.get("food", 0.0)) + take
+		till_add(sim, -cost)
+		if followed(sim) and cost > 0:
+			var what: Array = []
+			if fl > 0.05:
+				what.append("%s of flour" % sim.tok("kg", fl))
+			if sa > 0.05:
+				what.append("%s of salt" % sim.tok("kg", sa))
+			sim.log_event("The wagon from Haldane brought %s for the store: %s." % [" and ".join(PackedStringArray(what)), sim.Money.dollars(cost)])
+	elif followed(sim) and cost > 0:
+		sim.log_event("Not enough in the till for the wagon from Haldane (%s): no flour or salt this month." % sim.Money.dollars(cost))
+	if not followed(sim):
+		# He eats his own flour. (Followed, he keeps his table each morning: day_start.)
+		var need := Settlers.use_per_day(sim, n, "food") * 30.0
+		var take := minf(maxf(need - float(st.get("food", 0.0)), 0.0), float(st.get("flour", 0.0)))
+		st["flour"] = float(st.get("flour", 0.0)) - take
+		st["food"] = float(st.get("food", 0.0)) + take
 	# The families: those with plenty sell him some; those short and with coin buy flour.
 	for o in sim.neighbors:
 		if o.has("left") or str(o.get("kind", "")) == "trader" or Settlers.living(o).is_empty():
@@ -372,10 +534,10 @@ static func _month_day(sim) -> void:
 		if days > float(R(sim).get("neighbor_sell_above_days", 75)):
 			var kg := snappedf(float(os.get("food", 0.0)) * 0.1, 1.0)
 			var c := roundi(kg * price(sim, "food_cents_per_kg"))
-			if int(st.get("coin", 0)) >= c and kg > 0.0:
+			if till(sim) >= c and kg > 0.0:
 				os["food"] = float(os.get("food", 0.0)) - kg
 				os["coin"] = int(os.get("coin", 0)) + c
-				st["coin"] = int(st.get("coin", 0)) - c
+				till_add(sim, -c)
 				st["food"] = float(st.get("food", 0.0)) + kg
 		elif days < float(R(sim).get("neighbor_buy_below_days", 15)):
 			buy_flour_for(sim, o)
@@ -391,8 +553,8 @@ static func _month_day(sim) -> void:
 		var m: int = sim.clock.month - 1 if sim.clock.month > 1 else 12
 		var tk := int((n["ledger"]["month"] as Dictionary).get("%04d-%02d" % [y, m], 0))
 		var share := tk * int(n["share_percent"]) / 100
-		if share > 0 and int(st.get("coin", 0)) >= share:
-			st["coin"] = int(st.get("coin", 0)) - share
+		if share > 0 and till(sim) >= share:
+			till_add(sim, -share)
 			var pu: Dictionary = sim.Money.purse(sim)
 			pu["cents"] = int(pu["cents"]) + share
 			pu["earned"] = int(pu["earned"]) + share
@@ -435,11 +597,11 @@ static func _hay_month(sim, n: Dictionary) -> void:
 			continue
 		var kg := floorf(minf(spare * float(HR(sim).get("buy_share", 0.4)), hay_room(sim)) / 50.0) * 50.0
 		var c := hay_buy_cents(sim, kg)
-		if kg < 100.0 or int(st.get("coin", 0)) < c:
+		if kg < 100.0 or till(sim) < c:
 			continue
 		o["stock"]["hay"] = float(o["stock"]["hay"]) - kg
 		o["stock"]["coin"] = int(o["stock"].get("coin", 0)) + c
-		st["coin"] = int(st.get("coin", 0)) - c
+		till_add(sim, -c)
 		st["hay"] = float(st.get("hay", 0.0)) + kg
 		(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Sold %s of hay to Jonas Reed for %s" % [sim.tok("kg", kg), sim.Money.dollars(c)]})
 		sim.log_event("The %s sold Jonas Reed %s of hay they could spare, for %s." % [Settlers.plural(o), sim.tok("kg", kg), sim.Money.dollars(c)])
@@ -456,7 +618,7 @@ static func sell_hay_to(sim, o: Dictionary, want_kg: float) -> float:
 	kg = minf(kg, maxf(float(o.get("capacity", {}).get("hay", 9000)) - float(os.get("hay", 0.0)), 0.0))
 	if kg < 50.0:
 		return 0.0
-	var c := hay_sell_cents(sim, kg)
+	var c := roundi(hay_sell_cents(sim, kg) * price_factor(sim))
 	var credit := false
 	if int(os.get("coin", 0)) < c:
 		if not may_carry(sim, o, c):
@@ -471,8 +633,9 @@ static func sell_hay_to(sim, o: Dictionary, want_kg: float) -> float:
 		(bk["history"] as Array).append({"date": sim.clock.date_text(), "event": "%s of hay on account, %s" % [sim.tok("kg", kg), sim.Money.dollars(c)]})
 	else:
 		os["coin"] = int(os.get("coin", 0)) - c
-		st["coin"] = int(st.get("coin", 0)) + c
+		till_add(sim, c)
 	_takings(sim, n, c)
+	_price_felt(sim, o, "hay")
 	st["hay"] = float(st.get("hay", 0.0)) - kg
 	os["hay"] = float(os.get("hay", 0.0)) + kg
 	(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bought %s of hay at Reed's%s" % [sim.tok("kg", kg), " on credit" if credit else ""]})
@@ -488,7 +651,7 @@ static func buy_flour_for(sim, o: Dictionary) -> bool:
 	var st: Dictionary = n["stock"]
 	var os: Dictionary = o["stock"]
 	var kg := 88.0
-	var c := roundi(kg * price(sim, "flour_cents_per_kg"))
+	var c := roundi(kg * price(sim, "flour_cents_per_kg") * price_factor(sim))
 	if float(st.get("flour", 0.0)) < kg:
 		return false
 	var credit := false
@@ -509,8 +672,9 @@ static func buy_flour_for(sim, o: Dictionary) -> bool:
 		(bk2["history"] as Array).append({"date": sim.clock.date_text(), "event": "A barrel of flour on account, %s" % sim.Money.dollars(c)})
 	else:
 		os["coin"] = int(os.get("coin", 0)) - c
-		st["coin"] = int(st.get("coin", 0)) + c
+		till_add(sim, c)
 	_takings(sim, n, c)
+	_price_felt(sim, o, "flour")
 	st["flour"] = float(st.get("flour", 0.0)) - kg
 	os["food"] = float(os.get("food", 0.0)) + kg
 	(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bought a barrel of flour at Reed's%s" % (" on credit" if credit else "")})
@@ -534,6 +698,21 @@ static func _maybe_store(sim) -> void:
 	n["store_planned"] = sim.clock.date_text()
 	var p: Dictionary = post(sim)
 	var t: Dictionary = sim.structure_types.get("store", {})
+	if followed(sim):
+		# The player is Jonas: the store is his own project, beside the post (Projects); the families are busy with theirs.
+		var pp0 := WorldData.vec3(p["position"])
+		var b0 := {"id": "%s_store" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "store", "name": "Reed's store",
+			"status": "under_construction", "position": {"x": pp0.x, "y": 0.0, "z": pp0.z + 11.0}, "rotation_y_degrees": float(n.get("face_deg", 0.0)),
+			"footprint": (t.get("footprint", {}) as Dictionary).duplicate(),
+			"construction": {"labor_needed": float(t.get("labor_hours", 200)), "labor_done": 0.0, "timber_needed": float(t.get("timber_logs", 30)),
+				"timber_delivered": 0.0, "stone_needed": float(t.get("stone_kg", 0)), "stone_delivered": 0.0, "builders": [], "started": sim.clock.date_text()},
+			"history": [{"date": sim.clock.date_text(), "event": "Staked out beside the post: the valley needs a store"}]}
+		sim.settle_record(b0)
+		sim.buildings.append(b0)
+		sim.announce("A store beside the post", "With the new families coming up the road, it's time for a proper store beside the post: a frame building with a porch, shelves for tools, nails and cloth, and room to keep accounts for families who pay at harvest. It's staked out; Jonas builds it as the work allows (Projects).")
+		sim.log_event("Jonas has staked out a store beside his post.")
+		sim.world_changed.emit()
+		return
 	var pp := WorldData.vec3(p["position"])
 	var b := {"id": "%s_store" % n["id"], "owner": n["id"], "zone": sim.active_zone, "type": "store", "name": "Reed's store",
 		"status": "under_construction", "position": {"x": pp.x, "y": 0.0, "z": pp.z + 11.0}, "rotation_y_degrees": float(n.get("face_deg", 0.0)),
@@ -581,7 +760,7 @@ static func answer_store(sim, req: Dictionary, option_id: String) -> void:
 ## The Hales' help hours land on whatever he's building (exchange.gd routes them here for the trader).
 static func help_hours(sim, hours: float, who: String) -> void:
 	var n := trader(sim)
-	for b in n.get("buildings", []):
+	for b in _bld(sim, n):
 		if str(b.get("status", "")) != "complete" and str(b.get("type", "")) in ["store", "trading_post"]:
 			var c: Dictionary = b["construction"]
 			c["labor_done"] = float(c["labor_done"]) + hours
@@ -592,6 +771,19 @@ static func help_hours(sim, hours: float, who: String) -> void:
 			if float(c["labor_done"]) >= float(c["labor_needed"]) and float(c["timber_delivered"]) >= float(c["timber_needed"]):
 				finish(sim, n, b)
 			return
+
+
+## The player (Jonas) finished his post or his store (simulation.gd's _finish_structure calls this).
+static func opened(sim, b: Dictionary) -> void:
+	var n := trader(sim)
+	if n.is_empty() or not followed(sim):
+		return
+	if str(b.get("type", "")) == "store":
+		n.erase("brings")
+		b["name"] = "Reed's store"
+		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Opened his store"})
+		sim.announce("Reed's store", "The store is open on the road: flour, salt, tools, nails and cloth, and accounts kept on the books for families who pay at harvest.")
+	sim.changed.emit()
 
 
 static func finish(sim, n: Dictionary, b: Dictionary) -> void:
@@ -626,6 +818,8 @@ static func lines(sim) -> Array:
 	var n := trader(sim)
 	if n.is_empty():
 		return []
+	if followed(sim):
+		return counter_lines(sim)
 	var p := post(sim)
 	var where := "store" if has_store(sim) else ("trading post" if not p.is_empty() else "trading post (going up; he trades from his wagon)")
 	var lg: Dictionary = n.get("ledger", {})
@@ -645,6 +839,31 @@ static func lines(sim) -> Array:
 		out.append("On his book: %s owed by %d %s, due at harvest" % [sim.Money.dollars(tot), on_book.size(), "family" if on_book.size() == 1 else "families"])
 	return out
 
+
+
+## Behind the counter, when the player is Jonas: the store's goods, its takings, its book, his standing orders.
+static func counter_lines(sim) -> Array:
+	var n := trader(sim)
+	var lg: Dictionary = n.get("ledger", {})
+	var st: Dictionary = n["stock"]
+	var mk := "%04d-%02d" % [sim.clock.year, sim.clock.month]
+	var py: int = sim.clock.year if sim.clock.month > 1 else sim.clock.year - 1
+	var pm: int = sim.clock.month - 1 if sim.clock.month > 1 else 12
+	var out := ["Your %s: %s of flour, %s of salt, %s of hay in the stack · the till %s" % ["store" if has_store(sim) else "trading post",
+		sim.tok("kg", float(st.get("flour", 0.0))), sim.tok("kg", float(st.get("salt", 0.0))), sim.tok("kg", float(st.get("hay", 0.0))), sim.Money.dollars(till(sim))],
+		"Takings: %s this month, %s last month, %s in all" % [sim.Money.dollars(int((lg.get("month", {}) as Dictionary).get(mk, 0))),
+		sim.Money.dollars(int((lg.get("month", {}) as Dictionary).get("%04d-%02d" % [py, pm], 0))), sim.Money.dollars(int(lg.get("takings", 0)))]]
+	var on_book: Array = sim.neighbors.filter(func(o): return int(book(sim, o).get("owed", 0)) > 0)
+	if on_book.is_empty():
+		out.append("Your book: nobody owes anything")
+	else:
+		var tot := 0
+		var who: Array = []
+		for o in on_book:
+			tot += int(book(sim, o)["owed"])
+			who.append("the %s %s (%s)" % [Settlers.plural(o), sim.Money.dollars(int(book(sim, o)["owed"])), standing_label(sim, o)])
+		out.append("Your book: %s owed, due at harvest: %s" % [sim.Money.dollars(tot), ", ".join(PackedStringArray(who))])
+	return out
 
 
 # --- His book: credit, and a family's standing with him (owner, 1 Dec) ------------------------------
@@ -677,12 +896,21 @@ static func limit(sim, o: Dictionary) -> int:
 	var l := float(cr.get("limit_base_cents", 300)) + standing(sim, o) * float(cr.get("limit_per_point_cents", 12))
 	if not has_store(sim):
 		l *= float(cr.get("post_factor", 0.5))
+	if policy(sim, "credit") == "open":
+		l *= float((PR(sim).get("credit", {}).get("open", {}) as Dictionary).get("limit_factor", 2.0))
 	return roundi(l)
 
 
 static func may_carry(sim, o: Dictionary, cents: int) -> bool:
-	if standing(sim, o) < float(CR(sim).get("refuse_below", 25)):
-		return false
+	match policy(sim, "credit"):
+		"cash":
+			return false
+		"open":
+			if standing(sim, o) < float((PR(sim).get("credit", {}).get("open", {}) as Dictionary).get("refuse_below", 10)):
+				return false
+		_:
+			if standing(sim, o) < float(CR(sim).get("refuse_below", 25)):
+				return false
 	return int(book(sim, o).get("owed", 0)) + cents <= limit(sim, o)
 
 
@@ -702,7 +930,7 @@ static func collect(sim) -> void:
 		var os: Dictionary = o["stock"]
 		var paid := mini(int(os.get("coin", 0)), owed)
 		os["coin"] = int(os.get("coin", 0)) - paid
-		n["stock"]["coin"] = int(n["stock"].get("coin", 0)) + paid
+		till_add(sim, paid)
 		var kinds: Array = []
 		if paid > 0:
 			kinds.append("%s in coin" % sim.Money.dollars(paid))
@@ -760,14 +988,14 @@ static func outfit(sim, o: Dictionary) -> void:
 	var st: Dictionary = n["stock"]
 	var fk := minf(float(of.get("flour_kg", 44)), float(st.get("flour", 0.0)))
 	var sk := minf(float(of.get("salt_kg", 10)), float(st.get("salt", 0.0)))
-	var c := roundi(fk * price(sim, "flour_cents_per_kg") + sk * price(sim, "salt_cents_per_kg"))
+	var c := roundi((fk * price(sim, "flour_cents_per_kg") + sk * price(sim, "salt_cents_per_kg")) * price_factor(sim))
 	if c <= 0:
 		return
 	var os: Dictionary = o["stock"]
 	var how := ""
 	if int(os.get("coin", 0)) - c >= int(of.get("keep_coin_cents", 250)):
 		os["coin"] = int(os["coin"]) - c
-		st["coin"] = int(st.get("coin", 0)) + c
+		till_add(sim, c)
 		how = "paid in coin"
 	elif may_carry(sim, o, c):
 		var bk := book(sim, o)

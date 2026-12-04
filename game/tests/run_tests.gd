@@ -85,6 +85,7 @@ func _initialize() -> void:
 	test_grass()
 	test_looking_around()
 	test_carry_on()
+	test_carry_on_reed()
 	test_save_roundtrip()
 	test_save_file()
 	print("\n%d passed, %d failed" % [passes, failures])
@@ -4055,6 +4056,116 @@ func test_carry_on() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://_test_carry_on.json"))
 	so.free()
 	sl.free()
+
+
+func test_carry_on_reed() -> void:
+	print("Carrying on as Jonas Reed, at his store (step 52; owner, 3 Dec: \"taking over and playing from Reed's perspective is an option\")")
+	var sim := _trader_sim("share")
+	var said: Array = []
+	sim.logged.connect(func(l): said.append(l))
+	var T = sim.Trader
+	var reed: Dictionary = T.trader(sim)
+	var rid := str(reed["id"])
+	_step_days(sim, 3)
+	var post: Dictionary = sim.Settlers.cabin(reed)
+	check(not T.followable(sim) and str(post.get("type", "")) == "trading_post", "while his post is going up, he can't be followed: he has nowhere to live yet")
+	post["construction"]["timber_delivered"] = post["construction"]["timber_needed"]
+	sim.Settlers._finish_cabin(sim, reed, post)
+	var jonas_id := str((reed["members"] as Array)[0]["id"])
+	var till0: int = T.till(sim)
+	var hale_cows: int = sim.living_animals("cow").size()
+	var pr := _fam(sim, "Pratt")
+	sim.Exchange.add_debt(sim, str(pr["id"]), rid, "hours", 4.0, 14, "test: work the Pratts owe Reed")
+	for m in sim.household.living():
+		sim._die(m, "flux")
+	var q := _pending_kind(sim, "carry_on")
+	var ro: Array = (q.get("options", []) as Array).filter(func(o): return str(o["id"]) == "reed")
+	var ids: Array = (q.get("options", []) as Array).map(func(o): return str(o["id"]))
+	check(not ro.is_empty() and ids[-1] == "watch" and str(ro[0]["label"]).contains("Jonas Reed") and str(ro[0]["detail"]).contains("in the till"),
+		"the Hales gone, Jonas Reed at his post is one of the choices: \"%s\" (%s)" % [str(ro[0]["label"]) if not ro.is_empty() else "-", str(ro[0]["detail"]) if not ro.is_empty() else "-"])
+	sim.Exchange.answer(sim, str(q["id"]), "reed")
+	var h = sim.household
+	check(T.followed(sim) and h.id == rid and h.living().size() == 1 and str(h.living()[0]["id"]) == jonas_id and h.home == str(post["id"]),
+		"the household is Jonas Reed, at home in his post")
+	var store: Dictionary = T.trader(sim)
+	check(not store.is_empty() and T.open(sim) and (store["members"] as Array).is_empty() and (store["buildings"] as Array).is_empty() and not T.post(sim).is_empty(),
+		"the store stays open to the valley: its record keeps the goods and the book; its people and buildings are the household's")
+	check(T.till(sim) == till0 and int(sim.Money.purse(sim)["cents"]) == till0 and int(store["stock"].get("coin", 0)) == 0, "the till is the purse (%s)" % sim.Money.dollars(till0))
+	check(sim.living_animals("cow").size() == hale_cows and T.offers(sim).is_empty(), "the Hales' cows come to him; there's no buying from himself")
+	check(sim.debts.any(func(d): return str(d["why"]) == "test: work the Pratts owe Reed" and str(d["creditor"]) == "hales" and str(d["status"]) == "open"),
+		"what the Pratts owed Jonas is owed to the household")
+	check(not _fam(sim, "Hale").is_empty() and str(_fam(sim, "Hale").get("kind", "")) == "gone" and said.any(func(l): return str(l).contains("Jonas Reed carries on at his store")),
+		"the Hales' place stays as they left it; the journal says Jonas carries on")
+	check(sim.our("the Hales' barn") == "the Reed household's barn", "and \"the Hales\" in what the game says is \"the Reed household\"")
+	# The valley trades with him: the coin comes into the purse.
+	var f2 := _fam(sim, "Whitcomb") if not _fam(sim, "Whitcomb").is_empty() else pr
+	f2["stock"]["coin"] = 3000
+	var p0 := int(sim.Money.purse(sim)["cents"])
+	var fair := roundi(88.0 * T.price(sim, "flour_cents_per_kg"))
+	check(T.buy_flour_for(sim, f2) and int(sim.Money.purse(sim)["cents"]) - p0 == fair, "a family buys a barrel of flour at the store: %s into the purse" % sim.Money.dollars(fair))
+	# His standing orders.
+	T.set_policy(sim, "prices", "dear")
+	var r0 := float((f2.get("regard", {}) as Dictionary).get("value", 0.0))
+	var p1 := int(sim.Money.purse(sim)["cents"])
+	T.buy_flour_for(sim, f2)
+	check(int(sim.Money.purse(sim)["cents"]) - p1 == roundi(fair * 1.25) and float(f2["regard"]["value"]) < r0, "at dear prices a barrel brings %s, and they think the less of him" % sim.Money.dollars(roundi(fair * 1.25)))
+	T.set_policy(sim, "credit", "cash")
+	f2["stock"]["coin"] = 0
+	check(not T.buy_flour_for(sim, f2), "cash only: nothing goes on the book")
+	T.set_policy(sim, "credit", "open")
+	var std_limit := roundi((float(T.CR(sim).get("limit_base_cents", 300)) + T.standing(sim, f2) * float(T.CR(sim).get("limit_per_point_cents", 12))) * (1.0 if T.has_store(sim) else float(T.CR(sim).get("post_factor", 0.5))))
+	check(T.limit(sim, f2) == roundi(std_limit * 2.0) and T.buy_flour_for(sim, f2), "open-handed: twice as far on the book (%s)" % sim.Money.dollars(T.limit(sim, f2)))
+	T.set_policy(sim, "restock", "more")
+	check(T.policy(sim, "prices") == "dear" and T.policy(sim, "credit") == "open" and T.policy(sim, "restock") == "more" and said.any(func(l): return str(l).contains("Prices at the store: dear")),
+		"each order is kept, and noted in the journal")
+	# The wagon from Haldane on the 1st, paid from the till.
+	var tl0: int = T.till(sim)
+	var m0: int = sim.clock.month
+	for i in 24 * 40:
+		if sim.clock.month != m0 and sim.clock.hour >= 8:
+			break
+		sim.step_hour()
+	check(said.any(func(l): return str(l).contains("The wagon from Haldane brought")) and T.till(sim) < tl0 + 100000, "the wagon from Haldane comes on the 1st, half again the usual order, paid from the till")
+	# His own table from the store: the larder bare, the next morning he takes the family's month and a month more for
+	# himself and the animals, so the pigs and hens aren't turned out with flour on the shelves.
+	sim.food_lots = {}
+	sim._recount_food()
+	var shelf0 := float(store["stock"].get("food", 0.0)) + float(store["stock"].get("flour", 0.0))
+	var keep: float = sim.family_use("food") * float(sim.animal_rules.get("feeding", {}).get("keep_for_family_days", 30))
+	for i in 24 * 3:
+		sim.step_hour()
+	var took := shelf0 - float(store["stock"].get("food", 0.0)) - float(store["stock"].get("flour", 0.0))
+	check(float(sim.stock["food"]) > keep and took > keep and not sim.pigs_out and said.any(func(l): return str(l).contains("Jonas keeps his own table from the store")),
+		"the larder bare, the next morning he takes %s from the store for his own table and the animals': %s in the house, above the family's month (%s); the pigs and hens are fed" % [sim.tok("kg", took), sim.tok("kg", float(sim.stock["food"])), sim.tok("kg", keep)])
+	# Saved and loaded.
+	var sim2 := Simulation.new()
+	sim2.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check(sim2.Trader.followed(sim2) and sim2.Trader.policy(sim2, "prices") == "dear" and sim2.household.home == str(post["id"]) and sim2.Trader.open(sim2),
+		"saved and loaded: Jonas keeps the store, at his prices")
+	sim2.free()
+	# When Jonas dies: the store closes; its record keeps him and his buildings; the valley asks again.
+	for m in h.living():
+		sim._die(m, "flux")
+	var q2 := _pending_kind(sim, "carry_on")
+	check(not q2.is_empty() and not (q2.get("options", []) as Array).any(func(o): return str(o["id"]) == "reed"), "when Jonas dies the valley asks again, without him")
+	var closed: Dictionary = T.trader(sim)
+	check(closed.has("left") and closed.has("died_out") and not T.open(sim) and said.any(func(l): return str(l).contains("Reed's store is closed")),
+		"the day he dies, his store closes")
+	sim.Exchange.answer(sim, str(q2["id"]), "watch")
+	for b in pr["buildings"]:
+		if str(b.get("type", "")) == "log_cabin":
+			sim.Settlers.finish_building(sim, pr, b)
+	_step_days(sim, 1)
+	var q3 := _pending_kind(sim, "carry_on")
+	sim.Exchange.answer(sim, str(q3["id"]), "family:" + str(pr["id"]))
+	var seen := {}
+	var dup := false
+	for n in sim.neighbors:
+		dup = dup or seen.has(str(n["id"]))
+		seen[str(n["id"])] = true
+	check(sim.household.family_name == "Pratt" and (closed["members"] as Array).size() == 1 and (closed["buildings"] as Array).any(func(b): return str(b["id"]) == str(post["id"])) and not dup,
+		"the Pratts move into a cabin and are followed; the closed store's record keeps Jonas, buried by his post, and his buildings; no household twice in the valley")
+	sim.free()
 
 func test_looking_around() -> void:
 	print("Learning from what they see, and from each other (step 50)")
