@@ -278,18 +278,18 @@ STANDS = {
         ('In the game', 'done', f'Saves you can name and go back to, so a stretch of history can be replayed under changed rules ({L(32)}).')],
     6: None,  # checklist with status, below
 }
-CHECK = [  # as of step 52 (3 Dec 2026)
+CHECK = [  # as of step 53 (3 Dec 2026)
     ('Done', 'done', 'Read on 29 November 2026 against the roadmap and design notes.'),
     ('Partly', 'part', f'Claims are property, with founding households, holdings and leases ({L(26)}), parcels bought and sold and rights of way ({L(30)}). The farmland itself waits for the second zone.'),
     ('Done', 'done', f'Households with their own stores: the Pratts ({L(18)}), the Whitcombs with their cattle and hay ({L(27)}, {L(28)}), the Ashbys ({L(29)}), Jonas Reed ({L(36)}) and ten more in 1827 ({L(38)}).'),
     ('Done', 'done', f'Hours of work between households are in the ledger, by person and household ({L(19)}); each family\'s share of cutting and mending the trail ({L(25)}, {L(31)}); work offered for food ({L(34)}); each family\'s share of the schoolhouse ({L(39)}).'),
-    ('Not started', 'todo', 'The owner, 30 November: a second plot as a meadow that becomes farmland as it\'s cleared, "a good later pivot point". When is still open.'),
+    ('Groundwork', 'part', f'A summer pasture of wild grass on the valley\'s high ground from 1827 ({L(53)}). The owner, 3 December: from about 1828, when the uplands won\'t carry the hay, the adjacent land, pasture first and farmland later.'),
     ('Partly', 'part', f'Private claims, land sales and leases on terms the Hales set ({L(29)}, {L(30)}); shared upkeep of the trail ({L(31)}). No cooperative ownership yet.'),
     ('Partly', 'part', f'Stores, spoilage and what\'s spare beyond the winter ({L(28)}, {L(32)}); surplus hay sold for coin, the first money ({L(35)}); a trading post and store that buy surplus for coin ({L(36)}, {L(40)}); hay sold and lent between families, and bought and sold by Reed ({L(48)}).'),
     ('Not started', 'todo', 'Waits for the second zone.'),
     ('Not started', 'todo', f'Waits for the farmland question. A first kind of terms is in: the rent the Hales set for the old cabin, from free to exploitative ({L(29)}).'),
     ('Ready', 'part', 'The journal, life histories and the decisions log record events as they happen.'),
-    ('Every step', 'done', 'The original Hale world has upgraded through all 52 builds so far.'),
+    ('Every step', 'done', 'The original Hale world has upgraded through all 53 builds so far.'),
     ('Partly', 'part', f'Transfers make and lose nothing ({L(19)}); land deals and leases are checked ({L(29)}, {L(30)}), and so are coin and hay sales ({L(35)}) and trade at Reed\'s ({L(36)}); families now differ by what they\'ve learned ({L(34)}). Farmland ownership comes later.'),
     ('Ongoing', 'part', 'This section of the site, the build log, field notes and decisions.'),
 ]
@@ -301,12 +301,12 @@ def stands_box(p):
         checks = [e for e in sec32 if e['kind'] == 'check']
         rows = ''.join(f'<tr><td data-label="Item">{c["html"]}</td><td data-label="Status"><span class="badge {CHECK[i][1]}">{CHECK[i][0]}</span>{" <small>" + CHECK[i][2] + "</small>" if CHECK[i][2] else ""}</td></tr>' for i, c in enumerate(checks))
         return ('<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-                '<p>The handoff\'s checklist, against the game as of step 52 (3 December 2026).</p>'
+                '<p>The handoff\'s checklist, against the game as of step 53 (3 December 2026).</p>'
                 f'<div class="table-wrap"><table class="dstack"><thead><tr><th>Checklist item</th><th>Status</th></tr></thead><tbody>{rows}</tbody></table></div>'
                 '<p>Exchange between households, ownership records and the first money are in. The farmland decision waits for the second zone, which is the owner\'s call (see the <a href="../roadmap.html">roadmap</a>).</p></aside>')
     lis = ''.join(f'<li><span class="badge {cls}">{lab}</span> {txt}</li>' for lab, cls, txt in STANDS[p])
     return (f'<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-            f'<p>Against this part of the handoff, as of step 52 (3 December 2026). Ideas here guide the build; each is taken up, changed or set aside as play shows what works.</p><ul>{lis}</ul></aside>')
+            f'<p>Against this part of the handoff, as of step 53 (3 December 2026). Ideas here guide the build; each is taken up, changed or set aside as play shows what works.</p><ul>{lis}</ul></aside>')
 
 
 def sec_title(n):
