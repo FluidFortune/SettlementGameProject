@@ -16,8 +16,9 @@ Delete that one file to start the town afresh.
 |---|---|
 | Mouse | the same camera as the main game: scroll zoom, thumb wheel turn, right-drag orbit, wheel-press drag pan |
 | W/A/S/D, Q/E, R/F, O | move, turn, tilt the camera; O for the whole town from above |
-| Tab | drive the Kettle (W/S throttle and brake, A/D steer); Tab again to park |
-| G | walk as Jonah, Dr. Finch follows (Shift to hurry); Tab beside the Kettle to drive again |
+| V (or Enter, Tab, or the button) | drive the Kettle (W/↑ go, S/↓ brake and reverse, A/D or ←/→ steer); V again to park. The camera swings in behind it. (Tab alone didn't reach the game inside the Mac editor, 5 Dec.) |
+| G | walk as Jonah, Dr. Finch follows (Shift to hurry); V beside the Kettle to drive again |
+| Buttons | along the bottom: drive, walk, dial, pause, speeds, town from above |
 | T | try the dial (stopped, in or by the Kettle): it answers warmer or colder to somewhere only the pair know |
 | Space, 1–4 | pause; speed: 1 minute, 10 minutes, 1 hour or 6 hours a second |
 | F5, H | save; hide the key list |

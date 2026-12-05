@@ -105,6 +105,8 @@ var _fire_result := ""
 var _hud_top: Label
 var _hud_right: Label
 var _hud_help: Label
+var _drive_btn: Button
+var _walk_btn: Button
 var _hud_msg: Label
 var _msg_t := 0.0
 var _save_t := 0.0
@@ -1601,18 +1603,23 @@ func _set_mode(m: String, say := true) -> void:
 		match m:
 			"drive":
 				rig.chase = kettle
-				rig.distance = clampf(rig.distance, 14.0, 40.0)
+				rig.behind = true
+				rig.yaw_deg = rad_to_deg(kettle.rotation.y)
+				rig.distance = clampf(rig.distance, 14.0, 30.0)
+				rig.pitch_deg = minf(rig.pitch_deg, -16.0)
 			"walk":
+				rig.behind = false
 				rig.chase = jonah
 				rig.distance = clampf(rig.distance, 8.0, 25.0)
 			_:
+				rig.behind = false
 				rig.chase = null
 	if say:
 		match m:
 			"drive":
-				_say("Jonah drives; Dr. Finch watches the dial. W/S throttle and brake, A/D steer. Tab to park.")
+				_say("Jonah drives; Dr. Finch watches the dial. W or ↑ to go, S or ↓ to brake, A/D or ←/→ to steer. V to park.")
 			"walk":
-				_say("On foot. W/A/S/D to walk (Shift to hurry). Tab by the Kettle to drive, G to stop following.")
+				_say("On foot. W/A/S/D or the arrows to walk (Shift to hurry). V by the Kettle to drive, G to stop.")
 			_:
 				_say("Free camera.")
 
@@ -1641,10 +1648,10 @@ func _inside(p: Vector3) -> bool:
 
 func _walk_step(dt: float) -> void:
 	var mv := Vector2.ZERO
-	if Input.is_physical_key_pressed(KEY_W): mv.y += 1
-	if Input.is_physical_key_pressed(KEY_S): mv.y -= 1
-	if Input.is_physical_key_pressed(KEY_D): mv.x += 1
-	if Input.is_physical_key_pressed(KEY_A): mv.x -= 1
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): mv.y += 1
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): mv.y -= 1
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): mv.x += 1
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): mv.x -= 1
 	if mv != Vector2.ZERO:
 		var yaw := deg_to_rad(rig.yaw_deg)
 		var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
@@ -1891,10 +1898,10 @@ func _process(delta: float) -> void:
 		"drive":
 			var th := 0.0
 			var st := 0.0
-			if Input.is_physical_key_pressed(KEY_W): th += 1.0
-			if Input.is_physical_key_pressed(KEY_S): th -= 1.0
-			if Input.is_physical_key_pressed(KEY_A): st -= 1.0
-			if Input.is_physical_key_pressed(KEY_D): st += 1.0
+			if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): th += 1.0
+			if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): th -= 1.0
+			if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): st -= 1.0
+			if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): st += 1.0
 			drive_step(delta, th, st)
 		"walk":
 			_walk_step(delta)
@@ -1924,40 +1931,49 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	match (event as InputEventKey).physical_keycode:
-		KEY_TAB:
-			if mode == "drive":
-				kettle_speed = 0.0
-				_place_pair_by_kettle()
-				_set_mode("free")
-			elif mode == "walk" and jonah.position.distance_to(kettle.position) > 8.0:
-				_say("Walk back to the Kettle first.")
-			else:
-				_set_mode("drive")
+		KEY_TAB, KEY_V, KEY_ENTER:
+			toggle_drive()
 		KEY_G:
-			if mode == "walk":
-				_set_mode("free")
-			else:
-				if mode == "drive":
-					kettle_speed = 0.0
-					_place_pair_by_kettle()
-				_set_mode("walk")
+			toggle_walk()
 		KEY_T:
 			try_dial()
 		KEY_SPACE:
-			state["speed"] = 1 if int(state["speed"]) == 0 else 0
-			_say("Paused." if int(state["speed"]) == 0 else "Running.")
+			set_speed(1 if int(state["speed"]) == 0 else 0)
 		KEY_1, KEY_2, KEY_3, KEY_4:
-			state["speed"] = int((event as InputEventKey).physical_keycode - KEY_0)
+			set_speed(int((event as InputEventKey).physical_keycode - KEY_0))
 		KEY_F5:
 			save()
 			_say("Saved (Larkin Hollow only; your 1827 game is untouched).")
 		KEY_H:
 			_hud_help.visible = not _hud_help.visible
 		KEY_O:
-			_set_mode("free", false)
-			rig.position = Vector3(128, 0, 128)
-			rig.distance = 1000.0
-			rig.pitch_deg = -60.0
+			_overview()
+
+
+func toggle_drive() -> void:
+	if mode == "drive":
+		kettle_speed = 0.0
+		_place_pair_by_kettle()
+		_set_mode("free")
+	elif mode == "walk" and jonah.position.distance_to(kettle.position) > 8.0:
+		_say("Walk back to the Kettle first.")
+	else:
+		_set_mode("drive")
+
+
+func toggle_walk() -> void:
+	if mode == "walk":
+		_set_mode("free")
+	else:
+		if mode == "drive":
+			kettle_speed = 0.0
+			_place_pair_by_kettle()
+		_set_mode("walk")
+
+
+func set_speed(v: int) -> void:
+	state["speed"] = v
+	_say("Paused." if v == 0 else "Speed: " + SPEED_NAMES[v] + ".")
 
 
 # ---------------------------------------------------------------- light, HUD, saving
@@ -2000,6 +2016,26 @@ func _update_sun() -> void:
 	_env.fog_light_color = Color(0.08, 0.09, 0.14).lerp(Color(0.75, 0.8, 0.88), day)
 
 
+func _overview() -> void:
+	if mode == "drive":
+		kettle_speed = 0.0
+		_place_pair_by_kettle()
+	_set_mode("free", false)
+	rig.position = Vector3(128, 0, 128)
+	rig.distance = 1000.0
+	rig.pitch_deg = -60.0
+
+
+func _button(bar: HBoxContainer, text: String, call: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 15)
+	b.pressed.connect(call)
+	bar.add_child(b)
+	return b
+
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -2021,11 +2057,24 @@ func _build_hud() -> void:
 	_hud_msg = mk.call(Vector2(16, 120), 16)
 	_hud_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hud_msg.size = Vector2(620, 80)
+	# Buttons along the bottom: they work whatever has the keyboard (the editor keeps Tab for itself).
+	var bar := HBoxContainer.new()
+	bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	bar.position = Vector2(16, -52)
+	bar.add_theme_constant_override("separation", 8)
+	layer.add_child(bar)
+	_drive_btn = _button(bar, "Drive the Kettle (V)", toggle_drive)
+	_walk_btn = _button(bar, "Walk as the pair (G)", toggle_walk)
+	_button(bar, "Try the dial (T)", try_dial)
+	_button(bar, "Pause", func(): set_speed(0))
+	for k in range(1, 5):
+		_button(bar, ["", "1 min/s", "10 min/s", "1 h/s", "6 h/s"][k], set_speed.bind(k))
+	_button(bar, "Town from above (O)", func(): _overview())
 	_hud_help = mk.call(Vector2(16, 0), 14)
 	_hud_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_hud_help.position = Vector2(16, -210)
+	_hud_help.position = Vector2(16, -250)
 	_hud_help.text = ("Camera: scroll zoom · thumb wheel or Q/E turn · right-drag orbit · wheel-press drag pan · W/A/S/D move · R/F tilt · O overview\n"
-		+ "Tab: drive the Kettle (W/S throttle, A/D steer; Tab again to park)\n"
+		+ "V (or Enter, or the button): drive the Kettle — W/↑ go, S/↓ brake and reverse, A/D or ←/→ steer; V again to park\n"
 		+ "G: walk as Jonah, Dr. Finch follows (Shift to hurry)    T: try the dial (stopped, in or by the Kettle)\n"
 		+ "Space: pause · 1–4: speed (1 min, 10 min, 1 hour, 6 hours a second) · F5: save · H: hide these keys\n"
 		+ "Saves to its own file. Your 1827 game is never opened.")
@@ -2054,6 +2103,8 @@ func _update_hud(dt: float) -> void:
 	_hud_right.text = "Cedar Heights Estates: %d lived in · %d for sale · %d being built · %d lots waiting\n%d crews (%d men) %s" % [
 		cc["lived_in"], cc["for_sale"], cc["under_way"], cc["waiting"], working, working * CREW_SIZE,
 		"at work" if working_hours() else "off until 7 am on a weekday"]
+	_drive_btn.text = "Park the Kettle (V)" if mode == "drive" else "Drive the Kettle (V)"
+	_walk_btn.text = "Stop walking (G)" if mode == "walk" else "Walk as the pair (G)"
 	_msg_t -= dt
 	_hud_msg.visible = _msg_t > 0.0
 

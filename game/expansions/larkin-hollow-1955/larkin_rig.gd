@@ -5,6 +5,8 @@ extends "res://scripts/camera/camera_rig.gd"
 ## still turn, tilt and zoom.
 
 var chase: Node3D = null
+## Swing round behind what's being chased (the Kettle), unless the player is turning the camera.
+var behind := false
 
 
 func _process(delta: float) -> void:
@@ -20,6 +22,8 @@ func _process(delta: float) -> void:
 		_tilt(-rotate_speed * 0.5 * delta)
 	if Input.is_physical_key_pressed(KEY_F):
 		_tilt(rotate_speed * 0.5 * delta)
+	if behind and not (Input.is_physical_key_pressed(KEY_Q) or Input.is_physical_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
+		yaw_deg = rad_to_deg(lerp_angle(deg_to_rad(yaw_deg), chase.rotation.y, minf(1.0, delta * 2.5)))
 	var g := chase.global_position
 	position = position.lerp(g, minf(1.0, delta * 6.0))
 	_apply()

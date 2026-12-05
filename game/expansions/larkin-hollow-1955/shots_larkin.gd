@@ -52,12 +52,13 @@ func _run() -> void:
 	await _shot("4_old_cedar_and_framing")
 	s.state["t_min"] = 2.0 * 1440.0 + 16.8 * 60.0
 	s._set_mode("drive", false)
-	s.rig.yaw_deg = 20.0
-	s.rig.pitch_deg = -14.0
-	s.rig.distance = 20.0
+	s.rig.pitch_deg = -18.0
+	s.rig.distance = 18.0
 	for k in 150:
 		s.drive_step(1.0 / 30.0, 1.0, 0.0)
-	print("kettle at ", s.kettle.position, " speed ", s.kettle_speed)
+	for k in 40:
+		s.drive_step(1.0 / 30.0, 0.6, 0.0)
+		await process_frame
 	await _shot("5_kettle_on_main_street")
 	s.kettle_speed = 0.0
 	s._set_mode("free", false)
