@@ -1411,6 +1411,14 @@ Then: "Obviously it can't be exact. Use that as the inspiration," and "Give a 19
 `test_expansion_1955` checks the files agree. Original names and designs (the pair, their machine "the Kettle", the town),
 inspired by the feel of such a town, not copying any film. Streets carry the founding families' names. The 3 x 3 region is also
 the plan for the adjacent land from about 1828. Not on the website yet; the owner will say when.
+Then (5 Dec): "Go ahead and build the prototype now"; title it "the Hill Valley Scenario". Built as its own scene
+(`larkin.tscn`, own save `user://larkin_1955.json`, run with Run Current Scene): the town generated from the pack and kept
+as records, the Kettle to drive, the pair to walk, traffic, a train, day and night, a calendar with speeds, and Cedar
+Heights building itself out lot by lot (eight crews, seven stages, weekdays 7 to 4; families buy finished houses).
+Next, from the owner the same night: a player-routed freeway built in sections (clearing what's in its way, ramps, end
+pieces, temporary roadways at loose ends), workers moving in and housing demand, zones and player-laid streets
+(backroads, neighbourhood roads, boulevards), and "the Disney Option" monorail. "Always allow time for construction
+build-out, never just PLOP! and it's built."
 
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to

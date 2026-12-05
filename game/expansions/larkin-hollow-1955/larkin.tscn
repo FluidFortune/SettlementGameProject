@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://expansions/larkin-hollow-1955/larkin.gd" id="1_larkin"]
+
+[node name="HillValleyScenario" type="Node3D"]
+script = ExtResource("1_larkin")

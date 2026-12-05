@@ -4207,6 +4207,7 @@ func test_expansion_1955() -> void:
 	for v in veh.get("vehicles", []):
 		share += float(v.get("share", 0.0))
 	check(absf(share - 0.9) < 0.2 and (chars["controlled_pair"] as Array).size() == 2, "1955 pack: traffic mix and the controlled pair")
+	check(load("res://expansions/larkin-hollow-1955/larkin.tscn") != null, "1955 pack: the Hill Valley Scenario scene loads (it runs on its own)")
 	check(not WorldData.load_json("res://data/world/region.json").get("zones", []).size() > 1, "1955 pack: the live game still has one zone")
 
 
