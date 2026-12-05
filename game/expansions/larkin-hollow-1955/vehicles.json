@@ -1,0 +1,41 @@
+{
+  "note": "Vehicle and prop kit. Speeds in km/h. Cars are drawn as simple coloured boxes in the same style as the base game's wagons; no real marques or logos.",
+  "vehicles": [
+    {"id": "sedan_a", "name": "Family sedan", "size_m": [5.2, 1.9], "top_speed_kmh": 90, "colors": ["sea_green", "cream", "two_tone_red"], "share": 0.4},
+    {"id": "coupe", "name": "Two-door coupe", "size_m": [4.9, 1.8], "top_speed_kmh": 100, "colors": ["turquoise", "black", "yellow"], "share": 0.15},
+    {"id": "station_wagon", "name": "Station wagon", "size_m": [5.1, 1.9], "top_speed_kmh": 85, "colors": ["wood_panel", "tan"], "share": 0.1},
+    {"id": "pickup", "name": "Pickup truck", "size_m": [5.0, 1.9], "top_speed_kmh": 80, "colors": ["faded_blue", "farm_red"], "share": 0.1},
+    {"id": "delivery_van", "name": "Delivery van", "size_m": [5.0, 2.0], "top_speed_kmh": 75, "colors": ["white", "dairy_blue"], "share": 0.05},
+    {"id": "police_cruiser", "name": "Police cruiser", "size_m": [5.2, 1.9], "top_speed_kmh": 110, "colors": ["black_and_white"], "share": 0.03, "siren": true},
+    {"id": "bus", "name": "Town bus", "size_m": [10.5, 2.5], "top_speed_kmh": 60, "colors": ["cream_and_green"], "share": 0.02, "route": ["depot", "founders_square", "eastside"]},
+    {"id": "fire_engine", "name": "Fire engine", "size_m": [8.5, 2.5], "top_speed_kmh": 70, "colors": ["red"], "share": 0.01},
+    {"id": "tractor", "name": "Farm tractor", "size_m": [3.2, 1.8], "top_speed_kmh": 25, "colors": ["green", "red"], "share": 0.04},
+    {"id": "bulldozer", "name": "Bulldozer", "size_m": [4.5, 2.6], "top_speed_kmh": 8, "colors": ["yellow"], "share": 0.0, "districts": ["cedar_heights"], "job": "grading"},
+    {"id": "dump_truck", "name": "Dump truck", "size_m": [7.0, 2.4], "top_speed_kmh": 50, "colors": ["yellow", "orange"], "share": 0.0, "districts": ["cedar_heights"], "job": "hauling"},
+    {"id": "freight_train", "name": "Freight train", "size_m": [180, 3.0], "top_speed_kmh": 50, "colors": ["black", "boxcar_red"], "share": 0.0, "visits_per_day": 2, "district": "depot"}
+  ],
+  "special": [
+    {
+      "id": "the_kettle",
+      "name": "The Kettle",
+      "kind": "time_machine",
+      "note": "The pair's machine. Original design: a rebuilt 1940s delivery van, riveted copper panels and a rounded roof crowned with a ring of copper coils and a brass dome. It hums, and it leaves a faint frost on the road. Not modelled on any film vehicle.",
+      "size_m": [5.4, 2.1],
+      "palette": ["patinated_copper", "brass", "matte_green"],
+      "behaviour": "Drives like any car in town. A dial on the dash is set only by the professor. When it fires, the road around it frosts for a few seconds and then it is gone. (Gameplay hook, not built: its destination is known only to the pair.)"
+    }
+  ],
+  "props": [
+    "street_lamp", "fire_hydrant", "mailbox", "telephone_pole", "power_line", "traffic_light", "parking_meter",
+    "park_bench", "bandstand", "bicycle", "newspaper_box", "billboard", "neon_sign", "picket_fence",
+    "hedge", "television_aerial", "clothesline", "porch_swing", "survey_stake", "stack_of_lumber", "concrete_mixer"
+  ],
+  "ground": {
+    "road_paved": {"color": "asphalt_grey", "width_by_street": true},
+    "sidewalk": {"color": "light_concrete", "width_m": 2.2},
+    "gravel": {"color": "tan", "note": "Cedar Heights streets before paving."},
+    "graded_dirt": {"color": "raw_clay", "note": "Cedar Heights lots at the 'graded' stage."},
+    "lawn": {"color": "trimmed_green"},
+    "orchard_rows": {"spacing_m": 6}
+  }
+}

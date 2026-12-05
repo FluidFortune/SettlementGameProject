@@ -87,6 +87,7 @@ func _initialize() -> void:
 	test_carry_on()
 	test_carry_on_reed()
 	test_summer_pasture()
+	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
 	test_save_roundtrip()
@@ -4169,6 +4170,45 @@ func test_carry_on_reed() -> void:
 	check(sim.household.family_name == "Pratt" and (closed["members"] as Array).size() == 1 and (closed["buildings"] as Array).any(func(b): return str(b["id"]) == str(post["id"])) and not dup,
 		"the Pratts move into a cabin and are followed; the closed store's record keeps Jonas, buried by his post, and his buildings; no household twice in the valley")
 	sim.free()
+
+
+## The 1955 expansion pack is data only (not loaded by the game): check it hangs together.
+func test_expansion_1955() -> void:
+	var dir := "res://expansions/larkin-hollow-1955/"
+	var town: Dictionary = WorldData.load_json(dir + "town.json")
+	var bld: Dictionary = WorldData.load_json(dir + "buildings.json")
+	var veh: Dictionary = WorldData.load_json(dir + "vehicles.json")
+	var chars: Dictionary = WorldData.load_json(dir + "characters.json")
+	var reg: Dictionary = WorldData.load_json(dir + "region_3x3.json")
+	var zone_ids := {}
+	for z in reg.get("zones", []):
+		zone_ids[str(z["id"])] = true
+	check(zone_ids.size() == 9, "1955 pack: the region is nine zones")
+	var ok := true
+	for zid in town.get("zones", {}).keys():
+		ok = ok and zone_ids.has(zid)
+	check(ok and (town["zones"] as Dictionary).size() == 9, "1955 pack: every zone in the town plan is in the region")
+	ok = true
+	for st in town.get("streets", []):
+		for zid in st.get("zones", []):
+			ok = ok and zone_ids.has(zid)
+	for lm in town.get("landmarks", []):
+		ok = ok and zone_ids.has(str(lm["zone"]))
+	for b in bld.get("buildings", []):
+		ok = ok and zone_ids.has(str(b["zone"]))
+	check(ok, "1955 pack: streets, landmarks and buildings sit in real zones")
+	var ids := {}
+	var unique := true
+	for b in bld.get("buildings", []):
+		unique = unique and not ids.has(str(b["id"]))
+		ids[str(b["id"])] = true
+	check(unique and ids.size() >= 20, "1955 pack: building ids are unique")
+	var share := 0.0
+	for v in veh.get("vehicles", []):
+		share += float(v.get("share", 0.0))
+	check(absf(share - 0.9) < 0.2 and (chars["controlled_pair"] as Array).size() == 2, "1955 pack: traffic mix and the controlled pair")
+	check(not WorldData.load_json("res://data/world/region.json").get("zones", []).size() > 1, "1955 pack: the live game still has one zone")
+
 
 func test_summer_pasture() -> void:
 	print("The summer pasture on the high ground (step 53; owner, 3 Dec: \"a pasture in the highlands that gets grazed by the animals for 1827\")")

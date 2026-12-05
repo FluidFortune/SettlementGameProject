@@ -206,3 +206,5 @@ and fences, the mill, maple sugar, a day of rest, land title, letters. For the o
 ## Hardware note
 The site lists a Fedora laptop and an M1 Mac Mini. The owner currently plays on a MacBook Air (lid closed, external display,
 Logitech MX Master 3S). Treat the MacBook Air as the baseline machine for performance and memory.
+
+**Expansion pack (owner, 4 Dec):** Larkin Hollow, 1955: a content kit in `game/expansions/larkin-hollow-1955/`, data only, to be integrated later. The nine-zone region is its first need and also the plan for the adjacent land (about 1828). See design-notes.

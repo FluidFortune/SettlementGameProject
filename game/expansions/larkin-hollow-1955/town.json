@@ -1,0 +1,45 @@
+{
+  "id": "larkin_hollow_1955",
+  "name": "Larkin Hollow",
+  "name_note": "A working name; rename freely. Inspired by the feel of a mid-century small American town, not a copy of any film's town.",
+  "year": 1955,
+  "season_start": "1955-10-15",
+  "population_hint": 6200,
+  "region": "region_3x3.json",
+  "continuity": "The town grew up around the Hales' homestead on Hale's Creek. The cabin still stands in the square's park under a plaque, and the streets carry the founding families' names.",
+  "zones": {
+    "zone_0_0":   {"district": "founders_square",  "name": "Founders' Square",     "role": "Civic and commercial heart. Main Street meets Hale Street at the square; the courthouse clock tower; the creek runs through the park under the footbridge; the Hale cabin and plaque.", "density": "dense"},
+    "zone_0_-1":  {"district": "cedar_heights",    "name": "Cedar Heights Estates", "role": "A new subdivision under construction: graded streets, framed houses, bare lots, a model home, a sales office with a billboard. The Old Cedar, a lone tree older than the town, stands at the edge of the work.", "density": "construction"},
+    "zone_-1_-1": {"district": "orchard_rise",     "name": "Orchard Rise",         "role": "Hillside orchards, a few older farmhouses, the town water tower on the high ground.", "density": "rural"},
+    "zone_1_-1":  {"district": "foothills",        "name": "The Foothills",        "role": "Reservoir, a quarry, a cattle ranch whose land is being sold off.", "density": "rural"},
+    "zone_-1_0":  {"district": "westside",         "name": "Westside",             "role": "Older bungalows and shaded streets; elementary school, church, the library.", "density": "residential"},
+    "zone_1_0":   {"district": "eastside",         "name": "Eastside",             "role": "Newer ranch houses, the high school and its stadium, the drive-in theatre on the edge.", "density": "residential"},
+    "zone_-1_1":  {"district": "depot",            "name": "The Depot District",   "role": "Rail depot, grain elevator, warehouses, the freight yard and a few boarding houses.", "density": "industrial"},
+    "zone_0_1":   {"district": "lower_creek",      "name": "Lower Creek",          "role": "Where the highway comes in: garage, gas stations, a motel, a roadside diner, the culvert where the creek goes under the road.", "density": "commercial"},
+    "zone_1_1":   {"district": "fairgrounds",      "name": "Fairgrounds and Farms", "role": "County fairground, cemetery, the last working farms.", "density": "rural"}
+  },
+  "streets": [
+    {"id": "main_street",   "name": "Main Street",     "axis": "ns", "zones": ["zone_0_-1", "zone_0_0", "zone_0_1"], "width_m": 18, "note": "Paved, two lanes each way with angled parking at the square."},
+    {"id": "hale_street",   "name": "Hale Street",     "axis": "ew", "zones": ["zone_-1_0", "zone_0_0", "zone_1_0"], "width_m": 16, "note": "Named for the founders. Shops along the square."},
+    {"id": "pratt_avenue",  "name": "Pratt Avenue",    "axis": "ew", "zones": ["zone_-1_-1", "zone_0_-1", "zone_1_-1"], "width_m": 12, "note": "Runs through Cedar Heights as its main spine."},
+    {"id": "ashby_road",    "name": "Ashby Road",      "axis": "ew", "zones": ["zone_-1_1", "zone_0_1", "zone_1_1"], "width_m": 12, "note": "The old road to the depot and fairgrounds."},
+    {"id": "whitcomb_lane", "name": "Whitcomb Lane",   "axis": "ns", "zones": ["zone_-1_-1", "zone_-1_0", "zone_-1_1"], "width_m": 10, "note": "Westside's long residential street."},
+    {"id": "reed_corner",   "name": "Reed's Corner",   "axis": "point", "zones": ["zone_0_0"], "note": "Hale and Main: the corner where the hardware store stands on the site of the old trading post."},
+    {"id": "beddows_road",  "name": "Beddows Road",    "axis": "ns", "zones": ["zone_1_-1", "zone_1_0", "zone_1_1"], "width_m": 10, "note": "Eastside's road to the ranch country."},
+    {"id": "highway_9",     "name": "State Highway 9", "axis": "ew", "zones": ["zone_-1_1", "zone_0_1", "zone_1_1"], "width_m": 14, "note": "The arrival road from the south; the diner, motel and gas stations sit on it."}
+  ],
+  "landmarks": [
+    {"id": "clock_tower", "name": "The Courthouse Clock Tower", "zone": "zone_0_0", "note": "Tallest thing in town. The clock runs, but a lightning strike once stopped it, and the town has kept its stopped hour as a memorial. Gameplay hook: a fixed moment people refer to."},
+    {"id": "hale_cabin", "name": "The Hale Cabin", "zone": "zone_0_0", "note": "The 1824 cabin, preserved in the park with a plaque. Ties the expansion to the main game's founding."},
+    {"id": "old_cedar", "name": "The Old Cedar", "zone": "zone_0_-1", "note": "A lone, very old cedar at the edge of Cedar Heights. Developers want it gone; neighbours want it kept. A natural story anchor."},
+    {"id": "water_tower", "name": "The Water Tower", "zone": "zone_-1_-1", "note": "Visible from everywhere in town."},
+    {"id": "drive_in", "name": "The Starlight Drive-In", "zone": "zone_1_0", "note": "Evening gathering place."},
+    {"id": "depot", "name": "The Railway Depot", "zone": "zone_-1_1", "note": "Where trains still stop twice a day."}
+  ],
+  "cedar_heights_plan": {
+    "lots": 140,
+    "lot_m": [24, 36],
+    "stages": ["surveyed", "graded", "foundation", "framed", "roofed", "finished", "occupied"],
+    "note": "Each lot advances through the stages over the game, so a visit shows houses at every point of construction. This is the 'estates under construction' scene."
+  }
+}

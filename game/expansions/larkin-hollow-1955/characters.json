@@ -1,0 +1,40 @@
+{
+  "note": "The controlled 'family' for the 1955 scenario: a teenager and an eccentric inventor with a machine and a goal only they know. Original characters, written fresh for this game. Names are placeholders.",
+  "controlled_pair": [
+    {
+      "id": "jonah_pell",
+      "name": "Jonah Pell",
+      "age": 16,
+      "role": "teenager",
+      "look": "Lanky, sandy hair, canvas jacket, always carries a battered notebook and a pocket tape-measure.",
+      "traits": ["restless", "curious", "good with his hands"],
+      "knows": "Why they are here. Will not say.",
+      "home": "A rented room above the garage in Lower Creek."
+    },
+    {
+      "id": "odalys_finch",
+      "name": "Dr. Odalys Finch",
+      "age": 58,
+      "role": "inventor",
+      "look": "Wild silver hair, round spectacles pushed up into it, a lab coat over a cardigan, pockets full of brass fittings.",
+      "traits": ["brilliant", "absent-minded about daily life", "secretive about the work"],
+      "knows": "The whole plan.",
+      "home": "A workshop in a rented warehouse bay in the Depot District, where the Kettle is kept."
+    }
+  ],
+  "shared_goal": {
+    "kind": "hidden",
+    "note": "The goal is stored but not shown to the player. Play reveals it through what the pair choose to do: where they go, who they visit, what they collect. Candidate goals to pick from later: recover a part, retrace a person, fix a past mistake, prevent something in Cedar Heights."
+  },
+  "controls_hint": "The player follows the pair the way the base game's succession lets the player take another family or role. They drive the Kettle, walk, visit places, and talk to the town.",
+  "town_cast_seeds": [
+    {"id": "sheriff", "role": "lawman", "district": "founders_square"},
+    {"id": "soda_jerk", "role": "counterman", "district": "founders_square"},
+    {"id": "hardware_clerk", "role": "descendant of Reed", "district": "founders_square", "note": "Optional echo of the 1820s trader."},
+    {"id": "developer", "role": "subdivision builder", "district": "cedar_heights", "wants": "to fell the Old Cedar"},
+    {"id": "schoolteacher", "role": "teacher", "district": "westside"},
+    {"id": "mechanic", "role": "garage owner", "district": "lower_creek"},
+    {"id": "rancher", "role": "selling his land", "district": "foothills"},
+    {"id": "editor", "role": "newspaper editor", "district": "founders_square"}
+  ]
+}

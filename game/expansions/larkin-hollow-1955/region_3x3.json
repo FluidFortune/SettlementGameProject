@@ -1,0 +1,368 @@
+{
+  "id": "region_0001",
+  "name": "The valley",
+  "climate": "res://data/rules/weather.json",
+  "coordinates": "Metres in the region's frame: x east, z south, y up. Every world record stores region coordinates plus the id of the zone it's in.",
+  "zones": [
+    {
+      "id": "zone_-1_-1",
+      "name": "Northwest Heights",
+      "grid": [
+        -1,
+        -1
+      ],
+      "origin": {
+        "x": -1024,
+        "z": -1024
+      },
+      "size_m": 768,
+      "status": "unsettled",
+      "note": "One of the eight zones around Hale's Creek (step 54), making a 3 x 3 square of 2,304 m (about 1.4 miles). Drawn and open to the camera; not simulated or claimable until settled.",
+      "terrain": {
+        "seed": 77,
+        "creek": {
+          "base_x": 110,
+          "amplitude": 15,
+          "wavelength": 30,
+          "channel_width": 3.5,
+          "bed_at_middle": -1.4,
+          "bed_slope": 0.01,
+          "bank_height": 1.3
+        },
+        "floodplain_rise": 0.03,
+        "terrace_at": 34,
+        "terrace_height": 2.0,
+        "hill_slope": 0.09,
+        "noise_amplitude": 1.2,
+        "noise_frequency": 0.012,
+        "note": "The same valley, carried on: the creek, terrace and hillsides come from one formula in region coordinates, so the land joins the centre zone without a seam.",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128
+      }
+    },
+    {
+      "id": "zone_0_-1",
+      "name": "Upper Creek",
+      "grid": [
+        0,
+        -1
+      ],
+      "origin": {
+        "x": -256,
+        "z": -1024
+      },
+      "size_m": 768,
+      "status": "unsettled",
+      "note": "One of the eight zones around Hale's Creek (step 54), making a 3 x 3 square of 2,304 m (about 1.4 miles). Drawn and open to the camera; not simulated or claimable until settled.",
+      "terrain": {
+        "seed": 77,
+        "creek": {
+          "base_x": 110,
+          "amplitude": 15,
+          "wavelength": 30,
+          "channel_width": 3.5,
+          "bed_at_middle": -1.4,
+          "bed_slope": 0.01,
+          "bank_height": 1.3
+        },
+        "floodplain_rise": 0.03,
+        "terrace_at": 34,
+        "terrace_height": 2.0,
+        "hill_slope": 0.09,
+        "noise_amplitude": 1.2,
+        "noise_frequency": 0.012,
+        "note": "The same valley, carried on: the creek, terrace and hillsides come from one formula in region coordinates, so the land joins the centre zone without a seam.",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128
+      }
+    },
+    {
+      "id": "zone_1_-1",
+      "name": "Northeast Heights",
+      "grid": [
+        1,
+        -1
+      ],
+      "origin": {
+        "x": 512,
+        "z": -1024
+      },
+      "size_m": 768,
+      "status": "unsettled",
+      "note": "One of the eight zones around Hale's Creek (step 54), making a 3 x 3 square of 2,304 m (about 1.4 miles). Drawn and open to the camera; not simulated or claimable until settled.",
+      "terrain": {
+        "seed": 77,
+        "creek": {
+          "base_x": 110,
+          "amplitude": 15,
+          "wavelength": 30,
+          "channel_width": 3.5,
+          "bed_at_middle": -1.4,
+          "bed_slope": 0.01,
+          "bank_height": 1.3
+        },
+        "floodplain_rise": 0.03,
+        "terrace_at": 34,
+        "terrace_height": 2.0,
+        "hill_slope": 0.09,
+        "noise_amplitude": 1.2,
+        "noise_frequency": 0.012,
+        "note": "The same valley, carried on: the creek, terrace and hillsides come from one formula in region coordinates, so the land joins the centre zone without a seam.",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128
+      }
+    },
+    {
+      "id": "zone_-1_0",
+      "name": "West Ridge",
+      "grid": [
+        -1,
+        0
+      ],
+      "origin": {
+        "x": -1024,
+        "z": -256
+      },
+      "size_m": 768,
+      "status": "unsettled",
+      "note": "One of the eight zones around Hale's Creek (step 54), making a 3 x 3 square of 2,304 m (about 1.4 miles). Drawn and open to the camera; not simulated or claimable until settled.",
+      "terrain": {
+        "seed": 77,
+        "creek": {
+          "base_x": 110,
+          "amplitude": 15,
+          "wavelength": 30,
+          "channel_width": 3.5,
+          "bed_at_middle": -1.4,
+          "bed_slope": 0.01,
+          "bank_height": 1.3
+        },
+        "floodplain_rise": 0.03,
+        "terrace_at": 34,
+        "terrace_height": 2.0,
+        "hill_slope": 0.09,
+        "noise_amplitude": 1.2,
+        "noise_frequency": 0.012,
+        "note": "The same valley, carried on: the creek, terrace and hillsides come from one formula in region coordinates, so the land joins the centre zone without a seam.",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128
+      }
+    },
+    {
+      "id": "zone_0_0",
+      "name": "Hale's Creek",
+      "grid": [
+        0,
+        0
+      ],
+      "origin": {
+        "x": -256,
+        "z": -256
+      },
+      "size_m": 768,
+      "note": "The first zone: 768 m square (about 146 acres), with the original 256 m valley (0..256) in the middle. Enlarged 29 Nov 2026 so families can have farm-sized claims.",
+      "terrain": {
+        "seed": 77,
+        "creek": {
+          "base_x": 110,
+          "amplitude": 15,
+          "wavelength": 30,
+          "channel_width": 3.5,
+          "bed_at_middle": -1.4,
+          "bed_slope": 0.01,
+          "bank_height": 1.3
+        },
+        "floodplain_rise": 0.03,
+        "terrace_at": 34,
+        "terrace_height": 2.0,
+        "hill_slope": 0.09,
+        "noise_amplitude": 1.2,
+        "noise_frequency": 0.012,
+        "note": "A valley: creek channel, banks 1.3 m above the bed, a floodplain rising gently, a terrace step ~34 m out, then hillsides. The creek bed falls 1 cm per metre downstream (+z).",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128,
+        "original_area": {
+          "origin": {
+            "x": 0,
+            "z": 0
+          },
+          "size_m": 256,
+          "note": "The first 256 m valley. Trees and rocks here keep their numbers from before the zone was enlarged (felled trees and quarried rocks are saved by number)."
+        }
+      },
+      "status": "settled"
+    },
+    {
+      "id": "zone_1_0",
+      "name": "East Ridge",
+      "grid": [
+        1,
+        0
+      ],
+      "origin": {
+        "x": 512,
+        "z": -256
+      },
+      "size_m": 768,
+      "status": "unsettled",
+      "note": "One of the eight zones around Hale's Creek (step 54), making a 3 x 3 square of 2,304 m (about 1.4 miles). Drawn and open to the camera; not simulated or claimable until settled.",
+      "terrain": {
+        "seed": 77,
+        "creek": {
+          "base_x": 110,
+          "amplitude": 15,
+          "wavelength": 30,
+          "channel_width": 3.5,
+          "bed_at_middle": -1.4,
+          "bed_slope": 0.01,
+          "bank_height": 1.3
+        },
+        "floodplain_rise": 0.03,
+        "terrace_at": 34,
+        "terrace_height": 2.0,
+        "hill_slope": 0.09,
+        "noise_amplitude": 1.2,
+        "noise_frequency": 0.012,
+        "note": "The same valley, carried on: the creek, terrace and hillsides come from one formula in region coordinates, so the land joins the centre zone without a seam.",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128
+      }
+    },
+    {
+      "id": "zone_-1_1",
+      "name": "Southwest Heights",
+      "grid": [
+        -1,
+        1
+      ],
+      "origin": {
+        "x": -1024,
+        "z": 512
+      },
+      "size_m": 768,
+      "status": "unsettled",
+      "note": "One of the eight zones around Hale's Creek (step 54), making a 3 x 3 square of 2,304 m (about 1.4 miles). Drawn and open to the camera; not simulated or claimable until settled.",
+      "terrain": {
+        "seed": 77,
+        "creek": {
+          "base_x": 110,
+          "amplitude": 15,
+          "wavelength": 30,
+          "channel_width": 3.5,
+          "bed_at_middle": -1.4,
+          "bed_slope": 0.01,
+          "bank_height": 1.3
+        },
+        "floodplain_rise": 0.03,
+        "terrace_at": 34,
+        "terrace_height": 2.0,
+        "hill_slope": 0.09,
+        "noise_amplitude": 1.2,
+        "noise_frequency": 0.012,
+        "note": "The same valley, carried on: the creek, terrace and hillsides come from one formula in region coordinates, so the land joins the centre zone without a seam.",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128
+      }
+    },
+    {
+      "id": "zone_0_1",
+      "name": "Lower Creek",
+      "grid": [
+        0,
+        1
+      ],
+      "origin": {
+        "x": -256,
+        "z": 512
+      },
+      "size_m": 768,
+      "status": "unsettled",
+      "note": "One of the eight zones around Hale's Creek (step 54), making a 3 x 3 square of 2,304 m (about 1.4 miles). Drawn and open to the camera; not simulated or claimable until settled.",
+      "terrain": {
+        "seed": 77,
+        "creek": {
+          "base_x": 110,
+          "amplitude": 15,
+          "wavelength": 30,
+          "channel_width": 3.5,
+          "bed_at_middle": -1.4,
+          "bed_slope": 0.01,
+          "bank_height": 1.3
+        },
+        "floodplain_rise": 0.03,
+        "terrace_at": 34,
+        "terrace_height": 2.0,
+        "hill_slope": 0.09,
+        "noise_amplitude": 1.2,
+        "noise_frequency": 0.012,
+        "note": "The same valley, carried on: the creek, terrace and hillsides come from one formula in region coordinates, so the land joins the centre zone without a seam.",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128
+      }
+    },
+    {
+      "id": "zone_1_1",
+      "name": "Southeast Heights",
+      "grid": [
+        1,
+        1
+      ],
+      "origin": {
+        "x": 512,
+        "z": 512
+      },
+      "size_m": 768,
+      "status": "unsettled",
+      "note": "One of the eight zones around Hale's Creek (step 54), making a 3 x 3 square of 2,304 m (about 1.4 miles). Drawn and open to the camera; not simulated or claimable until settled.",
+      "terrain": {
+        "seed": 77,
+        "creek": {
+          "base_x": 110,
+          "amplitude": 15,
+          "wavelength": 30,
+          "channel_width": 3.5,
+          "bed_at_middle": -1.4,
+          "bed_slope": 0.01,
+          "bank_height": 1.3
+        },
+        "floodplain_rise": 0.03,
+        "terrace_at": 34,
+        "terrace_height": 2.0,
+        "hill_slope": 0.09,
+        "noise_amplitude": 1.2,
+        "noise_frequency": 0.012,
+        "note": "The same valley, carried on: the creek, terrace and hillsides come from one formula in region coordinates, so the land joins the centre zone without a seam.",
+        "anchor": {
+          "x": 0,
+          "z": 0
+        },
+        "bed_reference_z": 128
+      }
+    }
+  ],
+  "grid_note": "Nine zones in a 3 x 3 square, Hale's Creek (zone_0_0) in the middle. Only the active zone is simulated in full."
+}

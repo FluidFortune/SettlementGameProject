@@ -1,0 +1,41 @@
+{
+  "note": "Building kit for 1955. Footprints are width x depth in metres; storeys count floors. 'palette' names are placeholders for simple coloured geometry, the same way the base game draws everything.",
+  "buildings": [
+    {"id": "courthouse", "name": "Courthouse with clock tower", "footprint": [30, 22], "storeys": 3, "tower_height_m": 34, "palette": ["limestone", "slate_roof"], "zone": "zone_0_0", "civic": true},
+    {"id": "town_hall", "name": "Town hall and jail", "footprint": [20, 14], "storeys": 2, "palette": ["brick"], "zone": "zone_0_0", "civic": true},
+    {"id": "bank", "name": "First County Bank", "footprint": [14, 18], "storeys": 2, "palette": ["granite"], "zone": "zone_0_0"},
+    {"id": "hardware", "name": "Reed's Hardware", "footprint": [12, 24], "storeys": 2, "palette": ["painted_wood"], "zone": "zone_0_0", "note": "On the site of the old trading post."},
+    {"id": "drugstore", "name": "Drugstore and soda fountain", "footprint": [12, 20], "storeys": 1, "palette": ["brick", "neon_sign"], "zone": "zone_0_0"},
+    {"id": "cinema", "name": "The Palace Cinema", "footprint": [14, 30], "storeys": 2, "palette": ["stucco", "marquee"], "zone": "zone_0_0"},
+    {"id": "diner_main", "name": "Main Street diner", "footprint": [10, 18], "storeys": 1, "palette": ["chrome", "red_tile"], "zone": "zone_0_0"},
+    {"id": "barber", "name": "Barber shop", "footprint": [6, 14], "storeys": 1, "palette": ["painted_wood"], "zone": "zone_0_0"},
+    {"id": "five_and_dime", "name": "Five-and-dime", "footprint": [14, 24], "storeys": 1, "palette": ["brick"], "zone": "zone_0_0"},
+    {"id": "newsstand", "name": "Newsstand", "footprint": [4, 5], "storeys": 1, "palette": ["painted_wood"], "zone": "zone_0_0"},
+    {"id": "library", "name": "Carnegie-style library", "footprint": [16, 16], "storeys": 1, "palette": ["brick", "stone_steps"], "zone": "zone_-1_0", "civic": true},
+    {"id": "elementary", "name": "Elementary school", "footprint": [40, 16], "storeys": 1, "palette": ["brick"], "zone": "zone_-1_0", "civic": true},
+    {"id": "high_school", "name": "High school and stadium", "footprint": [60, 24], "storeys": 2, "palette": ["brick"], "zone": "zone_1_0", "civic": true, "stadium": [90, 50]},
+    {"id": "church", "name": "White church with steeple", "footprint": [10, 22], "storeys": 1, "steeple_m": 24, "palette": ["white_clapboard"], "zone": "zone_-1_0"},
+    {"id": "fire_station", "name": "Fire station", "footprint": [14, 20], "storeys": 2, "palette": ["brick"], "zone": "zone_0_0", "civic": true},
+    {"id": "gas_station", "name": "Gas station", "footprint": [10, 8], "storeys": 1, "canopy": true, "palette": ["white_enamel", "red_trim"], "zone": "zone_0_1"},
+    {"id": "garage", "name": "Garage and body shop", "footprint": [16, 20], "storeys": 1, "palette": ["corrugated_metal"], "zone": "zone_0_1"},
+    {"id": "motel", "name": "Roadside motel", "footprint": [40, 10], "storeys": 1, "palette": ["stucco", "neon_sign"], "zone": "zone_0_1"},
+    {"id": "diner_road", "name": "Highway diner", "footprint": [14, 24], "storeys": 1, "palette": ["chrome", "neon_sign"], "zone": "zone_0_1"},
+    {"id": "depot", "name": "Railway depot", "footprint": [8, 32], "storeys": 1, "palette": ["painted_wood"], "zone": "zone_-1_1"},
+    {"id": "grain_elevator", "name": "Grain elevator", "footprint": [14, 14], "storeys": 1, "height_m": 28, "palette": ["concrete"], "zone": "zone_-1_1"},
+    {"id": "warehouse", "name": "Warehouse", "footprint": [30, 20], "storeys": 1, "palette": ["corrugated_metal"], "zone": "zone_-1_1"},
+    {"id": "drive_in_screen", "name": "Drive-in screen and snack bar", "footprint": [40, 3], "height_m": 16, "palette": ["white_screen"], "zone": "zone_1_0"},
+    {"id": "water_tower", "name": "Water tower", "footprint": [8, 8], "height_m": 26, "palette": ["steel"], "zone": "zone_-1_-1"},
+    {"id": "fairground_hall", "name": "Fairground exhibition hall", "footprint": [40, 24], "storeys": 1, "palette": ["painted_wood"], "zone": "zone_1_1"},
+    {"id": "sales_office", "name": "Cedar Heights sales office", "footprint": [8, 6], "storeys": 1, "palette": ["trailer", "billboard"], "zone": "zone_0_-1"},
+    {"id": "model_home", "name": "Model home", "footprint": [14, 11], "storeys": 1, "palette": ["pastel_stucco"], "zone": "zone_0_-1"}
+  ],
+  "house_types": [
+    {"id": "bungalow", "footprint": [10, 9], "storeys": 1, "roof": "gable", "era": "1920s", "districts": ["westside"]},
+    {"id": "two_storey_farmhouse", "footprint": [9, 8], "storeys": 2, "roof": "gable", "era": "1890s", "districts": ["orchard_rise", "fairgrounds", "foothills"]},
+    {"id": "ranch_house", "footprint": [16, 9], "storeys": 1, "roof": "low_hip", "era": "1950s", "districts": ["eastside", "cedar_heights"], "garage": "attached"},
+    {"id": "split_level", "footprint": [14, 10], "storeys": 2, "roof": "low_hip", "era": "1950s", "districts": ["cedar_heights"], "garage": "attached"},
+    {"id": "cape_cod", "footprint": [11, 8], "storeys": 1.5, "roof": "steep_gable", "era": "1940s", "districts": ["westside", "eastside"]},
+    {"id": "boarding_house", "footprint": [14, 10], "storeys": 2, "roof": "hip", "era": "1900s", "districts": ["depot"]}
+  ],
+  "construction_stages": ["surveyed", "graded", "foundation", "framed", "roofed", "finished", "occupied"]
+}

@@ -1401,6 +1401,17 @@ progress influencing their decisions (as well as possibly the decision to NOT fo
 different paths, for example, building a rail-centric Los Angeles with evolved rails in the 1960's instead of focusing on
 building as many freeways...)". Later.
 
+**Expansion pack: Larkin Hollow, 1955 (owner, 4 Dec).** "I want to take a save all the way to 1955 and there should be 9 total
+pieces of land (the original and 8 adjacent making a large square)... basically re-create Hill Valley from Back To The
+Future... a teenaged kid and a wild-haired professor driving around town in a DeLorean with an objective only known to them."
+Then: "Obviously it can't be exact. Use that as the inspiration," and "Give a 1955 content kit. We'll set this aside as an
+'expansion pack' for now and integrate it into the game later." Decided: the game cannot be simulated to 1955 (it knows only the
+1820s), so 1955 is a hand-built scenario, kept apart from the game. Built as data only in `game/expansions/larkin-hollow-1955/`
+(region_3x3.json, town.json, buildings.json, vehicles.json, characters.json, README.md); nothing is loaded by the game, and
+`test_expansion_1955` checks the files agree. Original names and designs (the pair, their machine "the Kettle", the town),
+inspired by the feel of such a town, not copying any film. Streets carry the founding families' names. The 3 x 3 region is also
+the plan for the adjacent land from about 1828. Not on the website yet; the owner will say when.
+
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to
 come into play." And: "This could also be where further exploration starts to occur and region building starts." So:
