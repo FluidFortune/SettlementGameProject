@@ -1419,6 +1419,11 @@ Next, from the owner the same night: a player-routed freeway built in sections (
 pieces, temporary roadways at loose ends), workers moving in and housing demand, zones and player-laid streets
 (backroads, neighbourhood roads, boulevards), and "the Disney Option" monorail. "Always allow time for construction
 build-out, never just PLOP! and it's built."
+Built the same night (5 Dec, after the owner found "I can't figure out how to actually build anything" and that the
+Kettle wouldn't drive: Tab is kept by the Mac editor, so V/Enter and on-screen buttons now). The build bar: roads,
+boulevards, the freeway, zones; every plan shows what it takes down and is approved before work starts; crews build in
+stages on weekdays; families displaced, crews arriving and new jobs make the demand that starts houses in zones. Checked
+over 14 months of game time: nothing opens at once, nothing skips a stage in a day.
 
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to

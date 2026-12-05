@@ -12,6 +12,8 @@ extends Node3D
 ## weekdays, and families move into finished houses. Nothing appears all at once.
 
 const Rig = preload("res://expansions/larkin-hollow-1955/larkin_rig.gd")
+const Batch = preload("res://expansions/larkin-hollow-1955/larkin_batch.gd")
+const Build = preload("res://expansions/larkin-hollow-1955/larkin_build.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const WorldData = preload("res://scripts/persistence/world_data.gd")
 const DIR := "res://expansions/larkin-hollow-1955/"
@@ -24,8 +26,8 @@ const GRID := 8.0  # terrain vertex spacing
 const CELL := 4.0  # occupancy cells (roads, buildings)
 const STOREY := 3.4
 ## Game minutes per real second at each speed (0 = paused).
-const SPEEDS := [0.0, 1.0, 10.0, 60.0, 360.0]
-const SPEED_NAMES := ["paused", "1 min/s", "10 min/s", "1 hour/s", "6 hours/s"]
+const SPEEDS := [0.0, 1.0, 10.0, 60.0, 360.0, 1440.0]
+const SPEED_NAMES := ["paused", "1 min/s", "10 min/s", "1 hour/s", "6 hours/s", "1 day/s"]
 ## Working days per construction stage (surveyed -> graded -> foundation -> framed -> roofed -> finished).
 const STAGE_DAYS := [2.0, 3.0, 6.0, 4.0, 10.0]
 const CREWS := 8
@@ -106,6 +108,9 @@ var _hud_top: Label
 var _hud_right: Label
 var _hud_help: Label
 var _drive_btn: Button
+var build_btn: Button
+var hud_layer: CanvasLayer
+var build: Build
 var _walk_btn: Button
 var _hud_msg: Label
 var _msg_t := 0.0
@@ -149,7 +154,12 @@ func _ready() -> void:
 	_build_kettle()
 	_build_pair()
 	_build_crews()
+	build = Build.new()
+	build.name = "Build"
+	build.s = self
+	add_child(build)
 	_build_hud()
+	build.setup()
 	rig = Rig.new()
 	rig.name = "CameraRig"
 	add_child(rig)
@@ -325,19 +335,30 @@ func _mark_road(r: Dictionary) -> void:
 	var a := Vector2(float(r["a"][0]), float(r["a"][1]))
 	var b := Vector2(float(r["b"][0]), float(r["b"][1]))
 	var half := float(r["w"]) / 2.0 + (2.5 if _has_walks(r) else 1.0)
-	var lo := Vector2(minf(a.x, b.x) - half, minf(a.y, b.y) - half)
-	var hi := Vector2(maxf(a.x, b.x) + half, maxf(a.y, b.y) + half)
-	if a.x == b.x:
-		lo.y = minf(a.y, b.y); hi.y = maxf(a.y, b.y)
-	else:
-		lo.x = minf(a.x, b.x); hi.x = maxf(a.x, b.x)
-	for cj in range(floori(lo.y / CELL), floori(hi.y / CELL) + 1):
-		for ci in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
-			road_cells[Vector2i(ci, cj)] = true
+	mark_band(road_cells, a, b, half, true)
+
+
+## Marks the cells within half a width of a line (any direction).
+func mark_band(cells: Dictionary, a: Vector2, b: Vector2, half: float, value: Variant) -> void:
+	var length := a.distance_to(b)
+	var dir := (b - a) / maxf(length, 0.001)
+	var side := Vector2(-dir.y, dir.x)
+	var t := 0.0
+	while t <= length + 0.01:
+		var o := -half
+		while o <= half + 0.01:
+			var p := a + dir * t + side * o
+			cells[Vector2i(floori(p.x / CELL), floori(p.y / CELL))] = value
+			o += CELL * 0.5
+		t += CELL * 0.5
 
 
 func _has_walks(r: Dictionary) -> bool:
-	return str(r["kind"]) in ["arterial", "street"]
+	return str(r["kind"]) in ["arterial", "street", "boulevard"]
+
+
+func is_open(r: Dictionary) -> bool:
+	return str(r.get("status", "open")) == "open"
 
 
 func _free(center: Vector2, w: float, d: float, yaw: float, margin := 1.0) -> bool:
@@ -634,99 +655,6 @@ func _index_records() -> void:
 
 # ---------------------------------------------------------------- drawing
 
-class Batch:
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var c := PackedColorArray()
-
-	func tri(a: Vector3, b: Vector3, d: Vector3, nn: Vector3, col: Color) -> void:
-		v.append(a); v.append(b); v.append(d)
-		n.append(nn); n.append(nn); n.append(nn)
-		c.append(col); c.append(col); c.append(col)
-
-	func quad(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, nn: Vector3, col: Color) -> void:
-		tri(p0, p1, p2, nn, col)
-		tri(p0, p2, p3, nn, col)
-
-	func tri_out(a: Vector3, b: Vector3, d: Vector3, out: Vector3, col: Color) -> void:
-		var nn := (b - a).cross(d - a).normalized()
-		if nn.dot(out) < 0.0:
-			nn = -nn
-		tri(a, b, d, nn, col)
-
-	## A box by its centre and a basis.
-	func box_b(ctr: Vector3, size: Vector3, bs: Basis, col: Color) -> void:
-		var h := size / 2.0
-		var x := bs.x * h.x
-		var y := bs.y * h.y
-		var z := bs.z * h.z
-		var p := [ctr - x - y - z, ctr + x - y - z, ctr + x + y - z, ctr - x + y - z,
-			ctr - x - y + z, ctr + x - y + z, ctr + x + y + z, ctr - x + y + z]
-		quad(p[3], p[2], p[6], p[7], bs.y.normalized(), col)
-		quad(p[0], p[1], p[2], p[3], -bs.z.normalized(), col)
-		quad(p[4], p[7], p[6], p[5], bs.z.normalized(), col)
-		quad(p[0], p[3], p[7], p[4], -bs.x.normalized(), col)
-		quad(p[1], p[5], p[6], p[2], bs.x.normalized(), col)
-
-	## A box standing on a point, turned by yaw.
-	func box(cb: Vector3, size: Vector3, yaw: float, col: Color) -> void:
-		box_b(cb + Vector3(0, size.y / 2.0, 0), size, Basis(Vector3.UP, yaw), col)
-
-	## A gable roof whose ridge runs along local x, sitting on cb (the top of the walls).
-	func gable(cb: Vector3, w: float, d: float, rh: float, yaw: float, col: Color) -> void:
-		var bs := Basis(Vector3.UP, yaw)
-		var hx := w / 2.0 + 0.4
-		var hz := d / 2.0 + 0.5
-		var a := cb + bs * Vector3(-hx, 0, -hz)
-		var b := cb + bs * Vector3(hx, 0, -hz)
-		var e := cb + bs * Vector3(hx, 0, hz)
-		var f := cb + bs * Vector3(-hx, 0, hz)
-		var r0 := cb + bs * Vector3(-hx, rh, 0)
-		var r1 := cb + bs * Vector3(hx, rh, 0)
-		var up_back := bs * Vector3(0, hz, -rh)
-		var up_front := bs * Vector3(0, hz, rh)
-		tri_out(a, b, r1, up_back, col); tri_out(a, r1, r0, up_back, col)
-		tri_out(f, e, r1, up_front, col); tri_out(f, r1, r0, up_front, col)
-		var wall := col.lightened(0.0)
-		tri_out(a, f, r0, bs * Vector3(-1, 0, 0), wall)
-		tri_out(b, e, r1, bs * Vector3(1, 0, 0), wall)
-
-	## A many-sided prism (a tank, a silo, a bandstand), with a top.
-	func prism(cb: Vector3, radius: float, h: float, sides: int, col: Color, cap := true) -> void:
-		for k in sides:
-			var a0 := TAU * k / sides
-			var a1 := TAU * (k + 1) / sides
-			var p0 := cb + Vector3(cos(a0) * radius, 0, sin(a0) * radius)
-			var p1 := cb + Vector3(cos(a1) * radius, 0, sin(a1) * radius)
-			var out := Vector3(cos((a0 + a1) / 2.0), 0, sin((a0 + a1) / 2.0))
-			quad(p0, p1, p1 + Vector3(0, h, 0), p0 + Vector3(0, h, 0), out, col)
-			if cap:
-				tri(cb + Vector3(0, h, 0), p0 + Vector3(0, h, 0), p1 + Vector3(0, h, 0), Vector3.UP, col)
-
-	func cone(cb: Vector3, radius: float, h: float, sides: int, col: Color) -> void:
-		for k in sides:
-			var a0 := TAU * k / sides
-			var a1 := TAU * (k + 1) / sides
-			var p0 := cb + Vector3(cos(a0) * radius, 0, sin(a0) * radius)
-			var p1 := cb + Vector3(cos(a1) * radius, 0, sin(a1) * radius)
-			tri_out(p0, p1, cb + Vector3(0, h, 0), Vector3(cos((a0 + a1) / 2.0), 0.3, sin((a0 + a1) / 2.0)), col)
-
-	func commit(mat: Material, name: String) -> MeshInstance3D:
-		var mi := MeshInstance3D.new()
-		mi.name = name
-		mi.material_override = mat
-		if v.size() > 0:
-			var arr := []
-			arr.resize(Mesh.ARRAY_MAX)
-			arr[Mesh.ARRAY_VERTEX] = v
-			arr[Mesh.ARRAY_NORMAL] = n
-			arr[Mesh.ARRAY_COLOR] = c
-			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-			mi.mesh = m
-		return mi
-
-
 ## A flat patch following the ground (a lot, a lawn).
 func _patch(bt: Batch, ctr: Vector2, w: float, d: float, yaw: float, col: Color, lift := 0.1) -> void:
 	var bs := Basis(Vector3.UP, yaw)
@@ -879,6 +807,17 @@ func _draw_house(bt: Batch, b: Dictionary, cb: Vector3, bs: Basis, fwd: Vector3)
 	var clay := Color(0.62, 0.45, 0.32)
 	var lawn := Color(0.33, 0.55, 0.27)
 	var ctr := Vector2(cb.x, cb.z) + Vector2(fwd.x, fwd.z) * 3.0
+	if stage < 0:
+		return
+	var use := str(b.get("use", "house"))
+	if use != "house" and stage >= 5:
+		_patch(bt, ctr, w + 6.0, d + 10.0, yaw, Color(0.62, 0.6, 0.56) if use == "warehouse" else Color(0.7, 0.69, 0.66), 0.12)
+		bt.box(cb - Vector3(0, 1, 0), Vector3(w, h + 1, d), yaw, col)
+		bt.box(cb + Vector3(0, h, 0), Vector3(w + 0.3, 0.6, d + 0.3), yaw, roof)
+		bt.box(cb + fwd * (d / 2.0 + 0.05), Vector3(w * (0.7 if use == "shop" else 0.3), 2.6, 0.1), yaw, Color(0.15, 0.2, 0.24))
+		if use == "shop":
+			bt.box(cb + fwd * (d / 2.0 + 0.9) + Vector3(0, 2.8, 0), Vector3(w * 0.9, 0.25, 1.8), yaw, roof)
+		return
 	if stage == 0:
 		for q: Vector3 in [Vector3(-w / 2, 0, -d / 2), Vector3(w / 2, 0, -d / 2), Vector3(w / 2, 0, d / 2), Vector3(-w / 2, 0, d / 2)]:
 			var p := cb + bs * q
@@ -955,12 +894,22 @@ func _car(bt: Batch, at: Vector3, yaw: float, col: Color) -> void:
 
 
 ## Roads, sidewalks, lamps, poles, the creek, bridges, the rail, the reservoir: drawn once.
+var _streets: Node3D
+var _trees: Node3D
+
+
 func _build_static() -> void:
+	if _streets:
+		_streets.queue_free()
+	_streets = Node3D.new()
+	_streets.name = "Streets"
+	add_child(_streets)
 	var bt := Batch.new()
 	var glow := Batch.new()
 	var cuts := _crossings()
 	for r in state["roads"]:
-		_draw_road(bt, glow, r, cuts.get(str(r["id"]), []))
+		if is_open(r):
+			_draw_road(bt, glow, r, cuts.get(str(r["id"]), []))
 	# The creek, in its 1950s stone channel.
 	var z := Z0
 	while z < Z0 + SPAN:
@@ -1000,8 +949,8 @@ func _build_static() -> void:
 		var cx := 280.0 - 9.0 - 1.5 if k % 2 == 0 else 280.0 + 9.0 + 1.5
 		var cy := ground(cx, cz)
 		_car(bt, Vector3(cx, cy + 0.12, cz), (PI / 4.0 if k % 2 == 0 else -PI * 0.75), CAR_COLORS.values()[crng.randi() % 12])
-	add_child(bt.commit(_mat, "Streets"))
-	add_child(glow.commit(_glow_mat, "StreetLights"))
+	_streets.add_child(bt.commit(_mat, "Streets"))
+	_streets.add_child(glow.commit(_glow_mat, "StreetLights"))
 
 
 ## Where each road is crossed by another (to leave the crossings clear of sidewalks).
@@ -1012,7 +961,7 @@ func _crossings() -> Dictionary:
 		var list: Array = []
 		var rns := float(r["a"][0]) == float(r["b"][0])
 		for o in roads:
-			if o == r or str(o["kind"]) == "rail" or str(r["kind"]) == "rail":
+			if o == r or str(o["kind"]) == "rail" or str(r["kind"]) == "rail" or not is_open(o) or not _axis(o) or not _axis(r):
 				continue
 			var ons := float(o["a"][0]) == float(o["b"][0])
 			if ons == rns:
@@ -1022,6 +971,10 @@ func _crossings() -> Dictionary:
 				list.append({"s": p.y if rns else p.x, "half": float(o["w"]) / 2.0 + (3.0 if _has_walks(o) else 1.0)})
 		out[str(r["id"])] = list
 	return out
+
+
+func _axis(r: Dictionary) -> bool:
+	return float(r["a"][0]) == float(r["b"][0]) or float(r["a"][1]) == float(r["b"][1])
 
 
 func _intersect(r: Dictionary, o: Dictionary) -> Vector2:
@@ -1048,7 +1001,8 @@ func _draw_road(bt: Batch, glow: Batch, r: Dictionary, cuts: Array) -> void:
 	var side := Vector2(-dir.y, dir.x)
 	var length := a.distance_to(b)
 	var col: Color = {"arterial": Color(0.28, 0.28, 0.29), "street": Color(0.32, 0.32, 0.33), "highway": Color(0.27, 0.27, 0.28),
-		"country": Color(0.34, 0.33, 0.32), "gravel": Color(0.66, 0.6, 0.48), "rail": Color(0.42, 0.38, 0.34)}.get(kind, Color.GRAY)
+		"country": Color(0.34, 0.33, 0.32), "gravel": Color(0.66, 0.6, 0.48), "rail": Color(0.42, 0.38, 0.34),
+		"boulevard": Color(0.27, 0.27, 0.28), "backroad": Color(0.55, 0.5, 0.42), "temporary": Color(0.7, 0.62, 0.45)}.get(kind, Color.GRAY)
 	var step := 8.0
 	var s := 0.0
 	while s < length - 0.01:
@@ -1068,6 +1022,12 @@ func _draw_road(bt: Batch, glow: Batch, r: Dictionary, cuts: Array) -> void:
 				var q1 := p1 + side * off
 				bt.quad(Vector3(q0.x - side.x * 0.06, y0 + 0.15, q0.y - side.y * 0.06), Vector3(q0.x + side.x * 0.06, y0 + 0.15, q0.y + side.y * 0.06),
 					Vector3(q1.x + side.x * 0.06, y1 + 0.15, q1.y + side.y * 0.06), Vector3(q1.x - side.x * 0.06, y1 + 0.15, q1.y - side.y * 0.06), Vector3.UP, Color(0.5, 0.5, 0.52))
+		if kind == "boulevard":
+			var m0 := p0 - side * 2.5
+			var m1 := p0 + side * 2.5
+			var m2 := p1 + side * 2.5
+			var m3 := p1 - side * 2.5
+			bt.quad(Vector3(m0.x, y0 + 0.2, m0.y), Vector3(m1.x, y0 + 0.2, m1.y), Vector3(m2.x, y1 + 0.2, m2.y), Vector3(m3.x, y1 + 0.2, m3.y), Vector3.UP, Color(0.3, 0.5, 0.25))
 		var mid := (s + e) / 2.0
 		var at_cross := false
 		for cu in cuts:
@@ -1085,7 +1045,7 @@ func _draw_road(bt: Batch, glow: Batch, r: Dictionary, cuts: Array) -> void:
 				var i1 := p1 + side * sgn * w / 2
 				var o1 := p1 + side * sgn * (w / 2 + 2.4)
 				bt.quad(Vector3(i0.x, y0 + 0.12, i0.y), Vector3(o0.x, y0 + 0.12, o0.y), Vector3(o1.x, y1 + 0.12, o1.y), Vector3(i1.x, y1 + 0.12, i1.y), Vector3.UP, Color(0.74, 0.73, 0.69))
-			var town_lamps := kind == "arterial" and str((town["zones"] as Dictionary).get(zone_of(p0.x, p0.y), {}).get("density", "")) in ["dense", "residential", "commercial", "construction"]
+			var town_lamps := (kind == "boulevard") or kind == "arterial" and str((town["zones"] as Dictionary).get(zone_of(p0.x, p0.y), {}).get("density", "")) in ["dense", "residential", "commercial", "construction"]
 			if town_lamps and int(s / step) % 4 == 0:
 				for sgn: float in [-1.0, 1.0]:
 					var lp := p0 + side * sgn * (w / 2 + 1.6)
@@ -1118,6 +1078,11 @@ func _deck(p: Vector2) -> float:
 
 
 func _build_trees() -> void:
+	if _trees:
+		_trees.queue_free()
+	_trees = Node3D.new()
+	_trees.name = "Trees"
+	add_child(_trees)
 	var trng := RandomNumberGenerator.new()
 	trng.seed = 1955
 	var sets := {"conifer": [], "trunk": [], "a0": [], "a1": [], "a2": [], "a3": [], "orchard": []}
@@ -1130,8 +1095,10 @@ func _build_trees() -> void:
 				if road_cells.has(Vector2i(ci, cj)) or blocked.has(Vector2i(ci, cj)):
 					return false
 		for c in state.get("cleared", []):
-			if Rect2(float(c[0]), float(c[1]), float(c[2]), float(c[3])).has_point(p):
-				return false
+			if (c as Array).size() == 5:
+				var q := Geometry2D.get_closest_point_to_segment(p, Vector2(float(c[0]), float(c[1])), Vector2(float(c[2]), float(c[3])))
+				if q.distance_to(p) < float(c[4]):
+					return false
 		if p.x > 880 and p.x < 1250 and p.y > -1000 and p.y < -730:
 			return false
 		return creek.distance_to_creek(p.x, p.y) > 5.0
@@ -1218,7 +1185,7 @@ func _build_trees() -> void:
 		m.albedo_color = meshes[kind][1]
 		m.roughness = 1.0
 		mmi.material_override = m
-		add_child(mmi)
+		_trees.add_child(mmi)
 	# Names over the landmarks and the town's buildings.
 	for b in state["buildings"]:
 		var nm := str(b.get("name", ""))
@@ -1238,7 +1205,7 @@ func _build_trees() -> void:
 		elif str(b["type"]) == "old_cedar":
 			top = 34.0
 		lb.position = Vector3(float(b["x"]), ground(float(b["x"]), float(b["z"])) + top, float(b["z"]))
-		add_child(lb)
+		_trees.add_child(lb)
 
 
 # ---------------------------------------------------------------- traffic
@@ -1247,7 +1214,7 @@ func _build_graph() -> void:
 	graph.clear()
 	var roads: Array = []
 	for r in state["roads"]:
-		if str(r["kind"]) in ["arterial", "street", "highway", "country"] and str(r.get("status", "open")) == "open":
+		if str(r["kind"]) in ["arterial", "street", "highway", "country", "boulevard", "backroad"] and is_open(r) and _axis(r):
 			roads.append(r)
 	for r in roads:
 		var a := Vector2(float(r["a"][0]), float(r["a"][1]))
@@ -1771,7 +1738,7 @@ func _assign_crews() -> void:
 			continue
 		var best: Dictionary = {}
 		for b in state["buildings"]:
-			if str(b["kind"]) != "lot" or int(b["stage"]) >= 5 or taken.has(str(b["id"])):
+			if str(b["kind"]) != "lot" or b.has("estate") or int(b["stage"]) >= 5 or taken.has(str(b["id"])):
 				continue
 			# Finish what's started before breaking new ground; then the lots nearest the entrance.
 			if best.is_empty() or int(b["stage"]) > int(best["stage"]) or (int(b["stage"]) == int(best["stage"]) and int(b["lot"]) < int(best["lot"])):
@@ -1818,22 +1785,24 @@ func advance(minutes: float) -> void:
 					if int(l["stage"]) == 5:
 						_say("Lot %d in Cedar Heights is finished and up for sale." % int(l["lot"]), true)
 		for b in state["buildings"]:
-			if str(b["kind"]) == "lot" and int(b["stage"]) == 5:
+			if str(b["kind"]) == "lot" and int(b["stage"]) == 5 and not b.has("estate"):
 				b["prog"] = float(b["prog"]) + step / (float(b.get("sell_days", 14.0)) * 1440.0)
 				if float(b["prog"]) >= 1.0:
 					b["stage"] = 6
 					b["prog"] = 0.0
 					_dirty[str(b["zone"])] = true
 					changed = true
+					state["waiting"] = maxf(0.0, float(state.get("waiting", 0.0)) - 1.0)
 					_say("A family moves into lot %d in Cedar Heights." % int(b["lot"]), true)
 		if changed:
 			_assign_crews()
+		build.advance_step(step, working)
 
 
 func cedar_counts() -> Dictionary:
 	var out := {"lived_in": 0, "for_sale": 0, "under_way": 0, "waiting": 0, "lots": 0}
 	for b in state["buildings"]:
-		if str(b["kind"]) != "lot":
+		if str(b["kind"]) != "lot" or b.has("estate"):
 			continue
 		out["lots"] += 1
 		var st := int(b["stage"])
@@ -1893,6 +1862,7 @@ func _process(delta: float) -> void:
 		_dirty.erase(zid)
 		_draw_zone(zid)
 	_place_crews(Time.get_ticks_msec() / 1000.0)
+	build.frame(delta, rate > 0.0)
 	_run_train()
 	match mode:
 		"drive":
@@ -1928,6 +1898,9 @@ func _run_train() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if build and build.handle_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	match (event as InputEventKey).physical_keycode:
@@ -1939,8 +1912,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			try_dial()
 		KEY_SPACE:
 			set_speed(1 if int(state["speed"]) == 0 else 0)
-		KEY_1, KEY_2, KEY_3, KEY_4:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 			set_speed(int((event as InputEventKey).physical_keycode - KEY_0))
+		KEY_B:
+			build.toggle_bar()
 		KEY_F5:
 			save()
 			_say("Saved (Larkin Hollow only; your 1827 game is untouched).")
@@ -2039,6 +2014,7 @@ func _button(bar: HBoxContainer, text: String, call: Callable) -> Button:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	hud_layer = layer
 	var mk := func(pos: Vector2, size: int, right := false) -> Label:
 		var l := Label.new()
 		l.position = pos
@@ -2049,7 +2025,7 @@ func _build_hud() -> void:
 			l.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			l.position = Vector2(-560, pos.y)
-			l.size = Vector2(540, 80)
+			l.size = Vector2(540, 120)
 		layer.add_child(l)
 		return l
 	_hud_top = mk.call(Vector2(16, 12), 17)
@@ -2067,8 +2043,9 @@ func _build_hud() -> void:
 	_walk_btn = _button(bar, "Walk as the pair (G)", toggle_walk)
 	_button(bar, "Try the dial (T)", try_dial)
 	_button(bar, "Pause", func(): set_speed(0))
-	for k in range(1, 5):
-		_button(bar, ["", "1 min/s", "10 min/s", "1 h/s", "6 h/s"][k], set_speed.bind(k))
+	for k in range(1, 6):
+		_button(bar, ["", "1 min/s", "10 min/s", "1 h/s", "6 h/s", "1 day/s"][k], set_speed.bind(k))
+	build_btn = _button(bar, "Build ▸ (B)", func(): build.toggle_bar())
 	_button(bar, "Town from above (O)", func(): _overview())
 	_hud_help = mk.call(Vector2(16, 0), 14)
 	_hud_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -2076,7 +2053,8 @@ func _build_hud() -> void:
 	_hud_help.text = ("Camera: scroll zoom · thumb wheel or Q/E turn · right-drag orbit · wheel-press drag pan · W/A/S/D move · R/F tilt · O overview\n"
 		+ "V (or Enter, or the button): drive the Kettle — W/↑ go, S/↓ brake and reverse, A/D or ←/→ steer; V again to park\n"
 		+ "G: walk as Jonah, Dr. Finch follows (Shift to hurry)    T: try the dial (stopped, in or by the Kettle)\n"
-		+ "Space: pause · 1–4: speed (1 min, 10 min, 1 hour, 6 hours a second) · F5: save · H: hide these keys\n"
+		+ "Space: pause · 1–5: speed (1 min, 10 min, 1 hour, 6 hours, 1 day a second) · F5: save · H: hide these keys\n"
+		+ "B: build — roads, boulevards, the freeway, zones. Click to place; Esc to drop a plan\n"
 		+ "Saves to its own file. Your 1827 game is never opened.")
 
 
@@ -2100,9 +2078,9 @@ func _update_hud(dt: float) -> void:
 	for c in _crews:
 		if str(c["lot"]) != "":
 			working += 1
-	_hud_right.text = "Cedar Heights Estates: %d lived in · %d for sale · %d being built · %d lots waiting\n%d crews (%d men) %s" % [
+	_hud_right.text = "Cedar Heights Estates: %d lived in · %d for sale · %d being built · %d lots waiting\n%d crews (%d men) %s\n%s" % [
 		cc["lived_in"], cc["for_sale"], cc["under_way"], cc["waiting"], working, working * CREW_SIZE,
-		"at work" if working_hours() else "off until 7 am on a weekday"]
+		"at work" if working_hours() else "off until 7 am on a weekday", build.status_line()]
 	_drive_btn.text = "Park the Kettle (V)" if mode == "drive" else "Drive the Kettle (V)"
 	_walk_btn.text = "Stop walking (G)" if mode == "walk" else "Walk as the pair (G)"
 	_msg_t -= dt

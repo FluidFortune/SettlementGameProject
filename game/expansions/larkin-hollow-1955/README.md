@@ -20,7 +20,8 @@ Delete that one file to start the town afresh.
 | G | walk as Jonah, Dr. Finch follows (Shift to hurry); V beside the Kettle to drive again |
 | Buttons | along the bottom: drive, walk, dial, pause, speeds, town from above |
 | T | try the dial (stopped, in or by the Kettle): it answers warmer or colder to somewhere only the pair know |
-| Space, 1–4 | pause; speed: 1 minute, 10 minutes, 1 hour or 6 hours a second |
+| Space, 1–5 | pause; speed: 1 minute, 10 minutes, 1 hour, 6 hours or 1 day a second |
+| B | the build bar (see below) |
 | F5, H | save; hide the key list |
 
 What's there: the nine squares; Founders' Square with the courthouse clock tower (stopped at 2:50), the Hale cabin by the
@@ -35,12 +36,27 @@ Checks: `godot --headless --path game -s res://expansions/larkin-hollow-1955/che
 twelve weeks of building out, no lot skips a stage, no Sunday work, saves and loads, the 1827 save untouched).
 Screenshots: `shots_larkin.gd` (Xvfb + OpenGL), written to `user://shots/hill_valley_*.png`.
 
-## Next: planning and building (owner, 5 Dec)
-- **A freeway you route.** Plot it; see what it would take down; approve; then it is built over time in sections: the
-  way cleared (what's in it removed cleanly, its families and shops moved), grading, structures and deck, paving, ramps,
-  end pieces. An end that doesn't land on a ramp gets a **temporary roadway** down to the street grid.
-- **Workers move in**, and the jobs bring demand for housing: more houses get built, never all at once.
-- **Zones** placed near and along it, and streets laid by the player: backroads, neighbourhood roads, boulevards.
+## Building (5 Dec, second build)
+Press **B** (or the **Build ▸** button) for the build bar: Backroad, Neighbourhood road, Boulevard, Freeway, and
+Residential, Commercial and Industrial zones. Click on the ground to plan; a panel shows what the plan would take down
+(houses in red, with how many families) and how long it will take; **Approve and build** or **Drop it**. Esc drops a plan.
+- **Roads** run straight north–south or east–west: click where it starts, then where it ends. A road crew surveys it,
+  grades it, paves it; then it opens and traffic uses it.
+- **The freeway**: click as many points as you like along the route, then Enter or **Finish route**; Backspace takes a
+  point back. It can't run through the courthouse or the Hale cabin. It's raised 7 m on piers, built in sections of up to
+  96 m: cleared (what's in the way comes down; families moved out need homes), graded, piers, deck, paved, open. Where it
+  crosses a main road (an arterial, a boulevard or the highway) it gets an interchange with four ramps. Each end gets an
+  end piece down to the ground; if that doesn't land on a road, a **temporary roadway** (gravel, striped barrels) runs to
+  the nearest one. Cars use the open stretches.
+- **Zones**: click one corner, then the opposite one. A zone's streets are built first; then builders put up the lots:
+  houses only while families are looking for homes; shops and warehouses as the town grows, and their jobs bring
+  families. Six road crews of eight and six builder crews of four come to town when there's work, and bring families too.
+  Cedar Heights' houses also take waiting families as they sell.
+- Nothing appears at once, ever: everything goes in stages, weekdays 7 to 4. Speed 5 (a day a second) helps.
+
+## Still to come (owner, 5 Dec)
+- Freeway ramps you place yourself, curves, and freeway traffic joining the streets at the ramps (cars on the freeway
+  stay on it for now). Roads at an angle.
 - **"The Disney Option"** (a futuristic extra, off unless chosen): monorails down the middle of freeways and boulevards,
   with stations of different kinds. Station entries at either side of the street, not in the middle; freeway-line
   stations reached from frontage roads or station parking lots with pedestrian bridges over the road.

@@ -69,5 +69,44 @@ func _run() -> void:
 	await _shot("7_depot_and_train")
 	_view(400, 1130, 330, -22, 130, 17.5)
 	await _shot("8_highway_strip")
+	# Building: plan a freeway, watch it go up.
+	s._train_t = -100.0
+	var bd = s.build
+	s.state["t_min"] = 30.0 * 1440.0 + 10.0 * 60.0
+	bd.toggle_bar()
+	bd.pick_tool("freeway")
+	for p in [Vector2(-700, 560), Vector2(500, 560), Vector2(1100, 300)]:
+		bd.click(p)
+	bd.finish_route()
+	_view(150, 560, 30, -42, 420, 11.0)
+	await _shot("9_freeway_plan")
+	bd.approve()
+	bd.pick_tool("residential")
+	bd.click(Vector2(600, 600))
+	bd.click(Vector2(840, 830))
+	bd.approve()
+	bd.toggle_bar()
+	for d in 75:
+		s.advance(1440.0)
+	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0
+	while not s.working_hours():
+		s.state["t_min"] = float(s.state["t_min"]) + 60.0
+	s.state["t_min"] = float(s.state["t_min"]) + 3.5 * 60.0
+	bd._works_dirty = true
+	_view(-150, 560, 35, -24, 160, 0.0)
+	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0 + 10.5 * 60.0
+	await _shot("10_freeway_going_up")
+	for d in 330:
+		s.advance(1440.0)
+	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0 + 15.5 * 60.0
+	bd._works_dirty = true
+	_view(280, 560, 50, -30, 230, 15.5)
+	for k in 40:
+		await process_frame
+	await _shot("11_freeway_interchange")
+	_view(720, 715, 20, -40, 200, 12.0)
+	await _shot("12_new_zone")
+	_view(-760, 590, 300, -26, 170, 12.0)
+	await _shot("13_end_piece_and_temporary_roadway")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://larkin_shots.json"))
 	quit()

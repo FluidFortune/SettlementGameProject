@@ -107,6 +107,71 @@ func _run() -> void:
 		if str(b["kind"]) == "lot" and int(b["stage"]) - int(snap[str(b["id"])]) > 1:
 			jumped += 1
 	check(jumped == 0, "no lot skips a stage in a day")
+	# ---- Building: a boulevard, a zone and a freeway, all over time.
+	var bd = s.build
+	s.state["t_min"] = 30.0 * 1440.0 + 7.0 * 60.0  # Monday 14 Nov, 7 am
+	var roads_before := (s.state["roads"] as Array).size()
+	bd.pick_tool("boulevard")
+	bd.click(Vector2(-120, 560))
+	bd.click(Vector2(-110, 870))
+	check(not bd.plan.is_empty() and float(bd.plan["a"].x) == float(bd.plan["b"].x), "a boulevard plan runs straight (north-south)")
+	var blvd_hits: int = (bd.plan["hit"] as Array).size()
+	bd.approve()
+	var blvd: Dictionary = s.state["roads"][-1]
+	check(str(blvd["status"]) == "building" and (s.state["roads"] as Array).size() == roads_before + 1, "approved: the boulevard is a job, not a road yet")
+	bd.pick_tool("residential")
+	bd.click(Vector2(600, 600))
+	bd.click(Vector2(840, 830))
+	var zone_lots: int = 0
+	check(not bd.plan.is_empty(), "a residential zone plan")
+	bd.approve()
+	for b in s.state["buildings"]:
+		if str(b.get("estate", "")) != "":
+			zone_lots += 1
+	check(zone_lots > 20, "the zone is laid out in lots (%d), none started" % zone_lots)
+	bd.pick_tool("freeway")
+	for p in [Vector2(-700, 560), Vector2(500, 560), Vector2(1100, 300)]:
+		bd.click(p)
+	bd.finish_route()
+	check(not bd.plan.is_empty() and not bd._ok_btn.disabled, "a freeway route that can be approved")
+	var parts: Array = bd.plan["parts"]
+	var roles := {}
+	for pt in parts:
+		roles[str(pt["role"])] = int(roles.get(str(pt["role"]), 0)) + 1
+	print("  freeway parts: ", roles, "; in the way: ", (bd.plan["hit"] as Array).size())
+	check(int(roles.get("ramp", 0)) >= 4 and int(roles.get("end", 0)) == 2, "ramps at a main road, an end piece at each end")
+	var doomed: int = (bd.plan["hit"] as Array).size()
+	bd.approve()
+	var buildings_before := (s.state["buildings"] as Array).size()
+	for k in 48:
+		s.advance(30.0)
+	check(str(blvd["status"]) == "building", "a day later the boulevard isn't open (no plop)")
+	check((s.state["works"] as Array).filter(func(w): return int(w["stage"]) >= 6).is_empty(), "a day later no freeway section is open")
+	var bad_jump := false
+	for d in 120:
+		var wsnap := {}
+		for w in s.state["works"]:
+			wsnap[str(w["id"])] = int(w["stage"])
+		s.advance(1440.0)
+		for w in s.state["works"]:
+			if int(w["stage"]) - int(wsnap[str(w["id"])]) > 1:
+				bad_jump = true
+	check(not bad_jump, "no piece of the freeway skips a stage in a day")
+	check(str(blvd["status"]) == "open", "the boulevard opens in time")
+	var gone := buildings_before - (s.state["buildings"] as Array).size()
+	print("  after 4 months: %d buildings cleared (%d were in the way), families waiting %d" % [gone, doomed + blvd_hits, int(float(s.state["waiting"]))])
+	check(gone > 0, "buildings in the way were taken down")
+	for d in 300:
+		s.advance(1440.0)
+	var open_secs: int = (s.state["works"] as Array).filter(func(w): return str(w["role"]) == "section" and int(w["stage"]) >= 6).size()
+	var all_secs: int = (s.state["works"] as Array).filter(func(w): return str(w["role"]) == "section").size()
+	print("  after 14 months: %d of %d sections open; status: %s" % [open_secs, all_secs, bd.status_line().replace("\n", " | ")])
+	check(open_secs == all_secs, "the freeway is finished in a little over a year")
+	var lived_z := 0
+	for b in s.state["buildings"]:
+		if str(b.get("estate", "")) != "" and int(b["stage"]) == 6:
+			lived_z += 1
+	check(lived_z > 0, "families who came for the work live in the new zone (%d houses)" % lived_z)
 	# Weekends: nobody works on Sunday.
 	s.state["t_min"] = 8.0 * 1440.0 + 10.0 * 60.0  # Sunday 23 Oct, 10 am
 	check(not s.working_hours(), "no work on a Sunday")
