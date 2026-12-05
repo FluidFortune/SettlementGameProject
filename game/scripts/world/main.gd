@@ -1070,6 +1070,9 @@ func _sync_animals() -> void:
 	var slot := int(sim.clock.total_hours / 2)
 	var seen := {}
 	var pig_i := 0
+	# Each cow her own place at the barn, side by side (owner, 4 Dec: "they were all standing on the same square and
+	# looked like one cow with multiple heads next to the barn").
+	var cow_ids: Array = sim.living_animals("cow").map(func(c): return str(c["id"]))
 	for a in sim.living_animals():
 		var id := str(a["id"])
 		seen[id] = true
@@ -1087,13 +1090,24 @@ func _sync_animals() -> void:
 		var t := homestead_position
 		var h := hash("%s:%d" % [id, slot])
 		var jitter := Vector3(float(h % 100) / 100.0 - 0.5, 0.0, float((h >> 8) % 100) / 100.0 - 0.5)
+		v.rest_yaw = NAN
 		match sp:
 			"cow":
+				var k := cow_ids.find(id)
 				if sim.Pasture.ours_up(sim) and not sim.is_housed("cow") and (not night or not _in_milk(a)):
 					# Up with the valley's herd on the summer pasture; the cows in milk come down at night (step 53).
 					t = _herd_point(jitter)
+				elif housed and barn:
+					# In the barnyard, side by side in rows of five, heads to the barn.
+					t = barn.to_global(Vector3(float(k % 5 - 2) * 1.4, 0.0, 4.8 + float(k / 5) * 3.0))
+					var to_barn := -barn.global_transform.basis.z
+					v.rest_yaw = atan2(to_barn.x, to_barn.z)
 				elif housed:
-					t = barn.to_global(Vector3(0, 0, 4.5)) if barn else _house_point(house, Vector3(5.5, 0, -2.0))
+					# Kept behind the house, side by side, heads to it (clear of the haystack by its side).
+					t = _house_point(house, Vector3(float(k % 5 - 2) * 1.4, 0.0, -8.5 - float(k / 5) * 3.0))
+					if house:
+						var to_house := house.global_transform.basis.z
+						v.rest_yaw = atan2(to_house.x, to_house.z)
 				else:
 					# The pasture: open ground away from the creek.
 					t = homestead_position + Vector3(side * 34.0, 0.0, 12.0) + jitter * 16.0
@@ -1121,6 +1135,7 @@ func _sync_animals() -> void:
 		var cab: Dictionary = sim.Settlers.cabin(n)
 		var npos := WorldData.vec3(cab.get("position", {})) if not cab.is_empty() else Vector3(float((n.get("camp", {}) as Dictionary).get("x", 0.0)), 0.0, float((n.get("camp", {}) as Dictionary).get("z", 0.0)))
 		var ni := 0
+		var ci := 0
 		var herd_up: bool = sim.Pasture.up_for(sim, n) and not sim.is_housed("cow")
 		for a in n.get("animals", []):
 			if not bool(a.get("alive", true)):
@@ -1142,8 +1157,14 @@ func _sync_animals() -> void:
 				# Up with the valley's herd on the summer pasture (step 53).
 				v.target = _herd_point(jitter)
 				continue
-			# Their pigs keep to the creek side of the cabin, away from the garden.
 			var nside := signf(npos.x - creek_x(npos.z))
+			if str(a.get("species", "")) == "cow":
+				# Their cattle each in a place of their own behind the cabin, clear of their haystack and garden, side by
+				# side, moving no more than a step (owner, 4 Dec: the cows stood on one spot by the barn).
+				v.target = npos + Vector3(-nside * (1.5 + (ci % 3) * 1.6), 0.0, -9.0 - int(ci / 3) * 3.2) + (Vector3.ZERO if night else jitter * 1.0)
+				ci += 1
+				continue
+			# Their pigs keep to the creek side of the cabin, away from the garden.
 			v.target = npos + Vector3(-nside * (6.0 + (ni % 3) * 1.4), 0.0, 5.0 + int(ni / 3) * 1.4) + (Vector3.ZERO if night else jitter * 4.0)
 			ni += 1
 	# A visitor's animals: Clark's bull, kept by the old cabin.
@@ -1152,6 +1173,7 @@ func _sync_animals() -> void:
 			continue
 		var oc: Dictionary = sim.find_building(str(v.get("lodging", "")))
 		var base := WorldData.vec3(oc.get("position", {})) if not oc.is_empty() else homestead_position
+		var vi := 0
 		for a in v.get("animals", []):
 			var aid := str(a["id"])
 			seen[aid] = true
@@ -1164,7 +1186,8 @@ func _sync_animals() -> void:
 				_animal_views[aid] = av
 				av.position = base + Vector3(-4.0, 0.0, 2.0)
 			av.refresh(a)
-			av.target = base + Vector3(-4.0, 0.0, 2.5)
+			av.target = base + Vector3(-4.0 - (vi % 3) * 1.6, 0.0, 2.5 + int(vi / 3) * 3.0)  # each in a place of its own
+			vi += 1
 	for id in _animal_views.keys():
 		if not seen.has(id):
 			var gone: AnimalView = _animal_views[id]

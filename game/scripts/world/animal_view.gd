@@ -10,6 +10,9 @@ var animal_id := ""
 var species := ""
 var target := Vector3.ZERO
 var walk_speed := 3.0
+## Which way to stand once there (radians about y), or NAN to stand as it came: the cows at the barn face it, side by
+## side (the owner, 4 Dec: in winter they all stood on one spot, "one cow with multiple heads").
+var rest_yaw := NAN
 ## Height of the ground at (x, z).
 var ground: Callable
 
@@ -77,6 +80,8 @@ func _process(delta: float) -> void:
 		position += flat.normalized() * step
 		var face := atan2(flat.x, flat.z)
 		rotation.y = lerp_angle(rotation.y, face, minf(delta * 4.0, 1.0))
+	elif not is_nan(rest_yaw):
+		rotation.y = lerp_angle(rotation.y, rest_yaw, minf(delta * 2.0, 1.0))
 	if ground.is_valid():
 		position.y = float(ground.call(position.x, position.z))
 	# Heads down to graze / root / peck while standing.

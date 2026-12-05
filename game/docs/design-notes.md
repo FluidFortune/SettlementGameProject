@@ -1383,6 +1383,16 @@ pasture." Built (pasture.gd; rules in animals.json, summer_pasture):
 Not done: who minds the herd (the owner's call; the plan is Clark Beddows); the woods' browse running out (the herd is
 never short while the woods feed it at no cost); fences; driving the milk cows up and down as work; the adjacent land.
 
+## The cows at the barn, side by side (owner, 4 Dec)
+
+The owner, 4 Dec: "During the winter the cows became a hydra LMFAO! But seriously they were all standing on the same
+square and looked like one cow with multiple heads next to the barn." Every housed cow was sent to one point in front
+of the barn (or one point by the house without a barn). Now each has a place of her own (main.gd, _sync_animals): in
+front of the barn in rows of five, 1.4 m apart, heads to the barn (AnimalView.rest_yaw: which way to stand once there);
+without a barn, behind the house, clear of the haystack; a family's cattle behind their cabin, clear of their haystack
+and garden, a step of drift by day; a visitor's animals each in a place of their own. Checked with a render
+(playthrough_shots.gd -- barnyard): the Hales' four cows and the Whitcombs' three on 20 November 1827.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on

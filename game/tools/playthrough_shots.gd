@@ -97,6 +97,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("pasture"):
 		await _run_pasture()
 		return
+	if OS.get_cmdline_user_args().has("barnyard"):
+		await _run_barnyard()
+		return
 	if OS.get_cmdline_user_args().has("winter"):
 		await _run_winter()
 		return
@@ -3658,6 +3661,54 @@ func _run_reed() -> void:
 	var f := FileAccess.open(out_dir + "/journal_reed.txt", FileAccess.WRITE)
 	f.store_string("\n".join(PackedStringArray(said)))
 	f.close()
+	quit()
+
+
+## The cows in for the winter (owner, 4 Dec: "they were all standing on the same square and looked like one cow with
+## multiple heads next to the barn"): from a save (pasture_1827.json by default, the Hales with four cows and a barn),
+## on to late November: the Hales' cows at the barn by day, and a family's cattle by their cabin.
+func _run_barnyard() -> void:
+	var from := _arg_value("from", "pasture_1827.json")
+	if not sim.load_game("user://" + from):
+		push_error("no save " + from)
+		quit(1)
+		return
+	await _frames(10)
+	var picks := {"merchant": "salt_12", "trapper": "salt", "traveler": "work", "clark": "accept", "carpenter": "learn"}
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	main._hud.set_panel_collapsed(true, false)
+	var guard := 0
+	while guard < 24 * 60 and not (sim.clock.month == 11 and sim.clock.day >= 20 and sim.clock.hour == 11):
+		sim.step_hour()
+		guard += 1
+		_answer_all_step25(picks)
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+		if sim.clock.hour == 0:
+			await process_frame
+	await _settle()
+	await _frames(240)  # long enough for them to walk to their places
+	var barn: Node3D = main._building_of("barn")
+	var at: Vector3 = barn.global_position if barn else main.homestead_position
+	print("cows: ", sim.living_animals("cow").map(func(c): return c["name"]), " housed ", sim.is_housed("cow"), " ", sim.clock.date_text())
+	for c in sim.living_animals("cow"):
+		var v: Node3D = main._animal_views.get(str(c["id"]))
+		if v:
+			print("  ", c["name"], " at ", v.position.snapped(Vector3(0.1, 0.1, 0.1)), " facing ", snappedf(rad_to_deg(v.rotation.y), 1.0))
+	_look(at + barn.global_transform.basis.z * 5.0 if barn else at, 18.0, -28.0, float(_arg_value("yaw", "20")))
+	await _frames(20)
+	await _shot("barnyard_1_in_for_the_winter")
+	for n in sim.neighbors:
+		if sim.Cattle.herd(n).size() >= 2:
+			var cab: Dictionary = sim.Settlers.cabin(n)
+			if cab.is_empty():
+				continue
+			var cp := WorldData.vec3(cab.get("position", {}))
+			_look(cp + Vector3(0.0, 0.0, -6.0), 26.0, -34.0, float(_arg_value("yaw", "20")))
+			await _frames(20)
+			await _shot("barnyard_2_the_%s_cattle" % str(n["family_name"]).to_lower())
+			break
 	quit()
 
 
