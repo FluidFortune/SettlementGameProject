@@ -172,34 +172,76 @@ func _run() -> void:
 	check(climbed > 0.5, "and goes up and down with the road (%.1f m of rise and fall in 20 s)" % climbed)
 	s.toggle_drive()
 	# ---- traffic
+	# ---- the traffic: 100,000 cars, moving, in their lanes, stopping at red lights
+	var cars = s.traffic
+	print("  cars: %d" % cars.n)
+	check(cars.n >= 99000, "%d cars on the city's roads" % cars.n)
+	var by_kind := {}
+	for i in range(0, cars.n, 7):
+		var kk: String = str(s.roads[cars.road[i]]["k"])
+		by_kind[kk] = int(by_kind.get(kk, 0)) + 7
+	print("  by road: ", by_kind)
+	var prog0: PackedFloat32Array = cars.prog.duplicate()
+	var road0: PackedInt32Array = cars.road.duplicate()
+	var clock := Time.get_ticks_msec()
+	for k2 in 300:
+		s._traffic_step(1.0 / 30.0)
+	var per_frame := float(Time.get_ticks_msec() - clock) / 300.0
 	var moved := 0
-	var d0: Array = s._traffic.map(func(c): return [int(c["road"]), float(c["d"])])
-	for k in 60:
-		s._traffic_step(0.1)
-	for i in s._traffic.size():
-		var c: Dictionary = s._traffic[i]
-		if int(c["road"]) != int(d0[i][0]) or absf(float(c["d"]) - float(d0[i][1])) > 5.0:
+	for i in cars.n:
+		if cars.road[i] != road0[i] or absf(cars.prog[i] - prog0[i]) > 3.0:
 			moved += 1
-	check(s._traffic.size() >= 300 and moved > s._traffic.size() * 0.8, "%d cars on the freeways and the bigger streets, and they move" % s._traffic.size())
-	var on_fwy := 0
-	var misplaced := 0
-	for c in s._traffic:
-		var r: Dictionary = s.roads[int(c["road"])]
-		if str(r["k"]) != "motorway":
-			continue
-		s._place(c)
-		on_fwy += 1
-		var node: Node3D = c["node"]
-		var p := Vector2(node.position.x, node.position.z)
+	check(moved > cars.n * 0.5, "in ten seconds %d of them have moved" % moved)
+	check(int(cars.stats["through"]) > 2000, "and %d have gone through a junction onto another road" % int(cars.stats["through"]))
+	print("  a frame of traffic: %.1f ms" % per_frame)
+	check(per_frame < 40.0, "a frame of traffic takes %.1f ms here" % per_frame)
+	# Nobody drives through the car ahead: in every lane each car is behind the one ahead of it.
+	var crossed := 0
+	var lanes_checked := 0
+	for key in cars.head:
+		var c: int = cars.head[key]
+		lanes_checked += 1
+		while c >= 0 and cars.behind[c] >= 0:
+			var b2: int = cars.behind[c]
+			if cars.prog[c] - cars.prog[b2] < cars.GAP - 1.0:
+				crossed += 1
+			c = b2
+	check(crossed * 200 < cars.n, "cars keep their distance in their lanes (%d too close, across %d lanes)" % [crossed, lanes_checked])
+	# Every car is on its carriageway, within its side of the road.
+	var off_road := 0
+	for i in range(0, cars.n, 97):
+		var r: Dictionary = s.roads[cars.road[i]]
+		var at: Vector3 = cars.position_of(i)
+		var p := Vector2(at.x, at.z)
 		var pts: PackedVector2Array = r["pts"]
 		var best := INF
-		for i in pts.size() - 1:
-			var ab := pts[i + 1] - pts[i]
-			var t := clampf((p - pts[i]).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
-			best = minf(best, p.distance_to(pts[i] + ab * t))
-		if best > float(r["w"]) / 2.0 - 0.9:
-			misplaced += 1
-	check(on_fwy > 50 and misplaced == 0, "the %d cars on freeways are all within their carriageway's lanes" % on_fwy)
+		for q in pts.size() - 1:
+			var ab := pts[q + 1] - pts[q]
+			var t := clampf((p - pts[q]).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+			best = minf(best, p.distance_to(pts[q] + ab * t))
+		if best > float(r["w"]) / 2.0 - 0.8:
+			off_road += 1
+	check(off_road == 0, "cars drive within their roads' lanes (%d off, of %d looked at)" % [off_road, int(cars.n / 97.0)])
+	# At red lights they wait; on green they go.
+	var waiting := 0
+	var going := 0
+	for k2 in 400:
+		s._traffic_step(1.0 / 30.0)
+		if k2 % 40 != 0:
+			continue
+		for i in range(0, cars.n, 5):
+			var r: Dictionary = s.roads[cars.road[i]]
+			var side := 1 if cars.way[i] > 0 else 0
+			var sig: int = s._sig_at.get(s._key(cars._end_point(r, side)), -1)
+			if sig < 0 or float(r["len"]) - cars.prog[i] > 25.0:
+				continue
+			if s._green_for(sig, cars.road[i], side):
+				if cars.vel[i] > 2.0:
+					going += 1
+			elif cars.vel[i] < 0.1:
+				waiting += 1
+	check(waiting > 300 and going > 100, "cars wait at red lights (%d seen waiting) and go on the green (%d seen going)" % [waiting, going])
+	check(int(cars.stats["left"]) > 0 and int(cars.stats["came"]) > 0, "cars leave by the roads off the map and come in by others (%d out, %d in)" % [int(cars.stats["left"]), int(cars.stats["came"])])
 	# ---- along the streets, and the newer landmarks
 	var named := {}
 	for d in s.landmarks.drawn:
@@ -224,24 +266,6 @@ func _run() -> void:
 		if ch is MultiMeshInstance3D:
 			instances += (ch as MultiMeshInstance3D).multimesh.instance_count
 	check(instances > 100, "downtown's streets have trees and street lights (%d in one square)" % instances)
-	# A car comes to a red light and waits for the green.
-	var waited := 0
-	var went := 0
-	s._sig_t = 0.0
-	for k in 400:
-		s._traffic_step(0.1)
-		for c in s._traffic:
-			var sig := int(s._sig_at.get(s._end_key(c), -1))
-			if sig < 0:
-				continue
-			var r: Dictionary = s.roads[int(c["road"])]
-			var to_end: float = float(r["len"]) - float(s._ahead_of(c))
-			if to_end < 20.0 and float(c["v"]) < 0.2 and not s._green(sig, c):
-				waited += 1
-			elif to_end < 20.0 and float(c["v"]) > 3.0 and s._green(sig, c):
-				went += 1
-	check(waited > 50 and went > 50, "cars stop at red lights and go on the green (%d and %d looks)" % [waited, went])
-	check(s._traffic.size() >= 900, "%d cars on the streets, side streets too" % s._traffic.size())
 	# ---- the screen, saving
 	s._update_hud()
 	await process_frame

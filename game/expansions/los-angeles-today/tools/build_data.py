@@ -66,7 +66,7 @@ rel = json.load(gzip.open(os.path.join(SRC, "osm_rel.json.gz")))
 def num(v, d):
     try: return float(str(v).split(";")[0].split()[0])
     except Exception: return d
-LANES = {"motorway": 3, "trunk": 2, "primary": 4, "secondary": 2, "tertiary": 2, "residential": 2, "unclassified": 2,
+LANES = {"motorway": 3, "trunk": 4, "primary": 4, "secondary": 4, "tertiary": 2, "residential": 2, "unclassified": 2,
          "living_street": 1, "service": 1, "motorway_link": 1, "trunk_link": 1, "primary_link": 1, "secondary_link": 1, "tertiary_link": 1,
          "pedestrian": 1, "footway": 1, "steps": 1, "path": 1, "track": 1}
 LANE_W = {"motorway": 3.66, "motorway_link": 3.66, "trunk": 3.6, "trunk_link": 3.6}
@@ -93,8 +93,25 @@ def densify(p, step=8.0):
         for k in range(1, n + 1): out.append([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n])
     return out
 
+# Junctions: where two or more roads share a point of the map. Each road's sidewalks and lines stop at the kerb of
+# the road it meets there ("c": [distance along it, how far either side to leave clear], ...).
+DRIVE = {"motorway","motorway_link","trunk","trunk_link","primary","primary_link","secondary","secondary_link","tertiary","tertiary_link",
+         "residential","unclassified","living_street","service","pedestrian"}
+at_point = {}
+for ri_, r in enumerate(osm["roads"]):
+    if r["k"] not in DRIVE: continue
+    for vi, q in enumerate(r["p"]):
+        at_point.setdefault((round(q[0], 1), round(q[1], 1)), []).append((ri_, vi))
+cuts_of = {}
+for key, here in at_point.items():
+    if len(here) < 2: continue
+    for ri_, vi in here:
+        others = [width(osm["roads"][o]) / 2.0 for o, _ in here if o != ri_]
+        if not others: continue
+        cuts_of.setdefault(ri_, []).append((vi, max(others)))
+
 roads = []
-for r in osm["roads"]:
+for ri_, r in enumerate(osm["roads"]):
     p = densify(r["p"])
     xs_ = np.array([q[0] for q in p]); zs_ = np.array([q[1] for q in p])
     if xs_.max() < X0 - 50 or xs_.min() > -X0 + 50 or zs_.max() < Z0 - 50 or zs_.min() > -Z0 + 50: continue
@@ -108,8 +125,13 @@ for r in osm["roads"]:
         # Smooth out the survey's noise along the road (about 25 m).
         if len(y) > 4:
             k = np.ones(3) / 3; yp = np.pad(y, 1, mode="edge"); y = np.convolve(yp, k, mode="valid")
-    rec = {"k": r["k"], "w": round(width(r), 2), "p": [round(v, 1) for q in p for v in q], "y": [round(float(v), 2) for v in y]}
-    for key in ("n", "r", "l", "o", "s", "j"):
+    rec = {"k": r["k"], "w": round(width(r), 2), "p": [round(v, 1) for q in p for v in q], "y": [round(float(v), 2) for v in y],
+           "l": str(int(num(r.get("l"), LANES.get(r["k"], 2))))}
+    if ri_ in cuts_of:
+        orig = r["p"]; along = [0.0]
+        for a_, b_ in zip(orig, orig[1:]): along.append(along[-1] + math.dist(a_, b_))
+        rec["c"] = [v for vi, half in cuts_of[ri_] for v in (round(along[vi], 1), round(half + 0.3, 1))]
+    for key in ("n", "r", "o", "s", "j"):
         if key in r: rec[key] = r[key]
     if bridge: rec["b"] = 1
     if tunnel: rec["t"] = 1

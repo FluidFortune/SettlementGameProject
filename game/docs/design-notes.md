@@ -1495,6 +1495,14 @@ realism yet." Decided: walls are drawn by a shader from each building's kind (ho
 rather than textures, so all 127,000 get them for nothing; theatres get marquees and blade signs from one pattern; street
 trees and lights by road class; signals where three or more street ends meet and one is a main street, one cycle for all;
 cars follow the car ahead and stop at red. Business names appear only as a theatre's or a stand's own sign.
+Then (22:23): "1,000 cars in a city of 4 million? We can do better than that. 100,000. At least have some traffic flow.
+Streets all look like they're single lane each direction which isn't Los Angeles-like. Make sure sidewalks aren't
+running halfway across streets." Measured first: GDScript moves 100,000 simple cars in about 15 ms, but nodes for each
+would never do. Decided: cars live in flat arrays, chained lane by lane (each knows the car ahead), worked out a
+sixteenth at a time (far ones less often), and carried on between times by the graphics card; drawn as multimeshes.
+The map already had the lane counts (most arterials 4 to 7); what was missing were the lines, so the lanes are now
+painted, centre turn lanes included, and cars use them. Sidewalks were drawn to the middle of every junction; now each
+road's sidewalks stop at the kerb of the road it meets (from the points roads share on the map).
 
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to

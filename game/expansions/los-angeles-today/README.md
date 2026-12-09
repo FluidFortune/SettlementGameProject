@@ -71,9 +71,21 @@ than their lane counts allow, and the carriageways overlap there by up to a few 
   share of the windows are lit. No textures: drawn from each building's kind and height.
 - **Along the streets**: street trees (palms on a quarter of the streets and many main ones), street lights on the main
   streets (lit at night), and signals at 1,492 junctions where main streets meet, cycling red and green.
-- **1,000 cars**, side streets too: each keeps behind the car ahead in its lane and stops at a red light.
-- The landmarks are simplified massing, recognisable by their shapes, not detailed models. Cars don't change lanes or
-  turn with care; nobody walks.
+- **100,000 cars** (`la_traffic.gd`, `car.gdshader`), on every road at densities by kind: about 18,000 on the freeways,
+  27,000 on the major arterials, 25,000 on the secondary streets, 16,000 on residential streets. Each is in one lane of
+  one road and keeps behind the car ahead; at the end of the road it waits for a green where there is a signal and for
+  room in the lane it's turning into, then carries on (mostly straight on). Queues back up from red lights and from full
+  lanes. Cars leave by the roads off the map and come in by the roads onto it. To keep this fast: a sixteenth of the
+  cars are worked out each frame (those out of sight, a fifth as often), and in between the graphics card carries each
+  on along its heading at its speed, no further than it was free to go; all of them are drawn as sixteen multimeshes.
+  About 10 ms a frame on the build server.
+- **Lanes as mapped**: most streets carry their lane count from the map (Sunset, Vermont, Western: five to seven), drawn
+  with broken white lines between the lanes, a double yellow line, or a centre turn lane between yellow lines on streets
+  with an odd number of lanes. Cars drive in those lanes.
+- **Sidewalks stop at junctions**, at the kerb of the road they meet, and stand a kerb's height above the road. The
+  same for the painted lines and the street trees.
+- The landmarks are simplified massing, recognisable by their shapes, not detailed models. Cars don't change lanes,
+  turn across each other's paths without looking, or have lights at night; nobody walks.
 - Not modelled as landmarks yet (they are on the map as plain buildings): the Pantages, El Capitan, the Cinerama Dome,
   the Hollywood Palladium, the Music Center's other halls, the Bradbury Building.
 
@@ -82,6 +94,8 @@ than their lane counts allow, and the carriageways overlap there by up to a few 
 |---|---|
 | `la.gd`, `la.tscn` | the scene |
 | `la_landmarks.gd` | the landmarks |
+| `la_traffic.gd`, `car.gdshader` | the 100,000 cars |
+| `building.gdshader` | windows, glass and shopfronts on the buildings' walls |
 | `check_la.gd` | headless checks: `godot --headless --path game -s res://expansions/los-angeles-today/check_la.gd` |
 | `shots_la.gd` | renders (Xvfb + OpenGL) to `user://shots/la_*.png` |
 | `data/` | made by `tools/build_data.py` from the sources it names (the OpenStreetMap extract and the terrain tiles, not committed) |

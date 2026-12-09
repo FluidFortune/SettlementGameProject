@@ -19,6 +19,8 @@ const SAVE_PATH := "user://la_today.json"
 const SAVE_VERSION := 1
 const Rig = preload("res://scripts/camera/camera_rig.gd")
 const Landmarks = preload("res://expansions/los-angeles-today/la_landmarks.gd")
+const Traffic = preload("res://expansions/los-angeles-today/la_traffic.gd")
+const CARS := 100000
 const NEAR := 2300.0  # squares this close to where you're looking are drawn in detail
 const FAR := 2900.0  # and let go again beyond this
 const LIFT := {"motorway": 0.16, "trunk": 0.15, "motorway_link": 0.155, "trunk_link": 0.15, "primary": 0.14, "primary_link": 0.14,
@@ -89,8 +91,7 @@ var _msg_t := 0.0
 var mode := "free"
 var car: Node3D
 var car_speed := 0.0
-var _traffic: Array = []  # cars: {node, road, lane, d, dir, v}
-var _lanes: Array = []  # drivable roads for traffic: [road index, ...]
+var traffic: RefCounted  # la_traffic.gd: the city's cars
 var _ends := {}  # point key -> [[road, end (0 start, 1 end)], ...]
 var _rng := RandomNumberGenerator.new()
 
@@ -146,8 +147,11 @@ func _ready() -> void:
 	rig.ground = ground
 	(rig.get_child(0) as Camera3D).far = 16000.0
 	_build_hud()
-	_build_traffic(1000)
+	_build_ends()
 	_find_signals()
+	traffic = Traffic.new()
+	traffic.set("s", self)
+	traffic.call("setup", CARS)
 	_lap("traffic")
 	var loaded := _load()
 	if not loaded:
@@ -214,7 +218,8 @@ func _read_map() -> void:
 			var d := (b - a).normalized()
 			nor[i] = Vector2(-d.y, d.x)
 		var rec := {"k": str(r["k"]), "w": float(r["w"]), "pts": pts, "ys": ys, "nor": nor, "b": r.has("b"), "t": r.has("t"),
-			"n": str(r.get("n", "")), "ref": str(r.get("r", "")), "lanes": int(str(r.get("l", "0")).split(";")[0].to_int()), "o": str(r.get("o", ""))}
+			"n": str(r.get("n", "")), "ref": str(r.get("r", "")), "lanes": int(str(r.get("l", "0")).split(";")[0].to_int()), "o": str(r.get("o", "")),
+			"cuts": PackedFloat32Array(r.get("c", []))}
 		var ri := roads.size()
 		roads.append(rec)
 		# Its segments, by the square their middle is in; and the 32 m cells they cross, for driving on.
@@ -544,10 +549,21 @@ func _draw_roads(bt: Tri, k: int) -> void:
 			var ya := ys[i] + lift
 			var yb := ys[i + 1] + lift
 			bt.quad(_v3(a + na * half, ya), _v3(a - na * half, ya), _v3(b - nb * half, yb), _v3(b + nb * half, yb), col)
+			var spans := _open_spans(r, i)
 			if walks:
-				for sgn: float in [-1.0, 1.0]:
-					bt.quad(_v3(a + na * sgn * half, ys[i] + 0.04), _v3(a + na * sgn * (half + 2.4), ys[i] + 0.04),
-						_v3(b + nb * sgn * (half + 2.4), ys[i + 1] + 0.04), _v3(b + nb * sgn * half, ys[i + 1] + 0.04), Color(0.7, 0.69, 0.65))
+				# Sidewalks, a kerb above the road, stopping at the kerb of any road that meets this one.
+				for sp: Vector2 in spans:
+					var p0 := a.lerp(b, sp.x)
+					var p1 := a.lerp(b, sp.y)
+					var n0 := na.lerp(nb, sp.x).normalized()
+					var n1 := na.lerp(nb, sp.y).normalized()
+					var y0 := lerpf(ya, yb, sp.x)
+					var y1 := lerpf(ya, yb, sp.y)
+					for sgn: float in [-1.0, 1.0]:
+						bt.quad(_v3(p0 + n0 * sgn * half, y0 + 0.15), _v3(p0 + n0 * sgn * (half + 2.4), y0 + 0.15),
+							_v3(p1 + n1 * sgn * (half + 2.4), y1 + 0.15), _v3(p1 + n1 * sgn * half, y1 + 0.15), Color(0.72, 0.71, 0.67))
+						bt.wall(_v3(p0 + n0 * sgn * half, 0), _v3(p1 + n1 * sgn * half, 0), y0 + 0.15, y0 - 0.05, _v3(-n0 * sgn, 0), Color(0.62, 0.61, 0.58))
+						bt.wall(_v3(p0 + n0 * sgn * (half + 2.4), 0), _v3(p1 + n1 * sgn * (half + 2.4), 0), y0 + 0.15, y0 - 1.5, _v3(n0 * sgn, 0), Color(0.6, 0.59, 0.55))
 			if bridge:
 				# The deck: its edges, its underside, its parapets; a pier where it's high enough to need one.
 				for sgn: float in [-1.0, 1.0]:
@@ -566,12 +582,10 @@ func _draw_roads(bt: Tri, k: int) -> void:
 							var p0: Vector2 = cc + (dir * o[q].x + na * o[q].y) * 0.8
 							var p1: Vector2 = cc + (dir * o[(q + 1) % 4].x + na * o[(q + 1) % 4].y) * 0.8
 							bt.wall(_v3(p0, 0), _v3(p1, 0), ya - 1.4, gy - 0.5, _v3((p0 + p1) / 2.0 - cc, 0).normalized(), Color(0.66, 0.65, 0.62))
-			else:
+			elif not walks:
 				# A verge down the sides, so a road on a slope doesn't float.
 				for sgn: float in [-1.0, 1.0]:
-					var ea := a + na * sgn * (half + (2.4 if walks else 0.0))
-					var eb := b + nb * sgn * (half + (2.4 if walks else 0.0))
-					bt.wall(_v3(ea, 0), _v3(eb, 0), minf(ya, ys[i] + 0.04), ys[i] - 1.5, _v3(na * sgn, 0), col.darkened(0.2))
+					bt.wall(_v3(a + na * sgn * half, 0), _v3(b + nb * sgn * half, 0), ya, ys[i] - 1.5, _v3(na * sgn, 0), col.darkened(0.2))
 			# Lane lines: a freeway's every 3.66 m, dashed, with solid edge lines; a two-way street's centre line.
 			if fwy and i % 2 == 0:
 				var lanes := maxi(int(r["lanes"]), 1)
@@ -584,9 +598,70 @@ func _draw_roads(bt: Tri, k: int) -> void:
 			if fwy:
 				_paint(bt, a, na, b, nb, -(-half + 0.6), 0.15, ya + 0.02, Color(0.95, 0.85, 0.3))
 				_paint(bt, a, na, b, nb, -(half - 2.4), 0.15, ya + 0.02, Color(0.92, 0.92, 0.88))
-			elif kind in ["primary", "secondary", "tertiary"] and str(r["o"]) not in ["yes", "-1"]:
-				_paint(bt, a, na, b, nb, 0.15, 0.1, ya + 0.02, Color(0.95, 0.8, 0.25))
-				_paint(bt, a, na, b, nb, -0.15, 0.1, ya + 0.02, Color(0.95, 0.8, 0.25))
+			elif kind in ["primary", "secondary", "tertiary", "unclassified", "trunk"] or (kind == "residential" and int(r["lanes"]) >= 3):
+				_street_lines(bt, r, i, a, b, na, nb, ya, yb, spans)
+
+
+## The parts of a stretch of road (as shares of it, from and to) that aren't inside a junction.
+func _open_spans(r: Dictionary, i: int) -> Array[Vector2]:
+	var out: Array[Vector2] = [Vector2(0.0, 1.0)]
+	var cuts: PackedFloat32Array = r["cuts"]
+	if cuts.is_empty():
+		return out
+	_len(r)
+	var cum: PackedFloat32Array = r["cum"]
+	var s0 := cum[i]
+	var s1 := cum[i + 1]
+	var length := maxf(s1 - s0, 0.001)
+	for c in range(0, cuts.size(), 2):
+		var lo := (cuts[c] - cuts[c + 1] - s0) / length
+		var hi := (cuts[c] + cuts[c + 1] - s0) / length
+		if hi <= 0.0 or lo >= 1.0:
+			continue
+		var next: Array[Vector2] = []
+		for sp in out:
+			if hi <= sp.x or lo >= sp.y:
+				next.append(sp)
+				continue
+			if lo > sp.x:
+				next.append(Vector2(sp.x, lo))
+			if hi < sp.y:
+				next.append(Vector2(hi, sp.y))
+		out = next
+	return out
+
+
+## A street's lines, by its lanes: a double yellow down the middle (or a centre turn lane between two
+## yellow lines, on a street with an odd number of lanes), and broken white lines between the lanes
+## each way. One-way streets: broken white lines between their lanes.
+func _street_lines(bt: Tri, r: Dictionary, i: int, a: Vector2, b: Vector2, na: Vector2, nb: Vector2, ya: float, yb: float, spans: Array[Vector2]) -> void:
+	var total := maxi(int(r["lanes"]), 1)
+	var one_way := str(r["o"]) in ["yes", "-1"]
+	var yellow := Color(0.95, 0.8, 0.25)
+	var white := Color(0.92, 0.92, 0.88)
+	var dashed := i % 2 == 0
+	for sp in spans:
+		var p0 := a.lerp(b, sp.x)
+		var p1 := a.lerp(b, sp.y)
+		var y := lerpf(ya, yb, sp.x) + 0.02
+		var dash_end := p0 + (p1 - p0).normalized() * minf(3.0, p0.distance_to(p1))
+		if one_way:
+			if dashed:
+				for k in range(1, total):
+					_paint(bt, p0, na, dash_end, nb, (k - total / 2.0) * 3.3, 0.12, y, white)
+			continue
+		var per := clampi(total >> 1, 1, 8)
+		var middle := (total - per * 2) * 3.3 / 2.0
+		if middle > 0.1:
+			for sgn: float in [-1.0, 1.0]:
+				_paint(bt, p0, na, p1, nb, sgn * middle, 0.14, y, yellow)
+		elif str(r["k"]) != "residential":
+			for sgn: float in [-1.0, 1.0]:
+				_paint(bt, p0, na, p1, nb, sgn * 0.15, 0.1, y, yellow)
+		if dashed:
+			for k in range(1, per):
+				for sgn: float in [-1.0, 1.0]:
+					_paint(bt, p0, na, dash_end, nb, sgn * (middle + 3.3 * k), 0.12, y, white)
 
 
 ## A painted line `off` metres to the right of a segment's middle (the left is +normal), `w` wide.
@@ -823,12 +898,20 @@ func _furniture(root: Node3D, k: int) -> void:
 			var b := pts[i + 1]
 			var seg := a.distance_to(b)
 			var step := 18.0 if palm_street else 13.0
+			var clear := _open_spans(r, i)
 			var d := 0.0
 			while d < seg:
 				var f := d / seg
+				var in_junction := true
+				for sp in clear:
+					if f >= sp.x and f <= sp.y:
+						in_junction = false
+				if in_junction:
+					d += 4.0
+					continue
 				var p := a.lerp(b, f)
 				var nn := nor[i].lerp(nor[i + 1], f).normalized()
-				var y := lerpf(ys[i], ys[i + 1], f)
+				var y := lerpf(ys[i], ys[i + 1], f) + float(LIFT.get(kind, 0.1)) + 0.15
 				if since_tree + d >= step:
 					since_tree = -d
 					for sgn: float in [-1.0, 1.0]:
@@ -965,6 +1048,23 @@ func _car_node(col: Color) -> Node3D:
 	return n
 
 
+## Where roads end, by place: [[road, 0 for its start or 1 for its end], ...].
+func _build_ends() -> void:
+	for ri in roads.size():
+		var r: Dictionary = roads[ri]
+		if not SPEED.has(str(r["k"])) or bool(r["t"]):
+			continue
+		var pts: PackedVector2Array = r["pts"]
+		if pts.size() < 2:
+			continue
+		_len(r)
+		for e in 2:
+			var key := _key(pts[0] if e == 0 else pts[pts.size() - 1])
+			if not _ends.has(key):
+				_ends[key] = []
+			(_ends[key] as Array).append([ri, e])
+
+
 func _build_car() -> void:
 	car = _car_node(Color(0.7, 0.12, 0.1))
 	car.name = "YourCar"
@@ -1041,44 +1141,6 @@ func toggle_drive() -> void:
 		_say("Driving: W/↑ go, S/↓ brake and reverse, A/D or ←/→ steer. Roads, bridges and freeways are at their real sizes. V to get out.")
 
 
-## Cars on the bigger roads: each keeps its lane at its lane's speed, and at the end of a road takes
-## one that carries on from there. (They don't yet give way to one another.)
-func _build_traffic(count: int) -> void:
-	var total := 0.0
-	var weights: Array[float] = []
-	for ri in roads.size():
-		var r: Dictionary = roads[ri]
-		var kind := str(r["k"])
-		if not SPEED.has(kind) or bool(r["t"]):
-			continue
-		var pts: PackedVector2Array = r["pts"]
-		if pts.size() < 2:
-			continue
-		_lanes.append(ri)
-		var lanes := maxi(int(r["lanes"]), 1)
-		total += _len(r) * lanes * (3.0 if kind == "motorway" else (0.35 if kind in ["residential", "unclassified"] else 1.0))
-		weights.append(total)
-		for e in 2:
-			var key := _key(pts[0] if e == 0 else pts[pts.size() - 1])
-			if not _ends.has(key):
-				_ends[key] = []
-			(_ends[key] as Array).append([ri, e])
-	if _lanes.is_empty():
-		return
-	for n in count:
-		var pick := _rng.randf() * total
-		var at := weights.bsearch(pick)
-		var ri: int = _lanes[clampi(at, 0, _lanes.size() - 1)]
-		var r: Dictionary = roads[ri]
-		var dirs := _dirs(r)
-		var node := _car_node(CAR_COLORS[_rng.randi() % CAR_COLORS.size()])
-		add_child(node)
-		var c := {"node": node, "road": ri, "dir": dirs[_rng.randi() % dirs.size()], "lane": 0, "d": _rng.randf() * _len(r), "v": 0.0, "vmax": 10.0}
-		_lane_for(c)
-		_traffic.append(c)
-		_place(c)
-
-
 func _len(r: Dictionary) -> float:
 	if not r.has("len"):
 		var pts: PackedVector2Array = r["pts"]
@@ -1103,104 +1165,28 @@ func _dirs(r: Dictionary) -> Array:
 	return [1, -1]
 
 
-func _lane_for(c: Dictionary) -> void:
-	var r: Dictionary = roads[int(c["road"])]
-	var lanes := maxi(int(r["lanes"]), 1)
-	var per_way := lanes if _dirs(r).size() == 1 else maxi(lanes >> 1, 1)
-	c["lane"] = _rng.randi() % per_way
-	c["vmax"] = float(SPEED.get(str(r["k"]), 12.0)) * (1.0 - 0.07 * int(c["lane"])) * _rng.randf_range(0.9, 1.08)
-	c["v"] = c["vmax"]
-
-
-func _place(c: Dictionary) -> void:
-	var r: Dictionary = roads[int(c["road"])]
-	var pts: PackedVector2Array = r["pts"]
-	var cum: PackedFloat32Array = r["cum"]
-	var ys: PackedFloat32Array = r["ys"]
-	var d := clampf(float(c["d"]), 0.0, float(r["len"]))
-	var i := clampi(cum.bsearch(d) - 1, 0, pts.size() - 2)
-	var t := clampf((d - cum[i]) / maxf(cum[i + 1] - cum[i], 0.001), 0.0, 1.0)
-	var dir := (pts[i + 1] - pts[i]).normalized() * float(c["dir"])
-	var lanes := maxi(int(r["lanes"]), 1)
-	var w := float(r["w"])
-	var right := Vector2(-dir.y, dir.x)  # to the right of the way the car is going
-	var off := 3.3 * (int(c["lane"]) + 0.5)  # two-way: lanes counted out from the middle
-	if _dirs(r).size() == 1:
-		# One way: lanes counted from the inside (fast) lane, which on a freeway is by the barrier.
-		if str(r["k"]) in ["motorway", "motorway_link", "trunk", "trunk_link"]:
-			off = -w / 2.0 + 0.6 + 3.66 * (int(c["lane"]) + 0.5)
-		else:
-			off = 3.3 * (int(c["lane"]) + 0.5 - lanes / 2.0)
-	var mid := pts[i].lerp(pts[i + 1], t)
-	var p := mid + right * off
-	var node: Node3D = c["node"]
-	node.position = Vector3(p.x, lerpf(ys[i], ys[i + 1], t) + float(LIFT.get(str(r["k"]), 0.1)), p.y)
-	node.rotation.y = atan2(-dir.x, -dir.y)
-
-
-## The cars move on: each keeps behind the one ahead of it in its lane, and stops for a red light.
+## The traffic moves on, and the lights change.
 func _traffic_step(delta: float) -> void:
 	_sig_t += delta
-	var focus := Vector2(rig.position.x, rig.position.z)
-	# Who's ahead of whom: the cars in each lane of each road, front first.
-	var rows := {}
-	for c in _traffic:
-		var key := Vector3i(int(c["road"]), int(c["dir"]), int(c["lane"]))
-		if not rows.has(key):
-			rows[key] = []
-		(rows[key] as Array).append(c)
-	for key in rows:
-		var row: Array = rows[key]
-		row.sort_custom(func(a, b): return _ahead_of(a) > _ahead_of(b))
-		for i in row.size():
-			var c: Dictionary = row[i]
-			var r: Dictionary = roads[int(c["road"])]
-			var room := INF
-			if i > 0:
-				room = _ahead_of(row[i - 1]) - _ahead_of(c) - 7.0
-			var to_end := float(r["len"]) - _ahead_of(c)
-			var sig := int(_sig_at.get(_end_key(c), -1))
-			if sig >= 0 and not _green(sig, c):
-				room = minf(room, to_end - float(r["w"]) * 0.5 - 2.0)
-			var want := float(c["vmax"])
-			var v := minf(want, sqrt(2.0 * 4.0 * maxf(room, 0.0)))
-			c["v"] = move_toward(float(c["v"]), v, (2.5 if v > float(c["v"]) else 9.0) * delta)
-			c["d"] = float(c["d"]) + float(c["v"]) * delta * float(c["dir"])
-			if float(c["d"]) < 0.0 or float(c["d"]) > float(r["len"]):
-				_next_road(c)
-			var node: Node3D = c["node"]
-			var far := Vector2(node.position.x, node.position.z).distance_to(focus) > 2600.0
-			node.visible = not far
-			if not far:
-				_place(c)
+	traffic.call("step", delta)
 	_show_signals()
 
 
-## How far along its road a car has come, the way it's going.
-func _ahead_of(c: Dictionary) -> float:
-	return float(c["d"]) if int(c["dir"]) > 0 else float(roads[int(c["road"])]["len"]) - float(c["d"])
-
-
-func _end_key(c: Dictionary) -> Vector2i:
-	var pts: PackedVector2Array = roads[int(c["road"])]["pts"]
-	return _key(pts[pts.size() - 1] if int(c["dir"]) > 0 else pts[0])
+## Is the light green for traffic coming to a junction along a road (from its end `side`: 1 its end, 0 its start)?
+func _green_for(sig: int, ri: int, side: int) -> bool:
+	var ph := _phase()
+	if ph == 1:
+		return false
+	var pts: PackedVector2Array = roads[ri]["pts"]
+	var dir := (pts[pts.size() - 1] - pts[pts.size() - 2]) if side == 1 else (pts[0] - pts[1])
+	var on_a := absf(dir.normalized().dot(_signals[sig]["axis"])) > 0.7
+	return on_a == (ph == 0)
 
 
 ## A junction's lights: a 34-second cycle, one way through green for 15 s, then all red, then the other.
 func _phase() -> int:
 	var t := fmod(_sig_t, 34.0)
 	return 0 if t < 15.0 else (1 if t < 17.0 else (2 if t < 32.0 else 1))
-
-
-func _green(sig: int, c: Dictionary) -> bool:
-	var ph := _phase()
-	if ph == 1:
-		return false
-	var r: Dictionary = roads[int(c["road"])]
-	var pts: PackedVector2Array = r["pts"]
-	var dir := (pts[pts.size() - 1] - pts[pts.size() - 2]) if int(c["dir"]) > 0 else (pts[0] - pts[1])
-	var on_a := absf(dir.normalized().dot(_signals[sig]["axis"])) > 0.7
-	return on_a == (ph == 0)
 
 
 func _show_signals() -> void:
@@ -1235,40 +1221,6 @@ func _find_signals() -> void:
 		var at: Vector2 = (first["pts"] as PackedVector2Array)[0] if int(here[0][1]) == 0 else (first["pts"] as PackedVector2Array)[(first["pts"] as PackedVector2Array).size() - 1]
 		_sig_at[key] = _signals.size()
 		_signals.append({"p": at, "axis": axis, "sq": _square_of(at), "w": float(first["w"])})
-
-
-func _next_road(c: Dictionary) -> void:
-	var r: Dictionary = roads[int(c["road"])]
-	var pts: PackedVector2Array = r["pts"]
-	var at := pts[pts.size() - 1] if float(c["dir"]) > 0.0 else pts[0]
-	var options: Array = []
-	for e in _ends.get(_key(at), []):
-		var ri := int(e[0])
-		if ri == int(c["road"]):
-			continue
-		var r2: Dictionary = roads[ri]
-		var way := 1 if int(e[1]) == 0 else -1  # leaving from its start runs forward; from its end, backward
-		if _dirs(r2).has(way):
-			options.append([ri, way])
-	if options.is_empty():
-		# A dead end, or the edge of the map: it's next seen somewhere else on the same kind of road.
-		var ri: int = _lanes[_rng.randi() % _lanes.size()]
-		var r3: Dictionary = roads[ri]
-		c["road"] = ri
-		var dirs := _dirs(r3)
-		c["dir"] = dirs[_rng.randi() % dirs.size()]
-		c["d"] = _rng.randf() * _len(r3)
-		_lane_for(c)
-		return
-	var pick: Array = options[_rng.randi() % options.size()]
-	c["road"] = int(pick[0])
-	c["dir"] = int(pick[1])
-	var nr: Dictionary = roads[int(pick[0])]
-	c["d"] = 0.0 if int(pick[1]) > 0 else _len(nr)
-	var lanes := maxi(int(nr["lanes"]), 1)
-	var per_way := lanes if _dirs(nr).size() == 1 else maxi(lanes >> 1, 1)
-	c["lane"] = mini(int(c["lane"]), per_way - 1)
-	c["vmax"] = float(SPEED.get(str(nr["k"]), 12.0)) * (1.0 - 0.07 * int(c["lane"]))
 
 
 # ---------------------------------------------------------------- the screen, the keys, the clock

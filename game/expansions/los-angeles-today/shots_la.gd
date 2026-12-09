@@ -33,6 +33,11 @@ const SHOTS := [
 	["25_cinerama_dome", -3974, -1121, 20, -32, 120, 15.0],
 	["26_hollywood_boulevard_street_level", -4900, -1490, 270, -6, 60, 15.0],
 	["27_a_junction_with_signals", "@signal", 0, 30, -18, 45, 15.0],
+	["28_the_101_at_rush_hour", -3300, -1760, 120, -24, 170, 16.0],
+	["29_sunset_and_vermont", -1300, -1040, 45, -26, 130, 15.5],
+	["30_the_110_and_downtown", 3000, 3300, 160, -14, 400, 15.8],
+	["31_wilshire_in_koreatown", -1700, 2900, 90, -32, 240, 13.0],
+	["32_traffic_from_griffith_park_at_dusk", -1420, -3200, 152, -14, 1100, 17.8],
 ]
 
 func _initialize() -> void:
@@ -78,7 +83,7 @@ func _run() -> void:
 			at = s._signals[s._signals.size() >> 1]["p"]
 		s._view_to(Vector3(at.x, 0, at.y), float(v[3]), float(v[4]), float(v[5]))
 		s._stream(true)
-		for k in 40:
+		for k in 64:
 			s._traffic_step(0.1)
 		s._update_hud()
 		await _shot(str(v[0]))
