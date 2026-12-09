@@ -1,9 +1,13 @@
 extends SceneTree
-## Headless checks for the Hill Valley Scenario prototype: it builds, runs, drives, builds out
-## Cedar Heights over time, saves to its own file and never touches the 1827 game's save.
+## Headless checks for the Hill Valley Scenario. It builds the town, runs it, drives the Kettle,
+## plans and builds roads, a zone, a freeway with ramps (and the monorail), over game-years,
+## opens a town saved by the 5 Dec build, and makes sure the 1827 game's save is never touched.
 ##   godot --headless --path game -s res://expansions/larkin-hollow-1955/check_larkin.gd
 
+const Path = preload("res://expansions/larkin-hollow-1955/larkin_path.gd")
+const SCENE := "res://expansions/larkin-hollow-1955/larkin.tscn"
 const SAVE := "user://larkin_check.json"
+const OLD := "user://larkin_check_5dec.json"
 var fails := 0
 
 
@@ -17,41 +21,48 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _open(save_path: String) -> Node3D:
+	var s: Node3D = load(SCENE).instantiate()
+	s.set("save_path", save_path)
+	root.add_child(s)
+	await process_frame
+	await process_frame
+	return s
+
+
+func _days(s: Node3D, count: int) -> void:
+	for d in count:
+		s.advance(1440.0)
+
+
 func _run() -> void:
+	root.size = Vector2i(1280, 720)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	var main_save := "res://saves/settlement_save.json"
 	var before := FileAccess.get_modified_time(main_save) if FileAccess.file_exists(main_save) else -1
 	var t0 := Time.get_ticks_msec()
-	var s: Node3D = load("res://expansions/larkin-hollow-1955/larkin.tscn").instantiate()
-	s.set("save_path", SAVE)
-	root.add_child(s)
-	await process_frame
-	await process_frame
+	var s: Node3D = await _open(SAVE)
 	print("  built in %d ms" % (Time.get_ticks_msec() - t0))
 	check(s.built_ok, "the scenario builds")
 	var st: Dictionary = s.state
-	var kits := 0
+	var by_kind := {}
 	for b in st["buildings"]:
-		if str(b["kind"]) == "kit":
-			kits += 1
-	var houses := (st["buildings"] as Array).filter(func(b): return str(b["kind"]) == "house").size()
-	var shops := (st["buildings"] as Array).filter(func(b): return str(b["kind"]) == "shop").size()
-	print("  roads %d, kit buildings %d, shops %d, houses %d" % [(st["roads"] as Array).size(), kits, shops, houses])
-	var spec_ids := {}
-	for b in s.kit["buildings"]:
-		spec_ids[str(b["id"])] = true
+		by_kind[str(b["kind"])] = int(by_kind.get(str(b["kind"]), 0)) + 1
+	print("  roads %d, buildings %s" % [(st["roads"] as Array).size(), str(by_kind)])
 	var placed := {}
 	for b in st["buildings"]:
 		placed[str(b["type"])] = true
-	var missing: Array = spec_ids.keys().filter(func(k): return not placed.has(k))
+	var missing: Array = []
+	for b in s.kit["buildings"]:
+		if not placed.has(str(b["id"])):
+			missing.append(str(b["id"]))
 	check(missing.is_empty(), "every building in the kit is in the town (missing: %s)" % str(missing))
 	var zones := {}
 	for b in st["buildings"]:
 		zones[str(b["zone"])] = true
-	check(zones.size() == 9, "buildings in all nine zones (%d)" % zones.size())
-	check(houses > 300, "neighbourhoods of houses")
+	check(zones.size() == 9, "buildings in all nine zones")
+	check(int(by_kind.get("house", 0)) > 300, "neighbourhoods of houses")
 	var cc: Dictionary = s.cedar_counts()
-	print("  Cedar Heights: ", cc)
 	check(int(cc["lots"]) == 140, "Cedar Heights has 140 lots")
 	var stages := {}
 	for b in st["buildings"]:
@@ -59,25 +70,42 @@ func _run() -> void:
 			stages[int(b["stage"])] = true
 	check(stages.size() == 7, "lots at every stage, surveyed to lived in")
 	check(s.landmarks.has("clock_tower") and s.landmarks.has("old_cedar") and s.landmarks.has("hale_cabin"), "the landmarks")
-	check(s.graph.size() > 50, "a road network for traffic (%d junctions)" % s.graph.size())
-	# Overlaps: no two buildings share ground.
-	var overlap := 0
-	var cells := {}
+	var spots := {}
+	var doubled := 0
 	for b in st["buildings"]:
-		if str(b["kind"]) in ["tree"] or str(b["type"]) in ["stadium", "drive_in_lot"]:
+		if str(b["kind"]) == "tree" or str(b["type"]) in ["stadium", "drive_in_lot"]:
 			continue
 		var key := Vector2i(roundi(float(b["x"])), roundi(float(b["z"])))
-		if cells.has(key):
-			overlap += 1
-		cells[key] = true
-	check(overlap == 0, "no two buildings on the same spot")
-	# Cars move.
-	var car: Node3D = s._cars[0]["node"]
+		if spots.has(key):
+			doubled += 1
+		spots[key] = true
+	check(doubled == 0, "no two buildings on the same spot")
+	# ---- what's on the screen (the key list was once drawn off the top of it)
+	var screen := Rect2(Vector2.ZERO, Vector2(root.size))
+	var off_screen: Array = []
+	for c: Control in [s._hud_top, s._hud_right, s._hud_help, s.hud_stack, s._drive_btn, s.build_btn]:
+		if not screen.encloses(c.get_global_rect()) or c.get_global_rect().size.y < 8.0:
+			off_screen.append("%s %s" % [c.get_class(), str(c.get_global_rect())])
+	check(off_screen.is_empty(), "the keys, buttons and readouts are all on the screen %s" % str(off_screen))
+	check(s._hud_help.visible and s._hud_help.text.contains("drive the Kettle"), "the key list shows when the town opens")
+	s.build.toggle_bar()
+	await process_frame
+	check(screen.encloses(s.build._bar.get_global_rect()) and screen.encloses(s._hud_help.get_global_rect()), "the build bar opens on the screen, the keys still above it")
+	s.build.toggle_bar()
+	# ---- traffic on the streets
+	check(s.traffic.junction_count() > 150, "a road network for traffic (%d junctions)" % s.traffic.junction_count())
+	var car: Node3D = s.traffic.cars[0]["node"]
 	var p0 := car.position
 	for k in 30:
 		await process_frame
 	check(car.position.distance_to(p0) > 0.1, "traffic moves")
-	# Driving.
+	var cuts_main: Array = s.traffic.cuts.get("road_0000", [])
+	var at_hale := false
+	for cu in cuts_main:
+		if absf(float(cu["s"]) - 1144.0) < 2.0:  # Main Street starts at z = -1016; Hale Street is at z = 128
+			at_hale = true
+	check(at_hale, "Main Street's sidewalks stop where Hale Street meets it (they used to stop 1,296 m away)")
+	# ---- the Kettle
 	var k0: Vector3 = s.kettle.position
 	s._set_mode("drive", false)
 	for k in 120:
@@ -85,115 +113,301 @@ func _run() -> void:
 	check(s.kettle.position.distance_to(k0) > 20.0, "the Kettle drives (%.0f m)" % s.kettle.position.distance_to(k0))
 	for k in 120:
 		s.drive_step(1.0 / 30.0, -1.0, 0.0)
-	# Building out over time: twelve weeks.
+	s.kettle_speed = 0.0
+	s._set_mode("free", false)
+	# ---- Cedar Heights builds out over time
 	s.state["t_min"] = 2.0 * 1440.0 + 7.0 * 60.0  # Monday 17 Oct, 7 am
 	var before_cc: Dictionary = s.cedar_counts()
-	var steps := 0
-	for k in 84 * 48:
-		s.advance(30.0)
+	_days(s, 84)
 	var after_cc: Dictionary = s.cedar_counts()
-	print("  after twelve weeks: ", after_cc)
+	print("  Cedar Heights after twelve weeks: ", after_cc)
 	check(int(after_cc["lived_in"]) > int(before_cc["lived_in"]), "families move in as houses are finished")
 	check(int(after_cc["waiting"]) < int(before_cc["waiting"]), "crews break new ground")
-	# Nothing jumps: one working day moves a lot by at most one stage.
 	var snap := {}
 	for b in s.state["buildings"]:
 		if str(b["kind"]) == "lot":
 			snap[str(b["id"])] = int(b["stage"])
-	for k in 48:
-		s.advance(30.0)
+	_days(s, 1)
 	var jumped := 0
 	for b in s.state["buildings"]:
 		if str(b["kind"]) == "lot" and int(b["stage"]) - int(snap[str(b["id"])]) > 1:
 			jumped += 1
 	check(jumped == 0, "no lot skips a stage in a day")
-	# ---- Building: a boulevard, a zone and a freeway, all over time.
+	# ---- building: roads at any angle, with bends
 	var bd = s.build
-	s.state["t_min"] = 30.0 * 1440.0 + 7.0 * 60.0  # Monday 14 Nov, 7 am
+	s.state["t_min"] = 100.0 * 1440.0 + 7.0 * 60.0  # a Monday, 7 am
+	check(s.weekday() == 1, "(the clock is at a Monday)")
+	bd.toggle_bar()
 	var roads_before := (s.state["roads"] as Array).size()
 	bd.pick_tool("boulevard")
-	bd.click(Vector2(-120, 560))
-	bd.click(Vector2(-110, 870))
-	check(not bd.plan.is_empty() and float(bd.plan["a"].x) == float(bd.plan["b"].x), "a boulevard plan runs straight (north-south)")
-	var blvd_hits: int = (bd.plan["hit"] as Array).size()
+	bd.click(Vector2(-120, 600))
+	bd.click(Vector2(-112, 882))
+	bd.finish_route()
+	var plan_line: PackedVector2Array = bd.plan.get("path", PackedVector2Array())
+	check(plan_line.size() == 2 and is_equal_approx(plan_line[0].x, plan_line[1].x), "a boulevard clicked nearly north-south is squared up")
+	check(str(bd._panel_text.text).contains("joins the town's roads"), "the plan says it joins the town's roads")
 	bd.approve()
 	var blvd: Dictionary = s.state["roads"][-1]
 	check(str(blvd["status"]) == "building" and (s.state["roads"] as Array).size() == roads_before + 1, "approved: the boulevard is a job, not a road yet")
+	bd.pick_tool("boulevard")
+	for p in [Vector2(900, -400), Vector2(940, -400), Vector2(940, -370)]:
+		bd.click(p)
+	bd.finish_route()
+	check(bd.plan.is_empty() and bd.points.size() == 3, "a bend too sharp for a boulevard is refused, the points kept to put right")
 	bd.pick_tool("residential")
 	bd.click(Vector2(600, 600))
 	bd.click(Vector2(840, 830))
-	var zone_lots: int = 0
-	check(not bd.plan.is_empty(), "a residential zone plan")
+	check(str(bd._panel_text.text).contains("don't touch any road"), "a zone out on its own is told so")
 	bd.approve()
-	for b in s.state["buildings"]:
-		if str(b.get("estate", "")) != "":
-			zone_lots += 1
+	var zone_lots: int = bd.zone_lots().size()
 	check(zone_lots > 20, "the zone is laid out in lots (%d), none started" % zone_lots)
+	var street_names := {}
+	for r in s.state["roads"]:
+		if r.has("seq") and str(r["name"]) != "":
+			street_names[str(r["name"])] = true
+	check(street_names.size() == (s.state["roads"] as Array).size() - roads_before, "every new road has a name of its own %s" % str(street_names.keys()))
+	# ---- the freeway: a route with a bend, ramps at Main Street, and two ramps placed by hand
 	bd.pick_tool("freeway")
 	for p in [Vector2(-700, 560), Vector2(500, 560), Vector2(1100, 300)]:
 		bd.click(p)
 	bd.finish_route()
-	check(not bd.plan.is_empty() and not bd._ok_btn.disabled, "a freeway route that can be approved")
-	var parts: Array = bd.plan["parts"]
+	check(bd.can_approve(), "a freeway route with a bend can be approved")
 	var roles := {}
-	for pt in parts:
-		roles[str(pt["role"])] = int(roles.get(str(pt["role"]), 0)) + 1
+	for part in bd.plan["parts"]:
+		roles[str(part["role"])] = int(roles.get(str(part["role"]), 0)) + 1
 	print("  freeway parts: ", roles, "; in the way: ", (bd.plan["hit"] as Array).size())
-	check(int(roles.get("ramp", 0)) >= 4 and int(roles.get("end", 0)) == 2, "ramps at a main road, an end piece at each end")
-	var doomed: int = (bd.plan["hit"] as Array).size()
+	check(int(roles.get("ramp", 0)) == 4 and int(roles.get("end", 0)) == 2 and int(roles.get("temporary", 0)) == 1, "four ramps at Main Street, an end piece at each end, a temporary roadway at the loose one")
+	check((bd.plan["path"] as PackedVector2Array).size() > 8, "the bend is a curve, not a corner")
+	var in_the_way: int = (bd.plan["hit"] as Array).size()
 	bd.approve()
+	check((s.state["works"] as Array).any(func(w): return str(w["role"]) == "end" and int(w["order"]) == 0), "work starts with the end piece at the end clicked first")
+	bd.pick_tool("ramp")
+	bd.click(Vector2(0, 560))
+	bd.click(Vector2(140, 610))
+	check(bd.can_approve() and str(bd._panel_text.text).contains("off the eastbound"), "a ramp placed by hand: a way off the eastbound side")
+	bd.approve()
+	bd.pick_tool("ramp")
+	bd.click(Vector2(-200, 560))
+	bd.click(Vector2(-340, 624))
+	check(bd.can_approve() and str(bd._panel_text.text).contains("onto the eastbound") and str(bd._panel_text.text).contains("no road yet"), "another: a way onto the eastbound side, coming down where there's no road yet")
+	bd.approve()
+	var onramp: Dictionary = s.state["works"][-1]
+	bd.pick_tool("ramp")
+	bd.click(Vector2(0, 560))
+	bd.click(Vector2(10, 590))
+	check(bd.plan.is_empty(), "a ramp with its foot under the freeway is refused")
+	bd.drop_tool()
 	var buildings_before := (s.state["buildings"] as Array).size()
-	for k in 48:
-		s.advance(30.0)
+	_days(s, 1)
 	check(str(blvd["status"]) == "building", "a day later the boulevard isn't open (no plop)")
-	check((s.state["works"] as Array).filter(func(w): return int(w["stage"]) >= 6).is_empty(), "a day later no freeway section is open")
+	check((s.state["works"] as Array).filter(func(w): return int(w["stage"]) >= bd.last_stage(w)).is_empty(), "a day later no piece of the freeway is finished")
 	var bad_jump := false
-	for d in 120:
-		var wsnap := {}
+	for d in 150:
+		var was := {}
 		for w in s.state["works"]:
-			wsnap[str(w["id"])] = int(w["stage"])
+			was[str(w["id"])] = int(w["stage"])
 		s.advance(1440.0)
 		for w in s.state["works"]:
-			if int(w["stage"]) - int(wsnap[str(w["id"])]) > 1:
+			if int(w["stage"]) - int(was[str(w["id"])]) > 1:
 				bad_jump = true
 	check(not bad_jump, "no piece of the freeway skips a stage in a day")
 	check(str(blvd["status"]) == "open", "the boulevard opens in time")
 	var gone := buildings_before - (s.state["buildings"] as Array).size()
-	print("  after 4 months: %d buildings cleared (%d were in the way), families waiting %d" % [gone, doomed + blvd_hits, int(float(s.state["waiting"]))])
+	print("  after 5 months: %d buildings cleared (%d were in the freeway's way), families waiting %d" % [gone, in_the_way, int(float(s.state["waiting"]))])
 	check(gone > 0, "buildings in the way were taken down")
-	for d in 300:
-		s.advance(1440.0)
+	s.traffic.ensure()
+	var lived_island: int = bd.zone_lots().filter(func(l): return int(l["stage"]) >= 0).size()
+	check(lived_island == 0 and bd._cut_off == 1 and bd.status_line().contains("cut off"), "nothing is built in the zone while its streets are cut off from the town, and the readout says why")
+	# A street at a slant from the old grid to the zone, and a backroad with a bend up from Ashby Road.
+	bd.pick_tool("street")
+	bd.click(Vector2(504, 608))
+	bd.click(Vector2(600, 632))
+	bd.finish_route()
+	var slant: PackedVector2Array = bd.plan.get("path", PackedVector2Array())
+	check(slant.size() == 2 and absf(slant[0].x - slant[1].x) > 50.0 and absf(slant[0].y - slant[1].y) > 10.0, "a street at a slant")
+	bd.approve()
+	bd.pick_tool("backroad")
+	for p in [Vector2(640, 896), Vector2(640, 850), Vector2(720, 830)]:
+		bd.click(p)
+	bd.finish_route()
+	check((bd.plan.get("path", PackedVector2Array()) as PackedVector2Array).size() > 4 and str(bd._panel_text.text).contains("1 bend"), "a backroad with a bend")
+	bd.approve()
+	var bendy: Dictionary = s.state["roads"][-1]
+	bd.pick_tool("backroad")
+	bd.click(Vector2(-340, 624))
+	bd.click(Vector2(-248, 608))
+	bd.finish_route()
+	bd.approve()
+	_days(s, 300)
+	s.traffic.ensure()
 	var open_secs: int = (s.state["works"] as Array).filter(func(w): return str(w["role"]) == "section" and int(w["stage"]) >= 6).size()
 	var all_secs: int = (s.state["works"] as Array).filter(func(w): return str(w["role"]) == "section").size()
-	print("  after 14 months: %d of %d sections open; status: %s" % [open_secs, all_secs, bd.status_line().replace("\n", " | ")])
-	check(open_secs == all_secs, "the freeway is finished in a little over a year")
-	var lived_z := 0
-	for b in s.state["buildings"]:
-		if str(b.get("estate", "")) != "" and int(b["stage"]) == 6:
-			lived_z += 1
-	check(lived_z > 0, "families who came for the work live in the new zone (%d houses)" % lived_z)
-	# Weekends: nobody works on Sunday.
-	s.state["t_min"] = 8.0 * 1440.0 + 10.0 * 60.0  # Sunday 23 Oct, 10 am
-	check(not s.working_hours(), "no work on a Sunday")
+	print("  after 15 months: %s" % bd.status_line().replace("\n", " | "))
+	check(open_secs == all_secs and bd.jobs().is_empty(), "the freeway and its ramps are finished in about a year and a quarter")
+	check(str(bendy["status"]) == "open" and s.traffic.joined.has(str(bendy["id"])), "the bent backroad is open and joined to the town")
+	var lived_zone: int = bd.zone_lots().filter(func(l): return int(l["stage"]) == 6).size()
+	check(lived_zone > 0 and bd._cut_off == 0, "with a road to it the zone fills up (%d houses lived in)" % lived_zone)
+	# ---- one network: cars go up the ramps, along the freeway and down again
+	var kinds := {}
+	for e in s.traffic.edges:
+		if bool(e["ok"]):
+			kinds[str(e["kind"])] = int(kinds.get(str(e["kind"]), 0)) + 1
+	print("  the network: ", kinds)
+	check(int(kinds.get("fwy", 0)) > 20 and int(kinds.get("exit", 0)) == 3 and int(kinds.get("entry", 0)) == 3 and int(kinds.get("end", 0)) == 4, "both carriageways, three ways off, three ways on, both end pieces")
+	check(s.traffic.live.has(str(onramp["id"])), "the ramp that had no road at its foot is in use now a backroad reaches it")
+	for k in 4800:
+		s.traffic.step(0.25)
+	print("  twenty minutes of traffic: ", s.traffic.took, "; on the freeway now: ", s.traffic.cars_on("fwy"))
+	check(int(s.traffic.took["exit"]) > 0 and int(s.traffic.took["entry"]) > 0 and int(s.traffic.took["end"]) > 0, "cars take the ramps on and off, and the end pieces")
+	var low := 0
+	for c in s.traffic.cars:
+		var node: Node3D = c["node"]
+		var h := node.position.y - float(s.ground(node.position.x, node.position.z))
+		if str(s.traffic.edges[int(c["e"])]["kind"]) == "fwy" and h < 6.5:
+			low += 1
+	check(low == 0, "cars on the freeway are up on its deck")
+	# ---- the monorail option: off until it's switched on; lines down the middle; four kinds of station
+	check(not (s.mono._buttons[0] as Button).visible and s.mono.status_line() == "", "the monorail's tools are out of sight until its option is switched on")
+	s.mono.toggle()
+	check((s.mono._buttons[0] as Button).visible and bool(s.state["monorail"]), "switched on, they're in the build bar")
+	bd.pick_tool("monorail")
+	bd.click(Vector2(300, -300))
+	check(bd.plan.is_empty() and bd.points.is_empty(), "a line can't start on an ordinary street")
+	bd.click(Vector2(-118, 620))
+	bd.click(Vector2(-122, 872))
+	check(bd.can_approve() and str(bd.plan["type"]) == "mono" and str(bd._panel_text.text).contains("Maple Boulevard"), "a line down the middle of the boulevard")
+	bd.approve()
+	bd.pick_tool("st_stop")
+	bd.click(Vector2(-120, 690))
+	check(bd.can_approve() and str(bd._panel_text.text).contains("each side of the street"), "a street stop: a way up at each side of the street")
+	var stop_sides := {}
+	for band in bd.plan["bands"]:
+		stop_sides[signf(Path.at(band[0], 3.0).x + 120.0)] = true
+	check(stop_sides.size() == 2, "its two ways up stand on opposite sides, not in the middle")
+	bd.approve()
+	bd.pick_tool("st_main")
+	bd.click(Vector2(-100, 800))
+	check(bd.can_approve() and str(bd._panel_text.text).contains("station hall"), "a main station, its hall on the side clicked")
+	bd.approve()
+	bd.pick_tool("st_stop")
+	bd.click(Vector2(-120, 760))
+	check(bd.plan.is_empty(), "a station too close to another is refused")
+	bd.pick_tool("st_frontage")
+	bd.click(Vector2(-120, 700))
+	check(bd.plan.is_empty(), "a freeway station is refused on a boulevard line")
+	bd.pick_tool("monorail")
+	bd.click(Vector2(-640, 560))
+	bd.click(Vector2(-240, 560))
+	check(bd.can_approve() and str(bd._panel_text.text).contains("the freeway"), "a line down the middle of the freeway")
+	bd.approve()
+	bd.pick_tool("st_parkride")
+	bd.click(Vector2(-320, 530))
+	check(bd.can_approve() and str(bd._panel_text.text).contains("parking lot") and str(bd._panel_text.text).contains("footbridge over the carriageway"), "a park-and-ride: a lot beside the freeway and a footbridge over the road")
+	bd.approve()
+	bd.pick_tool("st_frontage")
+	bd.click(Vector2(-500, 560))
+	check(bd.can_approve() and (bd.plan["roads"] as Array).size() == 2, "a frontage-road station: a road each side of the freeway")
+	bd.approve()
+	bd.drop_tool()
+	_days(s, 1)
+	s.mono.frame(0.1, true)
+	check(s.mono._trains.is_empty() and not (s.state["works"] as Array).any(func(w): return str(w["role"]) in ["beam", "station"] and int(w["stage"]) >= 4), "a day later nothing of the monorail is finished, and no train runs")
+	_days(s, 100)
+	s.mono.frame(0.1, true)
+	var st_open: int = (s.state["works"] as Array).filter(func(w): return str(w["role"]) == "station" and int(w["stage"]) >= 4).size()
+	print("  ", s.mono.status_line())
+	check(bd.jobs().is_empty() and st_open == 4 and s.mono._trains.size() == 2, "three months on: both lines and all four stations open, a train on each line")
+	check((s.state["roads"] as Array).filter(func(r): return str(r["kind"]) == "frontage" and s.is_open(r)).size() == 2, "the two frontage roads are built")
+	var train: Dictionary = s.mono._trains.values()[0]
+	var car0: Node3D = train["cars"][0]
+	var at0 := car0.position
+	var stopped := 0
+	for k in 400:
+		s.mono.frame(0.25, true)
+		if float(train["wait"]) > 0.0:
+			stopped += 1
+	check(car0.position.distance_to(at0) > 20.0 and stopped > 20 and car0.position.y - float(s.ground(car0.position.x, car0.position.z)) > 6.0, "the train runs up on its beam, and waits at its stations")
+	s.mono.toggle()
+	check(not (s.mono._buttons[0] as Button).visible and s.mono._trains.size() == 2, "switched off again, the tools go; what's built stays")
+	# ---- the Kettle goes up the end piece, along the deck, and can't drive off the side
+	s.kettle.position = Vector3(-845.0, s.ground(-845.0, 560.0) + 0.15, 560.0)
+	s.kettle.rotation = Vector3(0.0, -PI / 2.0, 0.0)  # heading east
+	s._set_mode("drive", false)
+	for k in 400:
+		s.drive_step(1.0 / 30.0, 1.0, 0.0)
+	var up_h: float = s.kettle.position.y - float(s.ground(s.kettle.position.x, s.kettle.position.z))
+	check(s.kettle.position.x > -600.0 and absf(up_h - 7.15) < 0.3 and s.kettle_up(), "the Kettle drives up the end piece onto the deck (%.1f m up)" % up_h)
+	s.kettle.rotation.y = 0.0  # north, toward the edge
+	s.kettle_speed = 0.0
+	for k in 200:
+		s.drive_step(1.0 / 30.0, 1.0, 0.0)
+	check(s.kettle_up() and absf(s.kettle.position.z - 560.0) < 15.5, "and stops at the edge of the deck")
+	s.toggle_walk()
+	check(s.mode == "drive", "nobody gets out up there")
+	s.kettle.position = Vector3(280.0, s.ground(280.0, 650.0) + 0.15, 650.0)
+	s.kettle.rotation.y = 0.0
+	s.kettle_speed = 0.0
+	for k in 300:
+		s.drive_step(1.0 / 30.0, 1.0, 0.0)
+	check(s.kettle.position.z < 540.0 and not s.kettle_up(), "on Main Street it passes under the freeway")
 	s.kettle_speed = 0.0
 	s._set_mode("free", false)
+	# ---- weekends, the dial, saving
+	s.state["t_min"] = floorf(float(s.state["t_min"]) / 10080.0) * 10080.0 + 1440.0 + 600.0  # the Sunday after, 10 am
+	check(s.weekday() == 0 and not s.working_hours(), "no work on a Sunday")
 	s.try_dial()
 	check(s._firing > 0.0 or str(s.state.get("goal", "")) != "", "the dial answers")
 	s.state["speed"] = 0
-	s.save()
-	check(FileAccess.file_exists(SAVE), "saves to its own file")
+	check(s.save() and FileAccess.file_exists(SAVE) and not FileAccess.file_exists(SAVE + ".tmp"), "saves to its own file")
 	var after := FileAccess.get_modified_time(main_save) if FileAccess.file_exists(main_save) else -1
 	check(after == before, "the 1827 save is untouched")
 	var saved_t := float(s.state["t_min"])
 	var lived := int(s.cedar_counts()["lived_in"])
+	var saved_roads := (s.state["roads"] as Array).size()
 	s.queue_free()
 	await process_frame
-	var s2: Node3D = load("res://expansions/larkin-hollow-1955/larkin.tscn").instantiate()
-	s2.set("save_path", SAVE)
-	root.add_child(s2)
+	var s2: Node3D = await _open(SAVE)
+	s2.traffic.ensure()
+	check(absf(float(s2.state["t_min"]) - saved_t) < 0.01 and int(s2.cedar_counts()["lived_in"]) == lived and (s2.state["roads"] as Array).size() == saved_roads, "loads where it left off")
+	check(s2.traffic.live.size() == 8 and Path.length(s2.path(s2.rec(str(bendy["id"])))) > 100.0, "with its ramps in use and its bent road still bent")
 	await process_frame
-	check(absf(float(s2.state["t_min"]) - saved_t) < 0.01 and int(s2.cedar_counts()["lived_in"]) == lived, "loads where it left off")
+	check(s2.mono._trains.size() == 2 and not bool(s2.state["monorail"]), "and its monorail running, the option as it was left")
 	s2.queue_free()
+	await process_frame
+	# ---- a file that isn't a town is kept, not written over
+	var junk := FileAccess.open(SAVE, FileAccess.WRITE)
+	junk.store_string("{ not a town")
+	junk.close()
+	var s3: Node3D = await _open(SAVE)
+	var kept := false
+	for f in DirAccess.get_files_at("user://"):
+		if f.begins_with("larkin_check.unreadable-"):
+			kept = true
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + f))
+	check(s3.built_ok and kept, "a save it can't read is set aside under another name, and a new town started")
+	s3.queue_free()
+	await process_frame
+	# ---- a town saved by the 5 Dec build (a freeway half built, two zones) opens and carries on
+	var packed := FileAccess.get_file_as_bytes("res://expansions/larkin-hollow-1955/fixtures/town_5dec_build.json.gz")
+	var old := FileAccess.open(OLD, FileAccess.WRITE)
+	old.store_buffer(packed.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP))
+	old.close()
+	var s4: Node3D = await _open(OLD)
+	check(s4.built_ok and (s4.state["freeways"] as Array).size() == 1 and (s4.state["works"] as Array).size() == 27, "a town saved by the 5 Dec build opens, its freeway part built")
+	var feet_on_main := 0
+	for w in s4.state["works"]:
+		if str(w["role"]) == "ramp" and absf(float(w["b"][0]) - 280.0) < 0.5:
+			feet_on_main += 1
+	check(feet_on_main == 4, "its ramps, which stopped short of Main Street, now reach it")
+	_days(s4, 330)
+	s4.traffic.ensure()
+	check(s4.build.jobs().is_empty() and s4.traffic.live.size() == 6, "and its freeway is finished, all four ramps and both end pieces in use")
+	check(s4.build.status_line().contains("cut off"), "its zones, laid out with no road to them, say so")
+	s4.state["speed"] = 0
+	check(s4.save(), "and it saves again")
+	s4.queue_free()
+	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(OLD))
 	print("%d failed" % fails)
 	quit(1 if fails > 0 else 0)

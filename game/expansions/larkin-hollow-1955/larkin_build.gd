@@ -1,31 +1,43 @@
 extends Node
-## Planning and building in the Hill Valley Scenario (owner, 5 Dec 2026): backroads, neighbourhood
-## roads, boulevards, the freeway, and zones.
+## Planning and building in the Hill Valley Scenario: backroads, neighbourhood roads, boulevards,
+## the freeway and its ramps, and zones. (The monorail is in larkin_monorail.gd.)
 ##
 ## Nothing is built at once. A plan is drawn, shown with what it would take down, and approved;
 ## then crews do the work in stages, in working hours, on weekdays:
 ##   roads:   surveyed -> graded -> paved -> open
 ##   freeway: cleared -> graded -> piers -> deck -> paved -> open, section by section
-##   ramps and end pieces the same; a loose end gets a temporary roadway down to the street grid.
+##   ramps and end pieces: cleared -> graded -> built up -> paved -> open
+##   a loose end gets a temporary roadway (gravel) down to the street grid.
+## Roads and freeways go at any angle and bend; a bend has to be wide enough for the road.
 ## Crews that come to town bring families who need houses; jobs in shops and warehouses bring more;
-## families moved out of the freeway's way need new homes. Houses in your zones are started only
-## while families are waiting for them.
+## families moved out of the way need new homes. Houses in a zone are started only while families
+## are waiting, and only once the zone's streets are joined to the town's roads.
 
 const Batch = preload("res://expansions/larkin-hollow-1955/larkin_batch.gd")
+const Path = preload("res://expansions/larkin-hollow-1955/larkin_path.gd")
 
+## "bend": the radius a corner is rounded to, [tight, sweeping].
 const ROADS := {
-	"backroad": {"label": "Backroad", "w": 8.0, "days": [1.0, 2.0, 2.0]},
-	"street": {"label": "Neighbourhood road", "w": 10.0, "days": [1.0, 3.0, 3.0]},
-	"boulevard": {"label": "Boulevard", "w": 26.0, "days": [2.0, 6.0, 7.0]},
+	"backroad": {"label": "Backroad", "w": 8.0, "days": [1.0, 2.0, 2.0], "bend": [10.0, 70.0]},
+	"street": {"label": "Neighbourhood road", "w": 10.0, "days": [1.0, 3.0, 3.0], "bend": [12.0, 70.0]},
+	"boulevard": {"label": "Boulevard", "w": 26.0, "days": [2.0, 6.0, 7.0], "bend": [30.0, 160.0]},
 }
-const ROAD_STAGES := ["planned", "being surveyed", "being graded", "being paved", "open"]
-const FWY_STAGES := ["planned", "being cleared", "being graded", "piers going up", "deck going on", "being paved", "open"]
+const FWY_BEND := [90.0, 320.0]
+const STAGES := {
+	"road": ["planned", "being surveyed", "being graded", "being paved"],
+	"section": ["planned", "being cleared", "being graded", "piers going up", "deck going on", "being paved"],
+	"ramp": ["planned", "being cleared", "being graded", "being built up", "being paved"],
+	"end": ["planned", "being cleared", "being graded", "being built up", "being paved"],
+	"temporary": ["planned", "being cleared", "being graded"],
+}
 const FWY_DAYS := [5.0, 6.0, 10.0, 12.0, 5.0]  # per section of up to 96 m
 const RAMP_DAYS := [3.0, 5.0, 8.0, 4.0]  # cleared, graded, built up, paved
 const TEMP_DAYS := [1.0, 3.0]  # cleared, graded (then open, gravel)
 const DECK := 7.0
 const FWY_W := 30.0
 const FWY_CLEAR := 22.0
+const RAMP_W := 7.0
+const RAMP_OUT := 18.5  # a ramp's middle runs this far from the freeway's, beside the deck
 const ROAD_CREWS := 6
 const ROAD_CREW_SIZE := 8
 const BUILDER_CREWS := 6
@@ -36,45 +48,66 @@ const ZONES := {
 	"commercial": {"label": "Commercial zone", "color": Color(0.3, 0.5, 0.95)},
 	"industrial": {"label": "Industrial zone", "color": Color(0.95, 0.75, 0.2)},
 }
+const TREES := ["Maple", "Elm", "Oak", "Sycamore", "Walnut", "Chestnut", "Birch", "Hickory", "Linden", "Poplar",
+	"Juniper", "Laurel", "Alder", "Aspen", "Hawthorn", "Willow", "Magnolia", "Dogwood", "Locust", "Cypress"]
+const CLAY := Color(0.62, 0.45, 0.32)
+const FILL := Color(0.55, 0.5, 0.4)
+const CONCRETE := Color(0.74, 0.73, 0.7)
+const ASPHALT := Color(0.24, 0.24, 0.25)
+const GOOD := Color(0.3, 0.8, 1.0, 0.45)
+const BAD := Color(1.0, 0.2, 0.15, 0.55)
 
 var s  # the scene (larkin.gd)
 var tool := ""
 var points: Array[Vector2] = []
 var plan := {}  # the plan waiting for approval
-var _bar: HBoxContainer
+var _bar: HFlowContainer
 var _panel: PanelContainer
 var _panel_text: Label
 var _ok_btn: Button
 var _finish_btn: Button
+var _bends_btn: Button
+var _auto_btn: Button
 var _ghost: MeshInstance3D
 var _ghost_mat: StandardMaterial3D
-var _works: Node3D
-var _works_dirty := true
-var _works_t := 0.0
-var _crew_nodes: Array = []  # road crews: {men[], machine}
+var _ghost_stale := false
+var _done: Node3D
+var _active: Node3D
+var _done_stale := true
+var _active_stale := true
+var _tick := 0.0
+var _crew_nodes: Array = []
 var _builder_nodes: Array = []
-var _fwy_cars: Array = []
 var _mouse := Vector2.ZERO
+var _ramp_on := {}  # the ramp tool: which freeway, and where along it
+var _routes := {}  # freeway id -> {path, len, spans}
+var _stations := {}  # record id -> stations along its line, for drawing
+var _boxes := {}  # record id -> the box round it
+var _jobs := []
+var _jobs_stale := true
+var _lots: Array = []
+var _lots_stale := true
+var _last_assign := -INF
+var _cut_off := 0  # zones whose streets aren't joined to the town
 
 
 func setup() -> void:
-	for key in ["works", "freeways", "zones", "road_crews", "builders"]:
-		if not s.state.has(key):
-			s.state[key] = []
-	if not s.state.has("waiting"):
-		s.state["waiting"] = 0.0
-	if not s.state.has("seq"):
-		s.state["seq"] = 1
-	while (s.state["road_crews"] as Array).size() < ROAD_CREWS:
-		s.state["road_crews"].append({"item": "", "arrived": false})
-	while (s.state["builders"] as Array).size() < BUILDER_CREWS:
-		s.state["builders"].append({"item": "", "arrived": false})
+	var st: Dictionary = s.state
+	for key in ["works", "freeways", "zones", "road_crews", "builders", "cleared"]:
+		if not st.has(key):
+			st[key] = []
+	for pair in [["waiting", 0.0], ["seq", 1], ["names", 0], ["sweeping", true], ["auto_ramps", true]]:
+		if not st.has(pair[0]):
+			st[pair[0]] = pair[1]
+	while (st["road_crews"] as Array).size() < ROAD_CREWS:
+		st["road_crews"].append({"item": "", "arrived": false})
+	while (st["builders"] as Array).size() < BUILDER_CREWS:
+		st["builders"].append({"item": "", "arrived": false})
 	_ghost_mat = StandardMaterial3D.new()
 	_ghost_mat.vertex_color_use_as_albedo = true
 	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ghost_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_ghost_mat.no_depth_test = false
 	_ghost = MeshInstance3D.new()
 	_ghost.name = "PlanGhost"
 	_ghost.material_override = _ghost_mat
@@ -86,106 +119,164 @@ func setup() -> void:
 # ---------------------------------------------------------------- the build bar and the plan panel
 
 func _build_ui() -> void:
-	var layer: CanvasLayer = s.hud_layer
-	_bar = HBoxContainer.new()
-	_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_bar.position = Vector2(16, -94)
-	_bar.add_theme_constant_override("separation", 6)
+	_bar = HFlowContainer.new()
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar.add_theme_constant_override("h_separation", 6)
+	_bar.add_theme_constant_override("v_separation", 6)
 	_bar.visible = false
-	layer.add_child(_bar)
+	var stack: VBoxContainer = s.hud_stack
+	stack.add_child(_bar)
+	stack.move_child(_bar, stack.get_child_count() - 2)
 	for key in ["backroad", "street", "boulevard"]:
 		s._button(_bar, str(ROADS[key]["label"]), pick_tool.bind(key))
 	s._button(_bar, "Freeway", pick_tool.bind("freeway"))
+	s._button(_bar, "Ramp", pick_tool.bind("ramp"))
 	for key in ZONES:
 		s._button(_bar, str(ZONES[key]["label"]), pick_tool.bind(key))
+	_bends_btn = s._button(_bar, "", toggle_bends)
+	_auto_btn = s._button(_bar, "", toggle_auto)
 	_finish_btn = s._button(_bar, "Finish route (Enter)", finish_route)
-	_finish_btn.visible = false
-	s._button(_bar, "Drop plan (Esc)", cancel)
+	s._button(_bar, "Drop (Esc)", escape)
+	_label_toggles()
 	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_panel.position = Vector2(-300, 175)
-	_panel.custom_minimum_size = Vector2(600, 0)
+	_panel.anchor_left = 0.5
+	_panel.anchor_right = 0.5
+	_panel.offset_left = -310.0
+	_panel.offset_right = 310.0
+	_panel.offset_top = 205.0
+	_panel.offset_bottom = 205.0
 	_panel.visible = false
-	layer.add_child(_panel)
-	var vb := VBoxContainer.new()
-	_panel.add_child(vb)
+	s.hud_layer.add_child(_panel)
+	var box := VBoxContainer.new()
+	_panel.add_child(box)
 	_panel_text = Label.new()
 	_panel_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_panel_text.custom_minimum_size = Vector2(600, 0)
 	_panel_text.add_theme_font_size_override("font_size", 15)
-	vb.add_child(_panel_text)
-	var hb := HBoxContainer.new()
-	vb.add_child(hb)
-	_ok_btn = s._button(hb, "Approve and build", approve)
-	s._button(hb, "Drop it", cancel)
+	box.add_child(_panel_text)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	_ok_btn = s._button(row, "Approve and build (Enter)", approve)
+	s._button(row, "Drop it (Esc)", drop)
+
+
+func _label_toggles() -> void:
+	_bends_btn.text = "Bends: %s (C)" % ("sweeping" if bool(s.state["sweeping"]) else "tight")
+	_auto_btn.text = "Freeway ramps at main roads: %s" % ("yes" if bool(s.state["auto_ramps"]) else "no, I'll place them")
+	_finish_btn.visible = tool in ROADS or tool == "freeway"
+
+
+func bar_open() -> bool:
+	return _bar.visible
 
 
 func toggle_bar() -> void:
 	_bar.visible = not _bar.visible
 	s.build_btn.text = "Build ◂ (B)" if _bar.visible else "Build ▸ (B)"
-	if not _bar.visible:
-		cancel()
-	else:
+	if _bar.visible:
 		s._say("Pick what to build, then click on the ground. Nothing is built until you approve it, and then it takes crews time.")
+	else:
+		drop_tool()
+
+
+func toggle_bends() -> void:
+	s.state["sweeping"] = not bool(s.state["sweeping"])
+	_label_toggles()
+	_ghost_stale = true
+	s._say("Bends will be %s." % ("long and sweeping" if bool(s.state["sweeping"]) else "tight, keeping the straights straight"))
+
+
+func toggle_auto() -> void:
+	s.state["auto_ramps"] = not bool(s.state["auto_ramps"])
+	_label_toggles()
+	s._say("A new freeway %s." % ("gets ramps wherever it crosses a main road" if bool(s.state["auto_ramps"]) else "gets no ramps of its own: place them with the Ramp tool"))
 
 
 func pick_tool(t: String) -> void:
-	cancel()
+	drop()
 	tool = t
-	_finish_btn.visible = t == "freeway"
-	match t:
-		"freeway":
-			s._say("Freeway: click along the route you want (as many points as you like). Enter or 'Finish route' when done; Backspace takes the last point back.")
-		"residential", "commercial", "industrial":
-			s._say("%s: click one corner, then the opposite corner." % str(ZONES[t]["label"]))
-		_:
-			s._say("%s: click where it starts, then where it ends. It runs straight north-south or east-west." % str(ROADS[t]["label"]))
+	_label_toggles()
+	if tool in ROADS:
+		s._say("%s: click along the way it should go (two clicks for a straight one). Enter or a double-click to finish; Backspace takes a point back. An end near a road joins it." % str(ROADS[t]["label"]))
+	elif tool == "freeway":
+		s._say("Freeway: click along the route you want. Enter or a double-click to finish; Backspace takes the last point back.")
+	elif tool == "ramp":
+		s._say("Ramp: click on a freeway where the ramp should join it, then click where it should come down.")
+	elif tool in ZONES:
+		s._say("%s: click one corner, then the opposite corner." % str(ZONES[t]["label"]))
+	elif s.mono.handles(tool):
+		s.mono.picked(tool)
 
 
-func cancel() -> void:
-	tool = "" if plan.is_empty() and points.is_empty() else tool
+## Drops the plan in hand (the tool stays).
+func drop() -> void:
 	points.clear()
 	plan = {}
+	_ramp_on = {}
 	_panel.visible = false
 	_ghost.mesh = null
+	s.mono.dropped()
+
+
+func drop_tool() -> void:
+	drop()
+	tool = ""
+	_label_toggles()
+
+
+## Esc: first the plan, then the tool.
+func escape() -> void:
+	if plan.is_empty() and points.is_empty():
+		drop_tool()
+	else:
+		drop()
 
 
 func handle_input(event: InputEvent) -> bool:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := (event as InputEventKey).physical_keycode
+		if key == KEY_B:
+			toggle_bar()
+			return true
+		if not _bar.visible:
+			return false
+		match key:
+			KEY_ESCAPE:
+				escape()
+				return true
+			KEY_ENTER, KEY_KP_ENTER:
+				if not plan.is_empty():
+					approve()
+				else:
+					finish_route()
+				return true
+			KEY_BACKSPACE:
+				if not points.is_empty() and plan.is_empty():
+					points.remove_at(points.size() - 1)
+					_ghost_stale = true
+				return true
+			KEY_C:
+				toggle_bends()
+				return true
+		return false
 	if tool == "":
 		return false
 	if event is InputEventMouseMotion:
 		_mouse = (event as InputEventMouseMotion).position
-		if plan.is_empty():
-			_draw_ghost()
+		_ghost_stale = plan.is_empty()
 		return false
-	if event is InputEventKey and event.pressed and not event.echo:
-		match (event as InputEventKey).physical_keycode:
-			KEY_ESCAPE:
-				cancel()
-				tool = ""
-				_finish_btn.visible = false
-				return true
-			KEY_ENTER, KEY_KP_ENTER:
-				if tool == "freeway" and plan.is_empty():
-					finish_route()
-					return true
-			KEY_BACKSPACE:
-				if not points.is_empty() and plan.is_empty():
-					points.pop_back()
-					_draw_ghost()
-				return true
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if not plan.is_empty():
 			return true
 		_mouse = (event as InputEventMouseButton).position
 		var p := pick()
-		if p.x == INF:
-			return true
-		click(Vector2(p.x, p.z))
+		if p.x != INF:
+			click(Vector2(p.x, p.z), (event as InputEventMouseButton).double_click)
 		return true
 	return false
 
 
-## Where the mouse points on the ground.
+## Where the mouse points: on the ground, or on a freeway's deck if that's what it's over.
 func pick() -> Vector3:
 	var cam: Camera3D = s.get_viewport().get_camera_3d()
 	if cam == null:
@@ -197,6 +288,8 @@ func pick() -> Vector3:
 	for i in 800:
 		var p := o + d * t
 		var g: float = s.ground(p.x, p.z)
+		if p.y > g + 2.0 and p.y <= g + DECK + 0.5 and _deck_at(Vector2(p.x, p.z)):
+			return Vector3(p.x, g, p.z)
 		if p.y <= g:
 			var lo := prev
 			var hi := t
@@ -213,514 +306,785 @@ func pick() -> Vector3:
 	return Vector3(INF, 0, 0)
 
 
-func _snap(p: Vector2) -> Vector2:
-	return Vector2(snappedf(p.x, 8.0), snappedf(p.y, 8.0))
+func _deck_at(p: Vector2) -> bool:
+	for it in s.state["works"]:
+		if str(it["role"]) == "section" and int(it["stage"]) >= 4 and box_of(it).has_point(p):
+			if Path.nearest(s.path(it), p).y <= FWY_W / 2.0:
+				return true
+	return false
 
 
-## A road runs straight along one axis: the end follows the start's line.
-func _axis_end(a: Vector2, b: Vector2) -> Vector2:
-	b = _snap(b)
-	if absf(b.x - a.x) > absf(b.y - a.y):
-		return Vector2(b.x, a.y)
-	return Vector2(a.x, b.y)
-
-
-## Applies a click to whatever tool is in hand (also used by the checks).
-func click(p: Vector2) -> void:
-	if tool in ROADS or tool in ZONES:
-		if points.is_empty():
-			points.append(_snap(p))
-			_draw_ghost()
-		else:
-			var b := _axis_end(points[0], p) if tool in ROADS else _snap(p)
-			points.append(b)
-			if tool in ROADS:
-				_plan_road(points[0], b)
-			else:
-				_plan_zone(points[0], b)
-	elif tool == "freeway":
-		points.append(Vector2(p.x, p.y))
-		_draw_ghost()
+## A click with the tool in hand (also used by the checks).
+func click(p: Vector2, twice := false) -> void:
+	if not plan.is_empty():
+		return
+	if tool in ROADS or tool == "freeway":
+		if twice and points.size() >= 2:
+			finish_route()
+			return
+		var q := p if tool == "freeway" else _snap(p)
+		if not points.is_empty() and q.distance_to(points[points.size() - 1]) < 4.0:
+			return
+		points.append(q)
+		_ghost_stale = true
+	elif tool in ZONES:
+		points.append(Vector2(snappedf(p.x, 8.0), snappedf(p.y, 8.0)))
+		if points.size() >= 2:
+			_plan_zone(points[0], points[1])
+		_ghost_stale = true
+	elif tool == "ramp":
+		_click_ramp(p)
+	elif s.mono.handles(tool):
+		s.mono.click(tool, p)
 
 
 func finish_route() -> void:
-	if tool != "freeway" or points.size() < 2:
-		s._say("A freeway needs at least two points.")
+	if not (tool in ROADS or tool == "freeway") or not plan.is_empty():
 		return
-	_plan_freeway(points.duplicate())
+	if points.size() < 2:
+		s._say("Click at least two points first.")
+		return
+	if tool == "freeway":
+		_plan_freeway(PackedVector2Array(points))
+	else:
+		_plan_road(PackedVector2Array(points))
 
 
-# ---------------------------------------------------------------- what a plan would take down
+## A road's point: onto a road it comes close to, so the two join; else onto the 4 m grid, and
+## squared up with the last point (north-south, east-west or the diagonals) if it nearly is.
+func _snap(p: Vector2) -> Vector2:
+	var near := nearest_road(p, true)
+	if float(near["dist"]) < 12.0:
+		return near["p"]
+	var q := Vector2(snappedf(p.x, 4.0), snappedf(p.y, 4.0))
+	if not points.is_empty():
+		var last := points[points.size() - 1]
+		var v := q - last
+		var squared := snappedf(v.angle(), PI / 4.0)
+		if absf(angle_difference(v.angle(), squared)) < deg_to_rad(6.0):
+			q = last + Vector2.from_angle(squared) * v.length()
+	return q
 
-func _doomed_along(segs: Array) -> Dictionary:
+
+func _bend(pair: Array) -> float:
+	return float(pair[1 if bool(s.state["sweeping"]) else 0])
+
+
+## x is east and y is south on the map.
+func _compass(v: Vector2) -> String:
+	var names := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	return names[posmod(roundi(v.angle() / (PI / 4.0)), 8)]
+
+
+# ---------------------------------------------------------------- what's there already
+
+## The nearest road to a point: {dist, p, name, id}. Roads still being built count if asked.
+func nearest_road(p: Vector2, building := false) -> Dictionary:
+	var best := {"dist": INF, "p": p, "name": "", "id": ""}
+	for r in s.state["roads"]:
+		if str(r["kind"]) == "rail" or not (building or s.is_open(r)):
+			continue
+		if float(best["dist"]) < 40.0 and not box_of(r).grow(40.0).has_point(p):
+			continue
+		var line: PackedVector2Array = s.path(r)
+		var near := Path.nearest(line, p)
+		if near.y < float(best["dist"]):
+			best = {"dist": near.y, "p": Path.at(line, near.x), "name": str(r["name"]) if str(r["name"]) != "" else "the street grid", "id": str(r["id"])}
+	return best
+
+
+## Does a line meet the roads that are there (or coming): crossing one, or ending on one?
+func _touches(line: PackedVector2Array) -> bool:
+	var box := Path.bounds(line, 16.0)
+	for r in s.state["roads"]:
+		if str(r["kind"]) == "rail" or not box.intersects(box_of(r)):
+			continue
+		var other: PackedVector2Array = s.path(r)
+		if not Path.crossings(line, other).is_empty():
+			return true
+		var reach := float(r["w"]) / 2.0 + 3.0
+		if Path.nearest(other, line[0]).y < reach or Path.nearest(other, line[line.size() - 1]).y < reach:
+			return true
+		if Path.nearest(line, other[0]).y < 8.0 or Path.nearest(line, other[other.size() - 1]).y < 8.0:
+			return true
+	return false
+
+
+## The freeway a point is on or near: {fid, d (distance along its route), side}; empty if none.
+func freeway_near(p: Vector2, reach: float) -> Dictionary:
+	var best := {}
+	var best_off := reach
+	for f in s.state["freeways"]:
+		var rt := route(str(f["id"]))
+		var near := Path.nearest(rt["path"], p)
+		if near.y < best_off:
+			best_off = near.y
+			best = {"fid": str(f["id"]), "d": near.x, "side": near.z}
+	return best
+
+
+## A freeway's route: {path, len, spans: [[from, to, section], ...]}, in the order it was drawn.
+func route(fid: String) -> Dictionary:
+	if not _routes.has(fid):
+		var sections: Array = []
+		for it in s.state["works"]:
+			if str(it.get("fwy", "")) == fid and str(it["role"]) == "section":
+				sections.append(it)
+		sections.sort_custom(func(a, b): return int(a["order"]) < int(b["order"]))
+		var line := PackedVector2Array()
+		var spans: Array = []
+		var d := 0.0
+		for it in sections:
+			var piece: PackedVector2Array = s.path(it)
+			var l := Path.length(piece)
+			spans.append([d, d + l, it])
+			for q in piece:
+				if line.is_empty() or line[line.size() - 1].distance_to(q) > 0.05:
+					line.append(q)
+			d += l
+		_routes[fid] = {"path": line, "len": d, "spans": spans}
+	return _routes[fid]
+
+
+func stations_of(rec: Dictionary) -> Dictionary:
+	var id := str(rec["id"])
+	if not _stations.has(id):
+		_stations[id] = Path.stations(s.path(rec), 8.0)
+	return _stations[id]
+
+
+func box_of(rec: Dictionary) -> Rect2:
+	var id := str(rec["id"])
+	if not _boxes.has(id):
+		_boxes[id] = Path.bounds(s.path(rec), float(rec["w"]) / 2.0 + 2.0)
+	return _boxes[id]
+
+
+## What a plan would take down. `bands` is [[line, half-width], ...]. Buildings already coming
+## down for something else aren't counted twice.
+func doomed(bands: Array) -> Dictionary:
 	var hit: Array = []
 	var blocked_by := ""
+	var boxes: Array[Rect2] = []
+	for band in bands:
+		boxes.append(Path.bounds(band[0], float(band[1]) + 60.0))
 	for b in s.state["buildings"]:
+		if b.has("doomed"):
+			continue
 		var c := Vector2(float(b["x"]), float(b["z"]))
 		var r := maxf(float(b["w"]), float(b["d"])) * 0.45
-		for sg in segs:
-			var q := Geometry2D.get_closest_point_to_segment(c, sg[0], sg[1])
-			if q.distance_to(c) < float(sg[2]) + r:
+		var big := str(b["type"]) in ["stadium", "drive_in_lot"]
+		for i in bands.size():
+			if not boxes[i].has_point(c):
+				continue
+			var off := Path.nearest(bands[i][0], c).y
+			if off < float(bands[i][1]) + (0.0 if big else r):
 				if str(b["type"]) in PROTECTED:
 					blocked_by = str(b.get("name", b["type"]))
-				elif str(b["type"]) not in ["stadium", "drive_in_lot"] or q.distance_to(c) < float(sg[2]):
+				else:
 					hit.append(b)
 				break
 	return {"hit": hit, "blocked_by": blocked_by}
 
 
-func _describe_hits(hit: Array) -> String:
+func describe_hits(hit: Array) -> String:
 	var houses := 0
 	var lived := 0
 	var shops := 0
+	var empty := 0
 	var named: Array = []
 	for b in hit:
-		match str(b["kind"]):
-			"house", "lot":
-				if str(b.get("use", "house")) == "house":
-					houses += 1
-					if int(b["stage"]) == 6:
-						lived += 1
-				else:
-					shops += 1
-			"shop":
-				shops += 1
-			_:
-				var nm := str(b.get("name", ""))
-				if nm != "":
-					named.append(nm)
-	if hit.is_empty():
-		return "Nothing stands in the way."
+		var kind := str(b["kind"])
+		if kind == "lot" and int(b["stage"]) < 1:
+			empty += 1
+		elif kind == "house" or (kind == "lot" and str(b.get("use", "house")) == "house"):
+			houses += 1
+			if int(b["stage"]) == 6:
+				lived += 1
+		elif kind == "shop" or kind == "lot":
+			shops += 1
+		elif str(b.get("name", "")) != "":
+			named.append(str(b["name"]))
 	var parts: Array = []
 	if houses > 0:
 		parts.append("%d house%s (%d with families, who'll need new homes)" % [houses, "" if houses == 1 else "s", lived])
 	if shops > 0:
-		parts.append("%d shop%s or business%s" % [shops, "" if shops == 1 else "s", "" if shops == 1 else "es"])
+		parts.append("%d shop%s or other business%s" % [shops, "" if shops == 1 else "s", "" if shops == 1 else "es"])
 	if not named.is_empty():
 		parts.append(", ".join(named))
-	return "It would take down " + "; ".join(parts) + "."
+	if empty > 0:
+		parts.append("%d lot%s not yet built on" % [empty, "" if empty == 1 else "s"])
+	if parts.is_empty():
+		return "Nothing stands in the way."
+	return "It would take " + "; ".join(parts) + "."
 
 
-# ---------------------------------------------------------------- planning roads, zones, the freeway
+# ---------------------------------------------------------------- planning
 
-func _plan_road(a: Vector2, b: Vector2) -> void:
-	var length := a.distance_to(b)
-	if length < 16.0:
-		points.resize(1)
-		s._say("Too short: click further away.")
-		return
+func _plan_road(pts: PackedVector2Array) -> void:
 	var info: Dictionary = ROADS[tool]
 	var w: float = info["w"]
-	var dm := _doomed_along([[a, b, w / 2.0 + 3.0]])
+	var radius := _bend(info["bend"])
+	if Path.tightest(pts, radius) < w / 2.0 + 1.0:
+		s._say("That bend is too sharp for a %s. Put the points further apart, make the turn gentler, or take the last point back (Backspace)." % str(info["label"]).to_lower())
+		return
+	var line := Path.smooth(pts, radius)
+	var length := Path.length(line)
+	if length < 16.0:
+		s._say("Too short: click further away.")
+		return
+	var dm := doomed([[line, w / 2.0 + 3.0]])
 	var days := 0.0
 	for d in info["days"]:
 		days += float(d) * maxf(1.0, length / 100.0)
-	plan = {"type": "road", "kind": tool, "a": a, "b": b, "w": w, "hit": dm["hit"]}
-	_show_plan("%s, %d m (%s).\n%s\nAbout %d working days for one road crew: surveyed, graded, then paved." % [
-		info["label"], int(length), _direction(a, b), _describe_hits(dm["hit"]), int(ceil(days))], dm["blocked_by"])
-
-
-func _direction(a: Vector2, b: Vector2) -> String:
-	return "east–west" if absf(b.x - a.x) > absf(b.y - a.y) else "north–south"
+	plan = {"type": "road", "kind": tool, "path": line, "w": w, "hit": dm["hit"]}
+	var shape := "heading %s" % _compass(pts[1] - pts[0]) if pts.size() == 2 else "with %d bend%s" % [pts.size() - 2, "" if pts.size() == 3 else "s"]
+	show_plan("%s, %d m, %s. %s\n%s\nAbout %d working days for one road crew: surveyed, graded, then paved." % [
+		info["label"], int(length), shape,
+		"It joins the town's roads." if _touches(line) else "It doesn't touch any road yet, so nothing will drive on it until one does.",
+		describe_hits(dm["hit"]), ceili(days)], str(dm["blocked_by"]))
 
 
 func _plan_zone(a: Vector2, b: Vector2) -> void:
 	var r := Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (b - a).abs())
 	if r.size.x < 80.0 or r.size.y < 60.0:
 		points.resize(1)
-		s._say("Too small for a zone: at least 80 by 60 m.")
+		s._say("Too small for a zone: at least 80 by 60 m. Click the opposite corner again.")
 		return
-	var lay := _lay_out_zone(tool, r, true)
-	plan = {"type": "zone", "kind": tool, "rect": r}
+	var lay := _zone_layout(tool, r)
+	var bands: Array = []
+	var joined := false
+	for line in lay["streets"]:
+		bands.append([line, 8.0])
+		joined = joined or _touches(line)
+	var dm := doomed(bands)
+	plan = {"type": "zone", "kind": tool, "rect": r, "lay": lay, "hit": dm["hit"]}
 	var what: String = {"residential": "house lots", "commercial": "shop lots", "industrial": "warehouse lots"}[tool]
-	_show_plan("%s, %d by %d m (%.0f acres): %d new street%s and %d %s.\nStreets are built first; then %s." % [
-		ZONES[tool]["label"], int(r.size.x), int(r.size.y), r.get_area() / 4047.0, int(lay["roads"]), "" if int(lay["roads"]) == 1 else "s",
-		int(lay["lots"]), what,
-		"houses go up while families are looking for homes" if tool == "residential" else "the buildings go up, and their jobs bring families who need houses"], "")
+	var streets := (lay["streets"] as Array).size()
+	show_plan("%s, %d by %d m (%.0f acres): %d new street%s and %d %s.\n%s %s\nStreets are built first; then %s." % [
+		ZONES[tool]["label"], int(r.size.x), int(r.size.y), r.get_area() / 4047.0, streets, "" if streets == 1 else "s",
+		(lay["lots"] as Array).size(), what, describe_hits(dm["hit"]),
+		"" if joined else "Its streets don't touch any road: nothing can be built there until you build a road to them.",
+		"houses go up while families are looking for homes" if tool == "residential" else "the buildings go up, and their jobs bring families who need houses"],
+		str(dm["blocked_by"]))
 
 
-func _plan_freeway(pts: Array) -> void:
-	var segs: Array = []
-	for k in pts.size() - 1:
-		segs.append([pts[k], pts[k + 1], FWY_CLEAR])
-	var parts := _freeway_parts(pts)
-	var clear_segs: Array = segs.duplicate()
-	for p in parts:
-		clear_segs.append([p["a"], p["b"], float(p["w"]) / 2.0 + 3.0])
-	var dm := _doomed_along(clear_segs)
-	var length := 0.0
-	for k in pts.size() - 1:
-		length += (pts[k] as Vector2).distance_to(pts[k + 1])
-	var sections := 0
-	for k in pts.size() - 1:
-		sections += ceili((pts[k] as Vector2).distance_to(pts[k + 1]) / 96.0)
-	var inter := floori(parts.filter(func(p): return str(p["role"]) == "ramp").size() / 4.0)
+## A zone laid out: its streets (lines) and its lots, which keep clear of what's there.
+func _zone_layout(kind: String, r: Rect2) -> Dictionary:
+	var streets: Array = []
+	var rows: Array[float] = []
+	var extra := {}  # ground the plan itself takes up
+	var spacing := 64.0 if kind == "residential" else (72.0 if kind == "commercial" else 90.0)
+	var z := snappedf(r.position.y + spacing / 2.0, 8.0)
+	while z < r.end.y - 20.0:
+		var row := PackedVector2Array([Vector2(r.position.x, z), Vector2(r.end.x, z)])
+		if not _line_taken(row, 30.0):
+			rows.append(z)
+			streets.append(row)
+			s.mark_line(extra, row, 7.5)
+		z += spacing
+	if r.size.x > 220.0:
+		var mid_x := snappedf(r.get_center().x, 8.0)
+		var column := PackedVector2Array([Vector2(mid_x, r.position.y), Vector2(mid_x, r.end.y)])
+		if not _line_taken(column, 40.0):
+			streets.append(column)
+			s.mark_line(extra, column, 7.5)
+	var lots: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(r.position.x * 7 + r.position.y * 13)
+	for i in rows.size():
+		for side: int in [-1, 1]:
+			var x := r.position.x + 6.0
+			while x < r.end.x - 10.0:
+				var w := 30.0
+				var d := 20.0
+				var type := "ranch_house"
+				var use := "warehouse"
+				if kind == "residential":
+					use = "house"
+					type = ["ranch_house", "split_level", "cape_cod"][rng.randi() % 3]
+					var fp: Array = s._house_type(type)["footprint"]
+					w = float(fp[0])
+					d = float(fp[1])
+				elif kind == "commercial":
+					use = "shop"
+					w = [12.0, 14.0, 16.0][rng.randi() % 3]
+					d = 18.0
+				var c := Vector2(x + w / 2.0, rows[i] + side * (5.0 + (8.0 if use == "house" else 5.0) + d / 2.0))
+				if r.has_point(c) and _free_in(extra, c, w + 4.0, d + 4.0):
+					lots.append({"c": c, "w": w, "d": d, "type": type, "use": use, "side": side, "row": i, "sell": rng.randf_range(6.0, 20.0)})
+					s.mark_line(extra, PackedVector2Array([c - Vector2(w / 2.0, 0), c + Vector2(w / 2.0, 0)]), d / 2.0)
+					x += w + (10.0 if use == "house" else 4.0)
+				else:
+					x += 6.0
+	return {"streets": streets, "lots": lots}
+
+
+## Is there already a road along most of this line (so a new street there would double it)?
+func _line_taken(line: PackedVector2Array, within: float) -> bool:
+	var box := Path.bounds(line, within)
+	var near: Array = []
+	for r in s.state["roads"]:
+		if str(r["kind"]) != "rail" and box.intersects(box_of(r)):
+			near.append(s.path(r))
+	if near.is_empty():
+		return false
+	var total := Path.length(line)
+	var taken := 0
+	var count := 0
+	var d := 8.0
+	while d < total:
+		var p := Path.at(line, d)
+		count += 1
+		for other in near:
+			if Path.nearest(other, p).y < within:
+				taken += 1
+				break
+		d += 16.0
+	return count > 0 and taken * 2 > count
+
+
+func _free_in(extra: Dictionary, c: Vector2, w: float, d: float) -> bool:
+	var cell: float = s.CELL
+	for cj in range(floori((c.y - d / 2.0) / cell), floori((c.y + d / 2.0) / cell) + 1):
+		for ci in range(floori((c.x - w / 2.0) / cell), floori((c.x + w / 2.0) / cell) + 1):
+			var key := Vector2i(ci, cj)
+			if extra.has(key) or s.road_cells.has(key) or s.blocked.has(key):
+				return false
+	return float(s.creek.distance_to_creek(c.x, c.y)) > maxf(w, d) / 2.0 + 12.0
+
+
+func _plan_freeway(pts: PackedVector2Array) -> void:
+	var radius := _bend(FWY_BEND)
+	if Path.tightest(pts, radius) < 60.0:
+		s._say("That bend is too sharp for a freeway. Put the points further apart, make the turn gentler, or take the last point back (Backspace).")
+		return
+	var line := Path.smooth(pts, radius, 10.0)
+	var total := Path.length(line)
+	if total < 300.0:
+		s._say("Too short for a freeway: at least 300 m.")
+		return
+	var parts := _freeway_parts(line)
+	var bands: Array = [[line, FWY_CLEAR]]
+	var ramps := 0
 	var ends: Array = []
+	var at_roads: Array = []
 	for p in parts:
-		if str(p["role"]) == "temporary":
-			ends.append("a temporary roadway down to %s" % str(p["to"]))
-		elif str(p["role"]) == "end" and str(p.get("to", "")) != "":
-			ends.append("an end piece onto %s" % str(p["to"]))
-	plan = {"type": "freeway", "points": pts, "parts": parts, "hit": dm["hit"]}
-	var crew_days := sections * 38.0
-	_show_plan("Freeway, %.1f miles in %d sections, raised %d m on piers.\n%d interchange%s with ramps. At the ends: %s.\n%s\nRoughly %d crew-working-days; with %d road crews, about %d months." % [
-		length / 1609.0, sections, int(DECK), inter, "" if inter == 1 else "s", ", ".join(ends) if not ends.is_empty() else "end pieces",
-		_describe_hits(dm["hit"]), int(crew_days), ROAD_CREWS, ceili(crew_days / ROAD_CREWS / 21.0)], dm["blocked_by"])
+		bands.append([p["path"], float(p["w"]) / 2.0 + 3.0])
+		match str(p["role"]):
+			"ramp":
+				ramps += 1
+				if not at_roads.has(p["to"]):
+					at_roads.append(p["to"])
+			"temporary":
+				ends.append("a temporary roadway down to %s" % str(p["to"]))
+			"end":
+				if str(p["to"]) != "":
+					ends.append("an end piece onto %s" % str(p["to"]))
+	var dm := doomed(bands)
+	var sections := maxi(1, ceili(total / 96.0))
+	var crew_days := sections * 38.0 + ramps * 20.0 + 50.0
+	plan = {"type": "freeway", "path": line, "parts": parts, "hit": dm["hit"]}
+	var ramp_text := "No ramps of its own: place them with the Ramp tool."
+	if bool(s.state["auto_ramps"]):
+		ramp_text = "It crosses no main road, so it gets no ramps of its own: place them with the Ramp tool." if ramps == 0 else "Ramps on and off at %s." % " and ".join(at_roads)
+	show_plan("Freeway, %.1f miles in %d sections, raised %d m on piers%s.\n%s At the ends: %s.\n%s\nRoughly %d crew-working-days; with %d road crews, about %d months." % [
+		total / 1609.0, sections, int(DECK), "" if pts.size() == 2 else ", with %d bend%s" % [pts.size() - 2, "" if pts.size() == 3 else "s"],
+		ramp_text, ", ".join(ends) if not ends.is_empty() else "end pieces down to the ground",
+		describe_hits(dm["hit"]), int(crew_days), ROAD_CREWS, ceili(crew_days / ROAD_CREWS / 21.0)], str(dm["blocked_by"]))
 
 
-## Ramps where the route crosses a main road; an end piece at each end, and a temporary roadway
-## if an end piece doesn't come down onto a road.
-func _freeway_parts(pts: Array) -> Array:
+## What a freeway needs besides its sections: ramps where it crosses a main road (if wanted), an
+## end piece at each end, and a temporary roadway if an end piece doesn't come down onto a road.
+## Each part has a "key": where along the route it belongs, which sets the order of work.
+func _freeway_parts(line: PackedVector2Array) -> Array:
 	var parts: Array = []
-	var total := 0.0
-	var at := []  # distance along the route of each point
-	for k in pts.size():
-		at.append(total)
-		if k < pts.size() - 1:
-			total += (pts[k] as Vector2).distance_to(pts[k + 1])
-	var crossings: Array = []
-	for k in pts.size() - 1:
-		var a: Vector2 = pts[k]
-		var b: Vector2 = pts[k + 1]
+	var total := Path.length(line)
+	if bool(s.state["auto_ramps"]):
+		var taken: Array[float] = []
 		for r in s.state["roads"]:
 			if str(r["kind"]) not in ["arterial", "boulevard", "highway"] or not s.is_open(r):
 				continue
-			var x: Variant = Geometry2D.segment_intersects_segment(a, b, Vector2(float(r["a"][0]), float(r["a"][1])), Vector2(float(r["b"][0]), float(r["b"][1])))
-			if x == null:
-				continue
-			var along := float(at[k]) + a.distance_to(x as Vector2)
-			if along < 200.0 or along > total - 200.0:
-				continue
-			var near := false
-			for c in crossings:
-				if absf(float(c["along"]) - along) < 260.0:
-					near = true
-			if not near:
-				crossings.append({"p": x, "dir": (b - a).normalized(), "along": along, "road": str(r["name"]) if str(r["name"]) != "" else "a road"})
-	for c in crossings:
-		var p: Vector2 = c["p"]
-		var d: Vector2 = c["dir"]
-		var side := Vector2(-d.y, d.x)
-		for sgn: float in [-1.0, 1.0]:
-			for way: float in [-1.0, 1.0]:
-				var off: Vector2 = side * sgn * (FWY_W / 2.0 + 3.5)
-				parts.append({"role": "ramp", "a": p + d * way * 130.0 + off, "b": p + d * way * 16.0 + off, "w": 7.0, "top": "a", "to": c["road"]})
-	for e in [0, 1]:
-		var end_p: Vector2 = pts[0] if e == 0 else pts[-1]
-		var nxt: Vector2 = pts[1] if e == 0 else pts[-2]
-		var d := (end_p - nxt).normalized()
-		var foot := end_p + d * 130.0
-		var near := _nearest_road(foot)
-		var part := {"role": "end", "a": end_p, "b": foot, "w": FWY_W, "top": "a", "to": ""}
-		if near["dist"] < 16.0:
-			part["to"] = near["name"]
-			parts.append(part)
+			var crossed: PackedVector2Array = s.path(r)
+			for x in Path.crossings(line, crossed):
+				if x.x < 200.0 or x.x > total - 200.0 or x.z < 0.5:
+					continue  # too near an end, or crossed at too much of a slant
+				var clash := false
+				for t in taken:
+					if absf(t - x.x) < 260.0:
+						clash = true
+				if clash:
+					continue
+				taken.append(x.x)
+				var to := str(r["name"]) if str(r["name"]) != "" else "a main road"
+				for side: float in [1.0, -1.0]:
+					# The ramps run beside the deck and come down where that line meets the road crossed.
+					var beside := Path.offset(line, side * RAMP_OUT)
+					var foot_d := -1.0
+					for y in Path.crossings(beside, crossed):
+						if foot_d < 0.0 or absf(y.x - x.x) < absf(foot_d - x.x):
+							foot_d = y.x
+					if foot_d < 0.0:
+						continue
+					for way: float in [1.0, -1.0]:
+						var top_d := foot_d + way * 124.0
+						if top_d < 20.0 or top_d > Path.length(beside) - 20.0:
+							continue
+						parts.append({"role": "ramp", "path": Path.slice(beside, top_d, foot_d), "w": RAMP_W, "to": to, "key": maxf(top_d, foot_d) + 0.5})
+	for e in 2:
+		var loc := Path.locate(line, 0.0 if e == 0 else total)
+		var top := loc[0]
+		var foot := top + (-loc[1] if e == 0 else loc[1]) * 130.0
+		var near := nearest_road(foot)
+		var key := -2.0 if e == 0 else total + 1.0
+		if float(near["dist"]) < 16.0:
+			parts.append({"role": "end", "path": PackedVector2Array([top, near["p"]]), "w": FWY_W, "to": near["name"], "key": key})
 		else:
-			parts.append(part)
-			if near["dist"] < 900.0:
-				parts.append({"role": "temporary", "a": foot, "b": near["p"], "w": 9.0, "to": near["name"]})
+			parts.append({"role": "end", "path": PackedVector2Array([top, foot]), "w": FWY_W, "to": "", "key": key})
+			if float(near["dist"]) < 900.0:
+				parts.append({"role": "temporary", "path": PackedVector2Array([foot, near["p"]]), "w": 9.0, "to": near["name"], "key": key + 0.5})
 	return parts
 
 
-func _nearest_road(p: Vector2) -> Dictionary:
-	var best := {"dist": INF, "p": p, "name": ""}
-	for r in s.state["roads"]:
-		if str(r["kind"]) in ["rail"] or not s.is_open(r):
-			continue
-		var q := Geometry2D.get_closest_point_to_segment(p, Vector2(float(r["a"][0]), float(r["a"][1])), Vector2(float(r["b"][0]), float(r["b"][1])))
-		var dd := q.distance_to(p)
-		if dd < float(best["dist"]):
-			best = {"dist": dd, "p": q, "name": str(r["name"]) if str(r["name"]) != "" else "the street grid"}
-	return best
+func _click_ramp(p: Vector2) -> void:
+	if points.is_empty():
+		var near := freeway_near(p, 45.0)
+		if near.is_empty():
+			s._say("Click on a freeway first (planned, being built or open): that's where the ramp will join it.")
+			return
+		_ramp_on = near
+		points.append(Path.at(route(str(near["fid"]))["path"], float(near["d"])))
+		_ghost_stale = true
+		s._say("Now click where the ramp should come down: on a road, or where you mean to build one. Which side you click decides which carriageway it serves.")
+	else:
+		_plan_ramp(p)
 
 
-func _show_plan(text: String, blocked_by: String) -> void:
+func _plan_ramp(click_at: Vector2) -> void:
+	var line: PackedVector2Array = route(str(_ramp_on["fid"]))["path"]
+	var loc := Path.locate(line, float(_ramp_on["d"]))
+	var normal := Vector2(-loc[1].y, loc[1].x)
+	var foot := click_at
+	var near := nearest_road(foot, true)
+	var onto := float(near["dist"]) < 25.0
+	if onto:
+		foot = near["p"]
+	var side := 1.0 if (foot - loc[0]).dot(normal) >= 0.0 else -1.0
+	var top := loc[0] + normal * side * RAMP_OUT
+	var travel := loc[1] * side  # the way that carriageway is going
+	var leaves := (foot - top).dot(travel) > 0.0  # its foot is further on: a way off
+	if Path.nearest(line, foot).y < FWY_W / 2.0 + 12.0:
+		s._say("The ramp's foot has to be clear of the freeway: click further out to the side.")
+		return
+	var reach := top.distance_to(foot)
+	if reach < 90.0 or reach > 420.0:
+		s._say("A ramp needs 90 to 420 m to come down (that was %d m). Click again." % int(reach))
+		return
+	# It leaves the deck heading along the freeway, then swings round to its foot.
+	var lead := top + (travel if leaves else -travel) * minf(reach * 0.55, 110.0)
+	var ramp := PackedVector2Array()
+	for k in 17:
+		var f := k / 16.0
+		ramp.append(top.lerp(lead, f).lerp(lead.lerp(foot, f), f))
+	if _tightest_turn(ramp) < 16.0:
+		s._say("The ramp would have to turn too sharply. Put its foot further along the freeway, or further out.")
+		return
+	var dm := doomed([[ramp, RAMP_W / 2.0 + 3.0]])
+	plan = {"type": "ramp", "fid": str(_ramp_on["fid"]), "path": ramp, "to": str(near["name"]) if onto else "", "hit": dm["hit"]}
+	var days := 0.0
+	for d in RAMP_DAYS:
+		days += float(d) * maxf(1.0, Path.length(ramp) / 120.0)
+	show_plan("A way %s the %sbound side, %d m, %s\n%s\nAbout %d working days: cleared, graded, built up, paved." % [
+		"off" if leaves else "onto", _compass(travel), int(Path.length(ramp)),
+		("coming down onto %s." % str(near["name"])) if onto else "coming down where there's no road yet: build one to its foot, or nothing can use it.",
+		describe_hits(dm["hit"]), ceili(days)], str(dm["blocked_by"]))
+
+
+## The tightest turn in a line, as a radius (metres).
+func _tightest_turn(line: PackedVector2Array) -> float:
+	var worst := INF
+	for i in range(1, line.size() - 1):
+		var a := line[i] - line[i - 1]
+		var b := line[i + 1] - line[i]
+		var turn := absf(a.angle_to(b))
+		if turn > 0.001:
+			worst = minf(worst, (a.length() + b.length()) / 2.0 / turn)
+	return worst
+
+
+func show_plan(text: String, blocked_by: String) -> void:
 	if blocked_by != "":
 		text += "\nIt can't go this way: it runs through %s, which the town won't give up." % blocked_by
 	_panel_text.text = text
 	_ok_btn.disabled = blocked_by != ""
 	_panel.visible = true
-	_draw_ghost()
+	_ghost_stale = true
+
+
+func can_approve() -> bool:
+	return not plan.is_empty() and not _ok_btn.disabled
 
 
 # ---------------------------------------------------------------- approving a plan
 
-func _next_seq() -> int:
+func next_seq() -> int:
 	var n := int(s.state["seq"])
 	s.state["seq"] = n + 1
 	return n
 
 
 func approve() -> void:
-	if plan.is_empty() or _ok_btn.disabled:
+	if not can_approve():
 		return
-	var seq := _next_seq()
+	var seq := next_seq()
 	match str(plan["type"]):
 		"road":
-			var r: Dictionary = s._road(_road_name(str(plan["kind"])), str(plan["kind"]), plan["a"].x, plan["a"].y, plan["b"].x, plan["b"].y, float(plan["w"]))
-			r["status"] = "building"
-			r["stage"] = 0
-			r["prog"] = 0.0
-			r["seq"] = seq
-			r["days"] = ROADS[str(plan["kind"])]["days"]
-			_doom(plan["hit"], str(r["id"]))
+			var kind := str(plan["kind"])
+			var r: Dictionary = s.add_road(_name(kind), kind, plan["path"], float(plan["w"]))
+			_start_road(r, seq, ROADS[kind]["days"])
+			_doom(plan["hit"], [r])
 			s._say("Approved. A road crew will survey it first; it opens when it's paved.")
 		"zone":
-			_lay_out_zone(str(plan["kind"]), plan["rect"], false, seq)
-			s._say("Zoned. Its streets will be built first.")
+			_approve_zone(seq)
 		"freeway":
 			_approve_freeway(seq)
+		"ramp":
+			var it := work(str(plan["fid"]), "ramp", plan["path"], RAMP_W, seq, 0, str(plan["to"]))
+			it["hand"] = true
+			_doom(plan["hit"], [it])
+			s._say("The ramp is approved. It opens when it's paved%s." % ("" if str(plan["to"]) != "" else "; remember it needs a road at its foot"))
+		_:
+			s.mono.approve(plan, seq)
 	plan = {}
 	points.clear()
+	_ramp_on = {}
+	s.mono.dropped()
 	_panel.visible = false
 	_ghost.mesh = null
-	_works_dirty = true
+	stale()
 	_assign()
 
 
-func _road_name(kind: String) -> String:
-	var names := ["Maple", "Elm", "Oak", "Sycamore", "Walnut", "Chestnut", "Birch", "Hickory", "Linden", "Poplar", "Juniper", "Laurel"]
-	var n := int(s.state["seq"])
-	var base: String = names[n % names.size()]
-	return base + {"backroad": " Lane", "street": " Street", "boulevard": " Boulevard"}.get(kind, " Road")
+func _name(kind: String) -> String:
+	var n := int(s.state["names"])
+	s.state["names"] = n + 1
+	var tail: String = {"backroad": "Lane", "street": "Street", "boulevard": "Boulevard"}.get(kind, "Road")
+	var lap := floori(float(n) / TREES.size())
+	var base: String = TREES[n % TREES.size()]
+	return "%s %s" % [base, tail] if lap == 0 else "%s %s %s" % [["North", "South", "East", "West"][(lap - 1) % 4], base, tail]
+
+
+func _start_road(r: Dictionary, seq: int, days: Array) -> void:
+	r["status"] = "building"
+	r["stage"] = 0
+	r["prog"] = 0.0
+	r["seq"] = seq
+	r["days"] = days.duplicate()
+
+
+## Each building in the way goes with the nearest piece of the work, and comes down when that piece is cleared.
+func _doom(hit: Array, items: Array) -> void:
+	for b in hit:
+		var c := Vector2(float(b["x"]), float(b["z"]))
+		var best: Dictionary = items[0]
+		var gap := INF
+		for it in items:
+			var off := Path.nearest(s.path(it), c).y
+			if off < gap:
+				gap = off
+				best = it
+		b["doomed"] = str(best["id"])
+
+
+func _approve_zone(seq: int) -> void:
+	var kind := str(plan["kind"])
+	var lay: Dictionary = plan["lay"]
+	var zid := "zone_%d" % seq
+	var made: Array = []
+	for line in lay["streets"]:
+		var road: Dictionary = s.add_road(_name("street"), "street", line, 10.0)
+		_start_road(road, seq, ROADS["street"]["days"])
+		made.append(road)
+	if not made.is_empty():
+		_doom(plan["hit"], made)
+	var count := 0
+	for lot in lay["lots"]:
+		count += 1
+		var rec: Dictionary = s._house_rec(str(lot["type"]), lot["c"], Vector2(0, -int(lot["side"])), -1, s.HOUSE_COLORS)
+		rec["kind"] = "lot"
+		rec["estate"] = zid
+		rec["use"] = str(lot["use"])
+		rec["street"] = str(made[int(lot["row"])]["id"])
+		rec["lot"] = count
+		rec["sell_days"] = float(lot["sell"])
+		rec["seq"] = seq
+		if str(lot["use"]) != "house":
+			rec["w"] = float(lot["w"])
+			rec["d"] = float(lot["d"])
+			rec["h"] = 4.0 if str(lot["use"]) == "shop" else 8.0
+			rec["col"] = (s.PALETTE["brick"] as Color).to_html(false) if str(lot["use"]) == "shop" else (s.PALETTE["corrugated_metal"] as Color).to_html(false)
+			rec["col2"] = "b03030" if str(lot["use"]) == "shop" else "5a5d60"
+			s._block(rec)
+	var rect: Rect2 = plan["rect"]
+	s.state["zones"].append({"id": zid, "kind": kind, "rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y], "seq": seq})
+	_lots_stale = true
+	s._say("Zoned. Its streets will be built first.")
 
 
 func _approve_freeway(seq: int) -> void:
-	var pts: Array = plan["points"]
+	var line: PackedVector2Array = plan["path"]
 	var fid := "fwy_%d" % seq
+	var total := Path.length(line)
+	var n := maxi(1, ceili(total / 96.0))
+	# Everything in the order it's to be built: from the first end, along the route, to the last.
+	var todo: Array = []
+	for k in n:
+		todo.append({"role": "section", "path": Path.slice(line, total * k / n, total * (k + 1) / n), "w": FWY_W, "to": "", "key": total * (k + 1) / n})
+	todo.append_array(plan["parts"])
+	todo.sort_custom(func(a, b): return float(a["key"]) < float(b["key"]))
 	var items: Array = []
-	var order := 0
-	for k in pts.size() - 1:
-		var a: Vector2 = pts[k]
-		var b: Vector2 = pts[k + 1]
-		var n := ceili(a.distance_to(b) / 96.0)
-		for i in n:
-			var p0 := a.lerp(b, float(i) / n)
-			var p1 := a.lerp(b, float(i + 1) / n)
-			items.append(_work(fid, "section", p0, p1, FWY_W, seq, order))
-			order += 1
-	for p in plan["parts"]:
-		var it := _work(fid, str(p["role"]), p["a"], p["b"], float(p["w"]), seq, order)
-		it["to"] = str(p.get("to", ""))
-		items.append(it)
-		order += 1
-	# Each building in the way goes with the nearest piece of work.
-	for b in plan["hit"]:
-		var c := Vector2(float(b["x"]), float(b["z"]))
-		var best: Dictionary = items[0]
-		var bd := INF
-		for it in items:
-			var q := Geometry2D.get_closest_point_to_segment(c, _v(it["a"]), _v(it["b"]))
-			if q.distance_to(c) < bd:
-				bd = q.distance_to(c)
-				best = it
-		b["doomed"] = str(best["id"])
-	s.state["freeways"].append({"id": fid, "points": pts.map(func(p): return [p.x, p.y]), "seq": seq, "name": "the Larkin Hollow Freeway" if (s.state["freeways"] as Array).is_empty() else "freeway %d" % ((s.state["freeways"] as Array).size() + 1)})
-	s._say("The freeway is approved: %d pieces of work. Crews clear the way first; families in its path will be moved out and need new homes." % items.size())
+	for i in todo.size():
+		items.append(work(fid, str(todo[i]["role"]), todo[i]["path"], float(todo[i]["w"]), seq, i, str(todo[i]["to"])))
+	_doom(plan["hit"], items)
+	var count := (s.state["freeways"] as Array).size()
+	s.state["freeways"].append({"id": fid, "points": Path.to_list(line), "seq": seq,
+		"name": "the Larkin Hollow Freeway" if count == 0 else "freeway %d" % (count + 1)})
+	s._say("The freeway is approved: %d pieces of work, starting from the end you clicked first. Crews clear the way before anything goes up; families in its path will be moved out and need new homes." % items.size())
 
 
-func _work(fid: String, role: String, a: Vector2, b: Vector2, w: float, seq: int, order: int) -> Dictionary:
-	var it := {"id": "w_%d_%d" % [seq, order], "fwy": fid, "role": role, "a": [a.x, a.y], "b": [b.x, b.y], "w": w,
-		"stage": 0, "prog": 0.0, "seq": seq, "order": order}
+## A piece of work for the road crews, along a line. (The monorail's pieces are made here too.)
+func work(fid: String, role: String, line: PackedVector2Array, w: float, seq: int, order: int, to := "") -> Dictionary:
+	var it := {"id": "w_%d_%d" % [seq, order], "fwy": fid, "role": role, "a": [line[0].x, line[0].y],
+		"b": [line[line.size() - 1].x, line[line.size() - 1].y], "w": w, "stage": 0, "prog": 0.0, "seq": seq, "order": order, "to": to}
+	if line.size() > 2:
+		it["pts"] = Path.to_list(line)
 	s.state["works"].append(it)
-	s.mark_band(s.road_cells, a, b, w / 2.0 + 2.0, true)
+	s.index(it)
+	s.mark_line(s.road_cells, line, w / 2.0 + 2.0)
 	return it
 
 
-func _doom(hit: Array, item_id: String) -> void:
-	for b in hit:
-		b["doomed"] = item_id
-
-
-func _v(a: Variant) -> Vector2:
-	return Vector2(float(a[0]), float(a[1]))
-
-
-## Lays a zone out: its streets (built first) and its lots (planned, started as they're wanted).
-func _lay_out_zone(kind: String, r: Rect2, dry: bool, seq := 0) -> Dictionary:
-	var zid := "zone_%d" % seq
-	var roads := 0
-	var lots := 0
-	var rows: Array = []
-	var cells: Dictionary = s.road_cells.duplicate() if dry else s.road_cells
-	var spacing := 64.0 if kind == "residential" else (72.0 if kind == "commercial" else 90.0)
-	var z := snappedf(r.position.y + spacing / 2.0, 8.0)
-	while z < r.end.y - 20.0:
-		if not s._near_road_line(z, false, r.position.x, r.end.x, 30.0):
-			rows.append(z)
-		z += spacing
-	var street_ids: Array = []
-	for zz in rows:
-		roads += 1
-		if not dry:
-			var rd: Dictionary = s._road(_road_name("street"), "street", r.position.x, zz, r.end.x, zz, 10.0)
-			rd["status"] = "building"
-			rd["stage"] = 0
-			rd["prog"] = 0.0
-			rd["seq"] = seq
-			rd["days"] = ROADS["street"]["days"]
-			street_ids.append(str(rd["id"]))
-		else:
-			s.mark_band(cells, Vector2(r.position.x, zz), Vector2(r.end.x, zz), 7.5, true)
-	if r.size.x > 220.0:
-		var x := snappedf(r.get_center().x, 8.0)
-		if not s._near_road_line(x, true, r.position.y, r.end.y, 40.0):
-			roads += 1
-			if not dry:
-				var rd2: Dictionary = s._road(_road_name("street"), "street", x, r.position.y, x, r.end.y, 10.0)
-				rd2["status"] = "building"
-				rd2["stage"] = 0
-				rd2["prog"] = 0.0
-				rd2["seq"] = seq
-				rd2["days"] = ROADS["street"]["days"]
-			else:
-				s.mark_band(cells, Vector2(x, r.position.y), Vector2(x, r.end.y), 7.5, true)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(r.position.x * 7 + r.position.y * 13)
-	for i in rows.size():
-		var zz: float = rows[i]
-		for side: int in [-1, 1]:
-			var xx := r.position.x + 6.0
-			while xx < r.end.x - 10.0:
-				var w := 0.0
-				var d := 0.0
-				var type := "ranch_house"
-				var use := "house"
-				match kind:
-					"residential":
-						type = ["ranch_house", "split_level", "cape_cod"][rng.randi() % 3]
-						var fp: Array = s._house_type(type)["footprint"]
-						w = float(fp[0]); d = float(fp[1])
-					"commercial":
-						use = "shop"; w = [12.0, 14.0, 16.0][rng.randi() % 3]; d = 18.0
-					_:
-						use = "warehouse"; w = 30.0; d = 20.0
-				var c := Vector2(xx + w / 2.0, zz + side * (5.0 + (8.0 if use == "house" else 5.0) + d / 2.0))
-				var ok: bool = _free_in(cells, c, w + 4.0, d + 4.0) and r.has_point(c)
-				if ok:
-					lots += 1
-					if not dry:
-						var rec: Dictionary = s._house_rec(type, c, Vector2(0, -side), -1, s.HOUSE_COLORS)
-						rec["kind"] = "lot"
-						rec["estate"] = zid
-						rec["use"] = use
-						rec["street"] = street_ids[i]
-						rec["lot"] = lots
-						rec["sell_days"] = rng.randf_range(6.0, 20.0)
-						rec["seq"] = seq
-						if use != "house":
-							rec["w"] = w; rec["d"] = d; rec["h"] = 4.0 if use == "shop" else 8.0
-							rec["col"] = (s.PALETTE["brick"] as Color).to_html(false) if use == "shop" else (s.PALETTE["corrugated_metal"] as Color).to_html(false)
-							rec["col2"] = "b03030" if use == "shop" else "5a5d60"
-						s._block(rec)
-					else:
-						s.mark_band(cells, c - Vector2(w / 2.0, 0), c + Vector2(w / 2.0, 0), d / 2.0, true)
-					xx += w + (10.0 if use == "house" else 4.0)
-				else:
-					xx += 6.0
-	if not dry:
-		s.state["zones"].append({"id": zid, "kind": kind, "rect": [r.position.x, r.position.y, r.size.x, r.size.y], "seq": seq})
-	return {"roads": roads, "lots": lots}
-
-
-func _free_in(cells: Dictionary, c: Vector2, w: float, d: float) -> bool:
-	for cj in range(floori((c.y - d / 2.0) / s.CELL), floori((c.y + d / 2.0) / s.CELL) + 1):
-		for ci in range(floori((c.x - w / 2.0) / s.CELL), floori((c.x + w / 2.0) / s.CELL) + 1):
-			var key := Vector2i(ci, cj)
-			if cells.has(key) or s.blocked.has(key):
-				return false
-	return float(s.creek.distance_to_creek(c.x, c.y)) > maxf(w, d) / 2.0 + 12.0
+## Something changed: the drawings, the job list and the lot list are worked out again.
+func stale() -> void:
+	_done_stale = true
+	_active_stale = true
+	_jobs_stale = true
+	_lots_stale = true
 
 
 # ---------------------------------------------------------------- the work itself
 
 ## Everything a road crew can work on, in the order it was approved.
-func _road_jobs() -> Array:
-	var jobs: Array = []
-	for r in s.state["roads"]:
-		if str(r.get("status", "open")) == "building":
-			jobs.append(r)
-	for it in s.state["works"]:
-		if int(it["stage"]) < _last_stage(it):
-			jobs.append(it)
-	jobs.sort_custom(func(a, b): return [int(a.get("seq", 0)), int(a.get("order", 0))] < [int(b.get("seq", 0)), int(b.get("order", 0))])
-	return jobs
+func jobs() -> Array:
+	if _jobs_stale:
+		_jobs_stale = false
+		_jobs = []
+		for r in s.state["roads"]:
+			if str(r.get("status", "open")) == "building":
+				_jobs.append(r)
+		for it in s.state["works"]:
+			if int(it["stage"]) < last_stage(it):
+				_jobs.append(it)
+		_jobs.sort_custom(func(a, b): return [int(a.get("seq", 0)), int(a.get("order", 0))] < [int(b.get("seq", 0)), int(b.get("order", 0))])
+	return _jobs
 
 
-func _last_stage(it: Dictionary) -> int:
+func last_stage(it: Dictionary) -> int:
 	match str(it.get("role", "")):
 		"section":
 			return 6
-		"temporary":
-			return 3
 		"ramp", "end":
 			return 5
-	return 4
+		"temporary":
+			return 3
+	return 4  # a road, a monorail beam, a station
 
 
-func _days(it: Dictionary, stage: int) -> float:
-	var length := _v(it["a"]).distance_to(_v(it["b"]))
+func _days(it: Dictionary, done: int) -> float:
+	var length := Path.length(s.path(it))
 	match str(it.get("role", "")):
 		"section":
-			return FWY_DAYS[stage]
+			return FWY_DAYS[done]
 		"ramp", "end":
-			return RAMP_DAYS[stage] * maxf(1.0, length / 120.0)
+			return RAMP_DAYS[done] * maxf(1.0, length / 120.0)
 		"temporary":
-			return TEMP_DAYS[stage] * maxf(1.0, length / 100.0)
-	return float((it["days"] as Array)[stage]) * maxf(1.0, length / 100.0)
+			return TEMP_DAYS[done] * maxf(1.0, length / 100.0)
+		"beam", "station":
+			return s.mono.days(it, done)
+	return float((it["days"] as Array)[done]) * maxf(1.0, length / 100.0)
 
 
-func _by_id(id: String) -> Dictionary:
-	for r in s.state["roads"]:
-		if str(r["id"]) == id:
-			return r
-	for it in s.state["works"]:
-		if str(it["id"]) == id:
-			return it
-	for b in s.state["buildings"]:
-		if str(b["id"]) == id:
-			return b
-	return {}
+func stage_name(it: Dictionary) -> String:
+	var role := str(it.get("role", "road"))
+	if role == "beam" or role == "station":
+		return s.mono.stage_name(it)
+	var names: Array = STAGES[role]
+	return names[clampi(int(it.get("stage", 0)), 0, names.size() - 1)]
+
+
+func _title(it: Dictionary) -> String:
+	match str(it.get("role", "road")):
+		"section":
+			return "A freeway section"
+		"ramp":
+			return "A ramp"
+		"end":
+			return "An end piece"
+		"temporary":
+			return "A temporary roadway"
+		"beam":
+			return "Monorail beam"
+		"station":
+			return "A monorail station"
+	return str(it.get("name", "A road"))
 
 
 func _assign() -> void:
+	var todo := jobs()
 	var taken := {}
-	var jobs := _road_jobs()
-	var ids := jobs.map(func(j): return str(j["id"]))
+	var open := {}
+	for j in todo:
+		open[str(j["id"])] = true
 	for c in s.state["road_crews"]:
-		if str(c["item"]) != "" and ids.has(str(c["item"])):
+		if str(c["item"]) != "" and open.has(str(c["item"])):
 			taken[str(c["item"])] = true
 		else:
 			c["item"] = ""
 	for c in s.state["road_crews"]:
 		if str(c["item"]) != "":
 			continue
-		for j in jobs:
+		for j in todo:
 			if not taken.has(str(j["id"])):
 				c["item"] = str(j["id"])
 				taken[str(j["id"])] = true
 				if not bool(c["arrived"]):
 					c["arrived"] = true
 					s.state["waiting"] = float(s.state["waiting"]) + ROAD_CREW_SIZE * 0.5
-					s._say("A road crew comes to town: %d men, about %d families looking for houses." % [ROAD_CREW_SIZE, ROAD_CREW_SIZE / 2], true)
+					s._say("A road crew comes to town: %d men, about %d families looking for houses." % [ROAD_CREW_SIZE, int(ROAD_CREW_SIZE * 0.5)], true)
 				break
 	_assign_builders()
 
 
-func _zone_lots() -> Array:
-	return (s.state["buildings"] as Array).filter(func(b): return str(b["kind"]) == "lot" and b.has("estate"))
+func zone_lots() -> Array:
+	if _lots_stale:
+		_lots_stale = false
+		_lots = (s.state["buildings"] as Array).filter(func(b): return str(b["kind"]) == "lot" and b.has("estate"))
+	return _lots
 
 
 func _assign_builders() -> void:
-	var lots := _zone_lots()
+	_last_assign = float(s.state["t_min"])
+	s.traffic.ensure()
+	var lots := zone_lots()
 	var taken := {}
 	for c in s.state["builders"]:
-		var l := _by_id(str(c["item"]))
-		if l.is_empty() or int(l["stage"]) >= 5:
+		var held: Dictionary = s.rec(str(c["item"]))
+		if held.is_empty() or int(held["stage"]) >= 5:
 			c["item"] = ""
 		else:
 			taken[str(c["item"])] = true
 	var going := 0
+	var stuck := {}
 	for l in lots:
 		if str(l["use"]) == "house" and int(l["stage"]) >= 0 and int(l["stage"]) <= 5:
 			going += 1
@@ -733,10 +1097,14 @@ func _assign_builders() -> void:
 			if st >= 5 or taken.has(str(l["id"])):
 				continue
 			if st < 0:
-				var street := _by_id(str(l.get("street", "")))
-				if not street.is_empty() and str(street.get("status", "open")) != "open":
-					continue
-				# Houses are started only for families who are waiting; shops and warehouses as the town grows.
+				# Not before its street is open and joined to the town's roads; and a house only for a family that's waiting.
+				var street: Dictionary = s.rec(str(l.get("street", "")))
+				if not street.is_empty():
+					if str(street.get("status", "open")) != "open":
+						continue
+					if not s.traffic.joined.has(str(street["id"])):
+						stuck[str(l["estate"])] = true
+						continue
 				if str(l["use"]) == "house" and float(s.state["waiting"]) < going + 1:
 					continue
 			if best.is_empty() or st > int(best["stage"]) or (st == int(best["stage"]) and int(l["lot"]) < int(best["lot"])):
@@ -754,6 +1122,7 @@ func _assign_builders() -> void:
 		if not bool(c["arrived"]):
 			c["arrived"] = true
 			s.state["waiting"] = float(s.state["waiting"]) + BUILDER_SIZE * 0.5
+	_cut_off = stuck.size()
 
 
 ## Called by the scene for each half hour of game time.
@@ -761,7 +1130,7 @@ func advance_step(minutes: float, working: bool) -> void:
 	var changed := false
 	if working:
 		for c in s.state["road_crews"]:
-			var it := _by_id(str(c["item"]))
+			var it: Dictionary = s.rec(str(c["item"]))
 			if it.is_empty():
 				continue
 			var st := int(it.get("stage", 0))
@@ -769,33 +1138,35 @@ func advance_step(minutes: float, working: bool) -> void:
 				st = 1
 				it["stage"] = 1
 				changed = true
-			it["prog"] = float(it["prog"]) + minutes / (_days(it, st - 1) * 9.0 * 60.0)
+			it["prog"] = float(it["prog"]) + minutes / (_days(it, st - 1) * 540.0)
 			if float(it["prog"]) >= 1.0:
 				it["prog"] = 0.0
 				it["stage"] = st + 1
 				changed = true
 				if st == 1:
 					_clear_for(it)
-				if int(it["stage"]) >= _last_stage(it):
+				if st + 1 >= last_stage(it):
 					_opened(it)
 		for c in s.state["builders"]:
-			var l := _by_id(str(c["item"]))
+			var l: Dictionary = s.rec(str(c["item"]))
 			if l.is_empty():
 				continue
-			var st2 := int(l["stage"])
-			l["prog"] = float(l["prog"]) + minutes / (s.STAGE_DAYS[st2] * 9.0 * 60.0)
+			var st := int(l["stage"])
+			l["prog"] = float(l["prog"]) + minutes / (float(s.STAGE_DAYS[st]) * 540.0)
 			if float(l["prog"]) >= 1.0:
 				l["prog"] = 0.0
-				l["stage"] = st2 + 1
+				l["stage"] = st + 1
 				s._dirty[str(l["zone"])] = true
 				changed = true
+				if st == 0:
+					s.trees_stale = true  # graded: the trees on the lot are gone
 				if int(l["stage"]) == 5 and str(l["use"]) != "house":
 					l["stage"] = 6
-					var fams := 2.0 if str(l["use"]) == "shop" else 6.0
-					s.state["waiting"] = float(s.state["waiting"]) + fams
-					s._say("A new %s opens; its jobs bring %d families looking for houses." % [str(l["use"]), int(fams)], true)
+					var families := 2.0 if str(l["use"]) == "shop" else 6.0
+					s.state["waiting"] = float(s.state["waiting"]) + families
+					s._say("A new %s opens; its jobs bring %d families looking for houses." % [str(l["use"]), int(families)], true)
 	# Finished houses in the zones sell to families who are waiting.
-	for l in _zone_lots():
+	for l in zone_lots():
 		if int(l["stage"]) == 5 and str(l["use"]) == "house" and float(s.state["waiting"]) >= 1.0:
 			l["prog"] = float(l["prog"]) + minutes / (float(l.get("sell_days", 10.0)) * 1440.0)
 			if float(l["prog"]) >= 1.0:
@@ -805,9 +1176,9 @@ func advance_step(minutes: float, working: bool) -> void:
 				s._dirty[str(l["zone"])] = true
 				changed = true
 	if changed:
-		_works_dirty = true
+		stale()
 		_assign()
-	elif working and int(Time.get_ticks_msec() / 1000) % 2 == 0:
+	elif working and float(s.state["t_min"]) - _last_assign >= 60.0:
 		_assign_builders()
 
 
@@ -818,67 +1189,112 @@ func _clear_for(it: Dictionary) -> void:
 	for b in s.state["buildings"]:
 		if str(b.get("doomed", "")) == str(it["id"]):
 			gone.append(b)
-			if str(b["kind"]) == "house" or (str(b["kind"]) == "lot" and int(b["stage"]) == 6 and str(b.get("use", "house")) == "house"):
+			if int(b["stage"]) == 6 and (str(b["kind"]) == "house" or (str(b["kind"]) == "lot" and str(b.get("use", "house")) == "house")):
 				families += 1
 	for b in gone:
 		(s.state["buildings"] as Array).erase(b)
 		s._dirty[str(b["zone"])] = true
-	if str(it.get("role", "")) != "" or str(it.get("kind", "")) in ROADS:
-		s.state["cleared"].append([float(it["a"][0]), float(it["a"][1]), float(it["b"][0]), float(it["b"][1]), float(it["w"]) / 2.0 + (FWY_CLEAR - FWY_W / 2.0 if str(it.get("role", "")) == "section" else 4.0)])
+	var role := str(it.get("role", ""))
+	if role != "beam":
+		var half := FWY_CLEAR if role == "section" else float(it["w"]) / 2.0 + 4.0
+		if it.has("pts"):
+			s.state["cleared"].append({"pts": it["pts"], "half": half})
+		else:
+			s.state["cleared"].append([float(it["a"][0]), float(it["a"][1]), float(it["b"][0]), float(it["b"][1]), half])
+		s.mark_cleared((s.state["cleared"] as Array)[-1])
+		for band in it.get("bands", []):  # a station's lot and towers
+			s.state["cleared"].append({"pts": band[0], "half": float(band[1])})
+			s.mark_cleared((s.state["cleared"] as Array)[-1])
+		s.trees_stale = true
 	s.state["waiting"] = float(s.state["waiting"]) + families
-	s._index_records()
-	for w in s.state["works"]:
-		s.mark_band(s.road_cells, _v(w["a"]), _v(w["b"]), float(w["w"]) / 2.0 + 2.0, true)
-	s._build_trees()
 	if not gone.is_empty():
+		s.reindex()
+		_lots_stale = true
 		s._say("%d building%s taken down%s." % [gone.size(), "" if gone.size() == 1 else "s", (", %d famil%s moved out and looking for homes" % [families, "y" if families == 1 else "ies"]) if families > 0 else ""], true)
 
 
 func _opened(it: Dictionary) -> void:
-	if it.has("kind") and str(it["kind"]) in ROADS:
+	var role := str(it.get("role", ""))
+	if role == "":
 		it["status"] = "open"
 		it.erase("stage")
 		it.erase("prog")
-		s._build_static()
-		s._build_graph()
+		s.streets_stale = true
+		s.traffic.mark_dirty()
 		s._say("%s is open." % str(it["name"]), true)
-	elif str(it.get("role", "")) == "temporary":
+		return
+	if role == "beam" or role == "station":
+		s.mono.opened(it)
+		return
+	s.traffic.mark_dirty()
+	if role == "temporary":
 		s._say("A temporary roadway is open: the freeway's end now reaches %s." % str(it.get("to", "the grid")), true)
 	# A road out of town brings people who want to live here and drive to work elsewhere.
-	var draw := {"section": 1.5, "ramp": 2.0, "end": 3.0}.get(str(it.get("role", "")), 0.0) as float
-	if draw > 0.0:
-		s.state["waiting"] = float(s.state["waiting"]) + draw
+	var draw: float = {"section": 1.5, "ramp": 2.0, "end": 3.0}.get(role, 0.0)
+	s.state["waiting"] = float(s.state["waiting"]) + draw
+
+
+# ---------------------------------------------------------------- the Kettle on the works
+
+## The top of whatever's been built at a place, if the Kettle (now at height y) could be on it:
+## an open section's deck, an open ramp or end piece. -INF if there's nothing, or it's out of reach above.
+func surface(p: Vector2, y: float) -> float:
+	var best := -INF
+	for it in s.state["works"]:
+		var role := str(it["role"])
+		var slope := 0.0
+		if role == "section" and int(it["stage"]) >= 6:
+			slope = 0.0
+		elif (role == "ramp" or role == "end") and int(it["stage"]) >= 5:
+			slope = 1.0
+		else:
+			continue
+		if not box_of(it).has_point(p):
+			continue
+		var line: PackedVector2Array = s.path(it)
+		var near := Path.nearest(line, p)
+		if near.y > float(it["w"]) / 2.0 + 0.05:
+			continue
+		var q := Path.at(line, near.x)
+		var top := float(s.ground(q.x, q.y)) + DECK * (1.0 - slope * near.x / maxf(Path.length(line), 0.01)) + 0.12
+		if top <= y + 1.2 and top > best:
+			best = top
+	return best
 
 
 # ---------------------------------------------------------------- drawing the works and the plan
 
 func frame(delta: float, running: bool) -> void:
-	_works_t -= delta
-	if _works_dirty and _works_t <= 0.0:
-		_works_dirty = false
-		_works_t = 0.5
-		_draw_works()
+	if _ghost_stale:
+		_ghost_stale = false
+		_draw_ghost()
+	_tick -= delta
+	if _done_stale:
+		_done_stale = false
+		_done = _redraw(_done, "WorksDone", true)
+	# What's being worked on is drawn again every second or so while crews are at it, so it's seen to go up.
+	if _active_stale or (_tick <= 0.0 and running and s.working_hours() and not jobs().is_empty()):
+		_active_stale = false
+		_tick = 1.0
+		_active = _redraw(_active, "WorksUnderWay", false)
 	_place_crews()
-	if running:
-		_move_fwy_cars(delta)
 
 
-func _deck_y(p: Vector2) -> float:
-	return float(s.ground(p.x, p.y)) + DECK
-
-
-func _draw_works() -> void:
-	if _works:
-		_works.queue_free()
-	_works = Node3D.new()
-	_works.name = "Works"
-	add_child(_works)
+func _redraw(old: Node3D, title: String, finished: bool) -> Node3D:
+	if old:
+		old.queue_free()
+	var root := Node3D.new()
+	root.name = title
+	add_child(root)
 	var bt := Batch.new()
 	var glow := Batch.new()
-	for r in s.state["roads"]:
-		if str(r.get("status", "open")) == "building":
-			_draw_road_work(bt, r)
+	if not finished:
+		for r in s.state["roads"]:
+			if str(r.get("status", "open")) == "building":
+				_draw_road_work(bt, r)
 	for it in s.state["works"]:
+		if (int(it["stage"]) >= last_stage(it)) != finished:
+			continue
 		match str(it["role"]):
 			"section":
 				_draw_section(bt, glow, it)
@@ -886,243 +1302,262 @@ func _draw_works() -> void:
 				_draw_ramp(bt, it)
 			"temporary":
 				_draw_temporary(bt, it)
-	for z in s.state["zones"]:
-		var r := Rect2(float(z["rect"][0]), float(z["rect"][1]), float(z["rect"][2]), float(z["rect"][3]))
-		var col: Color = ZONES[str(z["kind"])]["color"]
-		var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-		for k in 4:
-			var a: Vector2 = corners[k]
-			var b: Vector2 = corners[(k + 1) % 4]
-			var n := int(a.distance_to(b) / 12.0)
-			for i in n:
-				var p := a.lerp(b, (i + 0.5) / n)
-				bt.box(Vector3(p.x, s.ground(p.x, p.y), p.y), Vector3(0.25, 1.4, 0.25), 0.0, col)
-	_works.add_child(bt.commit(s._mat, "Works"))
-	_works.add_child(glow.commit(s._glow_mat, "WorkLights"))
+			_:
+				s.mono.draw(bt, glow, it)
+	if finished:
+		for z in s.state["zones"]:
+			var rect := Rect2(float(z["rect"][0]), float(z["rect"][1]), float(z["rect"][2]), float(z["rect"][3]))
+			var col: Color = ZONES[str(z["kind"])]["color"]
+			var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+			for k in 4:
+				var a: Vector2 = corners[k]
+				var b: Vector2 = corners[(k + 1) % 4]
+				var n := int(a.distance_to(b) / 12.0)
+				for i in n:
+					var p := a.lerp(b, (i + 0.5) / n)
+					bt.box(Vector3(p.x, s.ground(p.x, p.y), p.y), Vector3(0.25, 1.4, 0.25), 0.0, col)
+	root.add_child(bt.commit(s._mat, "Works"))
+	root.add_child(glow.commit(s._glow_mat, "WorkLights"))
+	return root
 
 
-func _strip(bt: Batch, a: Vector2, b: Vector2, w: float, col: Color, y_of: Callable, lift := 0.15, from := 0.0, to := 1.0) -> void:
-	var length := a.distance_to(b)
-	var dir := (b - a) / maxf(length, 0.01)
-	var side := Vector2(-dir.y, dir.x)
-	var t := from * length
-	while t < to * length - 0.01:
-		var e := minf(t + 8.0, to * length)
-		var p0 := a + dir * t
-		var p1 := a + dir * e
-		var y0: float = y_of.call(p0, t / length) + lift
-		var y1: float = y_of.call(p1, e / length) + lift
-		var l0 := p0 - side * w / 2.0
-		var r0 := p0 + side * w / 2.0
-		var l1 := p1 - side * w / 2.0
-		var r1 := p1 + side * w / 2.0
-		bt.quad(Vector3(l0.x, y0, l0.y), Vector3(r0.x, y0, r0.y), Vector3(r1.x, y1, r1.y), Vector3(l1.x, y1, l1.y), Vector3.UP, col)
-		t = e
+## Draws along a line (given as its stations): a ribbon `w` wide whose middle is `off` to the right
+## of the line. Its height runs from `h0` at the start to `h1` at the end, as a share of the deck's
+## height above the ground, plus `lift`. `thick` > 0 makes it a slab that thick; < 0 a block down
+## to the ground. Only the part between `from` and `upto` (shares of the length) is drawn.
+func run(bt: Batch, st: Dictionary, off: float, w: float, col: Color, h0: float, h1: float, lift: float, upto := 1.0, thick := 0.0, from := 0.0, under := false) -> void:
+	var pts: PackedVector2Array = st["p"]
+	var nor: PackedVector2Array = st["n"]
+	var along: PackedFloat32Array = st["s"]
+	if pts.size() < 2:
+		return
+	var total := maxf(along[along.size() - 1], 0.001)
+	var lo := from * total
+	var hi := upto * total
+	for i in pts.size() - 1:
+		var d0 := along[i]
+		var d1 := along[i + 1]
+		if d1 <= lo or d0 >= hi or d1 - d0 < 0.001:
+			continue
+		var f0 := clampf((lo - d0) / (d1 - d0), 0.0, 1.0)
+		var f1 := clampf((hi - d0) / (d1 - d0), 0.0, 1.0)
+		var p0 := pts[i].lerp(pts[i + 1], f0)
+		var p1 := pts[i].lerp(pts[i + 1], f1)
+		var n0 := nor[i].lerp(nor[i + 1], f0)
+		var n1 := nor[i].lerp(nor[i + 1], f1)
+		var g0: float = s.ground(p0.x, p0.y)
+		var g1: float = s.ground(p1.x, p1.y)
+		var y0 := g0 + DECK * lerpf(h0, h1, lerpf(d0, d1, f0) / total) + lift
+		var y1 := g1 + DECK * lerpf(h0, h1, lerpf(d0, d1, f1) / total) + lift
+		var l0 := p0 + n0 * (off - w / 2.0)
+		var r0 := p0 + n0 * (off + w / 2.0)
+		var l1 := p1 + n1 * (off - w / 2.0)
+		var r1 := p1 + n1 * (off + w / 2.0)
+		if thick == 0.0:
+			bt.quad(Vector3(l0.x, y0, l0.y), Vector3(r0.x, y0, r0.y), Vector3(r1.x, y1, r1.y), Vector3(l1.x, y1, l1.y), Vector3.UP, col)
+		elif thick > 0.0:
+			bt.span(l0, r0, l1, r1, y0, y1, y0 - thick, y1 - thick, col, under)
+		else:
+			bt.span(l0, r0, l1, r1, y0, y1, g0 - 0.4, g1 - 0.4, col)
 
 
-func _on_ground(p: Vector2, _f: float) -> float:
-	return float(s.ground(p.x, p.y))
-
-
-func _stakes(bt: Batch, a: Vector2, b: Vector2, half: float) -> void:
-	var length := a.distance_to(b)
-	var dir := (b - a) / maxf(length, 0.01)
-	var side := Vector2(-dir.y, dir.x)
-	var t := 0.0
-	while t <= length:
+func _stakes(bt: Batch, line: PackedVector2Array, half: float) -> void:
+	var total := Path.length(line)
+	var d := 0.0
+	while d <= total:
+		var loc := Path.locate(line, d)
 		for sgn: float in [-1.0, 1.0]:
-			var p: Vector2 = a + dir * t + side * sgn * half
+			var p := loc[0] + Vector2(-loc[1].y, loc[1].x) * sgn * half
 			bt.box(Vector3(p.x, s.ground(p.x, p.y), p.y), Vector3(0.12, 1.1, 0.12), 0.0, Color(0.95, 0.45, 0.1))
-		t += 10.0
-
-
-const CLAY := Color(0.62, 0.45, 0.32)
-const CONCRETE := Color(0.74, 0.73, 0.7)
-const ASPHALT := Color(0.24, 0.24, 0.25)
+		d += 10.0
 
 
 func _draw_road_work(bt: Batch, r: Dictionary) -> void:
-	var a := _v(r["a"])
-	var b := _v(r["b"])
+	var line: PackedVector2Array = s.path(r)
+	var st := stations_of(r)
 	var w := float(r["w"])
-	var st := int(r.get("stage", 0))
+	var stage := int(r.get("stage", 0))
 	var f := float(r.get("prog", 0.0))
-	if st == 0:
-		_stakes(bt, a, b, w / 2.0)
-		return
-	_stakes(bt, a, b, w / 2.0 + 1.0)
-	if st == 1:
-		_strip(bt, a, b, w, CLAY, _on_ground, 0.1, 0.0, f)
-		return
-	_strip(bt, a, b, w + 2.0, CLAY, _on_ground, 0.1)
-	if st == 3:
-		_strip(bt, a, b, w, ASPHALT, _on_ground, 0.16, 0.0, f)
+	_stakes(bt, line, w / 2.0 + (0.0 if stage == 0 else 1.0))
+	if stage == 1:
+		run(bt, st, 0.0, w, CLAY, 0.0, 0.0, 0.1, f)
+	elif stage >= 2:
+		run(bt, st, 0.0, w + 2.0, CLAY, 0.0, 0.0, 0.1)
+		if stage == 3:
+			run(bt, st, 0.0, w, ASPHALT, 0.0, 0.0, 0.16, f)
 
 
 func _draw_section(bt: Batch, glow: Batch, it: Dictionary) -> void:
-	var a := _v(it["a"])
-	var b := _v(it["b"])
-	var st := int(it["stage"])
+	var line: PackedVector2Array = s.path(it)
+	var st := stations_of(it)
+	var total := Path.length(line)
+	var stage := int(it["stage"])
 	var f := float(it["prog"])
-	var length := a.distance_to(b)
-	var dir := (b - a) / maxf(length, 0.01)
-	var side := Vector2(-dir.y, dir.x)
-	var yaw := atan2(dir.x, dir.y)
-	if st <= 1:
-		_stakes(bt, a, b, FWY_CLEAR)
-		if st == 0:
+	if stage <= 1:
+		_stakes(bt, line, FWY_CLEAR)
+		if stage == 0:
 			return
-	if st >= 2 and st < 6:
-		_strip(bt, a, b, FWY_CLEAR * 2.0, CLAY, _on_ground, 0.1, 0.0, f if st == 2 else 1.0)
-	if st >= 3:
-		var n := maxi(1, int(length / 24.0))
-		var built := n if st > 3 else int(n * f + 0.999)
-		for i in built:
-			var p := a + dir * (length * (i + 0.5) / n)
-			var gy: float = s.ground(p.x, p.y)
-			var hgt := DECK - 1.2
-			if st == 3 and i == built - 1:
-				hgt *= clampf(n * f - i, 0.2, 1.0)
+	if stage >= 2 and stage < 6:
+		run(bt, st, 0.0, FWY_CLEAR * 2.0, CLAY, 0.0, 0.0, 0.1, f if stage == 2 else 1.0)
+	if stage >= 3:
+		var n := maxi(1, int(total / 24.0))
+		var up := float(n) if stage > 3 else f * n
+		for i in n:
+			if float(i) >= up:
+				break
+			var loc := Path.locate(line, total * (i + 0.5) / n)
+			var normal := Vector2(-loc[1].y, loc[1].x)
+			var gy: float = s.ground(loc[0].x, loc[0].y)
+			var yaw := atan2(loc[1].x, loc[1].y)
+			var rise := clampf(up - i, 0.15, 1.0) * (DECK - 1.2)
 			for sgn: float in [-1.0, 1.0]:
-				var q: Vector2 = p + side * sgn * 8.0
-				bt.box(Vector3(q.x, gy - 0.5, q.y), Vector3(1.6, hgt + 0.5, 1.6), yaw, CONCRETE)
-			if st > 3 or i < built - 1:
-				bt.box_b(Vector3(p.x, gy + DECK - 1.6, p.y), Vector3(20.0, 0.9, 1.8), Basis(Vector3.UP, yaw), CONCRETE)
-	if st >= 4:
-		var to := f if st == 4 else 1.0
-		var t := 0.0
-		while t < to * length - 0.01:
-			var e := minf(t + 8.0, to * length)
-			var mid := a + dir * ((t + e) / 2.0)
-			var y := _deck_y(mid) - 0.6
-			bt.box_b(Vector3(mid.x, y, mid.y), Vector3(FWY_W, 1.2, e - t + 0.05), Basis(Vector3.UP, yaw), CONCRETE.darkened(0.05))
-			if st >= 5:
-				for sgn: float in [-1.0, 1.0]:
-					var q: Vector2 = mid + side * sgn * (FWY_W / 2.0 - 0.3)
-					bt.box_b(Vector3(q.x, y + 1.0, q.y), Vector3(0.5, 0.9, e - t + 0.05), Basis(Vector3.UP, yaw), CONCRETE)
-			t = e
-	if st >= 5:
-		var to2 := f if st == 5 else 1.0
-		var deck_top := func(p: Vector2, _ff: float) -> float: return _deck_y(p)
-		_strip(bt, a, b, FWY_W - 1.2, ASPHALT, deck_top, 0.15, 0.0, to2)
-		if st == 6:
-			_strip(bt, a, b, 1.2, CONCRETE, deck_top, 0.5)  # the median barrier
-			var t2 := 0.0
-			while t2 < length:
-				for lane: float in [-10.5, -6.5, 6.5, 10.5]:
-					var p0: Vector2 = a + dir * t2 + side * lane
-					var p1: Vector2 = a + dir * minf(t2 + 4.0, length) + side * lane
-					var y0 := _deck_y(p0) + 0.3
-					var y1 := _deck_y(p1) + 0.3
-					bt.quad(Vector3(p0.x - side.x * 0.1, y0, p0.y - side.y * 0.1), Vector3(p0.x + side.x * 0.1, y0, p0.y + side.y * 0.1),
-						Vector3(p1.x + side.x * 0.1, y1, p1.y + side.y * 0.1), Vector3(p1.x - side.x * 0.1, y1, p1.y - side.y * 0.1), Vector3.UP, Color(0.92, 0.92, 0.9))
-				t2 += 12.0
-			var lp := a + dir * (length / 2.0)
-			var ly := _deck_y(lp)
-			bt.box(Vector3(lp.x, ly, lp.y), Vector3(0.25, 9.0, 0.25), 0.0, Color(0.5, 0.52, 0.55))
-			glow.box(Vector3(lp.x, ly + 9.0, lp.y), Vector3(0.7, 0.3, 0.7), 0.0, Color(1.0, 0.9, 0.65))
+				var q := loc[0] + normal * sgn * 8.0
+				bt.box(Vector3(q.x, gy - 0.5, q.y), Vector3(1.6, rise + 0.5, 1.6), yaw, CONCRETE)
+			if up - i >= 1.0:
+				bt.box_b(Vector3(loc[0].x, gy + DECK - 1.6, loc[0].y), Vector3(20.0, 0.9, 1.8), Basis(Vector3.UP, yaw), CONCRETE)
+	if stage >= 4:
+		run(bt, st, 0.0, FWY_W, CONCRETE.darkened(0.05), 1.0, 1.0, 0.0, f if stage == 4 else 1.0, 1.2, 0.0, true)
+	if stage >= 5:
+		var paved := f if stage == 5 else 1.0
+		for sgn: float in [-1.0, 1.0]:
+			run(bt, st, sgn * (FWY_W / 2.0 - 0.3), 0.5, CONCRETE, 1.0, 1.0, 0.9, paved, 0.9)
+		run(bt, st, 0.0, FWY_W - 1.2, ASPHALT, 1.0, 1.0, 0.12, paved)
+	if stage >= 6:
+		run(bt, st, 0.0, 1.2, CONCRETE, 1.0, 1.0, 0.75, 1.0, 0.63)  # the barrier down the middle
+		var d := 2.0
+		while d < total - 4.0:
+			for lane: float in [-10.5, -6.5, 6.5, 10.5]:
+				run(bt, st, lane, 0.2, Color(0.92, 0.92, 0.9), 1.0, 1.0, 0.16, (d + 4.0) / total, 0.0, d / total)
+			d += 12.0
+		var mid := Path.at(line, total / 2.0)
+		var ly := float(s.ground(mid.x, mid.y)) + DECK
+		bt.box(Vector3(mid.x, ly, mid.y), Vector3(0.25, 9.0, 0.25), 0.0, Color(0.5, 0.52, 0.55))
+		glow.box(Vector3(mid.x, ly + 9.0, mid.y), Vector3(0.7, 0.3, 0.7), 0.0, Color(1.0, 0.9, 0.65))
 
 
-## A ramp or an end piece: from the deck at one end down to the ground at the other, on fill.
+## A ramp or an end piece: from the deck at its top down to the ground at its foot, on fill.
 func _draw_ramp(bt: Batch, it: Dictionary) -> void:
-	var a := _v(it["a"])
-	var b := _v(it["b"])
+	var line: PackedVector2Array = s.path(it)
+	var st := stations_of(it)
 	var w := float(it["w"])
-	var st := int(it["stage"])
+	var stage := int(it["stage"])
 	var f := float(it["prog"])
-	var slope := func(p: Vector2, frac: float) -> float: return float(s.ground(p.x, p.y)) + DECK * (1.0 - frac)
-	if st <= 1:
-		_stakes(bt, a, b, w / 2.0 + 2.0)
-		if st == 0:
+	if stage <= 1:
+		_stakes(bt, line, w / 2.0 + 2.0)
+		if stage == 0:
 			return
-	if st >= 2:
-		_strip(bt, a, b, w + 4.0, CLAY, _on_ground, 0.1, 0.0, f if st == 2 else 1.0)
-	if st >= 3:
-		var length := a.distance_to(b)
-		var dir := (b - a) / maxf(length, 0.01)
-		var yaw := atan2(dir.x, dir.y)
-		var to := f if st == 3 else 1.0
-		var t := 0.0
-		while t < to * length - 0.01:
-			var e := minf(t + 8.0, to * length)
-			var mid := a + dir * ((t + e) / 2.0)
-			var gy: float = s.ground(mid.x, mid.y)
-			var top: float = slope.call(mid, ((t + e) / 2.0) / length)
-			if top - gy > 0.3:
-				bt.box_b(Vector3(mid.x, (gy + top) / 2.0 - 0.3, mid.y), Vector3(w + 1.0, top - gy + 0.6, e - t + 0.05), Basis(Vector3.UP, yaw), CONCRETE if str(it["role"]) == "ramp" else Color(0.55, 0.5, 0.4))
-			t = e
-	if st >= 4:
-		_strip(bt, a, b, w, ASPHALT, slope, 0.35, 0.0, f if st == 4 else 1.0)
+	if stage >= 2 and stage < 5:
+		run(bt, st, 0.0, w + 4.0, CLAY, 0.0, 0.0, 0.1, f if stage == 2 else 1.0)
+	if stage >= 3:
+		run(bt, st, 0.0, w + 1.0, CONCRETE if str(it["role"]) == "ramp" else FILL, 1.0, 0.0, 0.0, f if stage == 3 else 1.0, -1.0)
+	if stage >= 4:
+		run(bt, st, 0.0, w, ASPHALT, 1.0, 0.0, 0.12, f if stage == 4 else 1.0)
+	if stage >= 5:
+		for sgn: float in [-1.0, 1.0]:
+			run(bt, st, sgn * (w / 2.0 + 0.25), 0.4, CONCRETE, 1.0, 0.0, 0.8, 0.86, 0.8)
 
 
 func _draw_temporary(bt: Batch, it: Dictionary) -> void:
-	var a := _v(it["a"])
-	var b := _v(it["b"])
-	var st := int(it["stage"])
+	var line: PackedVector2Array = s.path(it)
+	var st := stations_of(it)
+	var stage := int(it["stage"])
 	var f := float(it["prog"])
-	if st <= 1:
-		_stakes(bt, a, b, 5.5)
-		if st == 0:
+	if stage <= 1:
+		_stakes(bt, line, 5.5)
+		if stage == 0:
 			return
-	_strip(bt, a, b, 10.0, CLAY if st == 2 else Color(0.7, 0.62, 0.45), _on_ground, 0.12, 0.0, f if st == 2 else 1.0)
-	if st == 3:
+	run(bt, st, 0.0, 10.0, CLAY if stage == 2 else Color(0.7, 0.62, 0.45), 0.0, 0.0, 0.12, f if stage == 2 else 1.0)
+	if stage == 3:
 		# Striped barrels along a roadway that's only here until something better is built.
-		var length := a.distance_to(b)
-		var dir := (b - a) / maxf(length, 0.01)
-		var side := Vector2(-dir.y, dir.x)
-		var t := 0.0
-		while t < length:
+		var total := Path.length(line)
+		var d := 0.0
+		while d < total:
+			var loc := Path.locate(line, d)
 			for sgn: float in [-1.0, 1.0]:
-				var p: Vector2 = a + dir * t + side * sgn * 5.8
+				var p := loc[0] + Vector2(-loc[1].y, loc[1].x) * sgn * 5.8
 				var gy: float = s.ground(p.x, p.y)
 				bt.prism(Vector3(p.x, gy, p.y), 0.35, 0.5, 6, Color(0.95, 0.45, 0.1))
 				bt.prism(Vector3(p.x, gy + 0.5, p.y), 0.35, 0.3, 6, Color(0.95, 0.95, 0.95))
-			t += 14.0
+			d += 14.0
 
 
 func _draw_ghost() -> void:
 	var bt := Batch.new()
-	var good := Color(0.3, 0.8, 1.0, 0.45)
-	var bad := Color(1.0, 0.2, 0.15, 0.55)
-	var pts: Array = points.duplicate()
-	if plan.is_empty() and tool != "":
-		var m := pick()
+	if not plan.is_empty():
+		_ghost_plan(bt)
+	elif tool != "":
+		_ghost_points(bt)
+	var made := bt.commit(_ghost_mat, "g")
+	_ghost.mesh = made.mesh
+	made.free()
+
+
+func ghost_line(bt: Batch, line: PackedVector2Array, w: float, col: Color) -> void:
+	if line.size() >= 2:
+		run(bt, Path.stations(line, 8.0), 0.0, w, col, 0.0, 0.0, 0.4)
+
+
+func _ghost_rect(bt: Batch, r: Rect2, col: Color) -> void:
+	var z := r.position.y + 4.0
+	while z < r.end.y:
+		ghost_line(bt, PackedVector2Array([Vector2(r.position.x, z), Vector2(r.end.x, z)]), 4.0, col)
+		z += 8.0
+
+
+## The plan so far, with the next point where the mouse is.
+func _ghost_points(bt: Batch) -> void:
+	var m := pick()
+	var pts := PackedVector2Array(points)
+	if tool in ROADS or tool == "freeway":
 		if m.x != INF:
-			var mp := Vector2(m.x, m.z)
-			if tool in ROADS and not points.is_empty():
-				mp = _axis_end(points[0], mp)
-			elif tool in ZONES or tool in ROADS:
-				mp = _snap(mp)
-			pts.append(mp)
-	var lift := func(p: Vector2, _f: float) -> float: return float(s.ground(p.x, p.y)) + 0.4
-	if tool in ZONES and pts.size() >= 2:
-		var a: Vector2 = pts[0]
-		var b: Vector2 = pts[1]
-		var r := Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (b - a).abs())
-		var col: Color = ZONES[tool]["color"]
-		col.a = 0.35
-		var z := r.position.y
-		while z < r.end.y:
-			_strip(bt, Vector2(r.position.x, z), Vector2(r.end.x, z), 0.1, col, lift)
-			_strip(bt, Vector2(r.position.x, z + 4.0), Vector2(r.end.x, z + 4.0), 8.0, col, lift)
-			z += 8.0
-	else:
-		var w := FWY_CLEAR * 2.0 if tool == "freeway" else (float(ROADS[tool]["w"]) if tool in ROADS else 10.0)
-		for k in pts.size() - 1:
-			_strip(bt, pts[k], pts[k + 1], w, good, lift)
+			var next := Vector2(m.x, m.z) if tool == "freeway" else _snap(Vector2(m.x, m.z))
+			if pts.is_empty() or next.distance_to(pts[pts.size() - 1]) >= 4.0:
+				pts.append(next)
+		var w := FWY_CLEAR * 2.0 if tool == "freeway" else float(ROADS[tool]["w"])
+		var radius := _bend(FWY_BEND if tool == "freeway" else ROADS[tool]["bend"])
+		var sharp := Path.tightest(pts, radius) < (60.0 if tool == "freeway" else w / 2.0 + 1.0)
+		ghost_line(bt, Path.smooth(pts, radius), w, BAD if sharp else GOOD)
 		for p in pts:
 			bt.prism(Vector3(p.x, s.ground(p.x, p.y), p.y), 1.5, 4.0, 8, Color(1, 1, 1, 0.8))
-	if not plan.is_empty():
-		for b in plan.get("hit", []):
-			bt.box(Vector3(float(b["x"]), s.ground(float(b["x"]), float(b["z"])) - 0.2, float(b["z"])), Vector3(float(b["w"]) + 1.0, float(b["h"]) + 4.0, float(b["d"]) + 1.0), float(b["yaw"]), bad)
-		for p in plan.get("parts", []):
-			_strip(bt, p["a"], p["b"], float(p["w"]), Color(1.0, 0.85, 0.3, 0.5) if str(p["role"]) != "temporary" else Color(0.9, 0.6, 0.3, 0.5), lift)
-	var mi: MeshInstance3D = bt.commit(_ghost_mat, "g")
-	_ghost.mesh = mi.mesh
-	mi.free()
+	elif tool in ZONES:
+		if m.x != INF:
+			pts.append(Vector2(snappedf(m.x, 8.0), snappedf(m.z, 8.0)))
+		if pts.size() >= 2:
+			var col: Color = ZONES[tool]["color"]
+			col.a = 0.35
+			_ghost_rect(bt, Rect2(Vector2(minf(pts[0].x, pts[1].x), minf(pts[0].y, pts[1].y)), (pts[1] - pts[0]).abs()), col)
+	elif tool == "ramp":
+		if not pts.is_empty():
+			bt.prism(Vector3(pts[0].x, float(s.ground(pts[0].x, pts[0].y)) + DECK, pts[0].y), 2.0, 5.0, 8, Color(1, 1, 1, 0.8))
+			if m.x != INF:
+				ghost_line(bt, PackedVector2Array([pts[0], Vector2(m.x, m.z)]), RAMP_W, GOOD)
+	elif s.mono.handles(tool) and m.x != INF:
+		s.mono.ghost(bt, tool, Vector2(m.x, m.z))
 
 
-# ---------------------------------------------------------------- crews and freeway traffic
+func _ghost_plan(bt: Batch) -> void:
+	match str(plan["type"]):
+		"road":
+			ghost_line(bt, plan["path"], float(plan["w"]), GOOD)
+		"ramp":
+			ghost_line(bt, plan["path"], RAMP_W + 4.0, GOOD)
+		"freeway":
+			ghost_line(bt, plan["path"], FWY_CLEAR * 2.0, GOOD)
+			for p in plan["parts"]:
+				ghost_line(bt, p["path"], float(p["w"]), Color(0.9, 0.6, 0.3, 0.5) if str(p["role"]) == "temporary" else Color(1.0, 0.85, 0.3, 0.5))
+		"zone":
+			var col: Color = ZONES[str(plan["kind"])]["color"]
+			col.a = 0.3
+			_ghost_rect(bt, plan["rect"], col)
+			for line in plan["lay"]["streets"]:
+				ghost_line(bt, line, 10.0, GOOD)
+		_:
+			s.mono.ghost_plan(bt, plan)
+	for b in plan.get("hit", []):
+		bt.box(Vector3(float(b["x"]), s.ground(float(b["x"]), float(b["z"])) - 0.2, float(b["z"])), Vector3(float(b["w"]) + 1.0, float(b["h"]) + 4.0, float(b["d"]) + 1.0), float(b["yaw"]), BAD)
+
+
+# ---------------------------------------------------------------- the crews
 
 func _build_crew_nodes() -> void:
 	var root := Node3D.new()
@@ -1136,20 +1571,20 @@ func _build_crew_nodes() -> void:
 			var p: Node3D = s._person(Color(0.4, 0.42, 0.45) if m % 3 else Color(0.85, 0.6, 0.2), Color(0.95, 0.95, 0.9) if m == 0 else Color(0.3, 0.2, 0.12))
 			root.add_child(p)
 			men.append(p)
-		var mach := MeshInstance3D.new()
+		var machine := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(3.0, 2.6, 5.0)
-		mach.mesh = bm
-		mach.material_override = machine_mat
-		root.add_child(mach)
-		_crew_nodes.append({"men": men, "machine": mach})
+		machine.mesh = bm
+		machine.material_override = machine_mat
+		root.add_child(machine)
+		_crew_nodes.append({"men": men, "machine": machine})
 	for k in BUILDER_CREWS:
-		var men2: Array = []
+		var hands: Array = []
 		for m in BUILDER_SIZE:
-			var p2: Node3D = s._person(Color(0.3, 0.38, 0.55), Color(0.3, 0.2, 0.12))
-			root.add_child(p2)
-			men2.append(p2)
-		_builder_nodes.append({"men": men2})
+			var p: Node3D = s._person(Color(0.3, 0.38, 0.55), Color(0.3, 0.2, 0.12))
+			root.add_child(p)
+			hands.append(p)
+		_builder_nodes.append({"men": hands})
 
 
 func _place_crews() -> void:
@@ -1157,120 +1592,81 @@ func _place_crews() -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	var crews: Array = s.state["road_crews"]
 	for k in _crew_nodes.size():
-		var it := _by_id(str(crews[k]["item"])) if k < crews.size() else {}
-		var show := on and not it.is_empty()
+		var it: Dictionary = s.rec(str(crews[k]["item"])) if k < crews.size() else {}
+		var at_work := on and not it.is_empty()
 		var nd: Dictionary = _crew_nodes[k]
-		(nd["machine"] as Node3D).visible = show
-		for m in (nd["men"] as Array).size():
-			(nd["men"][m] as Node3D).visible = show
-		if not show:
+		var machine: MeshInstance3D = nd["machine"]
+		var men: Array = nd["men"]
+		machine.visible = at_work
+		for m in men.size():
+			(men[m] as Node3D).visible = at_work
+		if not at_work:
 			continue
-		var a := _v(it["a"])
-		var b := _v(it["b"])
-		var st := int(it.get("stage", 1))
-		var f := clampf(float(it.get("prog", 0.0)), 0.05, 0.95)
-		var at := a.lerp(b, f)
-		var dir := (b - a).normalized()
-		var side := Vector2(-dir.y, dir.x)
-		for m in (nd["men"] as Array).size():
-			var p := at + dir * (m % 4 - 1.5) * 3.0 + side * (m / 4 * 6.0 - 3.0)
-			var man: Node3D = nd["men"][m]
+		var line: PackedVector2Array = s.path(it)
+		var loc := Path.locate(line, clampf(float(it.get("prog", 0.0)), 0.05, 0.95) * Path.length(line))
+		var normal := Vector2(-loc[1].y, loc[1].x)
+		for m in men.size():
+			var p := loc[0] + loc[1] * ((m % 4) - 1.5) * 3.0 + normal * (floorf(m / 4.0) * 6.0 - 3.0)
+			var man: Node3D = men[m]
 			man.position = Vector3(p.x, s.ground(p.x, p.y), p.y)
 			man.rotation.y = t * 0.4 + m
-		var mach: MeshInstance3D = nd["machine"]
-		var mp := at + side * 12.0
-		mach.position = Vector3(mp.x, float(s.ground(mp.x, mp.y)) + 1.3, mp.y)
-		mach.rotation.y = atan2(dir.x, dir.y) + sin(t * 0.5) * 0.2
-		# A tall crane for the piers and deck, low machines for the ground work.
-		mach.scale = Vector3(0.6, 6.0, 0.6) if str(it.get("role", "")) == "section" and st in [3, 4] else Vector3.ONE
-		if mach.scale.y > 1.0:
-			mach.position.y = float(s.ground(mp.x, mp.y)) + 7.8
+		var mp := loc[0] + normal * 12.0
+		var gy: float = s.ground(mp.x, mp.y)
+		# A tall crane for piers, decks, beams and stations; low machines for the ground work.
+		var tall := str(it.get("role", "")) in ["section", "beam", "station"] and int(it.get("stage", 1)) in [3, 4]
+		machine.scale = Vector3(0.6, 6.0, 0.6) if tall else Vector3.ONE
+		machine.position = Vector3(mp.x, gy + (7.8 if tall else 1.3), mp.y)
+		machine.rotation.y = atan2(loc[1].x, loc[1].y) + sin(t * 0.5) * 0.2
 	var builders: Array = s.state["builders"]
 	for k in _builder_nodes.size():
-		var l := _by_id(str(builders[k]["item"])) if k < builders.size() else {}
-		var show2 := on and not l.is_empty()
-		for m in (_builder_nodes[k]["men"] as Array).size():
-			var man2: Node3D = _builder_nodes[k]["men"][m]
-			man2.visible = show2
-			if show2:
+		var l: Dictionary = s.rec(str(builders[k]["item"])) if k < builders.size() else {}
+		var at_work := on and not l.is_empty()
+		var hands: Array = _builder_nodes[k]["men"]
+		for m in hands.size():
+			var man: Node3D = hands[m]
+			man.visible = at_work
+			if at_work:
 				var bs := Basis(Vector3.UP, float(l["yaw"]))
-				var p3 := Vector3(float(l["x"]), 0, float(l["z"])) + bs * Vector3(-float(l["w"]) / 2.0 + m * float(l["w"]) / 3.0, 0, -1.5 + (m % 2) * 3.0)
-				man2.position = Vector3(p3.x, s.ground(p3.x, p3.z), p3.z)
-				man2.rotation.y = t * 0.3 + m
+				var p := Vector3(float(l["x"]), 0, float(l["z"])) + bs * Vector3(-float(l["w"]) / 2.0 + m * float(l["w"]) / 3.0, 0, -1.5 + (m % 2) * 3.0)
+				man.position = Vector3(p.x, s.ground(p.x, p.z), p.z)
+				man.rotation.y = t * 0.3 + m
 
 
-func _open_route(fwy: Dictionary) -> Array:
-	var secs: Array = []
-	for it in s.state["works"]:
-		if str(it["fwy"]) == str(fwy["id"]) and str(it["role"]) == "section":
-			secs.append(it)
-	secs.sort_custom(func(a, b): return int(a["order"]) < int(b["order"]))
-	return secs
-
-
-func _move_fwy_cars(delta: float) -> void:
-	var want := 0
-	var routes: Array = []
-	for fwy in s.state["freeways"]:
-		var secs := _open_route(fwy)
-		var open := secs.filter(func(it): return int(it["stage"]) >= 6)
-		if open.size() >= 2:
-			routes.append(secs)
-			want += open.size() * 2
-	while _fwy_cars.size() < mini(want, 60):
-		var node: Node3D = s._car_node(s.CAR_COLORS.values()[randi() % 12])
-		add_child(node)
-		_fwy_cars.append({"node": node, "route": randi() % maxi(1, routes.size()), "i": 0, "t": randf(), "dir": 1.0 if randf() < 0.5 else -1.0, "v": randf_range(18.0, 25.0), "placed": false})
-	for c in _fwy_cars:
-		var node: Node3D = c["node"]
-		if routes.is_empty():
-			node.visible = false
-			continue
-		var secs: Array = routes[int(c["route"]) % routes.size()]
-		if not bool(c["placed"]):
-			var opened: Array = []
-			for i in secs.size():
-				if int(secs[i]["stage"]) >= 6:
-					opened.append(i)
-			c["i"] = opened[randi() % opened.size()]
-			c["placed"] = true
-		var it: Dictionary = secs[int(c["i"])]
-		var a := _v(it["a"])
-		var b := _v(it["b"])
-		var length := maxf(a.distance_to(b), 1.0)
-		c["t"] = float(c["t"]) + float(c["dir"]) * float(c["v"]) * delta / length
-		if float(c["t"]) > 1.0 or float(c["t"]) < 0.0:
-			var ni := int(c["i"]) + (1 if float(c["t"]) > 1.0 else -1)
-			if ni < 0 or ni >= secs.size() or int(secs[ni]["stage"]) < 6:
-				c["dir"] = -float(c["dir"])
-				c["t"] = clampf(float(c["t"]), 0.0, 1.0)
-			else:
-				c["i"] = ni
-				c["t"] = 0.0 if float(c["t"]) > 1.0 else 1.0
-			continue
-		var dir := (b - a) / length * float(c["dir"])
-		var side := Vector2(-dir.y, dir.x)
-		var p := a.lerp(b, float(c["t"])) + side * 8.5
-		node.visible = true
-		node.position = Vector3(p.x, _deck_y(p) + 0.15, p.y)
-		node.rotation.y = atan2(-dir.x, -dir.y)
-
+# ---------------------------------------------------------------- the readout
 
 func status_line() -> String:
 	var going := 0
 	var lived := 0
-	for l in _zone_lots():
+	for l in zone_lots():
 		if str(l["use"]) == "house":
 			if int(l["stage"]) == 6:
 				lived += 1
 			elif int(l["stage"]) >= 0:
 				going += 1
-	var road_jobs := _road_jobs().size()
-	var busy := (s.state["road_crews"] as Array).filter(func(c): return str(c["item"]) != "").size()
-	var fw := ""
-	for fwy in s.state["freeways"]:
-		var secs := _open_route(fwy)
-		var open := secs.filter(func(it): return int(it["stage"]) >= 6).size()
-		fw = "Freeway: %d of %d sections open · " % [open, secs.size()]
-	return "%sRoad work: %d jobs, %d crews on them\nFamilies looking for a home: %d · Your zones: %d houses lived in, %d going up" % [
-		fw, road_jobs, busy, int(float(s.state["waiting"])), lived, going]
+	var lines: Array = []
+	for f in s.state["freeways"]:
+		var open := 0
+		var spans: Array = route(str(f["id"]))["spans"]
+		for sp in spans:
+			if int(sp[2]["stage"]) >= 6:
+				open += 1
+		var ramps := 0
+		var in_use := 0
+		for it in s.state["works"]:
+			if str(it.get("fwy", "")) == str(f["id"]) and str(it["role"]) == "ramp":
+				ramps += 1
+				if s.traffic.live.has(str(it["id"])):
+					in_use += 1
+		lines.append("Freeway: %d of %d sections open, %d of %d ramps in use" % [open, spans.size(), in_use, ramps])
+	var busy: Array = []
+	for c in s.state["road_crews"]:
+		var it: Dictionary = s.rec(str(c["item"]))
+		if not it.is_empty():
+			busy.append("%s %s (%d%%)" % [_title(it), stage_name(it), int(float(it.get("prog", 0.0)) * 100.0)])
+	lines.append("Road work: %d jobs, %d crews on them" % [jobs().size(), busy.size()])
+	if not busy.is_empty():
+		lines.append(str(busy[0]) + ("" if busy.size() == 1 else " · " + str(busy[1])))
+	lines.append("Families looking for a home: %d · Your zones: %d houses lived in, %d going up" % [int(float(s.state["waiting"])), lived, going])
+	if _cut_off > 0:
+		lines.append("%d zone%s cut off: build a road from the town to its streets" % [_cut_off, "" if _cut_off == 1 else "s"])
+	return "\n".join(lines)

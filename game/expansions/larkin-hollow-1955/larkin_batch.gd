@@ -5,7 +5,14 @@ var v := PackedVector3Array()
 var n := PackedVector3Array()
 var c := PackedColorArray()
 
+## One triangle, facing the way its normal points. The corners are put in the order the renderer
+## takes for a front (clockwise, seen from in front): given the other way round, the light would
+## fall on the wrong side, which is how every road came to be drawn nearly black at first.
 func tri(a: Vector3, b: Vector3, d: Vector3, nn: Vector3, col: Color) -> void:
+	if (b - a).cross(d - a).dot(nn) > 0.0:
+		var swap := b
+		b = d
+		d = swap
 	v.append(a); v.append(b); v.append(d)
 	n.append(nn); n.append(nn); n.append(nn)
 	c.append(col); c.append(col); c.append(col)
@@ -91,3 +98,23 @@ func commit(mat: Material, name: String) -> MeshInstance3D:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mi.mesh = m
 	return mi
+
+
+## A length of slab between two cross-sections: l and r are its left and right edges on the map at
+## each end, with the height of its top and bottom there. `under` draws the underside too.
+func span(l0: Vector2, r0: Vector2, l1: Vector2, r1: Vector2, top0: float, top1: float, bot0: float, bot1: float, col: Color, under := false) -> void:
+	var a := Vector3(l0.x, top0, l0.y)
+	var b := Vector3(r0.x, top0, r0.y)
+	var c2 := Vector3(r1.x, top1, r1.y)
+	var d := Vector3(l1.x, top1, l1.y)
+	quad(a, b, c2, d, Vector3.UP, col)
+	var a_low := Vector3(l0.x, bot0, l0.y)
+	var b_low := Vector3(r0.x, bot0, r0.y)
+	var c_low := Vector3(r1.x, bot1, r1.y)
+	var d_low := Vector3(l1.x, bot1, l1.y)
+	var out_left := Vector3(l0.x - r0.x, 0.0, l0.y - r0.y).normalized()
+	var side := col.darkened(0.1)
+	quad(a_low, a, d, d_low, out_left, side)
+	quad(b_low, b, c2, c_low, -out_left, side)
+	if under:
+		quad(a_low, b_low, c_low, d_low, Vector3.DOWN, col.darkened(0.25))

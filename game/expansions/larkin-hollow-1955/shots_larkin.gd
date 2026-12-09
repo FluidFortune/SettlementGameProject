@@ -1,14 +1,19 @@
 extends SceneTree
-## Renders the Hill Valley Scenario prototype from a fresh town (needs a display; Xvfb on a server):
+## Renders the Hill Valley Scenario from a fresh town (needs a display; Xvfb on a server):
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path game \
-##       -s res://expansions/larkin-hollow-1955/shots_larkin.gd
+##       -s res://expansions/larkin-hollow-1955/shots_larkin.gd [-- only=3,7]
 ## Shots go to user://shots/hill_valley_*.png. Nothing is posed: the town is the generated one,
-## the traffic and crews are where the running scene has them.
+## what's built is built by the game's own crews over game time, and the traffic is wherever the
+## running scene has it.
 
 var s: Node3D
+var only: Array = []
 
 
 func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = Array(a.trim_prefix("only=").split(","))
 	DirAccess.make_dir_recursive_absolute("user://shots")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://larkin_shots.json"))
 	s = load("res://expansions/larkin-hollow-1955/larkin.tscn").instantiate()
@@ -27,8 +32,17 @@ func _view(x: float, z: float, yaw: float, pitch: float, dist: float, hour: floa
 	s.rig._apply()
 
 
+## To the next weekday morning, so crews are at work in the picture.
+func _working_morning() -> void:
+	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0 + 10.5 * 60.0
+	while not s.working_hours():
+		s.state["t_min"] = float(s.state["t_min"]) + 1440.0
+
+
 func _shot(name: String) -> void:
-	for k in 8:
+	if not only.is_empty() and not only.has(name.split("_")[0]):
+		return
+	for k in 10:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_viewport().get_texture().get_image().save_png("user://shots/hill_valley_%s.png" % name)
@@ -38,75 +52,100 @@ func _shot(name: String) -> void:
 func _run() -> void:
 	for k in 5:
 		await process_frame
+	var bd = s.build
 	s.state["speed"] = 1
+	_view(215, 120, 55, -24, 120, 15.5)
+	await _shot("1_square_with_keys")
 	s._hud_help.visible = false
 	_view(140, 60, 20, -55, 1250, 14.5)
-	await _shot("1_overview")
-	_view(215, 120, 55, -24, 120, 15.5)
-	await _shot("2_square")
+	await _shot("2_overview")
+	s.state["t_min"] = 2.0 * 1440.0
+	_working_morning()
 	_view(300, -700, 200, -38, 260, 10.5)
-	s.state["t_min"] = 2.0 * 1440.0 + 10.5 * 60.0  # a Monday, crews at work
 	await _shot("3_cedar_heights")
-	_view(210, -560, 120, -20, 70, 10.5)
-	s.state["t_min"] = 2.0 * 1440.0 + 10.5 * 60.0
-	await _shot("4_old_cedar_and_framing")
-	s.state["t_min"] = 2.0 * 1440.0 + 16.8 * 60.0
-	s._set_mode("drive", false)
-	s.rig.pitch_deg = -18.0
-	s.rig.distance = 18.0
-	for k in 150:
-		s.drive_step(1.0 / 30.0, 1.0, 0.0)
-	for k in 40:
-		s.drive_step(1.0 / 30.0, 0.6, 0.0)
-		await process_frame
-	await _shot("5_kettle_on_main_street")
-	s.kettle_speed = 0.0
-	s._set_mode("free", false)
-	_view(250, 150, 60, -18, 150, 20.5)
-	await _shot("6_square_at_night")
-	s._train_t = 50.0
-	_view(-640, 990, 200, -26, 200, 11.0)
-	await _shot("7_depot_and_train")
-	_view(400, 1130, 330, -22, 130, 17.5)
-	await _shot("8_highway_strip")
-	# Building: plan a freeway, watch it go up.
-	s._train_t = -100.0
-	var bd = s.build
-	s.state["t_min"] = 30.0 * 1440.0 + 10.0 * 60.0
+	# A boulevard with a bend, planned: the panel and the build bar.
+	s.state["t_min"] = 100.0 * 1440.0
 	bd.toggle_bar()
-	bd.pick_tool("freeway")
-	for p in [Vector2(-700, 560), Vector2(500, 560), Vector2(1100, 300)]:
+	bd.pick_tool("boulevard")
+	for p in [Vector2(-120, 600), Vector2(-120, 760), Vector2(-20, 880)]:
 		bd.click(p)
 	bd.finish_route()
-	_view(150, 560, 30, -42, 420, 11.0)
-	await _shot("9_freeway_plan")
+	_view(-90, 740, 20, -50, 300, 11.0)
+	await _shot("4_boulevard_plan")
 	bd.approve()
 	bd.pick_tool("residential")
 	bd.click(Vector2(600, 600))
 	bd.click(Vector2(840, 830))
 	bd.approve()
+	bd.pick_tool("freeway")
+	for p in [Vector2(-700, 560), Vector2(500, 560), Vector2(1100, 300)]:
+		bd.click(p)
+	bd.finish_route()
+	_view(300, 520, 25, -45, 520, 11.0)
+	await _shot("5_freeway_plan")
+	bd.approve()
+	bd.pick_tool("ramp")
+	bd.click(Vector2(0, 560))
+	bd.click(Vector2(140, 610))
+	bd.approve()
+	bd.pick_tool("ramp")
+	bd.click(Vector2(-200, 560))
+	bd.click(Vector2(-340, 624))
+	bd.approve()
+	bd.pick_tool("street")
+	bd.click(Vector2(504, 608))
+	bd.click(Vector2(600, 632))
+	bd.finish_route()
+	bd.approve()
+	bd.pick_tool("backroad")
+	for p in [Vector2(640, 896), Vector2(640, 850), Vector2(720, 830)]:
+		bd.click(p)
+	bd.finish_route()
+	bd.approve()
+	bd.pick_tool("backroad")
+	bd.click(Vector2(-340, 624))
+	bd.click(Vector2(-248, 608))
+	bd.finish_route()
+	bd.approve()
 	bd.toggle_bar()
-	for d in 75:
+	for d in 200:
 		s.advance(1440.0)
-	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0
-	while not s.working_hours():
-		s.state["t_min"] = float(s.state["t_min"]) + 60.0
-	s.state["t_min"] = float(s.state["t_min"]) + 3.5 * 60.0
-	bd._works_dirty = true
-	_view(-150, 560, 35, -24, 160, 0.0)
-	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0 + 10.5 * 60.0
-	await _shot("10_freeway_going_up")
-	for d in 330:
+	_working_morning()
+	bd.stale()
+	_view(420, 560, 300, -22, 190, 10.5)
+	_working_morning()
+	await _shot("6_freeway_going_up_at_the_bend")
+	for d in 260:
 		s.advance(1440.0)
-	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0 + 15.5 * 60.0
-	bd._works_dirty = true
-	_view(280, 560, 50, -30, 230, 15.5)
+	bd.stale()
+	for k in 600:
+		s.traffic.step(0.25)
+	_view(250, 565, 50, -32, 210, 15.5)
 	for k in 40:
 		await process_frame
-	await _shot("11_freeway_interchange")
-	_view(720, 715, 20, -40, 200, 12.0)
-	await _shot("12_new_zone")
-	_view(-760, 590, 300, -26, 170, 12.0)
-	await _shot("13_end_piece_and_temporary_roadway")
+	await _shot("7_interchange_and_traffic")
+	_view(60, 590, 150, -28, 120, 15.5)
+	await _shot("8_ramp_placed_by_hand")
+	_view(690, 720, 20, -42, 260, 12.0)
+	await _shot("9_zone_slant_street_and_bent_backroad")
+	_view(-60, 770, 30, -40, 230, 12.0)
+	await _shot("10_boulevard_with_a_bend")
+	s.kettle.position = Vector3(-845.0, s.ground(-845.0, 560.0) + 0.15, 560.0)
+	s.kettle.rotation = Vector3(0.0, -PI / 2.0, 0.0)
+	s._set_mode("drive", false)
+	s.rig.pitch_deg = -14.0
+	s.rig.distance = 20.0
+	for k in 330:
+		s.drive_step(1.0 / 30.0, 0.8, 0.0)
+		if k > 250:
+			await process_frame
+	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0 + 16.5 * 60.0
+	await _shot("11_the_kettle_on_the_freeway")
+	s.kettle_speed = 0.0
+	s._set_mode("free", false)
+	_view(-780, 580, 300, -26, 170, 12.0)
+	await _shot("12_end_piece_and_temporary_roadway")
+	_view(250, 150, 60, -18, 150, 20.5)
+	await _shot("13_square_at_night")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://larkin_shots.json"))
 	quit()

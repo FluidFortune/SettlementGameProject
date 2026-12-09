@@ -1,0 +1,567 @@
+extends Node
+## Everything that drives shares one network: the streets, the freeway's two carriageways, its
+## ramps and end pieces, and temporary roadways. It is worked out again whenever something opens.
+##
+## A car follows one stretch of the network to its end and takes another from there. A stretch that
+## leads nowhere (a ramp not yet joined to a road, a length of freeway with no way off) is left
+## out, so nothing drives up a ramp it can't come down from. Cars keep to the right.
+##
+## The same working-out tells the rest of the scenario where roads meet (so sidewalks stop at
+## crossings) and which roads are joined to the town (so builders can reach a zone).
+
+const Path = preload("res://expansions/larkin-hollow-1955/larkin_path.gd")
+
+## How far right of the middle a car drives, and how fast (m/s), by kind of road.
+const LANE := {"arterial": 2.6, "street": 2.4, "highway": 3.0, "country": 2.3, "boulevard": 7.5, "backroad": 1.9,
+	"gravel": 2.2, "frontage": 1.8, "temporary": 2.2}
+const SPEED := {"arterial": 12.0, "street": 9.0, "highway": 16.0, "country": 12.0, "boulevard": 13.0, "backroad": 8.0,
+	"gravel": 5.0, "frontage": 7.0, "temporary": 6.0}
+const FWY_LANE := 7.5
+const FWY_SPEED := 24.0
+const RAMP_SPEED := 11.0
+const MERGE := 36.0  # a ramp leaves or joins its carriageway over this length
+const DECK := 7.0
+
+var s  # the scene (larkin.gd)
+var pos: Array[Vector2] = []  # where each junction is
+var outs: Array = []  # for each junction, the stretches a car can leave it by
+var edges: Array = []  # the stretches (see _edge)
+var cuts := {}  # road id -> [{s, half}]: where other roads meet it, along its length
+var joined := {}  # road or work id -> true when a car from the square can reach it
+var live := {}  # ramp or end-piece id -> true when cars can use it
+var cars: Array = []
+var took := {"exit": 0, "entry": 0, "end": 0}  # times a car has taken each kind of ramp
+var dirty := true
+var _grid := {}
+var _streets: Array[int] = []
+var _fwy: Array[int] = []
+var _root: Node3D
+var _rng := RandomNumberGenerator.new()
+var _base := 0  # how many cars the town started with
+
+
+func mark_dirty() -> void:
+	dirty = true
+
+
+func ensure() -> void:
+	if dirty:
+		build()
+
+
+func junction_count() -> int:
+	ensure()
+	var count := 0
+	for o in outs:
+		if (o as Array).size() > 0:
+			count += 1
+	return count
+
+
+## How many cars are on a kind of stretch just now ("fwy", "exit", "entry", "end", "street").
+func cars_on(kind: String) -> int:
+	var count := 0
+	for c in cars:
+		var ei := int(c["e"])
+		if ei >= 0 and ei < edges.size() and str(edges[ei]["kind"]) == kind:
+			count += 1
+	return count
+
+
+# ---------------------------------------------------------------- working the network out
+
+func build() -> void:
+	dirty = false
+	pos.clear()
+	outs.clear()
+	edges.clear()
+	cuts.clear()
+	joined.clear()
+	live.clear()
+	_grid.clear()
+	_streets.clear()
+	_fwy.clear()
+	# The ways at street level: open roads, and temporary roadways.
+	var ways: Array = []
+	for r in s.state["roads"]:
+		if s.is_open(r) and LANE.has(str(r["kind"])):
+			ways.append(_way(r, str(r["kind"])))
+	for it in s.state["works"]:
+		if str(it["role"]) == "temporary" and int(it["stage"]) >= 3:
+			ways.append(_way(it, "temporary"))
+	# Where two cross.
+	for i in ways.size():
+		var a: Dictionary = ways[i]
+		for j in range(i + 1, ways.size()):
+			var b: Dictionary = ways[j]
+			if not (a["box"] as Rect2).intersects(b["box"]):
+				continue
+			for x in Path.crossings(a["path"], b["path"]):
+				var node := _node(Path.at(a["path"], x.x))
+				(a["stops"] as Array).append([x.x, node])
+				(b["stops"] as Array).append([x.y, node])
+				_cut(a, x.x, b, x.z)
+				_cut(b, x.y, a, x.z)
+	# Where one ends on another (or just ends).
+	for i in ways.size():
+		var a: Dictionary = ways[i]
+		var line: PackedVector2Array = a["path"]
+		(a["stops"] as Array).append([0.0, _join(ways, i, line[0], 3.0, float(a["w"]))])
+		(a["stops"] as Array).append([float(a["len"]), _join(ways, i, line[line.size() - 1], 3.0, float(a["w"]))])
+	# Where a ramp or an end piece comes down.
+	var feet := {}
+	for it in s.state["works"]:
+		var role := str(it["role"])
+		if (role == "ramp" or role == "end") and int(it["stage"]) >= 5:
+			var line: PackedVector2Array = s.path(it)
+			feet[str(it["id"])] = _join(ways, -1, line[line.size() - 1], 12.0, float(it["w"]))
+	# A stretch each way between one junction and the next.
+	for a in ways:
+		var stops: Array = a["stops"]
+		stops.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
+		var kind := str(a["kind"])
+		var lane: float = LANE[kind]
+		var speed: float = SPEED[kind]
+		for k in stops.size() - 1:
+			var n0 := int(stops[k][1])
+			var n1 := int(stops[k + 1][1])
+			if n0 == n1 or float(stops[k + 1][0]) - float(stops[k][0]) < 0.5:
+				continue
+			var p := Path.slice(a["path"], float(stops[k][0]), float(stops[k + 1][0]))
+			p[0] = pos[n0]
+			p[p.size() - 1] = pos[n1]
+			var there := _edge(n0, n1, p, lane, lane, speed, "street", str(a["id"]))
+			var back := _edge(n1, n0, Path.reversed(p), lane, lane, speed, "street", str(a["id"]))
+			edges[there]["rev"] = back
+			edges[back]["rev"] = there
+	for f in s.state["freeways"]:
+		_freeway(f, feet)
+	# Leave out what leads nowhere. (A street's dead end is fine: you turn round.)
+	outs.resize(pos.size())
+	for i in outs.size():
+		outs[i] = []
+	for i in edges.size():
+		(outs[int(edges[i]["from"])] as Array).append(i)
+	var changed := true
+	while changed:
+		changed = false
+		for e in edges:
+			if not bool(e["ok"]) or int(e["rev"]) >= 0:
+				continue
+			var onward := false
+			for o in outs[int(e["to"])]:
+				if bool(edges[int(o)]["ok"]):
+					onward = true
+					break
+			if not onward:
+				e["ok"] = false
+				changed = true
+	for i in outs.size():
+		outs[i] = (outs[i] as Array).filter(func(o): return bool(edges[int(o)]["ok"]))
+	for i in edges.size():
+		var e: Dictionary = edges[i]
+		if bool(e["ok"]):
+			if str(e["kind"]) == "street":
+				_streets.append(i)
+			elif str(e["kind"]) == "fwy":
+				_fwy.append(i)
+			else:
+				live[str(e["ref"])] = true
+	# What a car setting out from the square can reach.
+	var root := -1
+	var nearest := INF
+	for i in pos.size():
+		if (outs[i] as Array).size() > 0 and pos[i].distance_to(Vector2(280, 128)) < nearest:
+			nearest = pos[i].distance_to(Vector2(280, 128))
+			root = i
+	if root >= 0:
+		var seen := {root: true}
+		var queue: Array[int] = [root]
+		while not queue.is_empty():
+			var n: int = queue.pop_back()
+			for o in outs[n]:
+				var e: Dictionary = edges[int(o)]
+				joined[str(e["ref"])] = true
+				if not seen.has(int(e["to"])):
+					seen[int(e["to"])] = true
+					queue.append(int(e["to"]))
+	# An open freeway brings traffic of its own: a car more for each stretch of carriageway that's open.
+	if _root != null:
+		var fwy_edges := 0
+		for e in edges:
+			if bool(e["ok"]) and str(e["kind"]) == "fwy":
+				fwy_edges += 1
+		var extra := mini(40, fwy_edges) - (cars.size() - _base)
+		if extra > 0:
+			_add_cars(extra, true)
+	_reattach()
+
+
+func _way(rec: Dictionary, kind: String) -> Dictionary:
+	var line: PackedVector2Array = s.path(rec)
+	var id := str(rec["id"])
+	cuts[id] = []
+	return {"id": id, "path": line, "len": Path.length(line), "w": float(rec["w"]), "kind": kind,
+		"walks": kind in ["arterial", "street", "boulevard"], "box": Path.bounds(line, float(rec["w"]) / 2.0 + 14.0), "stops": []}
+
+
+## A junction at a place: the one already there, if there is one within a couple of metres.
+func _node(p: Vector2) -> int:
+	var key := Vector2i(roundi(p.x / 2.0), roundi(p.y / 2.0))
+	if _grid.has(key):
+		return _grid[key]
+	_grid[key] = _add(p)
+	return _grid[key]
+
+
+func _add(p: Vector2) -> int:
+	pos.append(p)
+	return pos.size() - 1
+
+
+## Along `way`, the gap other roads' sidewalks and lines leave where `other` meets it.
+func _cut(way: Dictionary, d: float, other: Dictionary, sine: float) -> void:
+	(cuts[way["id"]] as Array).append({"s": d, "half": (float(other["w"]) / 2.0 + (3.0 if bool(other["walks"]) else 1.0)) / maxf(sine, 0.4)})
+
+
+## The junction for a road's end (or a ramp's foot) at `point`: on the way it reaches, if it
+## comes within `reach` of one's edge; otherwise a junction of its own.
+func _join(ways: Array, skip: int, point: Vector2, reach: float, width: float) -> int:
+	var best := -1
+	var best_off := INF
+	var best_d := 0.0
+	for j in ways.size():
+		if j == skip:
+			continue
+		var b: Dictionary = ways[j]
+		if not (b["box"] as Rect2).has_point(point):
+			continue
+		var near := Path.nearest(b["path"], point)
+		if near.y < float(b["w"]) / 2.0 + reach and near.y < best_off:
+			best = j
+			best_off = near.y
+			best_d = near.x
+	if best < 0:
+		return _node(point)
+	var onto: Dictionary = ways[best]
+	var node := _node(Path.at(onto["path"], best_d))
+	(onto["stops"] as Array).append([best_d, node])
+	(cuts[onto["id"]] as Array).append({"s": best_d, "half": width / 2.0 + 2.0})
+	return node
+
+
+## One stretch, one way. `off0` to `off1` is how far right of the line a car keeps, start to end;
+## `h` (one number per point) is how high it is, as a share of the deck's height; empty = on the ground.
+func _edge(from: int, to: int, line: PackedVector2Array, off0: float, off1: float, speed: float, kind: String, ref: String, h := PackedFloat32Array()) -> int:
+	var cum := PackedFloat32Array()
+	var total := 0.0
+	cum.append(0.0)
+	for i in line.size() - 1:
+		total += line[i].distance_to(line[i + 1])
+		cum.append(total)
+	edges.append({"from": from, "to": to, "path": line, "cum": cum, "len": maxf(total, 0.01), "off0": off0, "off1": off1,
+		"v": speed, "kind": kind, "ref": ref, "h": h, "rev": -1, "ok": true, "box": Path.bounds(line, 16.0)})
+	return edges.size() - 1
+
+
+## A freeway: a carriageway each way along the open sections, with the ramps and end pieces that are open.
+func _freeway(f: Dictionary, feet: Dictionary) -> void:
+	var fid := str(f["id"])
+	var rt: Dictionary = s.build.route(fid)
+	var line: PackedVector2Array = rt["path"]
+	var total: float = rt["len"]
+	if line.size() < 2:
+		return
+	var spans: Array = rt["spans"]
+	# Where each carriageway has a junction, by distance along the route. +1 is the right-hand
+	# carriageway, which runs the way the route was drawn; -1 runs back.
+	var marks := {1: [0.0, total], -1: [0.0, total]}
+	for sp in spans:
+		(marks[1] as Array).append(float(sp[1]))
+		(marks[-1] as Array).append(float(sp[1]))
+	var ramps: Array = []
+	for it in s.state["works"]:
+		if str(it.get("fwy", "")) != fid or str(it["role"]) != "ramp" or int(it["stage"]) < 5:
+			continue
+		var rp: PackedVector2Array = s.path(it)
+		var top := Path.nearest(line, rp[0])
+		var foot := Path.nearest(line, rp[rp.size() - 1])
+		var cw := int(top.z)
+		# A ramp whose foot is further on the way its carriageway is going is a way off; otherwise a way on.
+		var leaves := (foot.x - top.x) * cw > 0.0
+		var d := clampf(top.x + (-MERGE if leaves else MERGE) * cw, 0.0, total)
+		(marks[cw] as Array).append(d)
+		ramps.append({"it": it, "cw": cw, "exit": leaves, "d": d, "path": rp})
+	var rows := {1: [], -1: []}  # per carriageway: [[distance, junction], ...]
+	for cw: int in [1, -1]:
+		var ds: Array = marks[cw]
+		ds.sort()
+		var row: Array = rows[cw]
+		for d in ds:
+			if not row.is_empty() and float(d) - float(row[row.size() - 1][0]) < 1.0:
+				continue
+			var loc := Path.locate(line, float(d))
+			row.append([float(d), _add(loc[0] + Vector2(-loc[1].y, loc[1].x) * (FWY_LANE * cw))])
+		for k in row.size() - 1:
+			var d0 := float(row[k][0])
+			var d1 := float(row[k + 1][0])
+			if not _open_at(spans, (d0 + d1) / 2.0):
+				continue
+			var p := Path.slice(line, d0, d1)
+			var up := PackedFloat32Array()
+			up.resize(p.size())
+			up.fill(1.0)
+			if cw == 1:
+				_edge(int(row[k][1]), int(row[k + 1][1]), p, FWY_LANE, FWY_LANE, FWY_SPEED, "fwy", fid, up)
+			else:
+				_edge(int(row[k + 1][1]), int(row[k][1]), Path.reversed(p), FWY_LANE, FWY_LANE, FWY_SPEED, "fwy", fid, up)
+	for rm in ramps:
+		var id := str(rm["it"]["id"])
+		var foot_node := int(feet.get(id, -1))
+		if foot_node < 0:
+			continue
+		var cw: int = rm["cw"]
+		var rp: PackedVector2Array = rm["path"]
+		var lane := Path.locate(line, float(rm["d"]))
+		# From its lane on the deck, across to the ramp's top, and down the ramp to its foot.
+		var down := PackedVector2Array()
+		var h := PackedFloat32Array()
+		down.append(lane[0] + Vector2(-lane[1].y, lane[1].x) * (FWY_LANE * cw))
+		h.append(1.0)
+		var run := 0.0
+		var ramp_len := maxf(Path.length(rp), 0.01)
+		for i in rp.size():
+			if i > 0:
+				run += rp[i - 1].distance_to(rp[i])
+			down.append(rp[i])
+			h.append(1.0 - run / ramp_len)
+		down[down.size() - 1] = pos[foot_node]
+		var on_deck := _mark(rows[cw], float(rm["d"]))
+		if bool(rm["exit"]):
+			_edge(on_deck, foot_node, down, 0.0, 0.0, RAMP_SPEED, "exit", id, h)
+		else:
+			h.reverse()
+			_edge(foot_node, on_deck, Path.reversed(down), 0.0, 0.0, RAMP_SPEED, "entry", id, h)
+	for it in s.state["works"]:
+		if str(it.get("fwy", "")) != fid or str(it["role"]) != "end" or int(it["stage"]) < 5:
+			continue
+		var id := str(it["id"])
+		var foot_node := int(feet.get(id, -1))
+		if foot_node < 0:
+			continue
+		var down: PackedVector2Array = (s.path(it) as PackedVector2Array).duplicate()
+		var far := Path.nearest(line, down[0]).x > total / 2.0
+		var h := PackedFloat32Array()
+		var run := 0.0
+		var end_len := maxf(Path.length(down), 0.01)
+		for i in down.size():
+			if i > 0:
+				run += down[i - 1].distance_to(down[i])
+			h.append(1.0 - run / end_len)
+		down[down.size() - 1] = pos[foot_node]
+		var back := h.duplicate()
+		back.reverse()
+		# The carriageway that arrives at this end comes down it; the other one starts up it.
+		var arriving := 1 if far else -1
+		var top_d := total if far else 0.0
+		_edge(_mark(rows[arriving], top_d), foot_node, down, FWY_LANE, 2.2, RAMP_SPEED, "end", id, h)
+		_edge(foot_node, _mark(rows[-arriving], top_d), Path.reversed(down), 2.2, FWY_LANE, RAMP_SPEED, "end", id, back)
+
+
+func _open_at(spans: Array, d: float) -> bool:
+	for sp in spans:
+		if d >= float(sp[0]) and d <= float(sp[1]):
+			return int(sp[2]["stage"]) >= 6
+	return false
+
+
+## The junction on a carriageway nearest a distance along the route.
+func _mark(row: Array, d: float) -> int:
+	var best := -1
+	var gap := INF
+	for m in row:
+		if absf(float(m[0]) - d) < gap:
+			gap = absf(float(m[0]) - d)
+			best = int(m[1])
+	return best
+
+
+# ---------------------------------------------------------------- the cars
+
+func spawn(count: int) -> void:
+	_root = Node3D.new()
+	_root.name = "Traffic"
+	add_child(_root)
+	_rng.seed = 9
+	_add_cars(count)
+	_base = count
+	dirty = true
+	ensure()
+	for c in cars:
+		_place(c)
+		_put(c)
+
+
+## More cars. About a third of all cars are fond of the freeway: they take a way on when they pass
+## one and stay on longer, so a freeway that's open is a freeway with traffic on it.
+func _add_cars(count: int, fond := false) -> void:
+	var kinds: Array = []
+	var total := 0.0
+	for v in s.vehicles["vehicles"]:
+		if float(v.get("share", 0.0)) > 0.0 and str(v["id"]) != "tractor":
+			kinds.append(v)
+			total += float(v["share"])
+	for k in count:
+		var pick := _rng.randf() * total
+		var kind: Dictionary = kinds[0]
+		for v in kinds:
+			pick -= float(v["share"])
+			if pick <= 0.0:
+				kind = v
+				break
+		var cols: Array = kind.get("colors", ["cream"])
+		var node: Node3D = s._car_node(s.CAR_COLORS.get(str(cols[_rng.randi() % cols.size()]), Color.WHITE), float((kind["size_m"] as Array)[0]))
+		node.visible = false
+		_root.add_child(node)
+		cars.append({"node": node, "e": -1, "d": 0.0, "fond": fond or _rng.randf() < 0.3, "fresh": fond,
+			"f": _rng.randf_range(0.75, 1.15) * minf(1.0, float(kind.get("top_speed_kmh", 80)) / 80.0)})
+
+
+## Somewhere on a street, anywhere in town.
+func _place(c: Dictionary) -> void:
+	if bool(c.get("fresh", false)) and not _fwy.is_empty():
+		c.erase("fresh")
+		c["e"] = _fwy[_rng.randi() % _fwy.size()]
+		c["d"] = _rng.randf() * float(edges[int(c["e"])]["len"])
+		(c["node"] as Node3D).visible = true
+		return
+	if _streets.is_empty():
+		c["e"] = -1
+		(c["node"] as Node3D).visible = false
+		return
+	c["e"] = _streets[_rng.randi() % _streets.size()]
+	c["d"] = _rng.randf() * float(edges[int(c["e"])]["len"])
+	(c["node"] as Node3D).visible = true
+
+
+func step(delta: float) -> void:
+	ensure()
+	for c in cars:
+		var ei := int(c["e"])
+		if ei < 0 or ei >= edges.size() or not bool(edges[ei]["ok"]):
+			_place(c)
+			ei = int(c["e"])
+			if ei < 0:
+				continue
+		var e: Dictionary = edges[ei]
+		var d := float(c["d"]) + float(e["v"]) * float(c["f"]) * delta
+		var hops := 0
+		while d >= float(e["len"]) and hops < 6:
+			hops += 1
+			d -= float(e["len"])
+			var next := _choose(ei, bool(c["fond"]))
+			if next < 0:
+				_place(c)
+				next = int(c["e"])
+				d = float(c["d"])
+				if next < 0:
+					break
+			ei = next
+			e = edges[ei]
+			var kind := str(e["kind"])
+			if took.has(kind):
+				took[kind] = int(took[kind]) + 1
+		if ei < 0:
+			continue
+		c["e"] = ei
+		c["d"] = minf(d, float(e["len"]))
+		_put(c)
+
+
+## Which way at the end of a stretch. Not back the way it came unless there's nothing else. A car
+## fond of the freeway takes a way onto it when it passes one, and mostly stays on past a way off.
+func _choose(ei: int, fond: bool) -> int:
+	var e: Dictionary = edges[ei]
+	var options: Array = outs[int(e["to"])]
+	var weights: Array[float] = []
+	var total := 0.0
+	var from_kind := str(e["kind"])
+	for o in options:
+		var kind := str(edges[int(o)]["kind"])
+		var w := 1.0
+		if int(o) == int(e["rev"]):
+			w = 0.0 if options.size() > 1 else 1.0
+		elif kind == "entry" or (kind == "end" and from_kind == "street"):
+			w = 14.0 if fond else 1.2
+		elif kind == "end" and from_kind == "end":
+			w = (10.0 if fond else 0.05) if options.size() > 1 else 1.0  # back up the end piece it just came down
+		elif kind == "exit":
+			w = 0.2 if fond else 0.9
+		weights.append(w)
+		total += w
+	if total <= 0.0:
+		return -1
+	var pick := _rng.randf() * total
+	for i in options.size():
+		pick -= weights[i]
+		if pick <= 0.0:
+			return int(options[i])
+	return int(options[options.size() - 1])
+
+
+## Puts a car where it is on its stretch.
+func _put(c: Dictionary) -> void:
+	var ei := int(c["e"])
+	if ei < 0:
+		return
+	var e: Dictionary = edges[ei]
+	var line: PackedVector2Array = e["path"]
+	var cum: PackedFloat32Array = e["cum"]
+	var d := float(c["d"])
+	var i := 0
+	while i < cum.size() - 2 and cum[i + 1] < d:
+		i += 1
+	var t := clampf((d - cum[i]) / maxf(cum[i + 1] - cum[i], 0.001), 0.0, 1.0)
+	var mid := line[i].lerp(line[i + 1], t)
+	var dir := (line[i + 1] - line[i]).normalized()
+	var p := mid + Vector2(-dir.y, dir.x) * lerpf(float(e["off0"]), float(e["off1"]), d / float(e["len"]))
+	var h: PackedFloat32Array = e["h"]
+	var y: float = s.road_y(p)
+	if not h.is_empty():
+		y = float(s.ground(mid.x, mid.y)) + DECK * lerpf(h[i], h[i + 1], t) + 0.16
+	var node: Node3D = c["node"]
+	node.position = Vector3(p.x, y + 0.01, p.y)
+	node.rotation.y = atan2(-dir.x, -dir.y)
+
+
+## After the network is worked out again: each car carries on along whatever it was on.
+func _reattach() -> void:
+	for c in cars:
+		var node: Node3D = c["node"]
+		if not node.visible:
+			_place(c)
+			_put(c)
+			continue
+		var p := Vector2(node.position.x, node.position.z)
+		var heading := Vector2(-sin(node.rotation.y), -cos(node.rotation.y))
+		var best := -1
+		var best_off := 14.0
+		var best_d := 0.0
+		for i in edges.size():
+			var e: Dictionary = edges[i]
+			if not bool(e["ok"]) or not (e["box"] as Rect2).has_point(p):
+				continue
+			var near := Path.nearest(e["path"], p)
+			if near.y >= best_off or Path.locate(e["path"], near.x)[1].dot(heading) < 0.3:
+				continue
+			var high := not (e["h"] as PackedFloat32Array).is_empty()
+			if high != (node.position.y - float(s.ground(p.x, p.y)) > 1.5):
+				continue
+			best = i
+			best_off = near.y
+			best_d = near.x
+		if best < 0:
+			_place(c)
+		else:
+			c["e"] = best
+			c["d"] = best_d
