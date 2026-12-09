@@ -36,9 +36,9 @@ func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	var s: Node3D = await _open()
 	print("  ", s.timings)
-	print("  opened in %d ms: %d roads, %d buildings, %d squares" % [Time.get_ticks_msec() - t0, s.roads.size(), int(s.b_meta.size() / 6.0), s.squares.size()])
+	print("  opened in %d ms: %d roads, %d buildings, %d squares" % [Time.get_ticks_msec() - t0, s.roads.size(), int(s.b_meta.size() / float(s.b_stride)), s.squares.size()])
 	check(s.built_ok and s.squares.size() == 210, "the city opens: 15 by 14 squares of 768 m")
-	check(s.roads.size() > 20000 and int(s.b_meta.size() / 6.0) > 120000, "with its streets and its buildings")
+	check(s.roads.size() > 20000 and int(s.b_meta.size() / float(s.b_stride)) > 120000, "with its streets and its buildings")
 	# ---- the ground, against heights the map records
 	var worst := 0.0
 	var tested := 0
@@ -68,6 +68,45 @@ func _run() -> void:
 		rim = maxf(rim, s.ground(q.x, q.y))
 	var rise := rim - float(s.ground(field.x, field.y))
 	check(field != Vector2.ZERO and rise > 20.0, "Dodger Stadium is built into the hill: the ground rises %d m above its field within 150 m" % int(rise))
+	# ---- the landmarks: where they are, as high as they are
+	var tops := {}
+	for d in s.landmarks.drawn:
+		tops[str(d[0])] = float(d[2])
+	var lm_by := {}
+	for lm in s.map["landmarks"]:
+		lm_by[str(lm["n"])] = lm
+	for want in ["Griffith Observatory", "Hollywood Bowl", "Greek Theatre", "Dodger Stadium", "Crypto.com Arena", "Walt Disney Concert Hall", "Union Station",
+			"The Wiltern", "Central Library", "Capitol Records Building", "TCL Chinese Theatre", "Westin Bonaventure", "Wilshire Grand Center", "Pershing Square bell tower", "Hollywood Sign"]:
+		check(tops.has(want) and float(tops[want]) > float(lm_by[want]["base"]) + 5.0, "%s is there (top %d m above the sea)" % [want, int(tops.get(want, 0.0))])
+	check(absf(float(tops["Wilshire Grand Center"]) - float(lm_by["Wilshire Grand Center"]["base"]) - 335.3) < 0.5, "the Wilshire Grand's spire tops out at 335 m")
+	check(absf(float(tops["Griffith Observatory"]) - float(lm_by["Griffith Observatory"]["base"]) - 35.9) < 0.5 and float(lm_by["Griffith Observatory"]["base"]) > 330.0,
+		"Griffith Observatory's dome is 35.9 m up, on its hill %d m above the sea" % int(float(lm_by["Griffith Observatory"]["base"])))
+	# Buildings the map models in parts: City Hall, the U.S. Bank Tower (the Library Tower).
+	for spot in [["Los Angeles City Hall", Vector2(3893, 3736), 138.4], ["the U.S. Bank Tower", Vector2(2817, 4029), 310.0]]:
+		var tallest := 0.0
+		var pieces := 0
+		var sq: int = s._square_of(spot[1])
+		for n in range(s.b_index[sq * 2], s.b_index[sq * 2] + s.b_index[sq * 2 + 1]):
+			var m: int = n * s.b_stride
+			var at := Vector2(s.b_verts[s.b_meta[m] * 2], s.b_verts[s.b_meta[m] * 2 + 1])
+			if at.distance_to(spot[1]) < 45.0:
+				pieces += 1
+				tallest = maxf(tallest, s.b_meta[m + 3] / 100.0)
+		check(absf(tallest - float(spot[2])) < 0.5 and pieces >= 4, "%s stands in %d mapped parts, %.1f m to its top" % [spot[0], pieces, tallest])
+	var pk: Dictionary = lm_by["Dodger Stadium"]
+	var cfv := Vector2(float(pk["cf"][0]), float(pk["cf"][1]))
+	var hp := Vector2(float(pk["home"][0]), float(pk["home"][1]))
+	var bearing := fposmod(rad_to_deg(atan2(cfv.x, -cfv.y)), 360.0)
+	var level := 0.0
+	for k in range(-40, 41, 10):
+		var q := hp + cfv.rotated(deg_to_rad(k)) * 90.0
+		level = maxf(level, absf(float(s.ground(q.x, q.y)) - float(pk["y"])))
+	check(absf(bearing - 25.0) < 0.5 and level < 0.6, "Dodger Stadium: centre field %d degrees east of north, the outfield level (within %.1f m)" % [int(bearing), level])
+	var bw: Dictionary = lm_by["Hollywood Bowl"]
+	var st := Vector2(float(bw["stage"][0]), float(bw["stage"][1]))
+	var back := Vector2(float(bw["c"][0]), float(bw["c"][1]))
+	back = st + (back - st) * 1.6
+	check(float(s.ground(back.x, back.y)) - float(s.ground(st.x, st.y)) > 15.0, "the Hollywood Bowl's seats climb the hill away from the shell (%d m)" % int(float(s.ground(back.x, back.y)) - float(s.ground(st.x, st.y))))
 	# ---- the freeways to scale
 	var lane_w := INF
 	var lanes_seen := 0

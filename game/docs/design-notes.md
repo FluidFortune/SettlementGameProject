@@ -1480,6 +1480,14 @@ nine peaks within 6.5 m. Dodger Stadium's stands are drawn on the map's outline 
 no copied design). The city is drawn as it's needed (detail within about 2.3 km of the camera, towers everywhere). Its
 own scene and save (`expansions/los-angeles-today/`), never loaded by the 1827 game. Next there: building on the hills,
 with a real maximum grade, cuts, fill and viaducts. Not on the website.
+Then (8 Dec, 21:40): "How true to life are the landmark buildings? How accurate is the stadium? Are the arenas in there?
+Library Tower? Pershing Square? … Is Griffith Observatory on there? Build it all out." and the Hollywood Bowl, the Greek,
+the Wiltern, City Hall. Decided: the map's own 3D detail is used wherever it exists (600-odd building parts with their
+own heights and roof shapes: City Hall, the U.S. Bank Tower, the Crypto.com Arena), and the rest is built to the real
+dimensions from the map's footprint: Dodger Stadium's field (330/395 ft, centre field 25° east of north) with its five
+decks in their colours, the observatory's domes, the Bowl's shell, the amphitheatres' seats laid on the real hillsides.
+Shapes only, no logos; the Hollywood Sign's panels plain (its lettering is a licensed trademark). Checked: every
+landmark is there and as high as it is; Dodger Stadium's outfield is level and faces the right way.
 
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to

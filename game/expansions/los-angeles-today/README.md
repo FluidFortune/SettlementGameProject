@@ -27,8 +27,25 @@ out); **T** time of day; **L** labels; **O** the whole map.
   from the hills; everything else is drawn in detail within about 2.3 km of where you're looking.
 - Water (Silver Lake and Ivanhoe reservoirs, Echo Park Lake, Hollywood Reservoir, the LA River), parks, the chaparral
   on the unbuilt hillsides, Metro and rail lines, neighbourhood and landmark names, freeway numbers.
-- **Dodger Stadium** on the map's outline of it, its stands tiered from the field, tall behind home plate (to the
-  southwest) and low round the outfield, set into the hill. The stands' shape is this game's own.
+- **Landmarks** (8 Dec, owner: "Make sure city landmarks actually reflect city landmarks as best you can"). Each
+  stands on the map's own footprint at its real height; where the map has only an outline, the recognisable shape is
+  built to the real dimensions (`la_landmarks.gd`):
+  - *Dodger Stadium*: field level and set into Chavez Ravine (the hill rises 28 m within 150 m), centre field 25°
+    east of north, 330 ft down the lines and 395 ft to centre, the five decks in their seat colours, foul poles; the
+    outfield pavilions are the map's.
+  - *Griffith Observatory*: white, 35.9 m to the top of the copper planetarium dome, a telescope dome each end, 338 m
+    up on Mount Hollywood's shoulder. *The Greek Theatre*: its seats up the canyon; the stage house is the map's.
+  - *The Hollywood Bowl*: the white concentric arches of the shell, the stage, and seats climbing 30 m up the hill.
+  - *Downtown*: City Hall (from the map's five parts: 138.4 m, the stepped top and pyramid), the U.S. Bank Tower
+    (the Library Tower, 310 m, from its thirteen parts: the setbacks and the glass crown), the Wilshire Grand (roof at
+    284 m, sail and spire to 335.3 m), Central Library's tower and tiled pyramid with its torch, the Bonaventure's
+    five glass cylinders, the Disney Hall's steel sails, the Crypto.com Arena's oval and domed roof, Union Station's
+    halls and clock tower, Pershing Square's purple bell tower.
+  - *Hollywood*: the Capitol Records tower (its fins and the needle), the TCL Chinese Theatre's red columns and bronze
+    roofs over the forecourt, the Wiltern's tower at Wilshire and Western, the Hollywood Sign's nine panels on Mount
+    Lee (plain: the lettering is a licensed trademark).
+  - Roof shapes and colours the map gives (domes, pyramids, building colours, parts with their own heights) are drawn
+    for every building, not just these.
 - **A car to drive** on the roads and bridges at their real heights; **360 cars** on the freeways and bigger streets,
   each keeping its lane.
 
@@ -43,12 +60,15 @@ than their lane counts allow, and the carriageways overlap there by up to a few 
   cut into hillsides, built on fill or carried on viaducts, each staged like Hill Valley's. Next.
 - Cars don't give way to each other or change lanes; nobody walks.
 - Flyovers in the four-level interchange are as high as the map's ends of them make them, which is often too low.
-- No trees, no night lights.
+- No trees, no night lights. The landmarks are simplified massing, recognisable by their shapes, not detailed models.
+- Not modelled as landmarks yet (they are on the map as plain buildings): the Pantages, El Capitan, the Cinerama Dome,
+  the Hollywood Palladium, the Music Center's other halls, the Bradbury Building.
 
 ## Files
 | File | |
 |---|---|
 | `la.gd`, `la.tscn` | the scene |
+| `la_landmarks.gd` | the landmarks |
 | `check_la.gd` | headless checks: `godot --headless --path game -s res://expansions/los-angeles-today/check_la.gd` |
 | `shots_la.gd` | renders (Xvfb + OpenGL) to `user://shots/la_*.png` |
 | `data/` | made by `tools/build_data.py` from the sources it names (the OpenStreetMap extract and the terrain tiles, not committed) |

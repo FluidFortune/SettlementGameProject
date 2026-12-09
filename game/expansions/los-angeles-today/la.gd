@@ -18,6 +18,7 @@ const DIR := "res://expansions/los-angeles-today/data/"
 const SAVE_PATH := "user://la_today.json"
 const SAVE_VERSION := 1
 const Rig = preload("res://scripts/camera/camera_rig.gd")
+const Landmarks = preload("res://expansions/los-angeles-today/la_landmarks.gd")
 const NEAR := 2300.0  # squares this close to where you're looking are drawn in detail
 const FAR := 2900.0  # and let go again beyond this
 const LIFT := {"motorway": 0.16, "trunk": 0.15, "motorway_link": 0.155, "trunk_link": 0.15, "primary": 0.14, "primary_link": 0.14,
@@ -57,6 +58,8 @@ var _hash := {}  # 32 m cell -> [road index, point index] of the segments over i
 var b_meta := PackedInt32Array()
 var b_index := PackedInt32Array()
 var b_verts := PackedFloat32Array()
+var b_stride := 10  # numbers per building: first vertex, vertex count, base cm, height cm, colour, square, min height cm, roof shape, roof height cm, roof colour
+var landmarks: RefCounted
 var squares: Array = []  # per square: {coarse, detail: Node3D or null, state}
 var _queue: Array[int] = []
 var _check_t := 0.0
@@ -211,9 +214,10 @@ func _read_buildings() -> void:
 	var nb := b.decode_s32(0)
 	var nv := b.decode_s32(4)
 	var nc := b.decode_s32(8)
-	var at := 12
-	b_meta = b.slice(at, at + nb * 24).to_int32_array()
-	at += nb * 24
+	b_stride = b.decode_s32(12)
+	var at := 16
+	b_meta = b.slice(at, at + nb * 4 * b_stride).to_int32_array()
+	at += nb * 4 * b_stride
 	b_index = b.slice(at, at + nc * 8).to_int32_array()
 	at += nc * 8
 	b_verts = b.slice(at, at + nv * 8).to_float32_array()
@@ -537,7 +541,7 @@ func _draw_buildings(bt: Tri, k: int, towers_only: bool) -> void:
 	var first := b_index[k * 2]
 	var count := b_index[k * 2 + 1]
 	for n in range(first, first + count):
-		var m := n * 6
+		var m := n * b_stride
 		var top_h := b_meta[m + 3] / 100.0
 		if (top_h > 40.0) != towers_only:
 			continue
@@ -545,31 +549,70 @@ func _draw_buildings(bt: Tri, k: int, towers_only: bool) -> void:
 		var cnt := b_meta[m + 1]
 		var base := b_meta[m + 2] / 100.0
 		var packed := b_meta[m + 4]
-		var col := Color(((packed >> 16) & 255) / 255.0, ((packed >> 8) & 255) / 255.0, (packed & 255) / 255.0)
+		var col := _unpack(packed)
+		var low := b_meta[m + 6] / 100.0
+		var shape := b_meta[m + 7]
+		var rise := b_meta[m + 8] / 100.0 if shape != 0 else 0.0
 		var poly := PackedVector2Array()
 		for q in cnt:
 			poly.append(Vector2(b_verts[(start + q) * 2], b_verts[(start + q) * 2 + 1]))
 		var area := 0.0
+		var mid := Vector2.ZERO
 		for q in cnt:
 			area += poly[q].cross(poly[(q + 1) % cnt])
+			mid += poly[q]
+		mid /= cnt
 		var turn := 1.0 if area > 0.0 else -1.0
 		var top := base + top_h
+		var eaves := top - rise
+		var bottom := base + low if low > 0.0 else base - 0.6
 		for q in cnt:
 			var a := poly[q]
 			var b := poly[(q + 1) % cnt]
 			var e := (b - a).normalized()
 			var out := Vector3(e.y, 0.0, -e.x) * turn
 			var shade := 0.9 + 0.1 * absf(out.x)
-			bt.wall(_v3(a, 0), _v3(b, 0), top, base - 0.6, out, col * shade)
+			bt.wall(_v3(a, 0), _v3(b, 0), eaves, bottom, out, col * shade)
 		var roof := col.darkened(0.12)
-		if absf(area) < 500.0 and top_h < 9.0:
+		if b_meta[m + 9] != -1:
+			roof = _unpack(b_meta[m + 9])
+		elif absf(area) < 1000.0 and top_h < 9.0:
 			roof = Color(0.62, 0.36, 0.26) if (packed & 3) != 0 else Color(0.5, 0.48, 0.46)  # tile or shingle
-		var tris := Geometry2D.triangulate_polygon(poly)
-		for t in range(0, tris.size(), 3):
-			bt.v.append_array([_v3(poly[tris[t]], top), _v3(poly[tris[t + 1]], top), _v3(poly[tris[t + 2]], top)])
-			for z in 3:
-				bt.n.append(Vector3.UP)
-				bt.c.append(roof)
+		if shape == 0 or rise <= 0.0:
+			var tris := Geometry2D.triangulate_polygon(poly)
+			for t in range(0, tris.size(), 3):
+				bt.v.append_array([_v3(poly[tris[t]], eaves), _v3(poly[tris[t + 1]], eaves), _v3(poly[tris[t + 2]], eaves)])
+				for z in 3:
+					bt.n.append(Vector3.UP)
+					bt.c.append(roof)
+			if low > 0.0:
+				for t in range(0, tris.size(), 3):
+					bt.v.append_array([_v3(poly[tris[t]], bottom), _v3(poly[tris[t + 1]], bottom), _v3(poly[tris[t + 2]], bottom)])
+					for z in 3:
+						bt.n.append(Vector3.DOWN)
+						bt.c.append(col.darkened(0.3))
+		else:
+			# A pyramid (hipped and gabled roofs too, near enough), or a dome: rings drawn in toward the middle.
+			var rings := 1 if shape == 1 else 6
+			for j in rings:
+				var f0 := float(j) / rings
+				var f1 := float(j + 1) / rings
+				var s0 := 1.0 - f0 if shape == 1 else cos(PI / 2.0 * f0)
+				var s1 := 1.0 - f1 if shape == 1 else cos(PI / 2.0 * f1)
+				var y0 := eaves + rise * (f0 if shape == 1 else sin(PI / 2.0 * f0))
+				var y1 := eaves + rise * (f1 if shape == 1 else sin(PI / 2.0 * f1))
+				for q in cnt:
+					var a := poly[q]
+					var b := poly[(q + 1) % cnt]
+					var p00 := _v3(mid + (a - mid) * s0, y0)
+					var p01 := _v3(mid + (b - mid) * s0, y0)
+					var p11 := _v3(mid + (b - mid) * s1, y1)
+					var p10 := _v3(mid + (a - mid) * s1, y1)
+					bt.quad(p00, p01, p11, p10, roof)
+
+
+func _unpack(packed: int) -> Color:
+	return Color(((packed >> 16) & 255) / 255.0, ((packed >> 8) & 255) / 255.0, (packed & 255) / 255.0)
 
 
 ## The towers, everywhere at once: the skyline is seen from the hills.
@@ -599,53 +642,14 @@ func _build_water() -> void:
 	var mi := bt.commit(mat)
 	mi.name = "Water"
 	add_child(mi)
-	for st in map.get("stadiums", []):
-		_stadium(st)
-
-
-## A ballpark's stands, on the map's outline of it: tiers rising from the field to the outline, tall
-## behind home plate and low round the outfield, set into the hill. (The shape is this game's own.)
-func _stadium(st: Dictionary) -> void:
-	var flat: Array = st["p"]
-	var outline := PackedVector2Array()
-	for i in range(0, flat.size(), 2):
-		outline.append(Vector2(float(flat[i]), float(flat[i + 1])))
-	var c := Vector2.ZERO
-	for q in outline:
-		c += q
-	c /= outline.size()
-	var field := ground(c.x, c.y) + 0.3
-	var home := Vector2(float(st["home"][0]), float(st["home"][1]))
-	var bt := Tri.new()
-	var n := outline.size()
-	for i in n:
-		var a := outline[i]
-		var b := outline[(i + 1) % n]
-		# How much of the bowl is stands here: all of it behind home plate, a low bank in the outfield.
-		var behind := clampf(((a + b) / 2.0 - c).normalized().dot(home) * 0.5 + 0.5, 0.0, 1.0)
-		var top := field + lerpf(6.0, 34.0, smoothstep(0.25, 0.75, behind))
-		var ia := c + (a - c) * 0.62
-		var ib := c + (b - c) * 0.62
-		for tier in 5:
-			var f0 := tier / 5.0
-			var f1 := (tier + 1) / 5.0
-			var y := lerpf(field + 2.0, top, f1)
-			var col := Color(0.2, 0.38, 0.62) if tier % 2 == 0 else Color(0.85, 0.83, 0.78)
-			bt.quad(_v3(ia.lerp(a, f0), y), _v3(ib.lerp(b, f0), y), _v3(ib.lerp(b, f1), y), _v3(ia.lerp(a, f1), y), col)
-			bt.wall(_v3(ia.lerp(a, f0), 0), _v3(ib.lerp(b, f0), 0), y, lerpf(field + 2.0, top, f0), _v3(c - a, 0).normalized(), Color(0.75, 0.74, 0.7))
-		var out := _v3(a - c, 0).normalized()
-		bt.wall(_v3(a, 0), _v3(b, 0), top + 1.0, minf(ground(a.x, a.y), field) - 1.0, out, Color(0.82, 0.81, 0.77))
-	# The roof over the top rows behind home plate.
-	for i in n:
-		var a := outline[i]
-		var b := outline[(i + 1) % n]
-		var behind := ((a + b) / 2.0 - c).normalized().dot(home)
-		if behind > 0.35:
-			var top := field + 36.0
-			bt.quad(_v3(a, top), _v3(b, top), _v3(c + (b - c) * 0.9, top), _v3(c + (a - c) * 0.9, top), Color(0.9, 0.9, 0.88))
-	var mi := bt.commit(mat)
-	mi.name = "Ballpark"
-	add_child(mi)
+	# The landmarks, always drawn: they're what you look for from the hills.
+	landmarks = Landmarks.new()
+	landmarks.s = self
+	var lt := Tri.new()
+	landmarks.call("build", lt)
+	var lmi := lt.commit(mat)
+	lmi.name = "Landmarks"
+	add_child(lmi)
 
 
 # ---------------------------------------------------------------- names over the map
@@ -661,8 +665,11 @@ func _build_labels() -> void:
 		var at := Vector2(float(p["p"][0]), float(p["p"][1]))
 		var big := kind in ["neighbourhood", "suburb", "quarter"]
 		_label(str(p["n"]), at, 60.0 if big else 25.0, 46 if big else 30, Color(1, 0.97, 0.85) if big else Color(0.85, 1, 0.9), 5000.0 if big else 1800.0)
+	for lm in map.get("landmarks", []):
+		_label(str(lm["n"]), Vector2(float(lm["c"][0]), float(lm["c"][1])), 70.0 if str(lm["kind"]) in ["spire", "bonaventure"] else 55.0, 30, Color(1.0, 0.92, 0.7), 4000.0)
+	var landmark_names: Array = map.get("landmarks", []).map(func(l): return str(l["n"]))
 	for a in map["named"]:
-		if float(a["a"]) < 20000.0 and str(a["n"]) not in ["Dodger Stadium"]:
+		if float(a["a"]) < 20000.0 or landmark_names.has(str(a["n"])):
 			continue
 		_label(str(a["n"]), Vector2(float(a["p"][0]), float(a["p"][1])), 30.0, 30, Color(0.9, 1.0, 0.85), 2500.0)
 	# Freeway numbers, once a kilometre or so along each.
@@ -689,6 +696,8 @@ func _label(text: String, at: Vector2, up: float, size: int, col: Color, reach: 
 	lb.modulate = col
 	lb.no_depth_test = size > 40
 	lb.visibility_range_end = reach
+	if size > 40:
+		lb.visibility_range_begin = 700.0  # a district's name is for seeing it from afar, not for standing in
 	lb.position = Vector3(at.x, ground(at.x, at.y) + up, at.y)
 	_labels.add_child(lb)
 

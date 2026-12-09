@@ -8,14 +8,24 @@ var s: Node3D
 var only: Array = []
 const SHOTS := [
 	["1_from_griffith_park_to_downtown", -1420, -3200, 152, -16, 900, 15.5],
-	["2_dodger_stadium_in_chavez_ravine", 4100, 1560, 210, -30, 650, 16.0],
-	["3_downtown_from_echo_park", 2250, 1640, 150, -12, 700, 16.5],
-	["4_silver_lake_reservoir", 2100, -1350, 30, -32, 800, 15.0],
-	["5_the_101_through_hollywood", -3420, -1700, 60, -20, 260, 15.0],
-	["6_the_four_level_interchange", 3520, 2950, 200, -45, 420, 14.0],
-	["7_los_feliz_and_the_hills", -900, -2200, 0, -22, 1400, 15.5],
-	["8_hollywood_hills_and_the_cahuenga_pass", -4500, -2600, 120, -24, 900, 15.0],
-	["9_the_whole_map", 0, 0, 0, -62, 9500, 14.0],
+	["2_dodger_stadium_from_behind_home_plate", "@home", 0, -25, -20, 150, 16.0],
+	["3_dodger_stadium_in_chavez_ravine", 4100, 1560, 210, -34, 650, 16.0],
+	["4_griffith_observatory", -1417, -3400, 10, -12, 150, 15.0],
+	["5_the_hollywood_bowl", -4985, -2770, 0, -26, 230, 16.0],
+	["6_the_greek_theatre", -1040, -3550, 60, -30, 190, 16.0],
+	["7_downtown_skyline_from_the_north", 3000, 3900, 165, -14, 1100, 15.5],
+	["8_city_hall", 3893, 3736, 225, -16, 330, 15.0],
+	["9_bunker_hill_library_tower_and_central_library", 2819, 4029, 215, -8, 620, 14.5],
+	["10_disney_hall_and_the_music_center", 3263, 3524, 210, -24, 260, 15.0],
+	["11_crypto_com_arena", 1654, 4905, 135, -26, 420, 15.0],
+	["12_union_station", 4511, 3483, -90, -18, 260, 15.0],
+	["13_capitol_records", -3805, -1732, 200, -12, 150, 15.0],
+	["14_hollywood_boulevard_and_the_chinese_theatre", "@TCL Chinese Theatre", 0, 175, -28, 170, 15.0],
+	["15_the_wiltern", -2169, 2900, -135, -16, 150, 15.0],
+	["16_the_hollywood_sign_on_mount_lee", -3379, -5152, 10, -10, 330, 15.0],
+	["17_silver_lake_reservoir", 2100, -1350, 30, -32, 800, 15.0],
+	["18_the_four_level_interchange", 3520, 2950, 200, -45, 420, 14.0],
+	["19_the_whole_map", 0, 0, 0, -62, 9500, 14.0],
 ]
 
 func _initialize() -> void:
@@ -47,13 +57,23 @@ func _run() -> void:
 			continue
 		s.hour = float(v[6])
 		s._update_sun()
-		s._view_to(Vector3(float(v[1]), 0, float(v[2])), float(v[3]), float(v[4]), float(v[5]))
+		var at := Vector2.ZERO
+		if v[1] is String:
+			for lm in s.map["landmarks"]:
+				if str(v[1]) == "@home" and lm.has("home"):
+					# Above the stands behind home plate, looking out to centre field.
+					at = Vector2(float(lm["home"][0]), float(lm["home"][1])) + Vector2(float(lm["cf"][0]), float(lm["cf"][1])) * 60.0
+				elif "@" + str(lm["n"]) == str(v[1]):
+					at = Vector2(float(lm["c"][0]), float(lm["c"][1]))
+		else:
+			at = Vector2(float(v[1]), float(v[2]))
+		s._view_to(Vector3(at.x, 0, at.y), float(v[3]), float(v[4]), float(v[5]))
 		s._stream(true)
 		for k in 40:
 			s._traffic_step(0.1)
 		s._update_hud()
 		await _shot(str(v[0]))
-	if only.is_empty() or only.has("10"):
+	if only.is_empty() or only.has("20"):
 		# At the wheel on Sunset.
 		var sunset: Array = s.roads.filter(func(r): return str(r["n"]) == "West Sunset Boulevard" and str(r["k"]) == "primary")
 		s._park_car((sunset[int(sunset.size() * 0.4)]["pts"] as PackedVector2Array)[0])
@@ -65,6 +85,6 @@ func _run() -> void:
 		s.rig._apply()
 		s._stream(true)
 		s._update_hud()
-		await _shot("10_driving_on_sunset")
+		await _shot("20_driving_on_sunset")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://la_shots.json"))
 	quit()

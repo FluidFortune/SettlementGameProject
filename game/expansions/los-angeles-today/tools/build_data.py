@@ -185,15 +185,132 @@ def simplify(p, tol=0.5):
 def area(p):
     return 0.5 * abs(sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p))))
 
+def inside(pt, poly):
+    x, z = pt; c = False; n = len(poly)
+    for i in range(n):
+        x1, z1 = poly[i]; x2, z2 = poly[(i + 1) % n]
+        if (z1 > z) != (z2 > z) and x < (x2 - x1) * (z - z1) / (z2 - z1) + x1: c = not c
+    return c
+
+NAMED_COL = {"white": (0.93, 0.93, 0.91), "gray": (0.55, 0.55, 0.55), "grey": (0.55, 0.55, 0.55), "black": (0.15, 0.15, 0.15), "red": (0.65, 0.2, 0.18),
+    "brown": (0.5, 0.36, 0.26), "beige": (0.85, 0.8, 0.68), "yellow": (0.88, 0.8, 0.4), "blue": (0.3, 0.45, 0.65), "green": (0.35, 0.55, 0.35),
+    "silver": (0.75, 0.76, 0.78), "tan": (0.8, 0.7, 0.55), "orange": (0.85, 0.5, 0.25), "pink": (0.88, 0.65, 0.65), "cream": (0.92, 0.88, 0.76)}
+def colour(v):
+    if not v: return None
+    v = str(v).split(";")[0].strip().lower()
+    if v.startswith("#") and len(v) == 7:
+        try: return tuple(int(v[k:k + 2], 16) / 255 for k in (1, 3, 5))
+        except ValueError: return None
+    return NAMED_COL.get(v)
+def pack(c): return (int(c[0] * 255) << 16) | (int(c[1] * 255) << 8) | int(c[2] * 255)
+ROOF = {"flat": 0, "pyramidal": 1, "hipped": 1, "gabled": 1, "half-hipped": 1, "mansard": 1, "gambrel": 1, "dome": 2, "round": 2, "onion": 2, "skillion": 0}
+
 PALETTE = [(0.86, 0.82, 0.74), (0.92, 0.9, 0.85), (0.8, 0.72, 0.62), (0.75, 0.68, 0.6), (0.9, 0.86, 0.78), (0.7, 0.66, 0.62),
            (0.82, 0.78, 0.72), (0.66, 0.6, 0.55)]
 TOWER = [(0.55, 0.62, 0.68), (0.62, 0.66, 0.7), (0.45, 0.52, 0.58), (0.7, 0.7, 0.68), (0.5, 0.55, 0.52)]
+MATERIAL = {"glass": (0.5, 0.62, 0.7), "mirror": (0.45, 0.5, 0.52), "metal": (0.8, 0.81, 0.83), "brick": (0.62, 0.36, 0.28), "concrete": (0.72, 0.71, 0.68),
+            "stone": (0.8, 0.76, 0.68), "plaster": (0.9, 0.87, 0.8), "stucco": (0.9, 0.87, 0.8)}
+
+allb = osm["buildings"] + rel["buildings"]
+for b in allb:
+    b["p"] = [list(q) for q in b["p"]]
+    pa = np.array(b["p"]); b["_c"] = pa.mean(axis=0); b["_box"] = (pa[:, 0].min(), pa[:, 1].min(), pa[:, 0].max(), pa[:, 1].max())
+parts = [b for b in allb if b.get("part")]
+outlines = [b for b in allb if not b.get("part")]
+# An outline whose parts are mapped isn't drawn itself (the parts are the building); its parts stand on its ground.
+grid_parts = {}
+for p_ in parts:
+    grid_parts.setdefault((int(p_["_c"][0] // 100), int(p_["_c"][1] // 100)), []).append(p_)
+for o in outlines:
+    x0_, z0_, x1_, z1_ = o["_box"]
+    for gi in range(int(x0_ // 100), int(x1_ // 100) + 1):
+        for gj in range(int(z0_ // 100), int(z1_ // 100) + 1):
+            for p_ in grid_parts.get((gi, gj), []):
+                if x0_ <= p_["_c"][0] <= x1_ and z0_ <= p_["_c"][1] <= z1_ and inside(p_["_c"], o["p"]):
+                    o["_has_parts"] = True
+                    if "_parent" not in p_ or area(o["p"]) > area(p_["_parent"]["p"]): p_["_parent"] = o
+
+# ---------------------------------------------------------------- landmarks
+# Each is found on the map by name; what the map gives (its footprint, its parts) is kept, and what it doesn't
+# (domes, a band shell, a ballpark's decks) is built here to the real thing's dimensions. "drop": the map's
+# own buildings within its footprint aren't drawn, because the landmark replaces them.
+def find(name, kind=None):
+    for b in allb + [dict(a, _area=1) for a in areas]:
+        if b.get("n") == name and len(b["p"]) >= 3 and (kind is None or b.get("k") == kind or b.get("am") == kind or b.get("le") == kind):
+            return b
+    return None
+landmarks = []
+def landmark(kind, name, b, drop, **extra):
+    if b is None:
+        print("no landmark:", name); return
+    pts = [list(q) for q in b["p"]]
+    pa = np.array(pts)
+    lm = {"kind": kind, "n": name, "p": [round(v, 1) for q in pts for v in q], "c": [round(float(pa[:, 0].mean()), 1), round(float(pa[:, 1].mean()), 1)], "drop": drop}
+    lm.update(extra)
+    landmarks.append(lm)
+landmark("observatory", "Griffith Observatory", find("Griffith Observatory"), True, h=35.9)
+landmark("capitol", "Capitol Records Building", find("Capitol Records Building"), True, h=46.8)
+landmark("bonaventure", "Westin Bonaventure", find("Westin Bonaventure"), True, h=112.0)
+landmark("disney", "Walt Disney Concert Hall", find("Walt Disney Concert Hall"), True, h=36.7)
+landmark("union", "Union Station", find("Union Station"), True, h=14.0, tower=38.0)
+landmark("wiltern", "The Wiltern", find("Wiltern Theatre and Pellissier Building"), True, h=57.3)
+landmark("library", "Central Library", find("Los Angeles Public Library"), True, h=20.0)
+landmark("arena", "Crypto.com Arena", find("Crypto.com Arena"), True, h=39.1, roof=46.0)
+landmark("chinese", "TCL Chinese Theatre", find("TCL Chinese Theatre"), False)
+landmark("spire", "Wilshire Grand Center", find("Wilshire Grand Building"), False, roof=284.0, h=335.3)
+landmark("belltower", "Pershing Square bell tower", find("Pershing Square Bell Tower"), True, h=39.2)
+bowl = find("Hollywood Bowl")
+shell = [p_ for p_ in parts if p_.get("rs") == "round" and bowl is not None and math.dist(p_["_c"], np.array(bowl["p"]).mean(axis=0)) < 150]
+landmark("bowl", "Hollywood Bowl", bowl, False, stage=[round(float(shell[0]["_c"][0]), 1), round(float(shell[0]["_c"][1]), 1)] if shell else None)
+greek = find("Greek Theatre")
+gparts = [p_ for p_ in parts if greek is not None and p_.get("rs") == "gabled" and math.dist(p_["_c"], np.array(greek["p"]).mean(axis=0)) < 80]
+landmark("greek", "Greek Theatre", greek, True, stage=[round(float(gparts[0]["_c"][0]), 1), round(float(gparts[0]["_c"][1]), 1)] if gparts else None)
+for pl in osm["places"]:
+    if pl["n"] == "Hollywood Sign":
+        landmarks.append({"kind": "sign", "n": "Hollywood Sign", "p": [], "c": pl["p"], "drop": False})
+# Dodger Stadium: home plate to the south-southwest, centre field 25 degrees east of north; 330 ft down the lines,
+# 395 ft to centre. Home plate goes where the stands behind it fit inside the map's outline of the ballpark.
+dodger = find("Dodger Stadium")
+if dodger is not None:
+    cf = np.array([math.sin(math.radians(25)), -math.cos(math.radians(25))])
+    pa = np.array(dodger["p"]); back = (pa @ -cf).max()
+    centre = pa.mean(axis=0)
+    home = centre + (-cf) * (back - centre @ -cf - 70.0)
+    second = home + cf * 38.8
+    field_y = float(ground(np.array([second[0]]), np.array([second[1]]))[0])
+    # The field is level: the ground inside the fence is graded to the field's height.
+    fence = []
+    for k in range(-45, 46, 3):
+        ang = math.radians(k); r = 100.6 + (120.4 - 100.6) * (1 - abs(k) / 45.0) ** 1.4
+        d = np.array([cf[0] * math.cos(ang) - cf[1] * math.sin(ang), cf[0] * math.sin(ang) + cf[1] * math.cos(ang)])
+        fence.append(home + d * r)
+    fpoly = [list(home - cf * 20.0)] + [list(q) for q in fence]
+    for jj in range(GZ):
+        pass
+    xs_ = gx[(gx > min(q[0] for q in fpoly) - 10) & (gx < max(q[0] for q in fpoly) + 10)]
+    zs_ = gz[(gz > min(q[1] for q in fpoly) - 10) & (gz < max(q[1] for q in fpoly) + 10)]
+    for z_ in zs_:
+        for x_ in xs_:
+            if inside((x_, z_), fpoly):
+                G[int(round((z_ - Z0) / CELL)), int(round((x_ - X0) / CELL))] = field_y
+    landmarks.append({"kind": "ballpark", "n": "Dodger Stadium", "p": [round(v, 1) for q in dodger["p"] for v in q], "c": [round(float(centre[0]), 1), round(float(centre[1]), 1)],
+                      "drop": False, "home": [round(float(home[0]), 1), round(float(home[1]), 1)], "cf": [round(float(cf[0]), 4), round(float(cf[1]), 4)], "y": round(field_y, 2)})
+drop_polys = [np.array(lm["p"]).reshape(-1, 2).tolist() for lm in landmarks if lm["drop"] and lm["p"]]
+for lm in landmarks:
+    if lm["kind"] == "bowl" and lm.get("stage"):
+        # The band shell is built here; the map's pieces of it aren't drawn.
+        sx, sz = lm["stage"]
+        drop_polys.append([[sx + 32 * math.cos(t), sz + 32 * math.sin(t)] for t in np.linspace(0, 2 * math.pi, 16, endpoint=False)])
+SKIP_NAMES = {"Greek Theatre"}  # its seating is built here; its stage house is the map's
+
 bl = []
-for b in osm["buildings"] + rel["buildings"]:
+for b in allb:
+    if b.get("_has_parts") or b.get("n") in SKIP_NAMES: continue
     p = b["p"]
     if len(p) < 3: continue
-    c = np.mean(np.array(p), axis=0)
+    c = b["_c"]
     if not (X0 <= c[0] < -X0 and Z0 <= c[1] < -Z0): continue
+    if any(inside(c, dp) for dp in drop_polys if min(q[0] for q in dp) - 5 <= c[0] <= max(q[0] for q in dp) + 5): continue
     p = simplify(p)
     a = area(p)
     if a < 6: continue
@@ -201,27 +318,43 @@ for b in osm["buildings"] + rel["buildings"]:
     if h <= 0:
         lv = num(b.get("v"), 0)
         h = lv * 3.4 + 1.0 if lv > 0 else (4.5 if a < 180 else 6.5 if a < 500 else 9.0 if a < 3000 else 12.0)
-    arr = np.array(p)
+    mh = num(b.get("mh"), 0) or num(b.get("mv"), 0) * 3.4
+    rs = ROOF.get(str(b.get("rs", "flat")).lower(), 0)
+    rh = num(b.get("rh"), 0) or num(b.get("rl"), 0) * 3.0
+    if rs and rh <= 0: rh = min(h - mh, 3.0 if a < 500 else 6.0) * (1.0 if rs == 1 else 1.0)
+    if b.get("n") == "Wilshire Grand Building" or (b.get("part") and h > 330 and math.dist(c, (2285, 4145)) < 120): h = 284.0  # its sail and spire are drawn as a landmark
+    host = b.get("_parent", b)
+    arr = np.array(host["p"])
     base = float(ground(arr[:, 0], arr[:, 1], G).min())
     seed = (int(c[0] * 7) ^ int(c[1] * 13)) & 0xffff
-    col = TOWER[seed % len(TOWER)] if h > 30 else PALETTE[seed % len(PALETTE)]
+    col = colour(b.get("c")) or MATERIAL.get(str(b.get("mat", "")).lower()) or (TOWER[seed % len(TOWER)] if h > 30 else PALETTE[seed % len(PALETTE)])
+    rcol = colour(b.get("rc")) or (0.0, 0.0, 0.0)
+    if b.get("part") and math.dist(c, (2819, 4029)) < 60 and not b.get("c"):
+        # The U.S. Bank Tower: pale granite, its glass crown at the top.
+        col = (0.55, 0.66, 0.72) if h >= 309 else (0.8, 0.76, 0.7)
     ci = int((c[0] - X0) // SQ) + int((c[1] - Z0) // SQ) * NX
-    bl.append((ci, p, base, h, col))
+    bl.append((ci, p, base, h, col, mh, rs, rh, rcol))
 bl.sort(key=lambda t: t[0])
 meta = []; verts = []; index = [[0, 0] for _ in range(NX * NZ)]
-for n, (ci, p, base, h, col) in enumerate(bl):
+for n, (ci, p, base, h, col, mh, rs, rh, rcol) in enumerate(bl):
     if index[ci][1] == 0: index[ci][0] = n
     index[ci][1] += 1
-    meta += [len(verts) // 2, len(p), int(round(base * 100)), int(round(h * 100)), (int(col[0] * 255) << 16) | (int(col[1] * 255) << 8) | int(col[2] * 255), ci]
+    meta += [len(verts) // 2, len(p), int(round(base * 100)), int(round(h * 100)), pack(col), ci, int(round(mh * 100)), rs, int(round(rh * 100)), pack(rcol) if rcol != (0.0, 0.0, 0.0) else -1]
     for q in p: verts += [q[0], q[1]]
-print("buildings", len(bl), "verts", len(verts) // 2)
+for lm in landmarks:
+    if lm["p"]:
+        pa = np.array(lm["p"]).reshape(-1, 2)
+        lm["base"] = round(float(ground(pa[:, 0], pa[:, 1], G).min()), 2)
+    else:
+        lm["base"] = round(float(ground(np.array([lm["c"][0]]), np.array([lm["c"][1]]), G)[0]), 2)
+print("buildings", len(bl), "verts", len(verts) // 2, "landmarks", [lm["n"] for lm in landmarks])
 
 # ---------------------------------------------------------------- write
 os.makedirs(OUT, exist_ok=True)
 def wgz(name, data):
     with gzip.open(os.path.join(OUT, name), "wb", compresslevel=9) as f: f.write(data)
 wgz("ground.bin.gz", struct.pack("<iiff", GX, GZ, X0, Z0) + struct.pack("<f", CELL) + G.astype("<f4").tobytes() + cover.astype(np.uint8).tobytes())
-wgz("buildings.bin.gz", struct.pack("<iii", len(bl), len(verts) // 2, NX * NZ) + np.array(meta, "<i4").tobytes()
+wgz("buildings.bin.gz", struct.pack("<iiii", len(bl), len(verts) // 2, NX * NZ, 10) + np.array(meta, "<i4").tobytes()
     + np.array([v for pair in index for v in pair], "<i4").tobytes() + np.array(verts, "<f4").tobytes())
 rails = []
 for r in osm["rails"]:
@@ -239,13 +372,7 @@ for a in areas:
 for b in osm["buildings"] + rel["buildings"]:
     if b.get("n") and len(b["p"]) >= 3 and area(b["p"]) > 2500:
         pb = np.array(b["p"]); named.append({"n": b["n"], "k": "building", "p": [round(float(pb[:, 0].mean()), 1), round(float(pb[:, 1].mean()), 1)], "a": round(area(b["p"]))})
-# Ballparks: the outline, and which way home plate is from the middle (Dodger Stadium's faces northeast,
-# so home plate is to the southwest).
-stadiums = []
-for a in areas:
-    if a["k"] == "stadium" and a.get("n") == "Dodger Stadium":
-        stadiums.append({"n": a["n"], "p": [round(v, 1) for q in a["p"] for v in q], "home": [-0.7071, 0.7071]})
-json.dump({"stadiums": stadiums, "origin": [LAT0, LON0], "squares": [NX, NZ], "square": SQ, "roads": roads, "rails": rails, "water": waters, "places": places, "named": named,
+json.dump({"landmarks": landmarks, "origin": [LAT0, LON0], "squares": [NX, NZ], "square": SQ, "roads": roads, "rails": rails, "water": waters, "places": places, "named": named,
            "credit": "Map data © OpenStreetMap contributors (ODbL). Heights: USGS 3DEP, via the AWS Terrain Tiles."},
           gzip.open(os.path.join(OUT, "map.json.gz"), "wt", compresslevel=9), separators=(",", ":"))
 for f in sorted(os.listdir(OUT)): print(f, os.path.getsize(os.path.join(OUT, f)))
