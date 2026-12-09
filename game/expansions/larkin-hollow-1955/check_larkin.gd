@@ -268,11 +268,12 @@ func _run() -> void:
 	check(low == 0, "cars on the freeway are up on its deck")
 	# ---- manners: cars keep their distance, wait their turn, and the traffic still flows
 	var close := 0
+	var close_up := 0  # of those, on the freeway's deck
 	var looks := 0
 	var pace := 0.0
 	for k in 3000:
 		s.traffic.step(0.1)
-		if k > 400 and k % 20 == 0:
+		if k > 400 and k % 5 == 0:
 			looks += 1
 			var out: Array = s.traffic.cars.filter(func(c): return int(c["e"]) >= 0)
 			for i in out.size():
@@ -282,9 +283,11 @@ func _run() -> void:
 					var b: Vector3 = (out[j]["node"] as Node3D).position
 					if absf(a.y - b.y) < 2.0 and Vector2(a.x - b.x, a.z - b.z).length() < 2.2:
 						close += 1
+						if a.y - float(s.ground(a.x, a.z)) > 5.0:
+							close_up += 1
 	print("  five minutes of traffic: %d cars, %d times two were on top of each other in %d looks, average %.1f m/s, gave way %d times, %d moved on out of a jam" % [
 		s.traffic.cars.size(), close, looks, pace / looks, int(s.traffic.stats["waits"]), int(s.traffic.stats["unstuck"])])
-	check(float(close) / looks < 0.5, "cars keep clear of one another")
+	check(float(close) / looks < 0.5 and close_up == 0, "cars keep clear of one another, and nobody touches on the freeway or its merge lanes")
 	check(int(s.traffic.stats["waits"]) > 20, "they stop and give way at junctions")
 	check(pace / looks > 4.0 and int(s.traffic.stats["unstuck"]) < 8, "and the traffic keeps moving")
 	var fast_lane := 0
@@ -296,22 +299,44 @@ func _run() -> void:
 			else:
 				slow_lane += 1
 	check(fast_lane > 0 and slow_lane > 0, "the freeway has a fast lane and a slow one (%d and %d cars)" % [fast_lane, slow_lane])
-	# The Kettle parked in the northbound lane of Main Street: cars queue behind it, none drives through it.
-	s.kettle.position = Vector3(282.6, s.ground(282.6, 330.0) + 0.15, 330.0)
-	s.kettle.rotation = Vector3.ZERO
-	var queued := false
-	var nearest := INF
-	for k in 3000:
-		s.traffic.step(0.1)
-		for c in s.traffic.cars:
-			var at: Vector3 = (c["node"] as Node3D).position
-			var gap := Vector2(at.x - 282.6, at.z - 330.0).length()
-			nearest = minf(nearest, gap)
-			if gap < 16.0 and at.z > 330.0 and absf(at.x - 282.6) < 1.5 and float(c["v"]) < 0.2:
-				queued = true
-		if queued and k > 300:
+	# The Kettle parked in a car's way: the car stops behind it and waits, rather than driving through it.
+	var victim := {}
+	for c in s.traffic.cars:
+		if int(c["e"]) < 0:
+			continue
+		var on_edge: Dictionary = s.traffic.edges[int(c["e"])]
+		if str(on_edge["kind"]) == "street" and str(on_edge["road"]) in ["street", "arterial"] and (on_edge["path"] as PackedVector2Array).size() == 2 \
+				and float(c["v"]) > 5.0 and float(c["d"]) > 12.0 and float(on_edge["len"]) - float(c["d"]) > 70.0:
+			victim = c
 			break
-	check(queued and nearest > 3.4, "a car waits behind the Kettle parked in its lane, and none drives through it (nearest came %.1f m)" % nearest)
+	check(not victim.is_empty(), "there's a car on a straight street to park the Kettle in front of")
+	if not victim.is_empty():
+		var stuck_car: Node3D = victim["node"]
+		var stuck_dir := Vector2(-sin(stuck_car.rotation.y), -cos(stuck_car.rotation.y))
+		var park_at := Vector2(stuck_car.position.x, stuck_car.position.z) + stuck_dir * 32.0
+		s.kettle.position = Vector3(park_at.x, s.ground(park_at.x, park_at.y) + 0.15, park_at.y)
+		s.kettle.rotation = Vector3(0.0, stuck_car.rotation.y, 0.0)
+		var held := false
+		var closest := INF
+		for k in 250:
+			s.traffic.step(0.1)
+			for c in s.traffic.cars:
+				var at: Vector3 = (c["node"] as Node3D).position
+				closest = minf(closest, Vector2(at.x - park_at.x, at.z - park_at.y).length())
+			if float(victim["v"]) < 0.05 and Vector2(stuck_car.position.x - park_at.x, stuck_car.position.z - park_at.y).length() < 12.0:
+				held = true
+		check(held and closest > 3.4, "a car stops behind the Kettle parked in its lane, and none drives through it (nearest came %.1f m)" % closest)
+		# Driven towards a junction, the Kettle is something cars on the side roads wait for; parked, it isn't.
+		var stuck_on: Dictionary = s.traffic.edges[int(victim["e"])]
+		var junction: Vector2 = s.traffic.pos[int(stuck_on["to"])]
+		var short_of := junction - stuck_dir * 30.0
+		s.kettle.position = Vector3(short_of.x, s.ground(short_of.x, short_of.y) + 0.15, short_of.y)
+		s.kettle_speed = 10.0
+		var coming: bool = s.traffic._kettle_coming(int(stuck_on["to"]), 3.2)
+		s.kettle.rotation.y += PI
+		var going: bool = s.traffic._kettle_coming(int(stuck_on["to"]), 3.2)
+		s.kettle_speed = 0.0
+		check(coming and not going and not s.traffic._kettle_coming(int(stuck_on["to"]), 3.2), "cars on a side road wait for the Kettle coming along the main one")
 	# ---- merge lanes: a ramp's top opens onto a lane on the deck
 	var joins_ok := true
 	var gaps_found := 0
@@ -319,10 +344,28 @@ func _run() -> void:
 		if str(w["role"]) != "ramp":
 			continue
 		var j: Dictionary = bd.ramp_join(w)
-		joins_ok = joins_ok and absf(Path.length(j["lane"]) - 60.0) < 1.0
+		joins_ok = joins_ok and absf(float(j["len"]) - bd.MERGE) < 1.0
 		for sp in bd.route(str(w["fwy"]))["spans"]:
-			gaps_found += (bd._wall_gaps(str(w["fwy"]), float(j["side"]), float(sp[0]), float(sp[1])) as Array).size()
-	check(joins_ok and gaps_found >= 6, "every ramp has a 60 m merge lane on the deck, and the deck's wall is open beside it")
+			gaps_found += (bd.lane_gaps(str(w["fwy"]), float(j["side"]), float(sp[0]), float(sp[1]), 4) as Array).size()
+	check(joins_ok and gaps_found >= 6, "every ramp has an %d m merge lane on the deck, and the deck's wall is open beside it" % int(bd.MERGE))
+	# A car's line on and off the freeway has deck under it all the way, a car's width each side.
+	var off_deck := 0
+	var ramp_edges := 0
+	for e in s.traffic.edges:
+		if str(e["kind"]) not in ["exit", "entry"]:
+			continue
+		ramp_edges += 1
+		var line: PackedVector2Array = e["path"]
+		var hs: PackedFloat32Array = e["h"]
+		for i in line.size() - 1:
+			if hs[i] < 0.999:
+				continue
+			var dir := (line[i + 1] - line[i]).normalized() if hs[i + 1] >= 0.999 else (line[i] - line[i - 1]).normalized()
+			for side: float in [-1.0, 0.0, 1.0]:
+				var q := line[i] + Vector2(-dir.y, dir.x) * side
+				if float(bd.surface(q, float(s.ground(q.x, q.y)) + 7.5)) < float(s.ground(q.x, q.y)) + 6.5:
+					off_deck += 1
+	check(ramp_edges == 6 and off_deck == 0, "cars' lines through the merge lanes stay on the deck (%d ways on and off; %d points off it)" % [ramp_edges, off_deck])
 	# ---- the monorail option: off until it's switched on; lines down the middle; four kinds of station
 	check(not (s.mono._buttons[0] as Button).visible and s.mono.status_line() == "", "the monorail's tools are out of sight until its option is switched on")
 	s.mono.toggle()

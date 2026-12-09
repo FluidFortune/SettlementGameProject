@@ -38,7 +38,10 @@ const FWY_W := 30.0
 const FWY_CLEAR := 22.0
 const RAMP_W := 7.0
 const RAMP_OUT := 18.5  # a ramp's middle runs this far from the freeway's, beside the deck
-const MERGE := 60.0  # the lane on the deck beside a ramp's top, where its traffic leaves or joins
+const MERGE := 84.0  # the lane on the deck beyond a ramp's top, where its traffic leaves or joins the carriageway
+const MERGE_KEEP := 36.0  # it's a full lane wide this far from the ramp, then narrows to nothing
+const LANE_LINE := 6.9  # the broken line between a carriageway's two lanes, from the freeway's middle
+const EDGE_LINE := 10.9  # and the line along its outer edge, with the shoulder beyond
 const ROAD_CREWS := 6
 const ROAD_CREW_SIZE := 8
 const BUILDER_CREWS := 6
@@ -55,6 +58,7 @@ const CLAY := Color(0.62, 0.45, 0.32)
 const FILL := Color(0.55, 0.5, 0.4)
 const CONCRETE := Color(0.74, 0.73, 0.7)
 const ASPHALT := Color(0.24, 0.24, 0.25)
+const PAINT := Color(0.92, 0.92, 0.9)
 const GOOD := Color(0.3, 0.8, 1.0, 0.45)
 const BAD := Color(1.0, 0.2, 0.15, 0.55)
 
@@ -105,6 +109,7 @@ func setup() -> void:
 		st["road_crews"].append({"item": "", "arrived": false})
 	while (st["builders"] as Array).size() < BUILDER_CREWS:
 		st["builders"].append({"item": "", "arrived": false})
+	_tidy()
 	_ghost_mat = StandardMaterial3D.new()
 	_ghost_mat.vertex_color_use_as_albedo = true
 	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -453,8 +458,8 @@ func route(fid: String) -> Dictionary:
 
 ## How a ramp meets its freeway: "d" how far along the route its top is; "side" +1 for the route's
 ## right, -1 its left; "away" the way along the route its merge lane runs (away from the ramp's
-## foot); "open" how far down the ramp there's no wall between it and the deck; "deck_side" the
-## side of the ramp's own heading the deck is on; "box" the ground the merge lane is over.
+## foot); "lane" the route beside the merge lane, from the ramp's top outwards, and "len" its
+## length; "out" which side of that line the lane is on; "box" the ground the lane is over.
 func ramp_join(it: Dictionary) -> Dictionary:
 	var id := str(it["id"])
 	if not _joins.has(id):
@@ -465,23 +470,35 @@ func ramp_join(it: Dictionary) -> Dictionary:
 		var foot := Path.nearest(line, ramp[ramp.size() - 1])
 		var away := -1.0 if foot.x > top.x else 1.0
 		var lane := Path.slice(line, top.x, clampf(top.x + away * MERGE, 0.0, float(rt["len"])))
-		_joins[id] = {"d": top.x, "side": top.z, "away": away, "open": minf(Path.length(ramp) * 0.17, 30.0),
-			"deck_side": Path.nearest(ramp, Path.at(line, top.x)).z, "lane": lane, "box": Path.bounds(lane, FWY_W / 2.0 + RAMP_W + 2.0)}
+		_joins[id] = {"d": top.x, "side": top.z, "away": away, "lane": lane, "len": Path.length(lane), "out": top.z * away,
+			"box": Path.bounds(lane, FWY_W / 2.0 + RAMP_W + 3.0)}
 	return _joins[id]
 
 
-## Where the wall along one side of a deck is left open for ramps, within one section: [[from, to], ...]
-## as shares of the section's length, in order.
-func _wall_gaps(fid: String, side: float, d0: float, d1: float) -> Array:
+## How much of its full width a merge lane has, `along` metres from the ramp's top.
+func merge_wide(along: float, total: float) -> float:
+	return clampf((total - along) / maxf(total - MERGE_KEEP, 1.0), 0.0, 1.0)
+
+
+## A line across a merge lane that starts `from` metres out from the freeway's middle at the
+## ramp's top and has eased in to `to` by `share` of the way along: where it is `along` metres on.
+func merge_ease(from: float, to: float, along: float, total: float, share := 1.0) -> float:
+	return lerpf(from, to, smoothstep(0.0, 1.0, clampf(along / maxf(total * share, 0.01), 0.0, 1.0)))
+
+
+## Where ramps' merge lanes lie along one side of a deck, within one section: [[from, to], ...] as
+## shares of the section's length, in order. There the deck's wall and its edge line give way to
+## the lane's. Only ramps that have got as far as `stage` count.
+func lane_gaps(fid: String, side: float, d0: float, d1: float, stage: int) -> Array:
 	var gaps: Array = []
 	for it in s.state["works"]:
-		if str(it.get("fwy", "")) != fid or str(it["role"]) != "ramp" or int(it["stage"]) < 4:
+		if str(it.get("fwy", "")) != fid or str(it["role"]) != "ramp" or int(it["stage"]) < stage:
 			continue
 		var j := ramp_join(it)
 		if float(j["side"]) != side:
 			continue
-		var a := float(j["d"]) + float(j["away"]) * (MERGE + 2.0)
-		var b := float(j["d"]) - float(j["away"]) * float(j["open"])
+		var a := float(j["d"])
+		var b := a + float(j["away"]) * float(j["len"])
 		if maxf(a, b) > d0 and minf(a, b) < d1:
 			gaps.append([clampf((minf(a, b) - d0) / (d1 - d0), 0.0, 1.0), clampf((maxf(a, b) - d0) / (d1 - d0), 0.0, 1.0)])
 	gaps.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
@@ -713,6 +730,8 @@ func _plan_freeway(pts: PackedVector2Array) -> void:
 	var at_roads: Array = []
 	for p in parts:
 		bands.append([p["path"], float(p["w"]) / 2.0 + 3.0])
+		if p.has("lane"):
+			bands.append([p["lane"], RAMP_W / 2.0 + 4.0])
 		match str(p["role"]):
 			"ramp":
 				ramps += 1
@@ -749,7 +768,7 @@ func _freeway_parts(line: PackedVector2Array) -> Array:
 				continue
 			var crossed: PackedVector2Array = s.path(r)
 			for x in Path.crossings(line, crossed):
-				if x.x < 200.0 or x.x > total - 200.0 or x.z < 0.5:
+				if x.x < 136.0 + MERGE or x.x > total - 136.0 - MERGE or x.z < 0.5:
 					continue  # too near an end, or crossed at too much of a slant
 				var clash := false
 				for t in taken:
@@ -772,7 +791,8 @@ func _freeway_parts(line: PackedVector2Array) -> Array:
 						var top_d := foot_d + way * 124.0
 						if top_d < 20.0 or top_d > Path.length(beside) - 20.0:
 							continue
-						parts.append({"role": "ramp", "path": Path.slice(beside, top_d, foot_d), "w": RAMP_W, "to": to, "key": maxf(top_d, foot_d) + 0.5})
+						parts.append({"role": "ramp", "path": Path.slice(beside, top_d, foot_d), "w": RAMP_W, "to": to, "key": maxf(top_d, foot_d) + 0.5,
+							"lane": Path.slice(beside, top_d, clampf(top_d + way * MERGE, 0.0, Path.length(beside)))})
 	for e in 2:
 		var loc := Path.locate(line, 0.0 if e == 0 else total)
 		var top := loc[0]
@@ -820,7 +840,7 @@ func _plan_ramp(click_at: Vector2) -> void:
 		return
 	var lane_end := float(_ramp_on["d"]) + (-side if leaves else side) * MERGE
 	if lane_end < 10.0 or lane_end > Path.length(line) - 10.0:
-		s._say("Too near the end of the freeway for a merge lane: join it further along.")
+		s._say("Too near the end of the freeway for a merge lane (it needs %d m of deck beyond the ramp's top): join it further along." % int(MERGE))
 		return
 	var reach := top.distance_to(foot)
 	if reach < 90.0 or reach > 420.0:
@@ -835,13 +855,29 @@ func _plan_ramp(click_at: Vector2) -> void:
 	if tightest_turn(ramp) < 16.0:
 		s._say("The ramp would have to turn too sharply. Put its foot further along the freeway, or further out.")
 		return
-	var dm := doomed([[ramp, RAMP_W / 2.0 + 3.0]])
-	plan = {"type": "ramp", "fid": str(_ramp_on["fid"]), "path": ramp, "to": str(near["name"]) if onto else "", "hit": dm["hit"]}
+	# It and its merge lane have to keep clear of the other ramps' lanes on that side.
+	var top_d := float(_ramp_on["d"])
+	for it in s.state["works"]:
+		if str(it.get("fwy", "")) != str(_ramp_on["fid"]) or str(it["role"]) != "ramp":
+			continue
+		var j := ramp_join(it)
+		if float(j["side"]) != side:
+			continue
+		var theirs := float(j["d"]) + float(j["away"]) * float(j["len"])
+		if minf(maxf(top_d, lane_end), maxf(float(j["d"]), theirs)) - maxf(minf(top_d, lane_end), minf(float(j["d"]), theirs)) > 1.0 \
+				or _in_lane(line, ramp, float(j["d"]), float(j["away"]), float(j["len"])) \
+				or _in_lane(line, s.path(it), top_d, signf(lane_end - top_d), absf(lane_end - top_d)):
+			s._say("Another ramp's merge lane is in the way on that side. Join the freeway further along.")
+			return
+	# Its merge lane takes ground beside the deck too.
+	var strip := Path.offset(Path.slice(line, float(_ramp_on["d"]), lane_end), (side if lane_end > float(_ramp_on["d"]) else -side) * RAMP_OUT)
+	var dm := doomed([[ramp, RAMP_W / 2.0 + 3.0], [strip, RAMP_W / 2.0 + 4.0]])
+	plan = {"type": "ramp", "fid": str(_ramp_on["fid"]), "path": ramp, "lane": strip, "to": str(near["name"]) if onto else "", "hit": dm["hit"]}
 	var days := 0.0
 	for d in RAMP_DAYS:
 		days += float(d) * maxf(1.0, Path.length(ramp) / 120.0)
-	show_plan("A way %s the %sbound side, %d m, %s\n%s\nAbout %d working days: cleared, graded, built up, paved." % [
-		"off" if leaves else "onto", _compass(travel), int(Path.length(ramp)),
+	show_plan("A way %s the %sbound side, %d m, with %d m of merge lane on the deck, %s\n%s\nAbout %d working days: cleared, graded, built up, paved." % [
+		"off" if leaves else "onto", _compass(travel), int(Path.length(ramp)), int(MERGE),
 		("coming down onto %s." % str(near["name"])) if onto else "coming down where there's no road yet: build one to its foot, or nothing can use it.",
 		describe_hits(dm["hit"]), ceili(days)], str(dm["blocked_by"]))
 
@@ -856,6 +892,17 @@ func tightest_turn(line: PackedVector2Array) -> float:
 		if turn > 0.001:
 			worst = minf(worst, (a.length() + b.length()) / 2.0 / turn)
 	return worst
+
+
+## Does a ramp's line come onto a merge lane? The lane starts `d` along the route `line` and runs
+## `total` metres the way `away` (+1 with the route, -1 against it).
+func _in_lane(line: PackedVector2Array, ramp: PackedVector2Array, d: float, away: float, total: float) -> bool:
+	for q in ramp:
+		var on := Path.nearest(line, q)
+		var along := (on.x - d) * away
+		if along > 0.0 and along < total and on.y < FWY_W / 2.0 + (RAMP_W + 0.5) * merge_wide(along, total) + RAMP_W / 2.0 + 1.0:
+			return true
+	return false
 
 
 func show_plan(text: String, blocked_by: String) -> void:
@@ -897,6 +944,7 @@ func approve() -> void:
 		"ramp":
 			var it := work(str(plan["fid"]), "ramp", plan["path"], RAMP_W, seq, 0, str(plan["to"]))
 			it["hand"] = true
+			_lane_band(it, plan["lane"])
 			_doom(plan["hit"], [it])
 			s._say("The ramp is approved. It opens when it's paved%s." % ("" if str(plan["to"]) != "" else "; remember it needs a road at its foot"))
 		_:
@@ -990,7 +1038,10 @@ func _approve_freeway(seq: int) -> void:
 	todo.sort_custom(func(a, b): return float(a["key"]) < float(b["key"]))
 	var items: Array = []
 	for i in todo.size():
-		items.append(work(fid, str(todo[i]["role"]), todo[i]["path"], float(todo[i]["w"]), seq, i, str(todo[i]["to"])))
+		var it := work(fid, str(todo[i]["role"]), todo[i]["path"], float(todo[i]["w"]), seq, i, str(todo[i]["to"]))
+		if todo[i].has("lane"):
+			_lane_band(it, todo[i]["lane"])
+		items.append(it)
 	_doom(plan["hit"], items)
 	var count := (s.state["freeways"] as Array).size()
 	s.state["freeways"].append({"id": fid, "points": Path.to_list(line), "seq": seq,
@@ -1008,6 +1059,42 @@ func work(fid: String, role: String, line: PackedVector2Array, w: float, seq: in
 	s.index(it)
 	s.mark_line(s.road_cells, line, w / 2.0 + 2.0)
 	return it
+
+
+## A ramp's merge lane takes ground too (`strip` runs down its middle): it's cleared with the
+## ramp, and nothing else may be planned on it.
+func _lane_band(it: Dictionary, strip: PackedVector2Array) -> void:
+	it["bands"] = [[Path.to_list(strip), RAMP_W / 2.0 + 4.0]]
+	s.mark_line(s.road_cells, strip, RAMP_W / 2.0 + 4.0)
+
+
+## Ramps approved before there were merge lanes get theirs: the ground is marked as taken, and
+## whatever stands in a lane's way comes down (now, if the ramp's own ground is already cleared).
+func _tidy() -> void:
+	var gone := 0
+	for it in s.state["works"]:
+		if str(it["role"]) != "ramp" or it.has("bands"):
+			continue
+		var j := ramp_join(it)
+		if float(j["len"]) < 6.0:
+			continue
+		var strip := Path.offset(j["lane"], float(j["out"]) * RAMP_OUT)
+		_lane_band(it, strip)
+		var hit: Array = doomed([[strip, RAMP_W / 2.0 + 4.0]])["hit"]
+		if int(it["stage"]) == 0:
+			_doom(hit, [it])
+			continue
+		for b in hit:
+			(s.state["buildings"] as Array).erase(b)
+			if int(b["stage"]) == 6 and (str(b["kind"]) == "house" or (str(b["kind"]) == "lot" and str(b.get("use", "house")) == "house")):
+				s.state["waiting"] = float(s.state["waiting"]) + 1.0
+			gone += 1
+		s.state["cleared"].append({"pts": Path.to_list(strip), "half": RAMP_W / 2.0 + 4.0})
+		s.mark_cleared((s.state["cleared"] as Array)[-1])
+	if gone > 0:
+		s.reindex()
+		var note := "The freeway's ramps have merge lanes now: %d building%s in their way %s been taken down." % [gone, "" if gone == 1 else "s", "has" if gone == 1 else "have"]
+		s._load_note = note if str(s._load_note) == "" else "%s %s" % [s._load_note, note]
 
 
 ## Something changed: the drawings, the job list and the lot list are worked out again.
@@ -1302,8 +1389,8 @@ func surface(p: Vector2, y: float) -> float:
 				var line: PackedVector2Array = route(str(it["fwy"]))["path"]
 				var on := Path.nearest(line, p)
 				var along := (on.x - float(j["d"])) * float(j["away"])
-				if on.z == float(j["side"]) and along >= -1.0 and along <= MERGE and on.y >= FWY_W / 2.0 - 0.7 \
-						and on.y <= FWY_W / 2.0 + RAMP_W * (1.0 - maxf(along, 0.0) / MERGE) + 0.05:
+				if on.z == float(j["side"]) and along >= -1.0 and along <= float(j["len"]) and on.y >= FWY_W / 2.0 - 0.7 \
+						and on.y <= FWY_W / 2.0 + (RAMP_W + 0.5) * merge_wide(maxf(along, 0.0), float(j["len"])) - 0.4:
 					var c := Path.at(line, on.x)
 					var lane_top := float(s.ground(c.x, c.y)) + DECK + 0.12
 					if lane_top <= y + 1.2 and lane_top > best:
@@ -1481,29 +1568,40 @@ func _draw_section(bt: Batch, glow: Batch, it: Dictionary) -> void:
 		var at: Array = route(str(it["fwy"]))["at"].get(str(it["id"]), [0.0, total])
 		for sgn: float in [-1.0, 1.0]:
 			# The wall along the deck's edge, left open where a ramp's lane joins.
-			var from := 0.0
-			for gap in _wall_gaps(str(it["fwy"]), sgn, float(at[0]), float(at[1])):
-				if float(gap[0]) > from:
-					run(bt, st, sgn * (FWY_W / 2.0 - 0.3), 0.5, CONCRETE, 1.0, 1.0, 0.9, minf(float(gap[0]), paved), 0.9, from)
-				from = maxf(from, float(gap[1]))
-			if from < paved:
-				run(bt, st, sgn * (FWY_W / 2.0 - 0.3), 0.5, CONCRETE, 1.0, 1.0, 0.9, paved, 0.9, from)
+			_run_gapped(bt, st, sgn * (FWY_W / 2.0 - 0.3), 0.5, CONCRETE, 0.9, 0.9, paved, lane_gaps(str(it["fwy"]), sgn, float(at[0]), float(at[1]), 4))
 		run(bt, st, 0.0, FWY_W - 1.2, ASPHALT, 1.0, 1.0, 0.12, paved)
 	if stage >= 6:
 		run(bt, st, 0.0, 1.2, CONCRETE, 1.0, 1.0, 0.75, 1.0, 0.63)  # the barrier down the middle
+		# Two lanes each way and a shoulder: a broken line between the lanes, a solid one each side.
+		var span: Array = route(str(it["fwy"]))["at"].get(str(it["id"]), [0.0, total])
 		var d := 2.0
 		while d < total - 4.0:
-			for lane: float in [-10.5, -6.5, 6.5, 10.5]:
-				run(bt, st, lane, 0.2, Color(0.92, 0.92, 0.9), 1.0, 1.0, 0.16, (d + 4.0) / total, 0.0, d / total)
+			for lane: float in [-LANE_LINE, LANE_LINE]:
+				run(bt, st, lane, 0.2, PAINT, 1.0, 1.0, 0.16, (d + 4.0) / total, 0.0, d / total)
 			d += 12.0
+		for sgn: float in [-1.0, 1.0]:
+			run(bt, st, sgn * 2.9, 0.2, PAINT, 1.0, 1.0, 0.16)
+			_run_gapped(bt, st, sgn * EDGE_LINE, 0.2, PAINT, 0.16, 0.0, 1.0, lane_gaps(str(it["fwy"]), sgn, float(span[0]), float(span[1]), 5))
 		var mid := Path.at(line, total / 2.0)
 		var ly := float(s.ground(mid.x, mid.y)) + DECK
 		bt.box(Vector3(mid.x, ly, mid.y), Vector3(0.25, 9.0, 0.25), 0.0, Color(0.5, 0.52, 0.55))
 		glow.box(Vector3(mid.x, ly + 9.0, mid.y), Vector3(0.7, 0.3, 0.7), 0.0, Color(1.0, 0.9, 0.65))
 
 
+## A ribbon along a deck (see `run`), left out where `gaps` are.
+func _run_gapped(bt: Batch, st: Dictionary, off: float, w: float, col: Color, lift: float, thick: float, upto: float, gaps: Array) -> void:
+	var from := 0.0
+	for gap in gaps:
+		var to := minf(float(gap[0]), upto)
+		if to > from:
+			run(bt, st, off, w, col, 1.0, 1.0, lift, to, thick, from)
+		from = maxf(from, float(gap[1]))
+	if from < upto:
+		run(bt, st, off, w, col, 1.0, 1.0, lift, upto, thick, from)
+
+
 ## A ramp or an end piece: from the deck at its top down to the ground at its foot, on fill. A
-## ramp's top opens onto a merge lane on the deck.
+## ramp's top carries on as a merge lane on the deck.
 func _draw_ramp(bt: Batch, it: Dictionary) -> void:
 	var line: PackedVector2Array = s.path(it)
 	var st := stations_of(it)
@@ -1519,59 +1617,100 @@ func _draw_ramp(bt: Batch, it: Dictionary) -> void:
 		run(bt, st, 0.0, w + 4.0, CLAY, 0.0, 0.0, 0.1, f if stage == 2 else 1.0)
 	if stage >= 3:
 		run(bt, st, 0.0, w + 1.0, CONCRETE if ramp else FILL, 1.0, 0.0, 0.0, f if stage == 3 else 1.0, -1.0)
+		if ramp:
+			_draw_merge_lane(bt, ramp_join(it), stage, f)
 	if stage >= 4:
 		run(bt, st, 0.0, w, ASPHALT, 1.0, 0.0, 0.12, f if stage == 4 else 1.0)
-	var open_side := 0.0
-	var open_to := 0.0
-	if ramp:
-		var j := ramp_join(it)
-		open_side = float(j["deck_side"])
-		open_to = float(j["open"]) / maxf(Path.length(line), 1.0)
-		if stage >= 3:
-			_draw_merge_lane(bt, j, stage, f)
 	if stage >= 5:
 		for sgn: float in [-1.0, 1.0]:
-			# No wall between a ramp's top and the deck it joins.
-			run(bt, st, sgn * (w / 2.0 + 0.25), 0.4, CONCRETE, 1.0, 0.0, 0.8, 0.86, 0.8, open_to if sgn == open_side else 0.0)
+			run(bt, st, sgn * (w / 2.0 + 0.25), 0.4, CONCRETE, 1.0, 0.0, 0.8, 0.86, 0.8)
+		if ramp:
+			for sgn: float in [-1.0, 1.0]:
+				run(bt, st, sgn * 2.9, 0.2, PAINT, 1.0, 0.0, 0.17, 0.94)
+		else:
+			# An end piece carries the carriageways' lines most of the way down.
+			var total := Path.length(line)
+			var d := 2.0
+			while d < total * 0.8:
+				for lane: float in [-LANE_LINE, LANE_LINE]:
+					run(bt, st, lane, 0.2, PAINT, 1.0, 0.0, 0.17, (d + 4.0) / total, 0.0, d / total)
+				d += 12.0
+			for sgn: float in [-1.0, 1.0]:
+				run(bt, st, sgn * EDGE_LINE, 0.2, PAINT, 1.0, 0.0, 0.17, 0.8)
 
 
-## The lane on the deck beside a ramp's top: the deck widened by the ramp's width, narrowing to
-## nothing along the freeway, so traffic has somewhere to leave or join the carriageway.
+## The lane on the deck beyond a ramp's top: the deck widened by the ramp's width for a way, then
+## narrowing to nothing, with the lines that show traffic where to leave or join the carriageway.
 func _draw_merge_lane(bt: Batch, j: Dictionary, stage: int, f: float) -> void:
 	var lane: PackedVector2Array = j["lane"]
-	var total := Path.length(lane)
+	var total := float(j["len"])
 	if total < 6.0:
 		return
-	var st := Path.stations(lane, 6.0)
+	var st := Path.stations(lane, 4.0)
 	var pts: PackedVector2Array = st["p"]
 	var nor: PackedVector2Array = st["n"]
 	var along: PackedFloat32Array = st["s"]
 	# The lane was cut from the route heading away from the ramp, which may be against the route's own heading.
-	var out := float(j["side"]) * float(j["away"])
+	var out := float(j["out"])
 	var built := (f if stage == 3 else 1.0) * total
 	var paved := (f if stage == 4 else (1.0 if stage > 4 else 0.0)) * total
 	var slab := CONCRETE.darkened(0.05)
+	var inner := FWY_W / 2.0 - 0.6
+	var full := FWY_W / 2.0 + RAMP_W + 0.5
 	for i in pts.size() - 1:
 		if along[i] >= built:
 			break
 		var cut := clampf((built - along[i]) / maxf(along[i + 1] - along[i], 0.001), 0.0, 1.0)
+		var a0 := along[i]
+		var a1 := lerpf(along[i], along[i + 1], cut)
 		var p0 := pts[i]
 		var p1 := pts[i].lerp(pts[i + 1], cut)
 		var n0 := nor[i] * out
 		var n1 := nor[i].lerp(nor[i + 1], cut) * out
-		var f0 := along[i] / total
-		var f1 := lerpf(along[i], along[i + 1], cut) / total
-		var wide0 := FWY_W / 2.0 + RAMP_W * (1.0 - f0)
-		var wide1 := FWY_W / 2.0 + RAMP_W * (1.0 - f1)
+		var wide0 := lerpf(FWY_W / 2.0, full, merge_wide(a0, total))
+		var wide1 := lerpf(FWY_W / 2.0, full, merge_wide(a1, total))
 		var y0 := float(s.ground(p0.x, p0.y)) + DECK
 		var y1 := float(s.ground(p1.x, p1.y)) + DECK
-		var inner := FWY_W / 2.0 - 0.6
 		bt.span(p0 + n0 * inner, p0 + n0 * wide0, p1 + n1 * inner, p1 + n1 * wide1, y0, y1, y0 - 1.2, y1 - 1.2, slab, true)
-		if along[i] < paved:
-			bt.quad(Vector3(p0.x + n0.x * inner, y0 + 0.12, p0.y + n0.y * inner), Vector3(p0.x + n0.x * (wide0 - 0.5), y0 + 0.12, p0.y + n0.y * (wide0 - 0.5)),
-				Vector3(p1.x + n1.x * (wide1 - 0.5), y1 + 0.12, p1.y + n1.y * (wide1 - 0.5)), Vector3(p1.x + n1.x * inner, y1 + 0.12, p1.y + n1.y * inner), Vector3.UP, ASPHALT)
-		if stage >= 5:
-			bt.span(p0 + n0 * (wide0 - 0.5), p0 + n0 * wide0, p1 + n1 * (wide1 - 0.5), p1 + n1 * wide1, y0 + 0.9, y1 + 0.9, y0, y1, CONCRETE)
+		if a0 < paved:
+			_strip(bt, p0, n0, p1, n1, inner, wide0 - 0.45, inner, wide1 - 0.45, y0 + 0.12, y1 + 0.12, ASPHALT)
+		if stage < 5:
+			continue
+		bt.span(p0 + n0 * (wide0 - 0.45), p0 + n0 * (wide0 - 0.05), p1 + n1 * (wide1 - 0.45), p1 + n1 * (wide1 - 0.05), y0 + 0.8, y1 + 0.8, y0, y1, CONCRETE)
+		# The lines. The carriageway's edge line carries on, solid beside the nose where the ramp
+		# and the carriageway part, then broken where traffic may cross it.
+		if a0 < total * 0.5 or int(a0 / 4.0) % 2 == 0:
+			_strip(bt, p0, n0, p1, n1, EDGE_LINE - 0.1, EDGE_LINE + 0.1, EDGE_LINE - 0.1, EDGE_LINE + 0.1, y0 + 0.17, y1 + 0.17, PAINT)
+		# The ramp's inner line closes on it over the first half...
+		if a0 < total * 0.5:
+			var g0 := merge_ease(RAMP_OUT - 2.9, EDGE_LINE, a0, total, 0.5)
+			var g1 := merge_ease(RAMP_OUT - 2.9, EDGE_LINE, a1, total, 0.5)
+			_strip(bt, p0, n0, p1, n1, g0 - 0.1, g0 + 0.1, g1 - 0.1, g1 + 0.1, y0 + 0.17, y1 + 0.17, PAINT)
+			# ...with the ground between them barred off.
+			if i % 2 == 1 and g0 - EDGE_LINE > 1.2:
+				_strip(bt, p0, n0, p0 + (p1 - p0).normalized() * 0.5, n0, EDGE_LINE + 0.3, g0 - 0.3, EDGE_LINE + 0.3, g0 - 0.3, y0 + 0.17, y0 + 0.17, PAINT)
+		# ...and its outer line swings in to become the carriageway's edge line again.
+		var o0 := merge_ease(RAMP_OUT + 2.9, EDGE_LINE, a0, total)
+		var o1 := merge_ease(RAMP_OUT + 2.9, EDGE_LINE, a1, total)
+		_strip(bt, p0, n0, p1, n1, o0 - 0.1, o0 + 0.1, o1 - 0.1, o1 + 0.1, y0 + 0.17, y1 + 0.17, PAINT)
+	# Two piers under the widest part.
+	if stage >= 3:
+		for at: float in [9.0, 30.0]:
+			if at > built or at > total - 4.0:
+				continue
+			var loc := Path.locate(lane, at)
+			var q: Vector2 = loc[0] + Vector2(-loc[1].y, loc[1].x) * out * (full - 2.0)
+			var gy: float = s.ground(q.x, q.y)
+			bt.box(Vector3(q.x, gy - 0.5, q.y), Vector3(1.3, DECK - 0.7, 1.3), atan2(loc[1].x, loc[1].y), CONCRETE)
+
+
+## A flat strip between two cross-sections: at each, from `a` to `b` metres out along its normal.
+func _strip(bt: Batch, p0: Vector2, n0: Vector2, p1: Vector2, n1: Vector2, a0: float, b0: float, a1: float, b1: float, y0: float, y1: float, col: Color) -> void:
+	var q0 := p0 + n0 * a0
+	var q1 := p0 + n0 * b0
+	var q2 := p1 + n1 * b1
+	var q3 := p1 + n1 * a1
+	bt.quad(Vector3(q0.x, y0, q0.y), Vector3(q1.x, y0, q1.y), Vector3(q2.x, y1, q2.y), Vector3(q3.x, y1, q3.y), Vector3.UP, col)
 
 
 func _draw_temporary(bt: Batch, it: Dictionary) -> void:
