@@ -200,6 +200,48 @@ func _run() -> void:
 		if best > float(r["w"]) / 2.0 - 0.9:
 			misplaced += 1
 	check(on_fwy > 50 and misplaced == 0, "the %d cars on freeways are all within their carriageway's lanes" % on_fwy)
+	# ---- along the streets, and the newer landmarks
+	var named := {}
+	for d in s.landmarks.drawn:
+		named[str(d[0])] = true
+	var theatres: Array = s.map["landmarks"].filter(func(l): return str(l["kind"]) == "marquee")
+	check(theatres.size() >= 20, "%d theatres have their marquees and blade signs, Broadway's among them" % theatres.size())
+	for want in ["Cinerama Dome", "Original Tommy's", "L.A. Live", "Eastern Columbia Building"]:
+		check(named.has(want), "%s is there" % want)
+	var on_broadway := 0
+	for th in theatres:
+		var at := Vector2(float(th["c"][0]), float(th["c"][1]))
+		if at.x > 2600.0 and at.x < 3400.0 and at.y > 4000.0 and at.y < 5100.0:
+			on_broadway += 1
+	check(on_broadway >= 10, "%d of them in the Broadway theatre district" % on_broadway)
+	check(s._signals.size() > 300, "%d junctions with signals" % s._signals.size())
+	var sq_dt: Node3D = s.squares[s._square_of(Vector2(2900, 4500))]["detail"]
+	if sq_dt == null:
+		s._detail(s._square_of(Vector2(2900, 4500)))
+		sq_dt = s.squares[s._square_of(Vector2(2900, 4500))]["detail"]
+	var instances := 0
+	for ch in sq_dt.get_children():
+		if ch is MultiMeshInstance3D:
+			instances += (ch as MultiMeshInstance3D).multimesh.instance_count
+	check(instances > 100, "downtown's streets have trees and street lights (%d in one square)" % instances)
+	# A car comes to a red light and waits for the green.
+	var waited := 0
+	var went := 0
+	s._sig_t = 0.0
+	for k in 400:
+		s._traffic_step(0.1)
+		for c in s._traffic:
+			var sig := int(s._sig_at.get(s._end_key(c), -1))
+			if sig < 0:
+				continue
+			var r: Dictionary = s.roads[int(c["road"])]
+			var to_end: float = float(r["len"]) - float(s._ahead_of(c))
+			if to_end < 20.0 and float(c["v"]) < 0.2 and not s._green(sig, c):
+				waited += 1
+			elif to_end < 20.0 and float(c["v"]) > 3.0 and s._green(sig, c):
+				went += 1
+	check(waited > 50 and went > 50, "cars stop at red lights and go on the green (%d and %d looks)" % [waited, went])
+	check(s._traffic.size() >= 900, "%d cars on the streets, side streets too" % s._traffic.size())
 	# ---- the screen, saving
 	s._update_hud()
 	await process_frame

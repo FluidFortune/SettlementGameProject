@@ -1488,6 +1488,13 @@ dimensions from the map's footprint: Dodger Stadium's field (330/395 ft, centre 
 decks in their colours, the observatory's domes, the Bowl's shell, the amphitheatres' seats laid on the real hillsides.
 Shapes only, no logos; the Hollywood Sign's panels plain (its lettering is a licensed trademark). Checked: every
 landmark is there and as high as it is; Dodger Stadium's outfield is level and faces the right way.
+Then (22:05): "As I drive through the city are buildings flat? Non-descript?" Yes, at the time. Asked for: more landmarks,
+"for unknown spots give basic features", Tommy's at Beverly and Rampart, the business core, Broadway and its theatres,
+L.A. Live, and "cars moving through the streets and some basic street lights and signals… We don't need full depth or
+realism yet." Decided: walls are drawn by a shader from each building's kind (house, shopfronts, office glass, flats)
+rather than textures, so all 127,000 get them for nothing; theatres get marquees and blade signs from one pattern; street
+trees and lights by road class; signals where three or more street ends meet and one is a main street, one cycle for all;
+cars follow the car ahead and stop at red. Business names appear only as a theatre's or a stand's own sign.
 
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to

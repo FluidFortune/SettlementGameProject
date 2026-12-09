@@ -10,6 +10,7 @@ extends RefCounted
 ## The Hollywood Sign's letters are a licensed trademark: its nine panels are drawn plain.
 
 var s  # the scene (la.gd)
+var glow  # what glows: signs, marquees, screens (the scene's Tri for its lit material)
 var drawn: Array = []  # what was drawn, by name, with its highest point: [name, kind, top]
 
 const WHITE := Color(0.94, 0.93, 0.9)
@@ -58,6 +59,16 @@ func build(t) -> void:
 				top = _sign(t, c)
 			"ballpark":
 				top = _ballpark(t, outline, lm)
+			"cinerama":
+				top = _cinerama(t, outline, c, b, float(lm["h"]))
+			"marquee":
+				top = _marquee(t, lm)
+			"stand":
+				top = _stand(t, outline, lm)
+			"lalive":
+				top = _screens(lm)
+			"clock":
+				top = _clock(t, c)
 		drawn.append([str(lm["n"]), str(lm["kind"]), top])
 
 
@@ -367,17 +378,17 @@ func _bowl(t, poly: PackedVector2Array, lm: Dictionary) -> float:
 	var c := Vector2(float(lm["c"][0]), float(lm["c"][1]))
 	var facing := (c - stage).normalized()  # toward the audience
 	var across := Vector2(-facing.y, facing.x)
-	var g: float = s.ground(stage.x, stage.y)
+	var gy: float = s.ground(stage.x, stage.y)
 	# The stage: a half-round platform in front of the shell.
 	for k in 18:
 		var a0 := -PI / 2.0 + PI * k / 18.0
 		var a1 := -PI / 2.0 + PI * (k + 1) / 18.0
 		var p0 := stage + (facing * cos(a0) + across * sin(a0)) * 17.0
 		var p1 := stage + (facing * cos(a1) + across * sin(a1)) * 17.0
-		_tri(t, _v(stage, g + 1.3), _v(p0, g + 1.3), _v(p1, g + 1.3), Color(0.55, 0.42, 0.3), Vector3.UP)
-		t.wall(_v(p0, 0), _v(p1, 0), g + 1.3, g - 0.5, _v(p0 - stage, 0).normalized(), Color(0.3, 0.25, 0.2))
+		_tri(t, _v(stage, gy + 1.3), _v(p0, gy + 1.3), _v(p1, gy + 1.3), Color(0.55, 0.42, 0.3), Vector3.UP)
+		t.wall(_v(p0, 0), _v(p1, 0), gy + 1.3, gy - 0.5, _v(p0 - stage, 0).normalized(), Color(0.3, 0.25, 0.2))
 	# The shell: arches, each smaller and further back than the one before.
-	var top := g
+	var top := gy
 	for ring in 6:
 		var radius := 18.0 - ring * 2.3
 		var depth := -ring * 2.6
@@ -390,8 +401,8 @@ func _bowl(t, poly: PackedVector2Array, lm: Dictionary) -> float:
 			var pb := front + across * cos(a1) * radius
 			var qa := back + across * cos(a0) * (radius - 0.4)
 			var qb := back + across * cos(a1) * (radius - 0.4)
-			var ya := g + 1.3 + sin(a0) * radius * 0.85
-			var yb := g + 1.3 + sin(a1) * radius * 0.85
+			var ya := gy + 1.3 + sin(a0) * radius * 0.85
+			var yb := gy + 1.3 + sin(a1) * radius * 0.85
 			t.quad(_v(pa, ya), _v(pb, yb), _v(qb, yb - 0.3), _v(qa, ya - 0.3), WHITE)
 			top = maxf(top, ya)
 	_seats(t, poly, stage, 26.0, Color(0.6, 0.5, 0.38))
@@ -416,11 +427,11 @@ func _sign(t, c: Vector2) -> float:
 	var top := 0.0
 	for k in 9:
 		var at := c + along * (k - 4.0) * 12.0
-		var g: float = s.ground(at.x, at.y)
+		var gy: float = s.ground(at.x, at.y)
 		for side: float in [-1.0, 1.0]:
-			_box(t, at + along * side * 3.5 - downhill * 1.2, along, 0.15, 0.15, g - 1.0, g + 2.0, Color(0.45, 0.45, 0.45))
-		_box(t, at, along, 4.8, 0.2, g + 1.5, g + 15.2, WHITE)
-		top = maxf(top, g + 15.2)
+			_box(t, at + along * side * 3.5 - downhill * 1.2, along, 0.15, 0.15, gy - 1.0, gy + 2.0, Color(0.45, 0.45, 0.45))
+		_box(t, at, along, 4.8, 0.2, gy + 1.5, gy + 15.2, WHITE)
+		top = maxf(top, gy + 15.2)
 	return top
 
 
@@ -519,3 +530,126 @@ func _deck_path(home: Vector2, cf: Vector2, reach: float) -> Array:
 		out.append([home + right * d + right_out * 18.0, right_out])
 		d += 8.0
 	return out
+
+
+# ---------------------------------------------------------------- signs, marquees, screens
+
+func _glow_box(c: Vector2, u: Vector2, hu: float, hv: float, y0: float, y1: float, col: Color) -> void:
+	_box(glow, c, u, hu, hv, y0, y1, col)
+
+
+## A label on a sign: flat on its face (not turned to the camera), lit.
+func _sign_text(text: String, at: Vector3, facing: Vector2, size: int, col: Color) -> void:
+	var lb := Label3D.new()
+	lb.text = text
+	lb.font_size = size
+	lb.pixel_size = 0.02
+	lb.outline_size = 0
+	lb.modulate = col
+	lb.shaded = false
+	lb.double_sided = false
+	lb.position = at
+	lb.rotation.y = atan2(facing.x, facing.y)
+	lb.visibility_range_end = 450.0
+	s.add_child(lb)
+
+
+## The Cinerama Dome: a geodesic dome, its panels catching the light each a little differently.
+func _cinerama(t, poly: PackedVector2Array, c: Vector2, b: float, h: float) -> float:
+	var r := 0.0
+	for q in poly:
+		r = maxf(r, q.distance_to(c))
+	r = minf(r, 38.0)
+	var rings := 7
+	var sides := 30
+	for j in rings:
+		var b0 := PI / 2.0 * j / rings
+		var b1 := PI / 2.0 * (j + 1) / rings
+		for k in sides:
+			var a0 := TAU * (k + 0.5 * (j % 2)) / sides
+			var a1 := TAU * (k + 1 + 0.5 * (j % 2)) / sides
+			var am := (a0 + a1) / 2.0
+			var p00 := _v(c + Vector2(cos(a0), sin(a0)) * r * cos(b0), b + h * sin(b0))
+			var p01 := _v(c + Vector2(cos(a1), sin(a1)) * r * cos(b0), b + h * sin(b0))
+			var p1 := _v(c + Vector2(cos(am), sin(am)) * r * cos(b1), b + h * sin(b1))
+			var shade := 0.82 + 0.1 * float((j * 7 + k * 3) % 3)
+			_tri(t, p00, p01, p1, Color(0.86, 0.84, 0.8) * shade, Vector3(cos(am), 0.8, sin(am)))
+			var q0 := _v(c + Vector2(cos(a1), sin(a1)) * r * cos(b1), b + h * sin(b1))
+			_tri(t, p01, q0, p1, Color(0.86, 0.84, 0.8) * (shade - 0.05), Vector3(cos(a1), 0.8, sin(a1)))
+	return b + h
+
+
+## A theatre's marquee over the door and its blade sign up the front, both lit; the name on each.
+func _marquee(t, lm: Dictionary) -> float:
+	var at := Vector2(float(lm["c"][0]), float(lm["c"][1]))
+	var out := Vector2(float(lm["out"][0]), float(lm["out"][1]))
+	var along := Vector2(-out.y, out.x)
+	var b := float(lm["base"])
+	var h := float(lm["h"])
+	var name := str(lm["short"]).to_upper()
+	# The marquee: a box over the pavement, its edges lit with bulbs.
+	var front := at + out * 3.6
+	_box(t, at + out * 1.8, along, 6.5, 1.8, b + 4.3, b + 5.9, Color(0.2, 0.18, 0.16))
+	_glow_box(front, along, 6.6, 0.06, b + 4.25, b + 5.95, Color(1.0, 0.9, 0.55))
+	_glow_box(at + out * 1.8, along, 6.3, 1.7, b + 4.2, b + 4.25, Color(1.0, 0.95, 0.8))
+	_sign_text(name, _v(front + out * 0.08, b + 5.1), out, 64, Color(0.1, 0.06, 0.04))
+	# The blade: standing out from the wall above the marquee, the name down it, lit round its edge.
+	var blade := at + out * 1.6 + along * 4.0
+	var top := b + clampf(h + 4.0, 14.0, 34.0)
+	_box(t, blade, out, 1.3, 0.25, b + 6.5, top, Color(0.62, 0.12, 0.1))
+	for side: float in [-1.0, 1.0]:
+		_glow_box(blade + out * side * 1.3, out, 0.06, 0.28, b + 6.5, top, Color(1.0, 0.85, 0.45))
+		_sign_text("\n".join(name.split("")), _v(blade + along * side * 0.27, (b + 6.5 + top) / 2.0), along * side, 72, Color(1.0, 0.92, 0.65))
+	return top
+
+
+## Original Tommy's: the little white stand at Beverly and Rampart and its sign on a pole by the street.
+func _stand(t, poly: PackedVector2Array, lm: Dictionary) -> float:
+	var c := Vector2(float(lm["c"][0]), float(lm["c"][1]))
+	var street := Vector2(float(lm["street"][0]), float(lm["street"][1]))
+	var b: float = s.ground(c.x, c.y)
+	if poly.size() >= 3:
+		_extrude(t, poly, b - 0.5, b + 3.6, WHITE, Color(0.7, 0.7, 0.68))
+		var r := _bounds(poly)
+		c = r.get_center()
+	else:
+		_box(t, c, Vector2.RIGHT, 4.0, 3.0, b - 0.5, b + 3.6, WHITE)
+	_box(t, c, Vector2.RIGHT, 4.3, 3.3, b + 2.8, b + 3.3, Color(0.75, 0.15, 0.12))  # the stripe round the top
+	var pole := c.lerp(street, 0.7)
+	_box(t, pole, Vector2.RIGHT, 0.18, 0.18, b, b + 8.0, Color(0.4, 0.4, 0.42))
+	var facing := (street - c).normalized().rotated(PI / 2.0)
+	_glow_box(pole, facing, 2.4, 0.2, b + 8.0, b + 10.4, Color(1.0, 0.97, 0.9))
+	for side: float in [-1.0, 1.0]:
+		var face := Vector2(-facing.y, facing.x) * side
+		_sign_text("TOMMY'S", _v(pole + face * 0.22, b + 9.2), face, 90, Color(0.75, 0.1, 0.08))
+	return b + 10.4
+
+
+## L.A. Live: video screens on the faces of the buildings round the plaza.
+func _screens(lm: Dictionary) -> float:
+	var colours := [Color(0.25, 0.55, 1.0), Color(1.0, 0.35, 0.6), Color(0.95, 0.8, 0.3), Color(0.4, 1.0, 0.7)]
+	var top := 0.0
+	var n := 0
+	for sc in lm["screens"]:
+		var at := Vector2(float(sc[0]), float(sc[1]))
+		var out := Vector2(float(sc[2]), float(sc[3]))
+		var along := Vector2(-out.y, out.x)
+		var b: float = s.ground(at.x, at.y)
+		_glow_box(at + out * 0.6, along, 10.0, 0.15, b + 7.0, b + 18.0, colours[n % colours.size()])
+		_glow_box(at + out * 0.75, along, 9.0, 0.05, b + 8.0, b + 10.0, colours[(n + 1) % colours.size()])
+		top = maxf(top, b + 18.0)
+		n += 1
+	return top
+
+
+## The Eastern Columbia's clock tower, turquoise and gold, on its roof on Broadway.
+func _clock(t, c: Vector2) -> float:
+	var b: float = s.ground(c.x, c.y) + 57.8
+	var turq := Color(0.24, 0.6, 0.56)
+	var gold := Color(0.85, 0.7, 0.3)
+	_box(t, c, Vector2.RIGHT, 5.0, 5.0, b - 12.0, b + 8.0, turq)
+	_box(t, c, Vector2.RIGHT, 3.6, 3.6, b + 8.0, b + 12.0, gold)
+	_pyramid(t, c, Vector2.RIGHT, 3.6, 3.6, b + 12.0, b + 15.0, gold)
+	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		_box(glow, c + d * 5.05, Vector2(d.y, d.x) if d.y != 0.0 else Vector2.UP, 2.2, 0.05, b + 1.5, b + 5.9, Color(1.0, 0.98, 0.9))
+	return b + 15.0

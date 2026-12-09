@@ -32,7 +32,7 @@ const WALKS := ["primary", "secondary", "tertiary", "residential", "unclassified
 const COVER_COL := [Color(0.56, 0.56, 0.49), Color(0.38, 0.54, 0.28), Color(0.45, 0.46, 0.32), Color(0.3, 0.42, 0.25), Color(0.38, 0.6, 0.3),
 	Color(0.42, 0.42, 0.43), Color(0.3, 0.42, 0.48), Color(0.4, 0.55, 0.32), Color(0.62, 0.61, 0.56), Color(0.55, 0.53, 0.5), Color(0.35, 0.57, 0.29)]
 const SPEED := {"motorway": 29.0, "trunk": 22.0, "motorway_link": 16.0, "trunk_link": 14.0, "primary": 14.0, "primary_link": 11.0,
-	"secondary": 13.0, "secondary_link": 10.0, "tertiary": 11.0, "tertiary_link": 9.0}
+	"secondary": 13.0, "secondary_link": 10.0, "tertiary": 11.0, "tertiary_link": 9.0, "residential": 8.5, "unclassified": 8.5}
 const CAR_COLORS := [Color(0.9, 0.9, 0.9), Color(0.1, 0.1, 0.12), Color(0.55, 0.56, 0.58), Color(0.7, 0.72, 0.74), Color(0.2, 0.3, 0.55),
 	Color(0.6, 0.1, 0.1), Color(0.85, 0.85, 0.82), Color(0.25, 0.25, 0.28), Color(0.4, 0.45, 0.5), Color(0.75, 0.6, 0.3)]
 const HELP := "Mouse: scroll zoom · right-drag orbit · wheel-press pan · thumb wheel turn\nW/A/S/D move · Q/E turn · R/F tilt · O the whole map\nV drive a car (W/S go and brake, A/D steer; V again to get out)\nT time of day · L labels · H hide these · F5 save"
@@ -69,6 +69,16 @@ var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var hour := 15.0
 var mat: StandardMaterial3D
+var bmat: ShaderMaterial  # the buildings', with windows
+var glow_mat: StandardMaterial3D  # signs, screens: lit day and night
+var lamp_mat: StandardMaterial3D  # street lights: lit at night
+var sig_mats: Array[StandardMaterial3D] = []  # signal lamps: red and green for each of the two ways through a junction
+var _signals: Array = []  # [{p, axis, at square}], from where three or more streets meet
+var _sig_at := {}  # road end key -> index into _signals
+var _sig_t := 0.0
+var _tree_mesh: ArrayMesh
+var _palm_mesh: ArrayMesh
+var _lamp_mesh: ArrayMesh
 var labels_on := true
 var _labels: Node3D
 var _hud_top: Label
@@ -92,6 +102,23 @@ func _ready() -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.92
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bmat = ShaderMaterial.new()
+	bmat.shader = load("res://expansions/los-angeles-today/building.gdshader")
+	glow_mat = StandardMaterial3D.new()
+	glow_mat.vertex_color_use_as_albedo = true
+	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lamp_mat = StandardMaterial3D.new()
+	lamp_mat.albedo_color = Color(0.85, 0.83, 0.75)
+	lamp_mat.emission_enabled = true
+	lamp_mat.emission = Color(1.0, 0.82, 0.5)
+	for col in [Color(1.0, 0.12, 0.08), Color(0.15, 1.0, 0.35), Color(1.0, 0.12, 0.08), Color(0.15, 1.0, 0.35)]:
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = col.darkened(0.7)
+		sm.emission_enabled = true
+		sm.emission = col
+		sig_mats.append(sm)
+	_furniture_meshes()
 	_read_ground()
 	_lap("_read_ground()")
 	_read_map()
@@ -119,7 +146,8 @@ func _ready() -> void:
 	rig.ground = ground
 	(rig.get_child(0) as Camera3D).far = 16000.0
 	_build_hud()
-	_build_traffic(360)
+	_build_traffic(1000)
+	_find_signals()
 	_lap("traffic")
 	var loaded := _load()
 	if not loaded:
@@ -307,6 +335,9 @@ func _update_sun() -> void:
 	sky_mat.sky_energy_multiplier = lerpf(0.05, 1.0, day)
 	env.ambient_light_energy = lerpf(0.2, 1.0, day)
 	env.fog_light_color = Color(0.07, 0.08, 0.12).lerp(Color(0.78, 0.82, 0.88), day)
+	var dark := clampf(1.0 - day * 1.6, 0.0, 1.0)
+	bmat.set_shader_parameter("night", dark)
+	lamp_mat.emission_energy_multiplier = dark * 6.0
 
 
 ## The colour of the ground at a grid point: what covers it, shaded a little by how steep it is.
@@ -406,8 +437,11 @@ func _detail(k: int) -> void:
 	root.add_child(g)
 	var bt := Tri.new()
 	_draw_roads(bt, k)
-	_draw_buildings(bt, k, false)
 	root.add_child(bt.commit(mat))
+	var bb := Tri.new()
+	_draw_buildings(bb, k, false)
+	root.add_child(bb.commit(bmat))
+	_furniture(root, k)
 	add_child(root)
 	sq["detail"] = root
 	(sq["coarse"] as Node3D).visible = false
@@ -418,6 +452,28 @@ class Tri:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
+	var uv := PackedVector2Array()  # used only by the buildings' Tri (see wall_uv)
+	var uv2 := PackedVector2Array()
+
+	## Triangles with their own UVs: for the buildings, whose walls carry windows.
+	func add(pts: Array, nn: Vector3, col: Color, uvs: Array, kind: float) -> void:
+		for k in pts.size():
+			v.append(pts[k])
+			n.append(nn)
+			c.append(col)
+			uv.append(uvs[k])
+			uv2.append(Vector2(kind, 0.0))
+
+	func wall_uv(a: Vector3, b: Vector3, top: float, bottom: float, out: Vector3, col: Color, u0: float, u1: float, foot: float, kind: float) -> void:
+		var p0 := Vector3(a.x, bottom, a.z)
+		var p1 := Vector3(b.x, bottom, b.z)
+		var p2 := Vector3(b.x, top, b.z)
+		var p3 := Vector3(a.x, top, a.z)
+		var t0 := Vector2(u0, bottom - foot)
+		var t1 := Vector2(u1, bottom - foot)
+		var t2 := Vector2(u1, top - foot)
+		var t3 := Vector2(u0, top - foot)
+		add([p0, p1, p2, p0, p2, p3], out, col, [t0, t1, t2, t0, t2, t3], kind)
 
 	func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color) -> void:
 		var nn := (b - a).cross(e - a)
@@ -451,6 +507,9 @@ class Tri:
 		arr[Mesh.ARRAY_VERTEX] = v
 		arr[Mesh.ARRAY_NORMAL] = n
 		arr[Mesh.ARRAY_COLOR] = c
+		if not uv.is_empty():
+			arr[Mesh.ARRAY_TEX_UV] = uv
+			arr[Mesh.ARRAY_TEX_UV2] = uv2
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mi.mesh = am
@@ -540,6 +599,7 @@ func _paint(bt: Tri, a: Vector2, na: Vector2, b: Vector2, nb: Vector2, off: floa
 func _draw_buildings(bt: Tri, k: int, towers_only: bool) -> void:
 	var first := b_index[k * 2]
 	var count := b_index[k * 2 + 1]
+	var none := Vector2.ZERO
 	for n in range(first, first + count):
 		var m := n * b_stride
 		var top_h := b_meta[m + 3] / 100.0
@@ -553,6 +613,7 @@ func _draw_buildings(bt: Tri, k: int, towers_only: bool) -> void:
 		var low := b_meta[m + 6] / 100.0
 		var shape := b_meta[m + 7]
 		var rise := b_meta[m + 8] / 100.0 if shape != 0 else 0.0
+		var kind := float(b_meta[m + 10]) if b_stride > 10 else 0.0
 		var poly := PackedVector2Array()
 		for q in cnt:
 			poly.append(Vector2(b_verts[(start + q) * 2], b_verts[(start + q) * 2 + 1]))
@@ -566,13 +627,17 @@ func _draw_buildings(bt: Tri, k: int, towers_only: bool) -> void:
 		var top := base + top_h
 		var eaves := top - rise
 		var bottom := base + low if low > 0.0 else base - 0.6
+		var along := 0.0
 		for q in cnt:
 			var a := poly[q]
 			var b := poly[(q + 1) % cnt]
 			var e := (b - a).normalized()
 			var out := Vector3(e.y, 0.0, -e.x) * turn
 			var shade := 0.9 + 0.1 * absf(out.x)
-			bt.wall(_v3(a, 0), _v3(b, 0), eaves, bottom, out, col * shade)
+			var length := a.distance_to(b)
+			# Windows start a little in from each corner.
+			bt.wall_uv(_v3(a, 0), _v3(b, 0), eaves, bottom, out, col * shade, along + 0.6, along + length + 0.6, base, kind if length > 3.0 else 0.0)
+			along += length + 1.3
 		var roof := col.darkened(0.12)
 		if b_meta[m + 9] != -1:
 			roof = _unpack(b_meta[m + 9])
@@ -581,16 +646,10 @@ func _draw_buildings(bt: Tri, k: int, towers_only: bool) -> void:
 		if shape == 0 or rise <= 0.0:
 			var tris := Geometry2D.triangulate_polygon(poly)
 			for t in range(0, tris.size(), 3):
-				bt.v.append_array([_v3(poly[tris[t]], eaves), _v3(poly[tris[t + 1]], eaves), _v3(poly[tris[t + 2]], eaves)])
-				for z in 3:
-					bt.n.append(Vector3.UP)
-					bt.c.append(roof)
+				bt.add([_v3(poly[tris[t]], eaves), _v3(poly[tris[t + 1]], eaves), _v3(poly[tris[t + 2]], eaves)], Vector3.UP, roof, [none, none, none], 0.0)
 			if low > 0.0:
 				for t in range(0, tris.size(), 3):
-					bt.v.append_array([_v3(poly[tris[t]], bottom), _v3(poly[tris[t + 1]], bottom), _v3(poly[tris[t + 2]], bottom)])
-					for z in 3:
-						bt.n.append(Vector3.DOWN)
-						bt.c.append(col.darkened(0.3))
+					bt.add([_v3(poly[tris[t]], bottom), _v3(poly[tris[t + 1]], bottom), _v3(poly[tris[t + 2]], bottom)], Vector3.DOWN, col.darkened(0.3), [none, none, none], 0.0)
 		else:
 			# A pyramid (hipped and gabled roofs too, near enough), or a dome: rings drawn in toward the middle.
 			var rings := 1 if shape == 1 else 6
@@ -608,7 +667,10 @@ func _draw_buildings(bt: Tri, k: int, towers_only: bool) -> void:
 					var p01 := _v3(mid + (b - mid) * s0, y0)
 					var p11 := _v3(mid + (b - mid) * s1, y1)
 					var p10 := _v3(mid + (a - mid) * s1, y1)
-					bt.quad(p00, p01, p11, p10, roof)
+					var nn := (p01 - p00).cross(p10 - p00).normalized()
+					if nn.y < 0.0:
+						nn = -nn
+					bt.add([p00, p01, p11, p00, p11, p10], nn, roof, [none, none, none, none, none, none], 0.0)
 
 
 func _unpack(packed: int) -> Color:
@@ -620,7 +682,7 @@ func _skyline() -> void:
 	var bt := Tri.new()
 	for k in nx * nz:
 		_draw_buildings(bt, k, true)
-	var mi := bt.commit(mat)
+	var mi := bt.commit(bmat)
 	mi.name = "Skyline"
 	add_child(mi)
 
@@ -646,10 +708,191 @@ func _build_water() -> void:
 	landmarks = Landmarks.new()
 	landmarks.s = self
 	var lt := Tri.new()
+	var lg := Tri.new()
+	landmarks.set("glow", lg)
 	landmarks.call("build", lt)
 	var lmi := lt.commit(mat)
 	lmi.name = "Landmarks"
 	add_child(lmi)
+	var lgi := lg.commit(glow_mat)
+	lgi.name = "Signs"
+	add_child(lgi)
+
+
+# ---------------------------------------------------------------- along the streets: trees, lights, signals
+
+func _furniture_meshes() -> void:
+	var t := Tri.new()
+	_prism(t, Vector3.ZERO, 0.18, 3.0, 6, Color(0.36, 0.27, 0.2))
+	_blob(t, Vector3(0, 4.6, 0), 2.6, 2.2, Color(0.27, 0.42, 0.22))
+	_tree_mesh = _to_mesh(t, mat)
+	var p := Tri.new()
+	_prism(p, Vector3.ZERO, 0.2, 14.0, 6, Color(0.5, 0.42, 0.33))
+	for k in 8:
+		var a := TAU * k / 8.0
+		var d := Vector3(cos(a), 0.0, sin(a))
+		var tip := Vector3(0, 13.2, 0) + d * 3.2
+		p.quad(Vector3(0, 14.2, 0) + d.cross(Vector3.UP) * 0.35, Vector3(0, 14.2, 0) - d.cross(Vector3.UP) * 0.35, tip - d.cross(Vector3.UP) * 0.1, tip + d.cross(Vector3.UP) * 0.1, Color(0.28, 0.45, 0.22))
+	_palm_mesh = _to_mesh(p, mat)
+	var l := Tri.new()
+	_prism(l, Vector3.ZERO, 0.1, 8.5, 6, Color(0.42, 0.44, 0.45))
+	_box3(l, Vector3(0.9, 8.4, 0), Vector3(1.8, 0.12, 0.12), Color(0.42, 0.44, 0.45))
+	_lamp_mesh = _to_mesh(l, mat)
+	var head := Tri.new()
+	_box3(head, Vector3(1.7, 8.25, 0), Vector3(0.7, 0.22, 0.38), Color(1, 1, 1))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = head.v
+	arr[Mesh.ARRAY_NORMAL] = head.n
+	_lamp_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_lamp_mesh.surface_set_material(1, lamp_mat)
+
+
+func _to_mesh(t: Tri, m: Material) -> ArrayMesh:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = t.v
+	arr[Mesh.ARRAY_NORMAL] = t.n
+	arr[Mesh.ARRAY_COLOR] = t.c
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	am.surface_set_material(0, m)
+	return am
+
+
+func _prism(t: Tri, at: Vector3, r: float, h: float, sides: int, col: Color) -> void:
+	for k in sides:
+		var a0 := TAU * k / sides
+		var a1 := TAU * (k + 1) / sides
+		var p0 := at + Vector3(cos(a0), 0, sin(a0)) * r
+		var p1 := at + Vector3(cos(a1), 0, sin(a1)) * r
+		t.wall(p0, p1, at.y + h, at.y, Vector3(cos((a0 + a1) / 2.0), 0, sin((a0 + a1) / 2.0)), col)
+
+
+## A rounded crown: a double cone of eight sides.
+func _blob(t: Tri, at: Vector3, r: float, h: float, col: Color) -> void:
+	for k in 8:
+		var a0 := TAU * k / 8.0
+		var a1 := TAU * (k + 1) / 8.0
+		var p0 := at + Vector3(cos(a0), 0, sin(a0)) * r
+		var p1 := at + Vector3(cos(a1), 0, sin(a1)) * r
+		var top := at + Vector3(0, h, 0)
+		var bottom := at - Vector3(0, h * 0.6, 0)
+		var out := Vector3(cos((a0 + a1) / 2.0), 0.6, sin((a0 + a1) / 2.0)).normalized()
+		t.v.append_array([p0, p1, top, p1, p0, bottom])
+		for z in 3:
+			t.n.append(out)
+			t.c.append(col)
+		for z in 3:
+			t.n.append(Vector3(out.x, -0.5, out.z).normalized())
+			t.c.append(col.darkened(0.15))
+
+
+func _box3(t: Tri, c: Vector3, size: Vector3, col: Color) -> void:
+	var h := size / 2.0
+	var corners := [Vector2(-h.x, -h.z), Vector2(h.x, -h.z), Vector2(h.x, h.z), Vector2(-h.x, h.z)]
+	for k in 4:
+		var a: Vector2 = corners[k]
+		var b: Vector2 = corners[(k + 1) % 4]
+		var mid := (a + b) / 2.0
+		t.wall(Vector3(c.x + a.x, 0, c.z + a.y), Vector3(c.x + b.x, 0, c.z + b.y), c.y + h.y, c.y - h.y, Vector3(mid.x, 0, mid.y).normalized(), col)
+	t.quad(Vector3(c.x - h.x, c.y + h.y, c.z - h.z), Vector3(c.x + h.x, c.y + h.y, c.z - h.z), Vector3(c.x + h.x, c.y + h.y, c.z + h.z), Vector3(c.x - h.x, c.y + h.y, c.z + h.z), col)
+
+
+## The trees, street lights and signals of one square.
+func _furniture(root: Node3D, k: int) -> void:
+	var trees: Array[Transform3D] = []
+	var palms: Array[Transform3D] = []
+	var lamps: Array[Transform3D] = []
+	for run in road_at[k]:
+		var r: Dictionary = roads[int(run[0])]
+		var kind := str(r["k"])
+		if bool(r["b"]) or bool(r["t"]) or kind not in ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "trunk"]:
+			continue
+		var pts: PackedVector2Array = r["pts"]
+		var ys: PackedFloat32Array = r["ys"]
+		var nor: PackedVector2Array = r["nor"]
+		var half := float(r["w"]) / 2.0
+		var roll := int(run[0]) * 2654435761
+		var palm_street := (roll >> 8) % 4 == 0 or kind in ["primary", "secondary"] and (roll >> 9) % 2 == 0
+		var main := kind in ["primary", "secondary", "trunk"]
+		var since_tree := 0.0
+		var since_lamp := 0.0
+		for i in range(int(run[1]), int(run[2])):
+			var a := pts[i]
+			var b := pts[i + 1]
+			var seg := a.distance_to(b)
+			var step := 18.0 if palm_street else 13.0
+			var d := 0.0
+			while d < seg:
+				var f := d / seg
+				var p := a.lerp(b, f)
+				var nn := nor[i].lerp(nor[i + 1], f).normalized()
+				var y := lerpf(ys[i], ys[i + 1], f)
+				if since_tree + d >= step:
+					since_tree = -d
+					for sgn: float in [-1.0, 1.0]:
+						var q := p + nn * sgn * (half + 1.5)
+						var turn := float((roll + i * 7 + int(sgn)) % 628) / 100.0
+						var size := 0.85 + float(((roll >> 3) + i) % 30) / 100.0
+						var tf := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), Vector3(q.x, y, q.y))
+						if palm_street:
+							palms.append(tf)
+						else:
+							trees.append(tf)
+				if main and since_lamp + d >= 34.0:
+					since_lamp = -d
+					var sgn := 1.0 if (i % 2 == 0) else -1.0
+					var q := p + nn * sgn * (half + 0.7)
+					var facing := atan2(-nn.x * sgn, -nn.y * sgn) + PI / 2.0
+					lamps.append(Transform3D(Basis(Vector3.UP, facing), Vector3(q.x, y, q.y)))
+				d += 4.0
+			since_tree += seg
+			since_lamp += seg
+	for group in [[trees, _tree_mesh], [palms, _palm_mesh], [lamps, _lamp_mesh]]:
+		var list: Array = group[0]
+		if list.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = group[1]
+		mm.instance_count = list.size()
+		for n in list.size():
+			mm.set_instance_transform(n, list[n])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		root.add_child(mmi)
+	# Signals: a mast at two corners of each junction, a head facing each way through.
+	var housing := Tri.new()
+	var lamps_by: Array = [Tri.new(), Tri.new(), Tri.new(), Tri.new()]
+	for sg in _signals:
+		if int(sg["sq"]) != k:
+			continue
+		var at: Vector2 = sg["p"]
+		var axis: Vector2 = sg["axis"]
+		var across := Vector2(-axis.y, axis.x)
+		var y := ground(at.x, at.y)
+		var reach := float(sg["w"]) / 2.0 + 2.5
+		for way in 2:
+			var along := axis if way == 0 else across
+			var side := across if way == 0 else -axis
+			for sgn: float in [-1.0, 1.0]:
+				var foot := at + along * sgn * reach + side * sgn * reach
+				_prism(housing, Vector3(foot.x, y, foot.y), 0.14, 6.2, 6, Color(0.3, 0.32, 0.3))
+				var head := foot - side * sgn * 3.5
+				var arm := (foot + head) / 2.0
+				_box3(housing, Vector3(arm.x, y + 6.0, arm.y), Vector3(absf(side.x) * 3.5 + 0.12, 0.12, absf(side.y) * 3.5 + 0.12), Color(0.3, 0.32, 0.3))
+				_box3(housing, Vector3(head.x, y + 5.2, head.y), Vector3(0.4, 1.1, 0.4), Color(0.16, 0.17, 0.15))
+				# The lamps face the traffic coming toward this corner along `along`.
+				var face := head + along * sgn * 0.22
+				_box3(lamps_by[way * 2], Vector3(face.x, y + 5.5, face.y), Vector3(0.26, 0.26, 0.26), Color.WHITE)
+				_box3(lamps_by[way * 2 + 1], Vector3(face.x, y + 4.9, face.y), Vector3(0.26, 0.26, 0.26), Color.WHITE)
+	if not housing.v.is_empty():
+		root.add_child(housing.commit(mat))
+		for n in 4:
+			var lt: Tri = lamps_by[n]
+			var mi := lt.commit(sig_mats[n])
+			root.add_child(mi)
 
 
 # ---------------------------------------------------------------- names over the map
@@ -698,6 +941,8 @@ func _label(text: String, at: Vector2, up: float, size: int, col: Color, reach: 
 	lb.visibility_range_end = reach
 	if size > 40:
 		lb.visibility_range_begin = 700.0  # a district's name is for seeing it from afar, not for standing in
+	else:
+		lb.visibility_range_begin = 90.0  # and a place's, for finding it, not for filling the screen beside it
 	lb.position = Vector3(at.x, ground(at.x, at.y) + up, at.y)
 	_labels.add_child(lb)
 
@@ -811,7 +1056,7 @@ func _build_traffic(count: int) -> void:
 			continue
 		_lanes.append(ri)
 		var lanes := maxi(int(r["lanes"]), 1)
-		total += _len(r) * lanes * (3.0 if kind == "motorway" else 1.0)
+		total += _len(r) * lanes * (3.0 if kind == "motorway" else (0.35 if kind in ["residential", "unclassified"] else 1.0))
 		weights.append(total)
 		for e in 2:
 			var key := _key(pts[0] if e == 0 else pts[pts.size() - 1])
@@ -828,7 +1073,7 @@ func _build_traffic(count: int) -> void:
 		var dirs := _dirs(r)
 		var node := _car_node(CAR_COLORS[_rng.randi() % CAR_COLORS.size()])
 		add_child(node)
-		var c := {"node": node, "road": ri, "dir": dirs[_rng.randi() % dirs.size()], "lane": 0, "d": _rng.randf() * _len(r), "v": 0.0}
+		var c := {"node": node, "road": ri, "dir": dirs[_rng.randi() % dirs.size()], "lane": 0, "d": _rng.randf() * _len(r), "v": 0.0, "vmax": 10.0}
 		_lane_for(c)
 		_traffic.append(c)
 		_place(c)
@@ -863,7 +1108,8 @@ func _lane_for(c: Dictionary) -> void:
 	var lanes := maxi(int(r["lanes"]), 1)
 	var per_way := lanes if _dirs(r).size() == 1 else maxi(lanes >> 1, 1)
 	c["lane"] = _rng.randi() % per_way
-	c["v"] = float(SPEED.get(str(r["k"]), 12.0)) * (1.0 - 0.07 * int(c["lane"]))
+	c["vmax"] = float(SPEED.get(str(r["k"]), 12.0)) * (1.0 - 0.07 * int(c["lane"])) * _rng.randf_range(0.9, 1.08)
+	c["v"] = c["vmax"]
 
 
 func _place(c: Dictionary) -> void:
@@ -892,18 +1138,103 @@ func _place(c: Dictionary) -> void:
 	node.rotation.y = atan2(-dir.x, -dir.y)
 
 
+## The cars move on: each keeps behind the one ahead of it in its lane, and stops for a red light.
 func _traffic_step(delta: float) -> void:
+	_sig_t += delta
 	var focus := Vector2(rig.position.x, rig.position.z)
+	# Who's ahead of whom: the cars in each lane of each road, front first.
+	var rows := {}
 	for c in _traffic:
-		var r: Dictionary = roads[int(c["road"])]
-		c["d"] = float(c["d"]) + float(c["v"]) * delta * float(c["dir"])
-		if float(c["d"]) < 0.0 or float(c["d"]) > float(r["len"]):
-			_next_road(c)
-		var node: Node3D = c["node"]
-		var far := Vector2(node.position.x, node.position.z).distance_to(focus) > 2600.0
-		node.visible = not far
-		if not far:
-			_place(c)
+		var key := Vector3i(int(c["road"]), int(c["dir"]), int(c["lane"]))
+		if not rows.has(key):
+			rows[key] = []
+		(rows[key] as Array).append(c)
+	for key in rows:
+		var row: Array = rows[key]
+		row.sort_custom(func(a, b): return _ahead_of(a) > _ahead_of(b))
+		for i in row.size():
+			var c: Dictionary = row[i]
+			var r: Dictionary = roads[int(c["road"])]
+			var room := INF
+			if i > 0:
+				room = _ahead_of(row[i - 1]) - _ahead_of(c) - 7.0
+			var to_end := float(r["len"]) - _ahead_of(c)
+			var sig := int(_sig_at.get(_end_key(c), -1))
+			if sig >= 0 and not _green(sig, c):
+				room = minf(room, to_end - float(r["w"]) * 0.5 - 2.0)
+			var want := float(c["vmax"])
+			var v := minf(want, sqrt(2.0 * 4.0 * maxf(room, 0.0)))
+			c["v"] = move_toward(float(c["v"]), v, (2.5 if v > float(c["v"]) else 9.0) * delta)
+			c["d"] = float(c["d"]) + float(c["v"]) * delta * float(c["dir"])
+			if float(c["d"]) < 0.0 or float(c["d"]) > float(r["len"]):
+				_next_road(c)
+			var node: Node3D = c["node"]
+			var far := Vector2(node.position.x, node.position.z).distance_to(focus) > 2600.0
+			node.visible = not far
+			if not far:
+				_place(c)
+	_show_signals()
+
+
+## How far along its road a car has come, the way it's going.
+func _ahead_of(c: Dictionary) -> float:
+	return float(c["d"]) if int(c["dir"]) > 0 else float(roads[int(c["road"])]["len"]) - float(c["d"])
+
+
+func _end_key(c: Dictionary) -> Vector2i:
+	var pts: PackedVector2Array = roads[int(c["road"])]["pts"]
+	return _key(pts[pts.size() - 1] if int(c["dir"]) > 0 else pts[0])
+
+
+## A junction's lights: a 34-second cycle, one way through green for 15 s, then all red, then the other.
+func _phase() -> int:
+	var t := fmod(_sig_t, 34.0)
+	return 0 if t < 15.0 else (1 if t < 17.0 else (2 if t < 32.0 else 1))
+
+
+func _green(sig: int, c: Dictionary) -> bool:
+	var ph := _phase()
+	if ph == 1:
+		return false
+	var r: Dictionary = roads[int(c["road"])]
+	var pts: PackedVector2Array = r["pts"]
+	var dir := (pts[pts.size() - 1] - pts[pts.size() - 2]) if int(c["dir"]) > 0 else (pts[0] - pts[1])
+	var on_a := absf(dir.normalized().dot(_signals[sig]["axis"])) > 0.7
+	return on_a == (ph == 0)
+
+
+func _show_signals() -> void:
+	var ph := _phase()
+	sig_mats[0].emission_energy_multiplier = 2.5 if ph != 0 else 0.0  # the first way's red
+	sig_mats[1].emission_energy_multiplier = 2.5 if ph == 0 else 0.0  # its green
+	sig_mats[2].emission_energy_multiplier = 2.5 if ph != 2 else 0.0  # the other way's red
+	sig_mats[3].emission_energy_multiplier = 2.5 if ph == 2 else 0.0
+
+
+## Signals go where three or more street ends meet and at least one of them is a main street.
+func _find_signals() -> void:
+	var main := ["primary", "secondary", "trunk"]
+	for key in _ends:
+		var here: Array = _ends[key]
+		if here.size() < 3:
+			continue
+		var axis := Vector2.ZERO
+		var big := 0
+		for e in here:
+			var r: Dictionary = roads[int(e[0])]
+			if str(r["k"]) in ["motorway", "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link"]:
+				big = -99
+				break
+			if str(r["k"]) in main:
+				big += 1
+				var pts: PackedVector2Array = r["pts"]
+				axis = (pts[1] - pts[0]).normalized() if int(e[1]) == 0 else (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized()
+		if big <= 0:
+			continue
+		var first: Dictionary = roads[int(here[0][0])]
+		var at: Vector2 = (first["pts"] as PackedVector2Array)[0] if int(here[0][1]) == 0 else (first["pts"] as PackedVector2Array)[(first["pts"] as PackedVector2Array).size() - 1]
+		_sig_at[key] = _signals.size()
+		_signals.append({"p": at, "axis": axis, "sq": _square_of(at), "w": float(first["w"])})
 
 
 func _next_road(c: Dictionary) -> void:
@@ -937,7 +1268,7 @@ func _next_road(c: Dictionary) -> void:
 	var lanes := maxi(int(nr["lanes"]), 1)
 	var per_way := lanes if _dirs(nr).size() == 1 else maxi(lanes >> 1, 1)
 	c["lane"] = mini(int(c["lane"]), per_way - 1)
-	c["v"] = float(SPEED.get(str(nr["k"]), 12.0)) * (1.0 - 0.07 * int(c["lane"]))
+	c["vmax"] = float(SPEED.get(str(nr["k"]), 12.0)) * (1.0 - 0.07 * int(c["lane"]))
 
 
 # ---------------------------------------------------------------- the screen, the keys, the clock

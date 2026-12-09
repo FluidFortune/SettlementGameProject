@@ -44,6 +44,12 @@ out); **T** time of day; **L** labels; **O** the whole map.
   - *Hollywood*: the Capitol Records tower (its fins and the needle), the TCL Chinese Theatre's red columns and bronze
     roofs over the forecourt, the Wiltern's tower at Wilshire and Western, the Hollywood Sign's nine panels on Mount
     Lee (plain: the lettering is a licensed trademark).
+  - *Theatres* (25): a lit marquee over the door and a blade sign with the name up the front, facing the street.
+    Broadway's are all there (the Million Dollar, Los Angeles, Palace, State, Globe, Tower, Rialto, Orpheum, United
+    Artists, Arcade, Cameo, Roxie, Olympic), and Hollywood's (the Pantages, El Capitan, Egyptian, Palladium, Fonda,
+    Montalban, Fox), the Wiltern, the Vista, the El Rey. The Eastern Columbia's turquoise clock tower; the Bradbury's brick.
+  - *The Cinerama Dome*'s geodesic dome; *Original Tommy's* at Beverly and Rampart, the stand and its sign on a pole;
+    *L.A. Live*'s video screens round its plaza (the Ritz-Carlton tower, the Peacock, the Regal are the map's).
   - Roof shapes and colours the map gives (domes, pyramids, building colours, parts with their own heights) are drawn
     for every building, not just these.
 - **A car to drive** on the roads and bridges at their real heights; **360 cars** on the freeways and bigger streets,
@@ -60,7 +66,14 @@ than their lane counts allow, and the carriageways overlap there by up to a few 
   cut into hillsides, built on fill or carried on viaducts, each staged like Hill Valley's. Next.
 - Cars don't give way to each other or change lanes; nobody walks.
 - Flyovers in the four-level interchange are as high as the map's ends of them make them, which is often too low.
-- No trees, no night lights. The landmarks are simplified massing, recognisable by their shapes, not detailed models.
+- **Every building has walls that say what it is** (`building.gdshader`): rows of windows on flats and hotels, glass
+  curtain walls on offices and towers, shopfronts at street level along the main streets, windows on houses. At night a
+  share of the windows are lit. No textures: drawn from each building's kind and height.
+- **Along the streets**: street trees (palms on a quarter of the streets and many main ones), street lights on the main
+  streets (lit at night), and signals at 1,492 junctions where main streets meet, cycling red and green.
+- **1,000 cars**, side streets too: each keeps behind the car ahead in its lane and stops at a red light.
+- The landmarks are simplified massing, recognisable by their shapes, not detailed models. Cars don't change lanes or
+  turn with care; nobody walks.
 - Not modelled as landmarks yet (they are on the map as plain buildings): the Pantages, El Capitan, the Cinerama Dome,
   the Hollywood Palladium, the Music Center's other halls, the Bradbury Building.
 

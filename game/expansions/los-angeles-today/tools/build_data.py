@@ -295,6 +295,83 @@ if dodger is not None:
                 G[int(round((z_ - Z0) / CELL)), int(round((x_ - X0) / CELL))] = field_y
     landmarks.append({"kind": "ballpark", "n": "Dodger Stadium", "p": [round(v, 1) for q in dodger["p"] for v in q], "c": [round(float(centre[0]), 1), round(float(centre[1]), 1)],
                       "drop": False, "home": [round(float(home[0]), 1), round(float(home[1]), 1)], "cf": [round(float(cf[0]), 4), round(float(cf[1]), 4)], "y": round(field_y, 2)})
+# The Cinerama Dome: the geodesic dome is drawn as a landmark; the map's lobby stays.
+landmark("cinerama", "Cinerama Dome", find("Pacific Theatres Cinerama Dome"), True, h=21.0)
+
+# Theatres: a marquee over the door and a blade sign up the front, facing the street they're on. Positions are the
+# map's: its building where it has one, otherwise its point for the theatre (marked "node").
+THEATRES = [("Million Dollar", "Grauman's Million Dollar Theatre", (3349, 4027)), ("Los Angeles", "Los Angeles Theatre", None),
+    ("Palace", "Downtown Palace Theatre", None), ("State", "State Theatre", (2878, 4678)), ("Globe", "Globe Theatre", (2846, 4805)),
+    ("Tower", "Tower Theatre", None), ("Rialto", "Quinn's Rialto Nickelodeon", (2786, 4893)), ("Orpheum", "Orpheum Theatre", (2730, 4952)),
+    ("United Artists", "United Artists Theater Building", None), ("Arcade", "Arcade Theatre", None), ("Cameo", "Cameo Theatre", None),
+    ("Roxie", "Roxie Theatre", None), ("Olympic", "Olympic Theatre", None),
+    ("Pantages", "Pantages Theater", None), ("El Capitan", "El Capitan Theatre", None), ("Egyptian", "Egyptian Theater", None),
+    ("Palladium", "Hollywood Palladium", None), ("Henry Fonda", "Henry Fonda Theater", None), ("Montalban", "Ricardo Montalban Theatre", None),
+    ("Fox", "Fox Theatre", None), ("Vista", "The Vista Theatre", None), ("Wiltern", "Wiltern Theatre and Pellissier Building", None),
+    ("El Rey", "El Rey Theatre", None), ("Westlake", "Westlake Theater", None), ("Ivar", "Ivar Theatre", None)]
+STREETS = ("primary", "secondary", "tertiary")
+street_segs = []
+for r in roads:
+    if r["k"] in STREETS:
+        q = np.array(r["p"]).reshape(-1, 2)
+        for a_, b_ in zip(q, q[1:]): street_segs.append((a_, b_, r["w"]))
+street_a = np.array([sg[0] for sg in street_segs]); street_b = np.array([sg[1] for sg in street_segs]); street_w = np.array([sg[2] for sg in street_segs])
+def nearest_street(pt):
+    ab = street_b - street_a; t = np.clip(((pt - street_a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-6), 0, 1)
+    q = street_a + ab * t[:, None]; d = np.hypot(*(q - pt).T); i = int(np.argmin(d))
+    return q[i], d[i], street_w[i]
+def building_at(pt, name=None):
+    best = None
+    for b in outlines:
+        if name and b.get("n") != name: continue
+        x0_, z0_, x1_, z1_ = b["_box"]
+        if not name and not (x0_ - 3 <= pt[0] <= x1_ + 3 and z0_ - 3 <= pt[1] <= z1_ + 3): continue
+        if name or inside(pt, b["p"]):
+            best = b; break
+    return best
+def facade(b, toward):
+    pts = np.array(b["p"]); best = None
+    for i in range(len(pts)):
+        a_, e_ = pts[i], pts[(i + 1) % len(pts)]; ab = e_ - a_
+        t = np.clip(((toward - a_) @ ab) / max(ab @ ab, 1e-6), 0.15, 0.85); q = a_ + ab * t
+        d = np.hypot(*(q - toward))
+        if best is None or d < best[0]: best = (d, q, ab / max(np.hypot(*ab), 1e-6))
+    _, q, along = best
+    n = np.array([-along[1], along[0]])
+    if (toward - q) @ n < 0: n = -n
+    return q, n
+for short, name, node in THEATRES:
+    b = building_at(np.array(node, float)) if node else building_at(None, name)
+    if b is None: print("no theatre:", name); continue
+    c = np.array(node, float) if node else b["_c"]
+    road_pt, dist, rw = nearest_street(c)
+    q, n = facade(b, road_pt)
+    h = num(b.get("h"), 0) or (num(b.get("v"), 0) * 3.4 + 1.0) or 15.0
+    y = float(ground(np.array([q[0]]), np.array([q[1]]), G)[0])
+    landmarks.append({"kind": "marquee", "n": name, "short": short, "p": [], "c": [round(float(q[0]), 1), round(float(q[1]), 1)], "drop": False,
+                      "out": [round(float(n[0]), 3), round(float(n[1]), 3)], "h": round(min(h, 40.0), 1), "base": round(y, 2)})
+
+# Original Tommy's, at Beverly and Rampart: the little stand and its sign on a pole.
+tommys = np.array([778.0, 1985.0])
+tb = building_at(tommys)
+road_pt, _, _ = nearest_street(tommys)
+landmarks.append({"kind": "stand", "n": "Original Tommy's", "p": [round(v, 1) for q in tb["p"] for v in q] if tb else [], "c": [778.0, 1985.0], "drop": tb is not None,
+                  "street": [round(float(road_pt[0]), 1), round(float(road_pt[1]), 1)]})
+# L.A. Live: the video screens round its plaza, on the faces of the buildings that look onto it.
+plaza = np.array([1720.0, 4740.0])
+screens = []
+for nm in ("Peacock Theater", "L.A. Live", "Regal L.A. Live", "Ritz-Carlton/Marriott Marquis Los Angeles"):
+    b = building_at(None, nm)
+    if b is None: continue
+    q, n = facade(b, plaza)
+    screens.append([round(float(q[0]), 1), round(float(q[1]), 1), round(float(n[0]), 3), round(float(n[1]), 3)])
+landmarks.append({"kind": "lalive", "n": "L.A. Live", "p": [], "c": [1720.0, 4740.0], "drop": False, "screens": screens})
+# Colours the map doesn't give: the Bradbury's brick, the Eastern Columbia's turquoise terracotta.
+RECOLOUR = {"Bradbury Building": (0.6, 0.33, 0.25), "Eastern Columbia Building": (0.24, 0.6, 0.56), "Pantages Theater": (0.86, 0.8, 0.66),
+            "Los Angeles Theatre": (0.85, 0.8, 0.68), "United Artists Theater Building": (0.82, 0.76, 0.66), "Hollywood Palladium": (0.9, 0.88, 0.82)}
+landmarks.append({"kind": "clock", "n": "Eastern Columbia Building", "p": [], "c": [round(float(v), 1) for v in building_at(None, "Eastern Columbia Building")["_c"]], "drop": False,
+                  "h": 57.8, "base": 0.0})
+
 drop_polys = [np.array(lm["p"]).reshape(-1, 2).tolist() for lm in landmarks if lm["drop"] and lm["p"]]
 for lm in landmarks:
     if lm["kind"] == "bowl" and lm.get("stage"):
@@ -302,6 +379,16 @@ for lm in landmarks:
         sx, sz = lm["stage"]
         drop_polys.append([[sx + 32 * math.cos(t), sz + 32 * math.sin(t)] for t in np.linspace(0, 2 * math.pi, 16, endpoint=False)])
 SKIP_NAMES = {"Greek Theatre"}  # its seating is built here; its stage house is the map's
+
+# Main streets, on a 20 m grid: a low building along one has shopfronts.
+main_cells = set()
+for r in roads:
+    if r["k"] in ("primary", "secondary", "trunk"):
+        for x_, z_ in np.array(r["p"]).reshape(-1, 2):
+            main_cells.add((int(x_ // 20), int(z_ // 20)))
+def near_main(c):
+    i, j = int(c[0] // 20), int(c[1] // 20)
+    return any((i + di, j + dj) in main_cells for di in (-1, 0, 1) for dj in (-1, 0, 1))
 
 bl = []
 for b in allb:
@@ -327,19 +414,28 @@ for b in allb:
     arr = np.array(host["p"])
     base = float(ground(arr[:, 0], arr[:, 1], G).min())
     seed = (int(c[0] * 7) ^ int(c[1] * 13)) & 0xffff
-    col = colour(b.get("c")) or MATERIAL.get(str(b.get("mat", "")).lower()) or (TOWER[seed % len(TOWER)] if h > 30 else PALETTE[seed % len(PALETTE)])
+    col = RECOLOUR.get(b.get("n")) or colour(b.get("c")) or MATERIAL.get(str(b.get("mat", "")).lower()) or (TOWER[seed % len(TOWER)] if h > 30 else PALETTE[seed % len(PALETTE)])
+    # What its walls look like: 0 blank, 1 a house, 2 shopfronts below and windows above, 3 an office or tower's glass, 4 flats or a hotel.
+    kk = str(b.get("k", "yes")).lower()
+    if kk in ("garage", "garages", "parking", "shed", "roof", "carport", "hut", "tank", "storage_tank", "silo", "service", "transformer_tower", "grandstand", "stadium"): kind = 0
+    elif kk in ("house", "detached", "bungalow", "semidetached_house", "terrace", "cabin") or (kk in ("residential", "yes") and h < 9 and a < 300): kind = 1
+    elif h >= 40 or (kk in ("office", "commercial") and h >= 15): kind = 3
+    elif kk in ("retail", "supermarket", "kiosk") or (kk in ("commercial", "yes") and h < 25 and near_main(c)): kind = 2
+    elif kk in ("apartments", "residential", "hotel", "dormitory") or h >= 8: kind = 4
+    elif kk in ("industrial", "warehouse", "manufacture"): kind = 0
+    else: kind = 1
     rcol = colour(b.get("rc")) or (0.0, 0.0, 0.0)
     if b.get("part") and math.dist(c, (2819, 4029)) < 60 and not b.get("c"):
         # The U.S. Bank Tower: pale granite, its glass crown at the top.
         col = (0.55, 0.66, 0.72) if h >= 309 else (0.8, 0.76, 0.7)
     ci = int((c[0] - X0) // SQ) + int((c[1] - Z0) // SQ) * NX
-    bl.append((ci, p, base, h, col, mh, rs, rh, rcol))
+    bl.append((ci, p, base, h, col, mh, rs, rh, rcol, kind))
 bl.sort(key=lambda t: t[0])
 meta = []; verts = []; index = [[0, 0] for _ in range(NX * NZ)]
-for n, (ci, p, base, h, col, mh, rs, rh, rcol) in enumerate(bl):
+for n, (ci, p, base, h, col, mh, rs, rh, rcol, kind) in enumerate(bl):
     if index[ci][1] == 0: index[ci][0] = n
     index[ci][1] += 1
-    meta += [len(verts) // 2, len(p), int(round(base * 100)), int(round(h * 100)), pack(col), ci, int(round(mh * 100)), rs, int(round(rh * 100)), pack(rcol) if rcol != (0.0, 0.0, 0.0) else -1]
+    meta += [len(verts) // 2, len(p), int(round(base * 100)), int(round(h * 100)), pack(col), ci, int(round(mh * 100)), rs, int(round(rh * 100)), pack(rcol) if rcol != (0.0, 0.0, 0.0) else -1, kind]
     for q in p: verts += [q[0], q[1]]
 for lm in landmarks:
     if lm["p"]:
@@ -354,7 +450,7 @@ os.makedirs(OUT, exist_ok=True)
 def wgz(name, data):
     with gzip.open(os.path.join(OUT, name), "wb", compresslevel=9) as f: f.write(data)
 wgz("ground.bin.gz", struct.pack("<iiff", GX, GZ, X0, Z0) + struct.pack("<f", CELL) + G.astype("<f4").tobytes() + cover.astype(np.uint8).tobytes())
-wgz("buildings.bin.gz", struct.pack("<iiii", len(bl), len(verts) // 2, NX * NZ, 10) + np.array(meta, "<i4").tobytes()
+wgz("buildings.bin.gz", struct.pack("<iiii", len(bl), len(verts) // 2, NX * NZ, 11) + np.array(meta, "<i4").tobytes()
     + np.array([v for pair in index for v in pair], "<i4").tobytes() + np.array(verts, "<f4").tobytes())
 rails = []
 for r in osm["rails"]:
