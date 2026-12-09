@@ -1435,6 +1435,37 @@ zone is cut off); and the monorail option, the owner's "Disney Option" (5 Dec): 
 middle of boulevards and freeways, four kinds of station with ways up at the sides and footbridges, all built in stages.
 The monorail's look is the game's own. A town saved by the 5 Dec build still opens (kept as a fixture and checked).
 Still not on the website. Idea for tying it together: one of the 1827 families is the Pells, so Jonah Pell can be theirs.
+**Merge lanes, cars that give way, one line across roads, riders (owner, 8 Dec, evening):** "Okay. So. Add those in."
+(the three things the last report listed as not in yet), and, looking at the ramps: "they look like they don't actually
+get on the freeway they're just adjacent to it like someone would drive up the ramp and just fall off. Where's the merge
+zone?" He was right: a ramp ran beside the deck and stopped at its top with the deck's wall between them. Decided:
+- *Merge lanes.* Beyond every ramp's top the deck is a lane wider for 36 m, then narrows into the carriageway over 48 m
+  more (84 m in all), with the deck's wall opened along it, piers under it, the nose barred off and a broken line where
+  traffic may cross. A ramp needs that much deck beyond its top and can't go on another ramp's lane. The freeway had
+  been striped as three lanes each way with cars driving in two of them; it is now two lanes and a shoulder, which is
+  what the cars do. Ramps in older saves get their lanes when the town is opened, and anything standing under one is
+  taken down then, with a note saying so (a lane through a house would be worse than a house gone).
+- *Cars mind each other.* They keep their distance; at a junction the smaller road gives way and equal roads take turns;
+  freeways and boulevards have a slow lane and a fast one; where two lanes become one, whoever is ahead goes first. On
+  a merge lane a car leaving slows there, not on the carriageway; a car joining gathers speed and moves over only into
+  a gap it has timed against the cars coming, and those behind it hold back once it starts across. A fast-lane car with
+  somebody beside it stays on rather than cut across to a way off. Measured rather than assumed: over 90 minutes of
+  traffic no two cars touch anywhere on the deck (the first versions had cars stopping dead in the carriageway when
+  somebody passed the end of their merge lane, and fast-lane cars cutting through the slow lane to reach a way off).
+  Cars also wait for the Kettle at junctions when it's being driven along the bigger road.
+- *One monorail line across roads.* A line is now a chain: stretches along boulevards and freeways, and stretches
+  across between them on pylons of its own. Between street level and a freeway's deck it climbs 7 m, away from the
+  freeway, so it is up at the deck's level before it is over a carriageway; there, frames carry it (no pylon may stand
+  on a road, a ramp or a carriageway). The owner's rule for the freeway applies to the stretch across: what stands in
+  its way comes down, cleanly, and the plan says what first. Stations go only where the line runs along a road.
+- *Riders.* Each station counts who boards, from who lives and works within 450 m of each station on the line: mostly
+  to work in the morning and home in the evening on weekdays, about four in ten as many at weekends. The counts are
+  kept in game time and are exact at any speed. What is seen on the platforms is the same demand played at one
+  game-minute a second, because the trains and cars already move in the scene's own time whatever speed the calendar
+  runs at; at a day a second it is a sample. Riders don't draw more families by themselves: a station already does
+  that when it opens.
+A town saved by the 8 Dec build (a line on each of two roads, ramps without merge lanes) is kept as a second fixture
+and checked: it opens, gets its merge lanes, and its lines are finished and ridden. 114 checks. Still not on the website.
 
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to

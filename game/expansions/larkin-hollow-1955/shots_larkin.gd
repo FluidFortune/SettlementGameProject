@@ -53,6 +53,7 @@ func _run() -> void:
 	for k in 5:
 		await process_frame
 	var bd = s.build
+	var kettle_home: Transform3D = s.kettle.transform
 	s.state["speed"] = 1
 	_view(215, 120, 55, -24, 120, 15.5)
 	await _shot("1_square_with_keys")
@@ -126,16 +127,17 @@ func _run() -> void:
 	await _shot("7_interchange_and_traffic")
 	_view(60, 590, 150, -28, 120, 15.5)
 	await _shot("8_ramp_placed_by_hand")
-	_view(128, 578, 115, -24, 62, 15.5)
-	await _shot("20_merge_lane_at_an_exit")
-	_view(-170, 578, 245, -24, 70, 15.5)
-	await _shot("21_merge_lane_at_an_entry")
+	# Where ramps meet the deck: the lane a way off leaves by, and the lane a way on joins by.
+	_view(110, 578, -90, -24, 62, 15.5)
+	await _shot("9_merge_lane_at_a_way_off")
+	_view(-150, 578, -90, -26, 70, 15.5)
+	await _shot("10_merge_lane_at_a_way_on")
 	_view(280, 560, 0, -62, 230, 15.5)
-	await _shot("22_interchange_from_above")
+	await _shot("11_interchange_from_above")
 	_view(690, 720, 20, -42, 260, 12.0)
-	await _shot("9_zone_slant_street_and_bent_backroad")
+	await _shot("12_zone_slant_street_and_bent_backroad")
 	_view(-60, 770, 30, -40, 230, 12.0)
-	await _shot("10_boulevard_with_a_bend")
+	await _shot("13_boulevard_with_a_bend")
 	s.kettle.position = Vector3(-845.0, s.ground(-845.0, 560.0) + 0.15, 560.0)
 	s.kettle.rotation = Vector3(0.0, -PI / 2.0, 0.0)
 	s._set_mode("drive", false)
@@ -146,59 +148,76 @@ func _run() -> void:
 		if k > 250:
 			await process_frame
 	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0 + 16.5 * 60.0
-	await _shot("11_the_kettle_on_the_freeway")
+	await _shot("14_the_kettle_on_the_freeway")
 	s.kettle_speed = 0.0
 	s._set_mode("free", false)
+	s.kettle.transform = kettle_home  # back where it was parked, out of the traffic's way
 	_view(-780, 580, 300, -26, 170, 12.0)
-	await _shot("12_end_piece_and_temporary_roadway")
+	await _shot("15_end_piece_and_temporary_roadway")
 	_view(250, 150, 60, -18, 150, 20.5)
-	await _shot("13_square_at_night")
-	# The monorail option: a line on the boulevard and one on the freeway, with all four kinds of station.
+	await _shot("16_square_at_night")
+	# The monorail option: one line up the boulevard, across and up onto the freeway, and along it, with all four kinds of station.
 	s.mono.toggle()
 	bd.toggle_bar()
 	bd.pick_tool("monorail")
-	bd.click(Vector2(-120, 620))
-	bd.click(Vector2(-30, 868))
+	for p in [Vector2(-32, 850), Vector2(-120, 700), Vector2(-300, 560), Vector2(-640, 560)]:
+		bd.click(p)
+	bd.finish_route()
+	_view(-230, 660, 35, -46, 400, 11.0)
+	await _shot("17_monorail_line_plan")
 	bd.approve()
 	bd.pick_tool("st_stop")
-	bd.click(Vector2(-120, 680))
+	bd.click(Vector2(-52, 828))
 	bd.approve()
 	bd.pick_tool("st_main")
-	bd.click(Vector2(-78, 806))
-	_view(-90, 760, 60, -38, 190, 11.0)
-	await _shot("14_main_station_plan")
-	bd.approve()
-	bd.pick_tool("monorail")
-	bd.click(Vector2(-640, 560))
-	bd.click(Vector2(-240, 560))
+	bd.click(Vector2(-100, 735))
+	_view(-110, 740, 60, -38, 170, 11.0)
+	await _shot("18_main_station_plan")
 	bd.approve()
 	bd.pick_tool("st_parkride")
-	bd.click(Vector2(-320, 530))
+	bd.click(Vector2(-400, 530))
 	bd.approve()
 	bd.pick_tool("st_frontage")
-	bd.click(Vector2(-500, 560))
+	bd.click(Vector2(-540, 560))
 	bd.approve()
 	bd.toggle_bar()
-	for d in 24:
+	for d in 8:
 		s.advance(1440.0)
 	_working_morning()
 	bd.stale()
-	_view(-100, 740, 70, -26, 150, 10.5)
+	_view(-215, 600, 60, -24, 170, 10.5)
 	_working_morning()
-	await _shot("15_monorail_going_up")
-	for d in 90:
+	await _shot("19_monorail_going_up")
+	for d in 122:
 		s.advance(1440.0)
 	bd.stale()
-	for k in 200:
-		s.mono.frame(0.25, true)
-		s.traffic.step(0.25)
-	_view(-95, 745, 65, -24, 150, 15.0)
-	await _shot("16_boulevard_line_and_stations")
-	_view(-118, 684, 100, -14, 60, 15.0)
-	await _shot("17_street_stop_close")
-	_view(-330, 545, 200, -30, 150, 15.0)
-	await _shot("18_park_and_ride")
-	_view(-500, 565, 20, -26, 150, 15.0)
-	await _shot("19_frontage_road_station")
+	# A Monday morning: people come up to the platforms as the day's rides begin.
+	var monday := int(float(s.state["t_min"]) / 1440.0) + 1
+	while (6 + monday) % 7 != 1:
+		monday += 1
+	s.state["t_min"] = monday * 1440.0
+	s.advance(7.4 * 60.0)
+	for k in 1100:
+		s.mono.frame(0.1, true)
+		s.traffic.step(0.1)
+	_view(-180, 620, 40, -28, 260, 7.9)
+	s.mono.frame(1.1, false)
+	await _shot("20_one_line_from_the_boulevard_onto_the_freeway")
+	_view(-265, 566, 100, -18, 110, 7.9)
+	await _shot("21_where_it_comes_over_the_carriageway")
+	_view(-120, 735, -90, -22, 46, 7.9)
+	await _shot("22_main_station_on_a_monday_morning")
+	_view(-55, 822, 45, -16, 55, 7.9)
+	await _shot("23_street_stop")
+	_view(-540, 560, 0, -22, 60, 8.0)
+	await _shot("24_frontage_road_station")
+	s.advance(3.0 * 60.0)
+	_view(-400, 522, 180, -32, 95, 11.0)
+	s.mono.frame(1.1, false)
+	await _shot("25_park_and_ride_at_midday")
+	s.advance(11.0 * 60.0)
+	_view(-400, 522, 180, -32, 95, 22.0)
+	s.mono.frame(1.1, false)
+	await _shot("26_park_and_ride_at_ten_at_night")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://larkin_shots.json"))
 	quit()

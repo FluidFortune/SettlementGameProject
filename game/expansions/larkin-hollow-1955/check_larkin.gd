@@ -366,69 +366,203 @@ func _run() -> void:
 				if float(bd.surface(q, float(s.ground(q.x, q.y)) + 7.5)) < float(s.ground(q.x, q.y)) + 6.5:
 					off_deck += 1
 	check(ramp_edges == 6 and off_deck == 0, "cars' lines through the merge lanes stay on the deck (%d ways on and off; %d points off it)" % [ramp_edges, off_deck])
-	# ---- the monorail option: off until it's switched on; lines down the middle; four kinds of station
+	# ---- the monorail option: off until it's switched on; one line from a boulevard up onto the freeway; four kinds of station
 	check(not (s.mono._buttons[0] as Button).visible and s.mono.status_line() == "", "the monorail's tools are out of sight until its option is switched on")
 	s.mono.toggle()
 	check((s.mono._buttons[0] as Button).visible and bool(s.state["monorail"]), "switched on, they're in the build bar")
 	bd.pick_tool("monorail")
 	bd.click(Vector2(300, -300))
 	check(bd.plan.is_empty() and bd.points.is_empty(), "a line can't start on an ordinary street")
-	bd.click(Vector2(-118, 620))
-	bd.click(Vector2(-122, 872))
-	check(bd.can_approve() and str(bd.plan["type"]) == "mono" and str(bd._panel_text.text).contains("Maple Boulevard"), "a line down the middle of the boulevard")
+	bd.click(Vector2(-118, 760))
+	bd.click(Vector2(-120, 612))
+	bd.click(Vector2(-150, 560))
+	bd.finish_route()
+	check(bd.plan.is_empty() and bd.points.size() == 3, "a line with too little room to climb from the boulevard onto the freeway is refused")
+	bd.drop()
+	bd.click(Vector2(-112, 878))
+	bd.click(Vector2(-118, 700))
+	check(bd.plan.is_empty() and bd.points.size() == 2 and bd._finish_btn.visible, "two clicks along the boulevard start a line; it isn't a plan until it's finished")
+	bd.click(Vector2(-300, 560))
+	bd.click(Vector2(-640, 560))
+	bd.finish_route()
+	var line_text := str(bd._panel_text.text)
+	check(bd.can_approve() and str(bd.plan["type"]) == "mono" and line_text.contains("Maple Boulevard") and line_text.contains("the freeway") and line_text.contains("climbing 7 m"),
+		"one line: along the boulevard, across and up, and along the freeway")
+	var segs: Array = bd.plan["segs"]
+	check(segs.size() == 3 and str(segs[0]["host"]) == "road" and str(segs[1]["host"]) == "link" and str(segs[2]["host"]) == "fwy"
+		and float(segs[1]["d1"]) - float(segs[1]["d0"]) >= 140.0, "it is made of three stretches, the middle one %d m across open ground" % int(float(segs[1]["d1"]) - float(segs[1]["d0"])))
+	var in_its_way: int = (bd.plan["hit"] as Array).size()
 	bd.approve()
+	var hollow: Dictionary = s.state["mono_lines"][0]
+	var hollow_len := Path.length(s.path(hollow))
+	var climbs := true
+	var h_before := 0.0
+	for k in 101:
+		var h_here: float = s.mono.h_at(hollow, hollow_len * k / 100.0)
+		climbs = climbs and h_here >= h_before - 0.001
+		h_before = h_here
+	check(climbs and s.mono.h_at(hollow, 20.0) == 0.0 and s.mono.h_at(hollow, hollow_len - 20.0) == 1.0, "it runs at street height along the boulevard, climbs steadily, and is at the deck's height along the freeway")
+	var link_beams: Array = (s.state["works"] as Array).filter(func(w): return str(w["role"]) == "beam" and w.has("py"))
+	var pylons := 0
+	var badly_stood := 0
+	var too_low := 0
+	var fwy_line: PackedVector2Array = bd.route(str(s.state["freeways"][0]["id"]))["path"]
+	for w in link_beams:
+		for q in w["py"]:
+			pylons += 1
+			if float(s.mono._stand(Vector2(float(q[0]), float(q[1])))) < 0.0:
+				badly_stood += 1
+		var piece: PackedVector2Array = s.path(w)
+		for k in 9:
+			var at_pt := Path.at(piece, Path.length(piece) * k / 8.0)
+			if Path.nearest(fwy_line, at_pt).y < 23.0 and lerpf(float(w["h0"]), float(w["h1"]), k / 8.0) < 0.75:
+				too_low += 1
+	check(link_beams.size() >= 4 and pylons >= link_beams.size() and badly_stood == 0, "the stretch across is %d pieces on %d pylons of their own, none standing on a road, a ramp or a carriageway" % [link_beams.size(), pylons])
+	check(too_low == 0, "and it is up at the deck's level before it comes over the freeway")
+	print("  the line: %d m, %d pieces of beam; %d buildings in the way of the stretch across" % [int(hollow_len), s.mono._beams(str(hollow["id"])).size(), in_its_way])
+	bd.pick_tool("monorail")
+	bd.click(Vector2(-116, 800))
+	bd.click(Vector2(-118, 640))
+	bd.finish_route()
+	check(bd.plan.is_empty(), "a second line where there's one already is refused")
 	bd.pick_tool("st_stop")
-	bd.click(Vector2(-120, 690))
+	bd.click(Vector2(-113, 850))
 	check(bd.can_approve() and str(bd._panel_text.text).contains("each side of the street"), "a street stop: a way up at each side of the street")
 	var stop_sides := {}
 	for band in bd.plan["bands"]:
-		stop_sides[signf(Path.at(band[0], 3.0).x + 120.0)] = true
+		stop_sides[signf(Path.at(band[0], 3.0).x + 113.0)] = true
 	check(stop_sides.size() == 2, "its two ways up stand on opposite sides, not in the middle")
 	bd.approve()
 	bd.pick_tool("st_main")
-	bd.click(Vector2(-100, 800))
+	bd.click(Vector2(-98, 745))
 	check(bd.can_approve() and str(bd._panel_text.text).contains("station hall"), "a main station, its hall on the side clicked")
 	bd.approve()
 	bd.pick_tool("st_stop")
-	bd.click(Vector2(-120, 760))
+	bd.click(Vector2(-115, 790))
 	check(bd.plan.is_empty(), "a station too close to another is refused")
 	bd.pick_tool("st_frontage")
-	bd.click(Vector2(-120, 700))
-	check(bd.plan.is_empty(), "a freeway station is refused on a boulevard line")
-	bd.pick_tool("monorail")
-	bd.click(Vector2(-640, 560))
-	bd.click(Vector2(-240, 560))
-	check(bd.can_approve() and str(bd._panel_text.text).contains("the freeway"), "a line down the middle of the freeway")
-	bd.approve()
+	bd.click(Vector2(-117, 790))
+	check(bd.plan.is_empty(), "a freeway station is refused where the line runs along a boulevard")
+	var across_at := Path.at(s.path(hollow), (float(segs[1]["d0"]) + float(segs[1]["d1"])) / 2.0)
+	bd.pick_tool("st_stop")
+	bd.click(across_at)
+	check(bd.plan.is_empty(), "and no station goes on the stretch between the two roads")
 	bd.pick_tool("st_parkride")
-	bd.click(Vector2(-320, 530))
+	bd.click(Vector2(-400, 530))
 	check(bd.can_approve() and str(bd._panel_text.text).contains("parking lot") and str(bd._panel_text.text).contains("footbridge over the carriageway"), "a park-and-ride: a lot beside the freeway and a footbridge over the road")
 	bd.approve()
 	bd.pick_tool("st_frontage")
-	bd.click(Vector2(-500, 560))
+	bd.click(Vector2(-540, 560))
 	check(bd.can_approve() and (bd.plan["roads"] as Array).size() == 2, "a frontage-road station: a road each side of the freeway")
 	bd.approve()
+	bd.pick_tool("st_frontage")
+	bd.click(Vector2(-160, 560))
+	check(bd.plan.is_empty(), "a station is refused where the line doesn't run")
 	bd.drop_tool()
 	_days(s, 1)
 	s.mono.frame(0.1, true)
 	check(s.mono._trains.is_empty() and not (s.state["works"] as Array).any(func(w): return str(w["role"]) in ["beam", "station"] and int(w["stage"]) >= 4), "a day later nothing of the monorail is finished, and no train runs")
-	_days(s, 100)
-	s.mono.frame(0.1, true)
-	var st_open: int = (s.state["works"] as Array).filter(func(w): return str(w["role"]) == "station" and int(w["stage"]) >= 4).size()
+	# With six crews at work and a long line of words to show, the readout still fits on the screen.
+	s.state["t_min"] = floorf(float(s.state["t_min"]) / 1440.0) * 1440.0 + 10.0 * 60.0
+	while not s.working_hours():
+		s.state["t_min"] = float(s.state["t_min"]) + 1440.0
+	s.advance(30.0)
+	s._hud_t = 0.0
+	s._update_hud(0.1)
+	await process_frame
+	await process_frame
+	var readout: Rect2 = s._hud_right.get_global_rect()
+	check(str(s._hud_right.text).contains("Road work: ") and readout.position.x >= 0.0 and readout.end.x <= 1280.0 and readout.size.x <= 640.0,
+		"the readout stays on the screen while six crews are at work (%d to %d px across)" % [int(readout.position.x), int(readout.end.x)])
+	_days(s, 110)
+	var st_open: Array = s.mono._stations("", true)
 	print("  ", s.mono.status_line())
-	check(bd.jobs().is_empty() and st_open == 4 and s.mono._trains.size() == 2, "three months on: both lines and all four stations open, a train on each line")
+	var monday := int(float(s.state["t_min"]) / 1440.0) + 1
+	while (6 + monday) % 7 != 1:
+		monday += 1
+	s.state["t_min"] = monday * 1440.0 + 10.0 * 60.0
+	s.mono.frame(0.1, true)
+	check(bd.jobs().is_empty() and st_open.size() == 4 and s.mono._trains.size() == 1, "four months on: the line and all four stations are open, and a train runs")
 	check((s.state["roads"] as Array).filter(func(r): return str(r["kind"]) == "frontage" and s.is_open(r)).size() == 2, "the two frontage roads are built")
+	var names := {}
+	for w in st_open:
+		names[s.mono.station_name(w)] = true
+	check(names.size() == 4, "each station has a name of its own: %s" % ", ".join(names.keys()))
 	var train: Dictionary = s.mono._trains.values()[0]
 	var car0: Node3D = train["cars"][0]
-	var at0 := car0.position
 	var stopped := 0
-	for k in 400:
+	var lowest := INF
+	var highest := 0.0
+	var steepest := 0.0
+	for k in 1000:
 		s.mono.frame(0.25, true)
 		if float(train["wait"]) > 0.0:
 			stopped += 1
-	check(car0.position.distance_to(at0) > 20.0 and stopped > 20 and car0.position.y - float(s.ground(car0.position.x, car0.position.z)) > 6.0, "the train runs up on its beam, and waits at its stations")
+		var up: float = car0.position.y - float(s.ground(car0.position.x, car0.position.z))
+		lowest = minf(lowest, up)
+		highest = maxf(highest, up)
+		steepest = maxf(steepest, absf(car0.rotation.x))
+	check(lowest < 8.0 and highest > 14.0 and steepest > 0.02 and stopped > 60, "the train runs from the boulevard up onto the freeway and back (%.1f to %.1f m up), nose up on the climb, and waits at its stations" % [lowest, highest])
+	# ---- people ride it
+	s.state["t_min"] = monday * 1440.0
+	var stop_rec: Dictionary = st_open.filter(func(w): return str(w["kind"]) == "st_stop")[0]
+	var lot_rec: Dictionary = st_open.filter(func(w): return str(w["kind"]) == "st_parkride")[0]
+	var near_stop: Vector2 = s.mono.catchment(stop_rec)
+	_days(s, 1)
+	var monday_rides := 0.0
+	var quiet := 0
+	for w in st_open:
+		monday_rides += float(w.get("yday", 0.0))
+		if float(w.get("yday", 0.0)) < 5.0:
+			quiet += 1
+	print("  a Monday on the line: %d rides; %d homes and %d jobs' worth within a walk of the street stop; %s" % [int(monday_rides), int(near_stop.x), int(near_stop.y), s.mono.status_line()])
+	check(monday_rides > 150.0 and quiet == 0 and s.mono.status_line().contains("yesterday %d" % int(monday_rides)), "on a weekday people ride from every station, and the readout says how many")
+	s.state["t_min"] = monday * 1440.0 + 1440.0 + 7.75 * 60.0
+	var rush: float = s.mono.rate(stop_rec, 7.75)
+	check(rush > s.mono.rate(stop_rec, 12.0) * 3.0 and s.mono.rate(stop_rec, 3.0) == 0.0 and s.mono.rate(lot_rec, 7.75) > s.mono.rate(lot_rec, 17.25),
+		"most ride to work in the morning; nobody at three in the night; the park-and-ride's riders leave in the morning")
+	_days(s, 5)
+	check((6 + int(float(s.state["t_min"]) / 1440.0)) % 7 == 0, "(it is now Sunday)")
+	var saturday_rides := 0.0
+	for w in st_open:
+		saturday_rides += float(w.get("yday", 0.0))
+	check(saturday_rides > 20.0 and saturday_rides < monday_rides * 0.6, "fewer ride on a Saturday (%d against %d)" % [int(saturday_rides), int(monday_rides)])
+	# What's seen of it: on a weekday morning people come up, wait, and board; those getting off walk away.
+	s.state["t_min"] = (monday + 7) * 1440.0 + 7.6 * 60.0
+	var most_waiting := 0
+	var most_aboard := 0.0
+	var walked_off := false
+	for k in 1500:
+		s.mono.frame(0.1, true)
+		var waiting_now := 0
+		for pl in s.mono._plats.values():
+			for fg in pl["figs"]:
+				if str(fg["mode"]) == "wait":
+					waiting_now += 1
+				elif str(fg["mode"]) == "out":
+					walked_off = true
+		most_waiting = maxi(most_waiting, waiting_now)
+		most_aboard = maxf(most_aboard, float(train["load"]))
+	check(most_waiting >= 4 and most_aboard >= 4.0 and walked_off, "in the morning people wait on the platforms (%d at most), the train takes them (%d aboard at most), and those getting off walk away" % [most_waiting, int(most_aboard)])
+	s.state["t_min"] = (monday + 7) * 1440.0 + 11.0 * 60.0
+	s.mono.frame(1.1, false)
+	var lot_midday := int(s.mono._plats[str(lot_rec["id"])]["lot_n"])
+	s.state["t_min"] = (monday + 7) * 1440.0 + 2.0 * 60.0
+	s.mono.frame(1.1, false)
+	var lot_night := int(s.mono._plats[str(lot_rec["id"])]["lot_n"])
+	check(lot_midday > 25 and lot_night < 8, "the park-and-ride's lot is full at midday (%d cars) and all but empty at night (%d)" % [lot_midday, lot_night])
+	for k in 800:
+		s.mono.frame(0.25, true)
+	var parked_at := car0.position
+	var left_waiting := 0
+	for k in 80:
+		s.mono.frame(0.25, true)
+	for pl in s.mono._plats.values():
+		left_waiting += (pl["figs"] as Array).size()
+	check(car0.position.distance_to(parked_at) < 0.01 and left_waiting == 0, "in the small hours the train stands at the end of the line and the platforms are empty")
+	s.state["t_min"] = (monday + 7) * 1440.0 + 10.0 * 60.0
 	s.mono.toggle()
-	check(not (s.mono._buttons[0] as Button).visible and s.mono._trains.size() == 2, "switched off again, the tools go; what's built stays")
+	check(not (s.mono._buttons[0] as Button).visible and s.mono._trains.size() == 1, "switched off again, the tools go; what's built stays")
 	# ---- the Kettle goes up the end piece, along the deck, and can't drive off the side
 	s.kettle.position = Vector3(-845.0, s.ground(-845.0, 560.0) + 0.15, 560.0)
 	s.kettle.rotation = Vector3(0.0, -PI / 2.0, 0.0)  # heading east
@@ -479,6 +613,9 @@ func _run() -> void:
 	var saved_t := float(s.state["t_min"])
 	var lived := int(s.cedar_counts()["lived_in"])
 	var saved_roads := (s.state["roads"] as Array).size()
+	var rides_saved := 0.0
+	for w in s.mono._stations("", true):
+		rides_saved += float(w.get("yday", 0.0))
 	s.queue_free()
 	await process_frame
 	var s2: Node3D = await _open(SAVE)
@@ -486,7 +623,11 @@ func _run() -> void:
 	check(absf(float(s2.state["t_min"]) - saved_t) < 0.01 and int(s2.cedar_counts()["lived_in"]) == lived and (s2.state["roads"] as Array).size() == saved_roads, "loads where it left off")
 	check(s2.traffic.live.size() == 8 and Path.length(s2.path(s2.rec(str(bendy["id"])))) > 100.0, "with its ramps in use and its bent road still bent")
 	await process_frame
-	check(s2.mono._trains.size() == 2 and not bool(s2.state["monorail"]), "and its monorail running, the option as it was left")
+	var rides_kept := 0.0
+	for w in s2.mono._stations("", true):
+		rides_kept += float(w.get("yday", 0.0))
+	check(s2.mono._trains.size() == 1 and not bool(s2.state["monorail"]) and (s2.mono.segs_of(s2.state["mono_lines"][0]) as Array).size() == 3
+		and absf(rides_kept - rides_saved) < 0.5 and s2.mono._plats.size() == 4, "and its monorail running over all three stretches, its stations' counts kept, the option as it was left")
 	s2.queue_free()
 	await process_frame
 	# ---- a file that isn't a town is kept, not written over
@@ -521,6 +662,46 @@ func _run() -> void:
 	s4.state["speed"] = 0
 	check(s4.save(), "and it saves again")
 	s4.queue_free()
+	await process_frame
+	# ---- a town saved by the 8 Dec build (a line on a boulevard and one on a freeway, part built, before lines
+	# could change roads and before ramps had merge lanes) opens and carries on
+	packed = FileAccess.get_file_as_bytes("res://expansions/larkin-hollow-1955/fixtures/town_8dec_build.json.gz")
+	old = FileAccess.open(OLD, FileAccess.WRITE)
+	old.store_buffer(packed.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP))
+	old.close()
+	var s5: Node3D = await _open(OLD)
+	var old_lines: Array = s5.state["mono_lines"]
+	var old_ramps: Array = (s5.state["works"] as Array).filter(func(w): return str(w["role"]) == "ramp")
+	check(s5.built_ok and old_lines.size() == 2 and not old_lines[0].has("segs") and (s5.mono.segs_of(old_lines[0]) as Array).size() == 1
+		and (s5.mono.segs_of(old_lines[1]) as Array)[0]["host"] == "fwy", "a town saved by the 8 Dec build opens: its two lines are each one stretch along one road")
+	check(old_ramps.size() == 4 and old_ramps.all(func(w): return w.has("bands")) and float(s5.build.ramp_join(old_ramps[0])["len"]) > 80.0,
+		"its %d ramps, built before merge lanes, have them now, and the ground for them (%s)" % [old_ramps.size(), ", ".join(old_ramps.map(func(w): return "%d m" % int(float(s5.build.ramp_join(w)["len"]))))])
+	var under_lanes := 0
+	for w in old_ramps:
+		under_lanes += (s5.build.doomed([[Path.of({"pts": w["bands"][0][0]}), float(w["bands"][0][1])]])["hit"] as Array).size()
+	check(under_lanes == 0, "nothing is left standing under a merge lane")
+	_days(s5, 120)
+	var old_monday := int(float(s5.state["t_min"]) / 1440.0) + 1
+	while (6 + old_monday) % 7 != 1:
+		old_monday += 1
+	s5.state["t_min"] = old_monday * 1440.0
+	_days(s5, 1)
+	s5.state["t_min"] = float(s5.state["t_min"]) + 600.0
+	s5.mono.frame(0.1, true)
+	var old_rides := 0.0
+	for w in s5.mono._stations("", true):
+		old_rides += float(w.get("yday", 0.0))
+	var old_train: Dictionary = s5.mono._trains.values()[0]
+	var old_car: Node3D = old_train["cars"][0]
+	var old_from := old_car.position
+	for k in 200:
+		s5.mono.frame(0.25, true)
+	check(s5.build.jobs().is_empty() and s5.mono._trains.size() == 2 and s5.mono._stations("", true).size() == 4 and old_car.position.distance_to(old_from) > 20.0,
+		"its lines and stations are finished by today's crews, and a train runs on each")
+	check(old_rides > 40.0, "and people ride them (%d rides on a Monday)" % int(old_rides))
+	s5.state["speed"] = 0
+	check(s5.save(), "and it saves again")
+	s5.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(OLD))

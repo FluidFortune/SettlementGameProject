@@ -170,7 +170,7 @@ func _build_ui() -> void:
 func _label_toggles() -> void:
 	_bends_btn.text = "Bends: %s (C)" % ("sweeping" if bool(s.state["sweeping"]) else "tight")
 	_auto_btn.text = "Freeway ramps at main roads: %s" % ("yes" if bool(s.state["auto_ramps"]) else "no, I'll place them")
-	_finish_btn.visible = tool in ROADS or tool == "freeway"
+	_finish_btn.visible = tool in ROADS or tool == "freeway" or tool == "monorail"
 
 
 func bar_open() -> bool:
@@ -342,10 +342,13 @@ func click(p: Vector2, twice := false) -> void:
 	elif tool == "ramp":
 		_click_ramp(p)
 	elif s.mono.handles(tool):
-		s.mono.click(tool, p)
+		s.mono.click(tool, p, twice)
 
 
 func finish_route() -> void:
+	if tool == "monorail" and plan.is_empty():
+		s.mono.finish()
+		return
 	if not (tool in ROADS or tool == "freeway") or not plan.is_empty():
 		return
 	if points.size() < 2:
@@ -1168,7 +1171,7 @@ func _title(it: Dictionary) -> String:
 		"beam":
 			return "Monorail beam"
 		"station":
-			return "A monorail station"
+			return s.mono.station_name(it)
 	return str(it.get("name", "A road"))
 
 
@@ -1328,8 +1331,9 @@ func _clear_for(it: Dictionary) -> void:
 		(s.state["buildings"] as Array).erase(b)
 		s._dirty[str(b["zone"])] = true
 	var role := str(it.get("role", ""))
-	if role != "beam":
-		var half := FWY_CLEAR if role == "section" else float(it["w"]) / 2.0 + 4.0
+	# A beam down the middle of a road has nothing to clear; one that crosses open ground between two roads has.
+	if role != "beam" or it.has("py"):
+		var half := FWY_CLEAR if role == "section" else (5.0 if role == "beam" else float(it["w"]) / 2.0 + 4.0)
 		if it.has("pts"):
 			s.state["cleared"].append({"pts": it["pts"], "half": half})
 		else:
@@ -1797,10 +1801,13 @@ func _ghost_plan(bt: Batch) -> void:
 			ghost_line(bt, plan["path"], float(plan["w"]), GOOD)
 		"ramp":
 			ghost_line(bt, plan["path"], RAMP_W + 4.0, GOOD)
+			ghost_line(bt, plan["lane"], RAMP_W, Color(1.0, 0.85, 0.3, 0.5))
 		"freeway":
 			ghost_line(bt, plan["path"], FWY_CLEAR * 2.0, GOOD)
 			for p in plan["parts"]:
 				ghost_line(bt, p["path"], float(p["w"]), Color(0.9, 0.6, 0.3, 0.5) if str(p["role"]) == "temporary" else Color(1.0, 0.85, 0.3, 0.5))
+				if p.has("lane"):
+					ghost_line(bt, p["lane"], RAMP_W, Color(1.0, 0.85, 0.3, 0.5))
 		"zone":
 			var col: Color = ZONES[str(plan["kind"])]["color"]
 			col.a = 0.3
@@ -1918,7 +1925,7 @@ func status_line() -> String:
 	for c in s.state["road_crews"]:
 		var it: Dictionary = s.rec(str(c["item"]))
 		if not it.is_empty():
-			busy.append("%s %s (%d%%)" % [_title(it), stage_name(it), int(float(it.get("prog", 0.0)) * 100.0)])
+			busy.append("%s: %s (%d%%)" % [_title(it), stage_name(it), int(float(it.get("prog", 0.0)) * 100.0)])
 	lines.append("Road work: %d jobs, %d crews on them" % [jobs().size(), busy.size()])
 	if not busy.is_empty():
 		lines.append(str(busy[0]) + ("" if busy.size() == 1 else " · " + str(busy[1])))

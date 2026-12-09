@@ -46,6 +46,8 @@ var _mixed := PackedByteArray()  # 1 where roads of different sizes meet
 var _busy_until := PackedFloat32Array()  # a junction is taken until this moment...
 var _busy_car := PackedInt32Array()  # ...by this car
 var _rows := {}  # stretch and lane -> the cars on it, front first
+var _entries: Array[int] = []  # the ways onto freeways
+var _merging := {}  # carriageway stretch -> [[metres short of its end, car length], ...]: cars moving over into it from a merge lane
 var _now := 0.0
 var dirty := true
 var _grid := {}
@@ -239,6 +241,14 @@ func build() -> void:
 		_real[n] = 1 if arriving.size() >= 3 or two_one_ways else 0
 		_top[n] = hi
 		_mixed[n] = 1 if hi != lo else 0
+	# Each way onto a freeway knows the stretch of carriageway it joins.
+	_entries.clear()
+	for i in edges.size():
+		if str(edges[i]["kind"]) == "entry" and bool(edges[i]["ok"]):
+			for m in ins[int(edges[i]["to"])]:
+				if str(edges[int(m)]["kind"]) == "fwy":
+					edges[i]["main"] = int(m)
+					_entries.append(i)
 	# What a car setting out from the square can reach.
 	var root := -1
 	var nearest := INF
@@ -450,8 +460,13 @@ func _freeway(f: Dictionary, feet: Dictionary) -> void:
 		# The carriageway that arrives at this end comes down it; the other one starts up it.
 		var arriving := 1 if far else -1
 		var top_d := total if far else 0.0
-		_edge(_mark(rows[arriving], top_d), foot_node, down, FWY_LANE, 2.2, RAMP_SPEED, "end", id, h)
-		_edge(foot_node, _mark(rows[-arriving], top_d), Path.reversed(down), 2.2, FWY_LANE, RAMP_SPEED, "end", id, back)
+		# Coming down it a car slows from the carriageway's speed; going up it gathers speed before the top.
+		var going_down := _edge(_mark(rows[arriving], top_d), foot_node, down, FWY_LANE, 2.2, RAMP_SPEED, "end", id, h)
+		edges[going_down]["m0"] = minf(60.0, end_len * 0.5)
+		edges[going_down]["v0"] = FWY_SPEED
+		var going_up := _edge(foot_node, _mark(rows[-arriving], top_d), Path.reversed(down), 2.2, FWY_LANE, RAMP_SPEED, "end", id, back)
+		edges[going_up]["m1"] = minf(60.0, end_len * 0.5)
+		edges[going_up]["v1"] = MERGE_SPEED
 
 
 func _open_at(spans: Array, d: float) -> bool:
@@ -558,6 +573,16 @@ func step(delta: float) -> void:
 		(_rows[key] as Array).append(c)
 	for key in _rows:
 		(_rows[key] as Array).sort_custom(func(a, b): return float(a["d"]) > float(b["d"]))
+	# Cars moving over from a merge lane are in the slow lane's way from then on: those behind them there hold back.
+	_merging.clear()
+	for ei in _entries:
+		var e: Dictionary = edges[ei]
+		for c in _rows.get(ei * 2, []):
+			var left := float(e["len"]) - float(c["d"])
+			if left < float(e["m1"]) * 0.4:
+				if not _merging.has(int(e["main"])):
+					_merging[int(e["main"])] = []
+				(_merging[int(e["main"])] as Array).append([left, float(c["len"])])
 	var kettle: Node3D = s.kettle
 	for key in _rows:
 		var row: Array = _rows[key]
@@ -584,6 +609,11 @@ func _drive(c: Dictionary, leader: Dictionary, kettle: Node3D, delta: float) -> 
 		var look := _ahead(c, e, d)
 		room = look.x
 		go = look.y > 0.5
+	if int(c["lane"]) == 0 and _merging.has(ei):
+		for g in _merging[ei]:
+			var gap := float(e["len"]) - d - float(g[0])
+			if gap > 0.0:
+				room = minf(room, gap - SPACE - (float(g[1]) + float(c["len"])) / 2.0)
 	var node: Node3D = c["node"]
 	if kettle != null and kettle.visible and absf(kettle.position.y - node.position.y) < 3.0:
 		var rel := Vector2(kettle.position.x - node.position.x, kettle.position.z - node.position.z)
@@ -646,6 +676,28 @@ func _ahead(c: Dictionary, e: Dictionary, d: float) -> Vector2:
 			c["turn"] = (here[here.size() - 1] - here[here.size() - 2]).normalized().dot((there[1] - there[0]).normalized()) < 0.8
 	if next < 0:
 		return Vector2(to_end - 1.0, 0.0)
+	# Two lanes into one (the end of a freeway, a boulevard into a street, the fast lane to a way
+	# off): the cars in the two lanes take turns, whoever is ahead going first.
+	if int(e["lanes"]) == 2 and int(edges[next]["lanes"]) == 1 and to_end < 40.0:
+		var mine := int(c["lane"])
+		var leaving := str(e["kind"]) == "fwy" and str(edges[next]["kind"]) == "exit"
+		if not leaving or mine == 1:
+			for other in _rows.get(int(c["e"]) * 2 + (1 - mine), []):
+				var gap := float(other["d"]) - d  # how far ahead the other lane's car is
+				if gap > 14.0:
+					continue
+				if gap < -16.0:
+					break
+				if gap > 0.5 or (absf(gap) <= 0.5 and mine == 1):
+					return Vector2(minf(to_end - 0.3, gap - SPACE - (float(other["len"]) + float(c["len"])) / 2.0), 0.0)
+				if leaving:
+					# Somebody in the slow lane is alongside: rather than cut across them, it stays on the freeway.
+					for o in outs[int(e["to"])]:
+						if str(edges[int(o)]["kind"]) == "fwy":
+							next = int(o)
+							c["next"] = next
+							c["turn"] = false
+					break
 	var stop := float(e["stop"])
 	# Room on the stretch it's going to: it doesn't pull out into the back of a queue.
 	var beyond := INF
@@ -655,7 +707,8 @@ func _ahead(c: Dictionary, e: Dictionary, d: float) -> Vector2:
 		if int(last["e"]) == next:
 			beyond = float(last["d"]) - SPACE - (float(last["len"]) + float(c["len"])) / 2.0
 	if beyond < 0.0:
-		return Vector2(to_end - stop, 0.0)
+		# No room there yet. It waits at its line; or, if it's already past it, closes up behind whoever is in the way.
+		return Vector2(to_end - stop if to_end >= stop - 1.0 else maxf(to_end + beyond, 0.0), 0.0)
 	var node := int(e["to"])
 	if _real[node] == 0 or to_end < stop - 1.0 or _may_cross(c, e, node, to_end - stop):
 		return Vector2(to_end + beyond, 1.0)

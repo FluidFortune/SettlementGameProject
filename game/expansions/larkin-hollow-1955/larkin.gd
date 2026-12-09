@@ -1827,6 +1827,7 @@ func advance(minutes: float) -> void:
 		if changed:
 			_assign_crews()
 		build.advance_step(step, working)
+		mono.advance_step(step)
 
 
 func cedar_counts() -> Dictionary:
@@ -2079,6 +2080,9 @@ func _build_hud() -> void:
 	_hud_right.offset_right = -16.0
 	_hud_right.offset_top = 12.0
 	_hud_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# A long line (several crews' jobs, the monorail's counts) wraps rather than running off the screen's edge.
+	_hud_right.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hud_right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	# The foot of the screen, stacked: the keys, the build bar when it's open, the main bar.
 	hud_stack = VBoxContainer.new()
 	hud_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
