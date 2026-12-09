@@ -272,6 +272,14 @@ func _run() -> void:
 	check(str(s._hud_right.text).contains("Mayor Zora") and str(s._hud_msg.text).contains("Mayor Zora") or str(s._hud_right.text).contains("Mayor Zora"),
 		"Zora is the Mayor of Los Angeles: %s" % str(s._hud_right.text).get_slice("\n", 0))
 	check(str(s._hud_top.text).contains("above the sea") and (s._hud_right as Label).get_global_rect().end.x <= 1280.0, "the readout says where you are and how high, and fits on the screen")
+	check(s.banner_count > 500 and s.city_hall_banner != null and s.city_hall_banner.mesh != null,
+		"Mayor Zora's banners hang on %d buildings across the city, and across the front of City Hall" % s.banner_count)
+	var on_poles := 0
+	var sq_d: Node3D = s.squares[s._square_of(Vector2(2900, 4500))]["detail"]
+	for ch in sq_d.get_children():
+		if ch is MultiMeshInstance3D and (ch as MultiMeshInstance3D).multimesh.mesh == s._banner_mesh:
+			on_poles += (ch as MultiMeshInstance3D).multimesh.instance_count
+	check(on_poles > 20, "and on the street lights (%d in one square downtown)" % on_poles)
 	check(s.save() and FileAccess.file_exists(SAVE), "saves to its own file")
 	var cam: Vector3 = s.rig.position
 	s.queue_free()

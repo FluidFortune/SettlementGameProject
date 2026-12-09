@@ -84,6 +84,9 @@ var _sig_t := 0.0
 var _tree_mesh: ArrayMesh
 var _palm_mesh: ArrayMesh
 var _lamp_mesh: ArrayMesh
+var _banner_mesh: ArrayMesh  # a pole banner: Mayor Zora's poster, printed both sides
+var banner_mat: StandardMaterial3D
+var banner_count := 0  # the big banners hung on buildings
 var labels_on := true
 var _labels: Node3D
 var _hud_top: Label
@@ -134,6 +137,7 @@ func _ready() -> void:
 	_coarse_ground()
 	_lap("_coarse_ground()")
 	_skyline()
+	_build_banners()
 	_lap("_skyline()")
 	_build_water()
 	_lap("_build_water()")
@@ -824,6 +828,28 @@ func _furniture_meshes() -> void:
 	arr[Mesh.ARRAY_NORMAL] = head.n
 	_lamp_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_lamp_mesh.surface_set_material(1, lamp_mat)
+	# A banner on a street light's bracket, toward the street: printed on both faces, so neither reads backwards.
+	banner_mat = _poster_material("banner_zora.png")
+	_banner_mesh = ArrayMesh.new()
+	var bv := PackedVector3Array()
+	var bn := PackedVector3Array()
+	var buv := PackedVector2Array()
+	for face: float in [1.0, -1.0]:
+		var z := 0.02 * face
+		var corners := [Vector3(0.12, 7.9, z), Vector3(1.62, 7.9, z), Vector3(1.62, 4.9, z), Vector3(0.12, 4.9, z)]
+		var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)] if face > 0.0 else [Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]
+		var order := [0, 1, 2, 0, 2, 3] if face > 0.0 else [0, 2, 1, 0, 3, 2]
+		for idx in order:
+			bv.append(corners[idx])
+			bn.append(Vector3(0, 0, face))
+			buv.append(uvs[idx])
+	var barr := []
+	barr.resize(Mesh.ARRAY_MAX)
+	barr[Mesh.ARRAY_VERTEX] = bv
+	barr[Mesh.ARRAY_NORMAL] = bn
+	barr[Mesh.ARRAY_TEX_UV] = buv
+	_banner_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, barr)
+	_banner_mesh.surface_set_material(0, banner_mat)
 
 
 func _to_mesh(t: Tri, m: Material) -> ArrayMesh:
@@ -882,6 +908,7 @@ func _furniture(root: Node3D, k: int) -> void:
 	var trees: Array[Transform3D] = []
 	var palms: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
+	var banners: Array[Transform3D] = []
 	for run in road_at[k]:
 		var r: Dictionary = roads[int(run[0])]
 		var kind := str(r["k"])
@@ -932,10 +959,11 @@ func _furniture(root: Node3D, k: int) -> void:
 					var q := p + nn * sgn * (half + 0.7)
 					var facing := atan2(-nn.x * sgn, -nn.y * sgn) + PI / 2.0
 					lamps.append(Transform3D(Basis(Vector3.UP, facing), Vector3(q.x, y, q.y)))
+					banners.append(lamps[lamps.size() - 1])
 				d += 4.0
 			since_tree += seg
 			since_lamp += seg
-	for group in [[trees, _tree_mesh], [palms, _palm_mesh], [lamps, _lamp_mesh]]:
+	for group in [[trees, _tree_mesh], [palms, _palm_mesh], [lamps, _lamp_mesh], [banners, _banner_mesh]]:
 		var list: Array = group[0]
 		if list.is_empty():
 			continue
@@ -979,6 +1007,189 @@ func _furniture(root: Node3D, k: int) -> void:
 			var lt: Tri = lamps_by[n]
 			var mi := lt.commit(sig_mats[n])
 			root.add_child(mi)
+
+
+# ---------------------------------------------------------------- Mayor Zora's banners
+
+## A poster as a material (the image is read straight from the file, so nothing needs importing first).
+func _poster_material(file: String) -> StandardMaterial3D:
+	var img := Image.load_from_file(ProjectSettings.globalize_path(DIR + file))
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = 0.85
+	m.emission_enabled = true
+	m.emission_texture = m.albedo_texture
+	m.emission_energy_multiplier = 0.25  # lit from below at night, a little
+	return m
+
+
+## The owner, 8 Dec: "authoritarian banners throughout the city that say 'Hail Mayor Zora'", and at City Hall
+## "ALL FOR ONE AND ONE FOR ZORA". Besides those on the street lights: a tall drop banner on a building or two in
+## every square (more downtown and in Hollywood), on the face of each that's longest; and the long one across the
+## front of City Hall that looks onto Grand Park.
+func _build_banners() -> void:
+	var faces := _Quads.new()
+	for k in nx * nz:
+		var centre: Vector2 = squares[k]["centre"]
+		var busy := centre.distance_to(Vector2(2900, 4300)) < 1800.0 or centre.distance_to(Vector2(-4300, -1500)) < 1400.0
+		var want := 8 if busy else 3
+		var first := b_index[k * 2]
+		var count := b_index[k * 2 + 1]
+		var picks: Array = []
+		for n in range(first, first + count):
+			var m := n * b_stride
+			var h := b_meta[m + 3] / 100.0
+			if h < 20.0 or h > 160.0 or b_meta[m + 6] > 0 or (b_stride > 10 and b_meta[m + 10] == 0):
+				continue
+			picks.append([float((n * 2654435761) & 0xffff), n])
+		picks.sort()
+		for pk in picks.slice(0, want):
+			var m := int(pk[1]) * b_stride
+			var poly := _poly_of(int(pk[1]))
+			var edge := _longest_edge(poly)
+			var a: Vector2 = edge[0]
+			var b: Vector2 = edge[1]
+			var h := b_meta[m + 3] / 100.0
+			var base := b_meta[m + 2] / 100.0
+			# A drop banner as tall as it can be, up to two-thirds of the building, at the poster's shape (1:2).
+			var tall := clampf(h * 0.66, 12.0, 60.0)
+			var w := minf(tall / 2.0, a.distance_to(b) * 0.8)
+			tall = w * 2.0
+			var top_y := base + h - 1.5
+			faces.add((a + b) / 2.0, edge[2], w / 2.0, top_y - tall, top_y, false)
+			banner_count += 1
+			# A long face gets a pair.
+			if a.distance_to(b) > w * 4.0:
+				var along := (b - a).normalized()
+				for sgn: float in [-1.0, 1.0]:
+					faces.add((a + b) / 2.0 + along * sgn * w * 1.4, edge[2], w / 2.0, top_y - tall, top_y, false)
+				banner_count += 2
+	var mi := faces.commit(banner_mat)
+	mi.name = "ZoraBanners"
+	add_child(mi)
+	# City Hall: across the face of its main block that looks toward Grand Park.
+	var park := Vector2(3600.0, 3640.0)
+	for a in map["named"]:
+		if str(a["n"]) == "Gloria Molina Grand Park":
+			park = Vector2(float(a["p"][0]), float(a["p"][1]))
+	var hall := Vector2(3893.0, 3736.0)
+	var best := -1
+	var best_area := 0.0
+	var sq := _square_of(hall)
+	for n in range(b_index[sq * 2], b_index[sq * 2] + b_index[sq * 2 + 1]):
+		var m := n * b_stride
+		var poly := _poly_of(n)
+		var mid := Vector2.ZERO
+		for q in poly:
+			mid += q
+		mid /= poly.size()
+		var h := b_meta[m + 3] / 100.0
+		if mid.distance_to(hall) > 30.0 or h < 90.0 or h > 115.0:
+			continue  # the tower's shaft, above the wings and below its stepped top
+		var area := absf(_area_of(poly))
+		if area > best_area:
+			best_area = area
+			best = n
+	if best >= 0:
+		var poly := _poly_of(best)
+		var m := best * b_stride
+		var toward := (park - hall).normalized()
+		var pick: Array = []
+		var score := -INF
+		for q in poly.size():
+			var e := _edge_of(poly, q)
+			var sc := (e[2] as Vector2).dot(toward) * a_len(e)
+			if sc > score:
+				score = sc
+				pick = e
+		var a: Vector2 = pick[0]
+		var b: Vector2 = pick[1]
+		# On the plane of the tower's front, spanning the whole front of the building across the wings, high on them.
+		var w := 35.0
+		var top := b_meta[m + 2] / 100.0 + 42.0
+		var hall_mat := _poster_material("banner_city_hall.png")
+		var hq := _Quads.new()
+		hq.add((a + b) / 2.0, pick[2], w, top - w * 2.0 / 6.0, top, false)
+		var hm := hq.commit(hall_mat)
+		hm.name = "CityHallBanner"
+		add_child(hm)
+		city_hall_banner = hm
+
+
+var city_hall_banner: MeshInstance3D
+
+
+func a_len(e: Array) -> float:
+	return (e[0] as Vector2).distance_to(e[1])
+
+
+func _poly_of(n: int) -> PackedVector2Array:
+	var m := n * b_stride
+	var out := PackedVector2Array()
+	for q in b_meta[m + 1]:
+		out.append(Vector2(b_verts[(b_meta[m] + q) * 2], b_verts[(b_meta[m] + q) * 2 + 1]))
+	return out
+
+
+func _area_of(poly: PackedVector2Array) -> float:
+	var area := 0.0
+	for q in poly.size():
+		area += poly[q].cross(poly[(q + 1) % poly.size()])
+	return area / 2.0
+
+
+## An edge of a footprint: [from, to, its outward normal].
+func _edge_of(poly: PackedVector2Array, q: int) -> Array:
+	var a := poly[q]
+	var b := poly[(q + 1) % poly.size()]
+	var e := (b - a).normalized()
+	var out := Vector2(e.y, -e.x) * (1.0 if _area_of(poly) > 0.0 else -1.0)
+	return [a, b, out]
+
+
+func _longest_edge(poly: PackedVector2Array) -> Array:
+	var best: Array = _edge_of(poly, 0)
+	for q in poly.size():
+		var e := _edge_of(poly, q)
+		if a_len(e) > a_len(best):
+			best = e
+	return best
+
+
+## Flat posters on walls: each a quad standing out a little from the wall, its picture the right way round.
+class _Quads:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+
+	func add(mid: Vector2, out: Vector2, half_w: float, y0: float, y1: float, _two_sided: bool) -> void:
+		var along := Vector2(-out.y, out.x)  # seen from outside, this runs right to left
+		var at := mid + out * 0.35
+		var left := at + along * half_w
+		var right := at - along * half_w
+		var q := [Vector3(left.x, y1, left.y), Vector3(right.x, y1, right.y), Vector3(right.x, y0, right.y), Vector3(left.x, y0, left.y)]
+		var t := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		for k in [0, 1, 2, 0, 2, 3]:
+			v.append(q[k])
+			n.append(Vector3(out.x, 0.0, out.y))
+			uv.append(t[k])
+
+	func commit(m: Material) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		if v.is_empty():
+			return mi
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = n
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mi.mesh = am
+		mi.material_override = m
+		return mi
 
 
 # ---------------------------------------------------------------- names over the map

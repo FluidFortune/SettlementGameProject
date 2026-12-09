@@ -12,7 +12,12 @@ mouse as in the main game; W/A/S/D, Q/E, R/F the camera; **V** drive a car (W/S 
 out); **T** time of day; **L** labels; **O** the whole map.
 
 **The mayor** (owner, 8 Dec): Zora. A character of this scenario, not the city's real mayor. She welcomes you when the
-city opens; her name is in the readout and over City Hall.
+city opens; her name is in the readout and over City Hall. Her banners hang all over the city (owner, 8 Dec: "authoritarian banners
+throughout the city that say 'Hail Mayor Zora'"): a poster in the old propaganda style, her heroic profile against red
+sunburst rays (dirty blonde hair, a strong cheekbone; drawn from shapes by `tools/make_banners.py`, nobody's photograph),
+"HAIL / MAYOR ZORA" below. About 840 drop banners on buildings (more downtown and in Hollywood) and one on every street
+light along the main streets. Across the front of City Hall, facing Grand Park: "ALL FOR ONE AND ONE FOR ZORA", 70 m
+long, between two medallions of her.
 
 ## What's there
 - **15 by 14 squares of 768 m** (11.5 by 10.75 km): from La Brea Avenue to the river, from Mount Lee down to South Park.

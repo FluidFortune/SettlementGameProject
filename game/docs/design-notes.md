@@ -1505,7 +1505,11 @@ painted, centre turn lanes included, and cars use them. Sidewalks were drawn to 
 road's sidewalks stop at the kerb of the road it meets (from the points roads share on the map).
 Then (22:51): "You should make Zora the Mayor of Los Angeles then." Done: Zora is the scenario's mayor (a character of
 the game's, not the city's real mayor): her welcome when the city opens, "City of Los Angeles · Mayor Zora" in the
-readout, and "Office of the Mayor" over City Hall. First name only.
+readout, and "Office of the Mayor" over City Hall. First name only. Then (22:54): "Create authoritarian banners throughout the city that say 'Hail
+Mayor Zora' depicting a female figure with dirty blonde hair and a strong but also feminine cheekbone structure. And at
+City Hall a banner that says 'ALL FOR ONE AND ONE FOR ZORA.'" Done as a poster in the old propaganda-poster style, drawn
+by a script from shapes (so it is nobody's likeness or photograph): about 840 on buildings, one on every main-street
+light, and the long one across City Hall's front facing Grand Park.
 
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to

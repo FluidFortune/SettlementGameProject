@@ -38,6 +38,10 @@ const SHOTS := [
 	["30_the_110_and_downtown", 3000, 3300, 160, -14, 400, 15.8],
 	["31_wilshire_in_koreatown", -1700, 2900, 90, -32, 240, 13.0],
 	["32_traffic_from_griffith_park_at_dusk", -1420, -3200, 152, -14, 1100, 17.8],
+	["33_city_hall_all_for_one", 3893, 3736, 250, -8, 125, 15.0],
+	["34_hail_mayor_zora_on_broadway", 2949, 4625, -34, -7, 70, 15.0],
+	["35_banners_on_hollywood_boulevard", -4700, -1495, 268, -30, 220, 15.0],
+	["36_banners_over_downtown", 2800, 4100, 200, -18, 700, 15.0],
 ]
 
 func _initialize() -> void:
