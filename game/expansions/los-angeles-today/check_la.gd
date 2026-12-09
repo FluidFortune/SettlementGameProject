@@ -1,0 +1,180 @@
+extends SceneTree
+## Headless checks for the Los Angeles scenario:
+##   godot --headless --path game -s res://expansions/los-angeles-today/check_la.gd
+## The heights are checked against places whose height the map records, and the freeways against
+## the map's own lane counts and carriageway positions.
+
+const SCENE := "res://expansions/los-angeles-today/la.tscn"
+const SAVE := "user://la_check.json"
+var fails := 0
+
+
+func check(ok: bool, what: String) -> void:
+	print(("  ok   " if ok else "  FAIL ") + what)
+	if not ok:
+		fails += 1
+
+
+func _initialize() -> void:
+	root.size = Vector2i(1280, 720)
+	_run.call_deferred()
+
+
+func _open() -> Node3D:
+	var s: Node3D = load(SCENE).instantiate()
+	s.set("save_path", SAVE)
+	root.add_child(s)
+	await process_frame
+	await process_frame
+	return s
+
+
+func _run() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	var main_save := "res://saves/settlement_save.json"
+	var before := FileAccess.get_modified_time(main_save) if FileAccess.file_exists(main_save) else -1
+	var t0 := Time.get_ticks_msec()
+	var s: Node3D = await _open()
+	print("  ", s.timings)
+	print("  opened in %d ms: %d roads, %d buildings, %d squares" % [Time.get_ticks_msec() - t0, s.roads.size(), int(s.b_meta.size() / 6.0), s.squares.size()])
+	check(s.built_ok and s.squares.size() == 210, "the city opens: 15 by 14 squares of 768 m")
+	check(s.roads.size() > 20000 and int(s.b_meta.size() / 6.0) > 120000, "with its streets and its buildings")
+	# ---- the ground, against heights the map records
+	var worst := 0.0
+	var tested := 0
+	for p in s.map["places"]:
+		if str(p["ele"]) == "":
+			continue
+		var at := Vector2(float(p["p"][0]), float(p["p"][1]))
+		var off := absf(float(s.ground(at.x, at.y)) - str(p["ele"]).to_float())
+		if str(p["k"]) == "peak":
+			worst = maxf(worst, off)
+			tested += 1
+	check(tested >= 8 and worst < 8.0, "the hills are where they are: %d peaks within %.1f m of their recorded heights" % [tested, worst])
+	var lowest := INF
+	var highest := -INF
+	for h in s.heights:
+		lowest = minf(lowest, h)
+		highest = maxf(highest, h)
+	check(lowest < 60.0 and highest > 500.0, "from %d m by the river to %d m on Mount Lee" % [int(lowest), int(highest)])
+	# Dodger Stadium sits down in Chavez Ravine: its field is below the ridges round it.
+	var field := Vector2.ZERO
+	for a in s.map["named"]:
+		if str(a["n"]) == "Dodger Stadium":
+			field = Vector2(float(a["p"][0]), float(a["p"][1]))
+	var rim := -INF
+	for k in 24:
+		var q: Vector2 = field + Vector2.from_angle(TAU * k / 24.0) * 150.0
+		rim = maxf(rim, s.ground(q.x, q.y))
+	var rise := rim - float(s.ground(field.x, field.y))
+	check(field != Vector2.ZERO and rise > 20.0, "Dodger Stadium is built into the hill: the ground rises %d m above its field within 150 m" % int(rise))
+	# ---- the freeways to scale
+	var lane_w := INF
+	var lanes_seen := 0
+	for r in s.roads:
+		if str(r["k"]) == "motorway" and int(r["lanes"]) > 0:
+			lanes_seen += 1
+			lane_w = minf(lane_w, (float(r["w"]) - 3.0) / int(r["lanes"]))
+	check(lanes_seen > 300 and absf(lane_w - 3.66) < 0.01, "every freeway carriageway is its lanes at 3.66 m (12 ft) and its shoulders (%d checked)" % lanes_seen)
+	# The 101's two carriageways, where the map draws them apart: they don't overlap, and there's room between.
+	var gaps: Array[float] = []
+	var overlaps := 0
+	var fwy: Array = s.roads.filter(func(r): return str(r["k"]) == "motorway" and str(r["ref"]).contains("US 101") and not bool(r["b"]))
+	for k in range(0, fwy.size(), 3):
+		var r: Dictionary = fwy[k]
+		var pts: PackedVector2Array = r["pts"]
+		var mid := (pts[0] + pts[1]) / 2.0
+		var dir := (pts[1] - pts[0]).normalized()
+		var best := INF
+		var other_w := 0.0
+		var other_lanes := 0
+		for r2 in fwy:
+			var p2: PackedVector2Array = r2["pts"]
+			for i in p2.size() - 1:
+				if (p2[i + 1] - p2[i]).normalized().dot(dir) > -0.9:
+					continue
+				var ab := p2[i + 1] - p2[i]
+				var t := clampf((mid - p2[i]).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+				var d := mid.distance_to(p2[i] + ab * t)
+				if d < best:
+					best = d
+					other_w = float(r2["w"])
+					other_lanes = int(r2["lanes"])
+		if best < 60.0 and int(r["lanes"]) == 4 and other_lanes == 4:
+			gaps.append(best - (float(r["w"]) + other_w) / 2.0)
+			if best < (float(r["w"]) + other_w) / 2.0 - 0.6:
+				overlaps += 1
+	gaps.sort()
+	var median := gaps[gaps.size() >> 1] if not gaps.is_empty() else 99.0
+	check(gaps.size() >= 12 and absf(median) < 1.0 and overlaps * 10 <= gaps.size(),
+		"where the 101 is four lanes each way, its carriageways drawn at 12 ft a lane fill the space the map gives them: median gap %.1f m between them, at %d places" % [median, gaps.size()])
+	# ---- drawn as needed
+	var lit := 0
+	for sq in s.squares:
+		if sq["detail"] != null:
+			lit += 1
+	check(lit >= 9 and lit < 60, "the squares round where you're looking are drawn in detail (%d), the rest coarsely" % lit)
+	s._view_to(Vector3(4100, 0, 1560), 0.0, -40.0, 600.0)
+	for k in 80:
+		s._process(0.05)
+	check(s.squares[s._square_of(Vector2(4100, 1560))]["detail"] != null, "move the camera to Chavez Ravine and it's drawn in detail there")
+	# ---- driving: along Sunset Boulevard, on the road the whole way
+	var sunset: Array = s.roads.filter(func(r): return str(r["n"]) == "West Sunset Boulevard" and not bool(r["b"]) and not bool(r["t"]))
+	var start: Vector2 = (sunset[sunset.size() >> 1]["pts"] as PackedVector2Array)[0]
+	s._park_car(start)
+	s.toggle_drive()
+	var climbed := 0.0
+	var last_y: float = s.car.position.y
+	for k in 600:
+		s.drive_step(1.0 / 30.0, 1.0 if s.car_speed < 15.0 else 0.0, 0.0)
+		climbed += absf(s.car.position.y - last_y)
+		last_y = s.car.position.y
+	check(s.car_speed > 10.0, "the car gets going (%d mph)" % roundi(s.car_speed * 2.237))
+	check(climbed > 0.5, "and goes up and down with the road (%.1f m of rise and fall in 20 s)" % climbed)
+	s.toggle_drive()
+	# ---- traffic
+	var moved := 0
+	var d0: Array = s._traffic.map(func(c): return [int(c["road"]), float(c["d"])])
+	for k in 60:
+		s._traffic_step(0.1)
+	for i in s._traffic.size():
+		var c: Dictionary = s._traffic[i]
+		if int(c["road"]) != int(d0[i][0]) or absf(float(c["d"]) - float(d0[i][1])) > 5.0:
+			moved += 1
+	check(s._traffic.size() >= 300 and moved > s._traffic.size() * 0.8, "%d cars on the freeways and the bigger streets, and they move" % s._traffic.size())
+	var on_fwy := 0
+	var misplaced := 0
+	for c in s._traffic:
+		var r: Dictionary = s.roads[int(c["road"])]
+		if str(r["k"]) != "motorway":
+			continue
+		s._place(c)
+		on_fwy += 1
+		var node: Node3D = c["node"]
+		var p := Vector2(node.position.x, node.position.z)
+		var pts: PackedVector2Array = r["pts"]
+		var best := INF
+		for i in pts.size() - 1:
+			var ab := pts[i + 1] - pts[i]
+			var t := clampf((p - pts[i]).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+			best = minf(best, p.distance_to(pts[i] + ab * t))
+		if best > float(r["w"]) / 2.0 - 0.9:
+			misplaced += 1
+	check(on_fwy > 50 and misplaced == 0, "the %d cars on freeways are all within their carriageway's lanes" % on_fwy)
+	# ---- the screen, saving
+	s._update_hud()
+	await process_frame
+	check(str(s._hud_top.text).contains("above the sea") and (s._hud_right as Label).get_global_rect().end.x <= 1280.0, "the readout says where you are and how high, and fits on the screen")
+	check(s.save() and FileAccess.file_exists(SAVE), "saves to its own file")
+	var cam: Vector3 = s.rig.position
+	s.queue_free()
+	await process_frame
+	var s2: Node3D = await _open()
+	check(Vector2(s2.rig.position.x, s2.rig.position.z).distance_to(Vector2(cam.x, cam.z)) < 1.0, "and opens where it was left")
+	s2.queue_free()
+	await process_frame
+	var after := FileAccess.get_modified_time(main_save) if FileAccess.file_exists(main_save) else -1
+	check(after == before, "the 1827 save is untouched")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	print("%d failed" % fails)
+	quit(1 if fails > 0 else 0)

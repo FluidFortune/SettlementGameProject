@@ -1467,6 +1467,20 @@ zone?" He was right: a ramp ran beside the deck and stopped at its top with the 
 A town saved by the 8 Dec build (a line on each of two roads, ramps without merge lanes) is kept as a second fixture
 and checked: it opens, gets its merge lanes, and its lines are finished and ridden. 114 checks. Still not on the website.
 
+**Los Angeles, today: a third playable (owner, 8 Dec).** "What about elevation? I'm thinking Los Angeles. Hollywood Hills.
+Would you be able to create a scenario of modern day Los Angeles as a third playable? … that would give a good idea of
+what that would look like and also make sure freeways are actually to scale." Asked how much: "Hollywood to Downtown. We
+need some hilly areas included though. Echo Park. Silverlake. Los Feliz. Areas like that. Dodger Stadium built into the
+hill." And the hill-building tools for "Los Angeles only for now". Decided: built from public data, not drawn by hand,
+so its scale can be checked: OpenStreetMap (© OpenStreetMap contributors, ODbL) for streets, freeways, buildings and
+water, and the USGS 3DEP survey (via the AWS Terrain Tiles) for the ground; 15 by 14 squares of 768 m, the 1827 game's
+square. Freeway lanes are drawn at 3.66 m (12 ft); measured against the map's own carriageway lines where the 101 is four
+lanes each way, the widths fill the space exactly (0.6 m to spare). The survey matches the heights the map records for
+nine peaks within 6.5 m. Dodger Stadium's stands are drawn on the map's outline in a shape of the game's own (no logos,
+no copied design). The city is drawn as it's needed (detail within about 2.3 km of the camera, towers everywhere). Its
+own scene and save (`expansions/los-angeles-today/`), never loaded by the 1827 game. Next there: building on the hills,
+with a real maximum grade, cuts, fill and viaducts. Not on the website.
+
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to
 come into play." And: "This could also be where further exploration starts to occur and region building starts." So:

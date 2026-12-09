@@ -1,0 +1,1124 @@
+extends Node3D
+## Los Angeles, today: a third playable scenario, apart from the 1827 game and the Hill Valley Scenario.
+## The real city from Hollywood to Downtown, with the hills: Hollywood Hills, Griffith Park, Los Feliz,
+## Silver Lake, Echo Park, Elysian Park and Dodger Stadium in Chavez Ravine. 15 by 14 squares of 768 m.
+##
+## Everything is built from public map data by tools/build_data.py (the result is in data/):
+## the ground from the USGS 3DEP survey, and the streets, freeways, rail lines, water and buildings
+## from OpenStreetMap (© OpenStreetMap contributors, ODbL). Roads are drawn at their real widths:
+## a freeway lane is 3.66 m (12 ft), with a 2.4 m shoulder outside and a narrow one by the barrier.
+##
+## The city is big, so it's drawn as it's needed: the ground everywhere, coarsely; and close to where
+## you are looking, the ground in detail, the roads and the buildings, square by square. Towers over
+## 40 m are drawn everywhere, so the skyline is always there.
+##
+## Run it on its own (Run Current Scene). It saves to user://la_today.json and opens nothing else.
+
+const DIR := "res://expansions/los-angeles-today/data/"
+const SAVE_PATH := "user://la_today.json"
+const SAVE_VERSION := 1
+const Rig = preload("res://scripts/camera/camera_rig.gd")
+const NEAR := 2300.0  # squares this close to where you're looking are drawn in detail
+const FAR := 2900.0  # and let go again beyond this
+const LIFT := {"motorway": 0.16, "trunk": 0.15, "motorway_link": 0.155, "trunk_link": 0.15, "primary": 0.14, "primary_link": 0.14,
+	"secondary": 0.13, "secondary_link": 0.13, "tertiary": 0.12, "tertiary_link": 0.12, "residential": 0.11, "unclassified": 0.11,
+	"living_street": 0.105, "service": 0.09, "pedestrian": 0.085, "footway": 0.08, "path": 0.08, "steps": 0.08, "track": 0.08}
+const ROAD_COL := {"motorway": Color(0.36, 0.36, 0.37), "motorway_link": Color(0.36, 0.36, 0.37), "trunk": Color(0.33, 0.33, 0.34),
+	"primary": Color(0.3, 0.3, 0.31), "secondary": Color(0.31, 0.31, 0.32), "tertiary": Color(0.32, 0.32, 0.33), "residential": Color(0.34, 0.34, 0.35),
+	"service": Color(0.4, 0.4, 0.4), "pedestrian": Color(0.68, 0.64, 0.58), "footway": Color(0.66, 0.62, 0.55), "path": Color(0.6, 0.53, 0.42),
+	"steps": Color(0.7, 0.68, 0.64), "track": Color(0.58, 0.5, 0.38)}
+const WALKS := ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "trunk"]
+const COVER_COL := [Color(0.56, 0.56, 0.49), Color(0.38, 0.54, 0.28), Color(0.45, 0.46, 0.32), Color(0.3, 0.42, 0.25), Color(0.38, 0.6, 0.3),
+	Color(0.42, 0.42, 0.43), Color(0.3, 0.42, 0.48), Color(0.4, 0.55, 0.32), Color(0.62, 0.61, 0.56), Color(0.55, 0.53, 0.5), Color(0.35, 0.57, 0.29)]
+const SPEED := {"motorway": 29.0, "trunk": 22.0, "motorway_link": 16.0, "trunk_link": 14.0, "primary": 14.0, "primary_link": 11.0,
+	"secondary": 13.0, "secondary_link": 10.0, "tertiary": 11.0, "tertiary_link": 9.0}
+const CAR_COLORS := [Color(0.9, 0.9, 0.9), Color(0.1, 0.1, 0.12), Color(0.55, 0.56, 0.58), Color(0.7, 0.72, 0.74), Color(0.2, 0.3, 0.55),
+	Color(0.6, 0.1, 0.1), Color(0.85, 0.85, 0.82), Color(0.25, 0.25, 0.28), Color(0.4, 0.45, 0.5), Color(0.75, 0.6, 0.3)]
+const HELP := "Mouse: scroll zoom · right-drag orbit · wheel-press pan · thumb wheel turn\nW/A/S/D move · Q/E turn · R/F tilt · O the whole map\nV drive a car (W/S go and brake, A/D steer; V again to get out)\nT time of day · L labels · H hide these · F5 save"
+
+var save_path := SAVE_PATH
+var built_ok := false
+# The ground: heights (m) on an 8 m grid, and what covers each point.
+var gx := 0
+var gz := 0
+var x0 := 0.0
+var z0 := 0.0
+var cell := 8.0
+var heights := PackedFloat32Array()
+var cover := PackedByteArray()
+var nx := 15
+var nz := 14
+var square := 768.0
+var map: Dictionary = {}
+var roads: Array = []  # each: {k, w, pts: PackedVector2Array, ys: PackedFloat32Array, nor: PackedVector2Array, b, t, ...}
+var road_at := {}  # square index -> [[road, from point, to point], ...]
+var _hash := {}  # 32 m cell -> [road index, point index] of the segments over it, for driving
+# Buildings, as read: per building [first vertex, vertex count, base cm, height cm, colour, square].
+var b_meta := PackedInt32Array()
+var b_index := PackedInt32Array()
+var b_verts := PackedFloat32Array()
+var squares: Array = []  # per square: {coarse, detail: Node3D or null, state}
+var _queue: Array[int] = []
+var _check_t := 0.0
+var rig: Node3D
+var sun: DirectionalLight3D
+var env: Environment
+var sky_mat: ProceduralSkyMaterial
+var hour := 15.0
+var mat: StandardMaterial3D
+var labels_on := true
+var _labels: Node3D
+var _hud_top: Label
+var _hud_right: Label
+var _hud_keys: Label
+var _hud_msg: Label
+var _msg_t := 0.0
+var mode := "free"
+var car: Node3D
+var car_speed := 0.0
+var _traffic: Array = []  # cars: {node, road, lane, d, dir, v}
+var _lanes: Array = []  # drivable roads for traffic: [road index, ...]
+var _ends := {}  # point key -> [[road, end (0 start, 1 end)], ...]
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_t0 = Time.get_ticks_msec()
+	_rng.seed = 2026
+	mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.92
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_read_ground()
+	_lap("_read_ground()")
+	_read_map()
+	_lap("_read_map()")
+	_read_buildings()
+	_lap("_read_buildings()")
+	_environment()
+	_lap("_environment()")
+	_coarse_ground()
+	_lap("_coarse_ground()")
+	_skyline()
+	_lap("_skyline()")
+	_build_water()
+	_lap("_build_water()")
+	_build_labels()
+	_lap("_build_labels()")
+	_build_car()
+	_lap("_build_car()")
+	rig = Rig.new()
+	rig.name = "CameraRig"
+	add_child(rig)
+	rig.world_min = Vector2(x0, z0)
+	rig.world_max = Vector2(x0 + nx * square, z0 + nz * square)
+	rig.max_distance = 7000.0
+	rig.ground = ground
+	(rig.get_child(0) as Camera3D).far = 16000.0
+	_build_hud()
+	_build_traffic(360)
+	_lap("traffic")
+	var loaded := _load()
+	if not loaded:
+		_view_to(Vector3(-1450.0, 0.0, -2930.0), 205.0, -24.0, 900.0)  # from Hollywood, toward Downtown
+	_update_sun()
+	_stream(true)
+	_lap("stream")
+	built_ok = true
+	_say("Los Angeles today: Hollywood to Downtown, with the hills. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey.")
+
+
+var _t0 := 0
+var timings := {}  # how long each part of opening took (ms)
+
+
+func _lap(what: String) -> void:
+	var now := Time.get_ticks_msec()
+	timings[what] = now - _t0 if _t0 > 0 else 0
+	_t0 = now
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and built_ok:
+		save()
+
+
+# ---------------------------------------------------------------- reading the data
+
+func _unzip(file: String) -> PackedByteArray:
+	return FileAccess.get_file_as_bytes(DIR + file).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+
+
+func _read_ground() -> void:
+	var b := _unzip("ground.bin.gz")
+	gx = b.decode_s32(0)
+	gz = b.decode_s32(4)
+	x0 = b.decode_float(8)
+	z0 = b.decode_float(12)
+	cell = b.decode_float(16)
+	var n := gx * gz
+	heights = b.slice(20, 20 + n * 4).to_float32_array()
+	cover = b.slice(20 + n * 4, 20 + n * 5)
+
+
+func _read_map() -> void:
+	var text := _unzip("map.json.gz").get_string_from_utf8()
+	map = JSON.parse_string(text)
+	nx = int(map["squares"][0])
+	nz = int(map["squares"][1])
+	square = float(map["square"])
+	for k in nx * nz:
+		road_at[k] = []
+	for r in map["roads"]:
+		var flat: Array = r["p"]
+		var pts := PackedVector2Array()
+		for i in range(0, flat.size(), 2):
+			pts.append(Vector2(float(flat[i]), float(flat[i + 1])))
+		var ys := PackedFloat32Array(r["y"])
+		var nor := PackedVector2Array()
+		nor.resize(pts.size())
+		for i in pts.size():
+			var a := pts[maxi(i - 1, 0)]
+			var b := pts[mini(i + 1, pts.size() - 1)]
+			var d := (b - a).normalized()
+			nor[i] = Vector2(-d.y, d.x)
+		var rec := {"k": str(r["k"]), "w": float(r["w"]), "pts": pts, "ys": ys, "nor": nor, "b": r.has("b"), "t": r.has("t"),
+			"n": str(r.get("n", "")), "ref": str(r.get("r", "")), "lanes": int(str(r.get("l", "0")).split(";")[0].to_int()), "o": str(r.get("o", ""))}
+		var ri := roads.size()
+		roads.append(rec)
+		# Its segments, by the square their middle is in; and the 32 m cells they cross, for driving on.
+		var run_sq := -1
+		var run_from := 0
+		for i in pts.size() - 1:
+			var mid := (pts[i] + pts[i + 1]) / 2.0
+			var sq := _square_of(mid)
+			if sq != run_sq:
+				if run_sq >= 0:
+					(road_at[run_sq] as Array).append([ri, run_from, i])
+				run_sq = sq
+				run_from = i
+			if not bool(rec["t"]):
+				var key := Vector2i(floori(mid.x / 32.0), floori(mid.y / 32.0))
+				if not _hash.has(key):
+					_hash[key] = []
+				(_hash[key] as Array).append(Vector2i(ri, i))
+		if run_sq >= 0:
+			(road_at[run_sq] as Array).append([ri, run_from, pts.size() - 1])
+
+
+func _read_buildings() -> void:
+	var b := _unzip("buildings.bin.gz")
+	var nb := b.decode_s32(0)
+	var nv := b.decode_s32(4)
+	var nc := b.decode_s32(8)
+	var at := 12
+	b_meta = b.slice(at, at + nb * 24).to_int32_array()
+	at += nb * 24
+	b_index = b.slice(at, at + nc * 8).to_int32_array()
+	at += nc * 8
+	b_verts = b.slice(at, at + nv * 8).to_float32_array()
+
+
+func _square_of(p: Vector2) -> int:
+	var i := clampi(floori((p.x - x0) / square), 0, nx - 1)
+	var j := clampi(floori((p.y - z0) / square), 0, nz - 1)
+	return i + j * nx
+
+
+## The height of the ground (graded under the roads) at a place.
+func ground(x: float, z: float) -> float:
+	var fx := clampf((x - x0) / cell, 0.0, gx - 1.001)
+	var fz := clampf((z - z0) / cell, 0.0, gz - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var tx := fx - i
+	var tz := fz - j
+	var k := j * gx + i
+	return lerpf(lerpf(heights[k], heights[k + 1], tx), lerpf(heights[k + gx], heights[k + gx + 1], tx), tz)
+
+
+func cover_at(x: float, z: float) -> int:
+	var i := clampi(roundi((x - x0) / cell), 0, gx - 1)
+	var j := clampi(roundi((z - z0) / cell), 0, gz - 1)
+	return cover[j * gx + i]
+
+
+## The top of what can be driven on at a place, for something now at height y: a road or a bridge
+## within reach (the highest not far above y), else the ground.
+func surface(p: Vector2, y: float) -> float:
+	var best := -INF
+	var key := Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for seg: Vector2i in _hash.get(key + Vector2i(dx, dz), []):
+				var r: Dictionary = roads[seg.x]
+				var pts: PackedVector2Array = r["pts"]
+				var a := pts[seg.y]
+				var b := pts[seg.y + 1]
+				var ab := b - a
+				var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+				if p.distance_to(a + ab * t) > float(r["w"]) / 2.0 + 0.3:
+					continue
+				var ys: PackedFloat32Array = r["ys"]
+				var top := lerpf(ys[seg.y], ys[seg.y + 1], t) + float(LIFT.get(str(r["k"]), 0.1)) + 0.05
+				if top <= y + 1.6 and top > best:
+					best = top
+	return best if best > -INF else ground(p.x, p.y)
+
+
+# ---------------------------------------------------------------- the ground
+
+func _environment() -> void:
+	var sky := Sky.new()
+	sky_mat = ProceduralSkyMaterial.new()
+	sky.sky_material = sky_mat
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.55  # the rest neutral, so the city isn't tinted blue by the sky
+	env.ambient_light_color = Color(0.8, 0.78, 0.74)
+	env.fog_enabled = true
+	env.fog_density = 0.00004  # a little haze over the basin
+	env.fog_light_color = Color(0.78, 0.82, 0.88)
+	env.fog_sky_affect = 0.3
+	sky_mat.sky_top_color = Color(0.32, 0.5, 0.78)
+	sky_mat.sky_horizon_color = Color(0.72, 0.78, 0.86)
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 1200.0
+	add_child(sun)
+
+
+func _update_sun() -> void:
+	var up := sin(PI * (hour - 6.8) / 10.4)  # December: the sun up from about a quarter to seven to five
+	var day := clampf(up * 3.0, 0.0, 1.0)
+	sun.rotation_degrees = Vector3(-maxf(up, 0.02) * 34.0, 180.0 - (hour - 12.0) * 15.0, 0.0)
+	sun.light_energy = day * 1.2
+	sun.light_color = Color(1.0, 0.75, 0.55).lerp(Color(1, 0.97, 0.92), clampf(up * 2.0, 0.0, 1.0))
+	sun.visible = day > 0.01
+	sky_mat.sky_energy_multiplier = lerpf(0.05, 1.0, day)
+	env.ambient_light_energy = lerpf(0.2, 1.0, day)
+	env.fog_light_color = Color(0.07, 0.08, 0.12).lerp(Color(0.78, 0.82, 0.88), day)
+
+
+## The colour of the ground at a grid point: what covers it, shaded a little by how steep it is.
+func _ground_col(i: int, j: int) -> Color:
+	var c: Color = COVER_COL[cover[j * gx + i]]
+	var h := heights[j * gx + i]
+	var east := heights[j * gx + mini(i + 1, gx - 1)] - h
+	var south := heights[mini(j + 1, gz - 1) * gx + i] - h
+	var shade := clampf(1.0 - (east * 0.5 - south * 0.3) / cell, 0.75, 1.15)
+	var n := float(((i * 73856093) ^ (j * 19349663)) & 1023) / 1023.0  # a little speckle, so a field isn't one flat colour
+	var out := c * (shade - 0.02 + n * 0.04)
+	out.a = 1.0
+	return out
+
+
+## A piece of the ground as a mesh, every `step` grid points.
+func _ground_mesh(i0: int, j0: int, count: int, step: int) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var norms := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var side := int(count / float(step)) + 1
+	for jj in side:
+		for ii in side:
+			var i := mini(i0 + ii * step, gx - 1)
+			var j := mini(j0 + jj * step, gz - 1)
+			var h := heights[j * gx + i]
+			verts.append(Vector3(x0 + i * cell, h - (0.25 if step == 1 else 1.5), z0 + j * cell))
+			var hx := heights[j * gx + mini(i + 1, gx - 1)] - heights[j * gx + maxi(i - 1, 0)]
+			var hz := heights[mini(j + 1, gz - 1) * gx + i] - heights[maxi(j - 1, 0) * gx + i]
+			norms.append(Vector3(-hx, 2.0 * cell, -hz).normalized())
+			cols.append(_ground_col(i, j))
+	for jj in side - 1:
+		for ii in side - 1:
+			var a := jj * side + ii
+			idx.append_array([a, a + 1, a + side, a + 1, a + side + 1, a + side])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
+func _coarse_ground() -> void:
+	var per := int(square / cell)
+	for k in nx * nz:
+		var i := k % nx
+		var j := floori(float(k) / nx)
+		var mi := MeshInstance3D.new()
+		mi.name = "Ground_%d" % k
+		mi.mesh = _ground_mesh(i * per, j * per, per, 4)
+		mi.material_override = mat
+		add_child(mi)
+		squares.append({"coarse": mi, "detail": null, "centre": Vector2(x0 + (i + 0.5) * square, z0 + (j + 0.5) * square)})
+
+
+# ---------------------------------------------------------------- drawing a square in detail
+
+## Squares near where you're looking are drawn in detail (a few each frame); far ones let go.
+func _stream(all_now := false) -> void:
+	var focus := Vector2(rig.position.x, rig.position.z)
+	if car.visible and mode == "drive":
+		focus = Vector2(car.position.x, car.position.z)
+	var reach := NEAR + clampf(float(rig.distance) - 600.0, 0.0, 1200.0)
+	var want: Array = []
+	for k in squares.size():
+		var sq: Dictionary = squares[k]
+		var d := focus.distance_to(sq["centre"])
+		if d < reach and sq["detail"] == null and not _queue.has(k):
+			want.append([d, k])
+		elif d > reach + (FAR - NEAR) and sq["detail"] != null:
+			(sq["detail"] as Node).queue_free()
+			sq["detail"] = null
+			(sq["coarse"] as Node3D).visible = true
+	want.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	for w in want:
+		_queue.append(int(w[1]))
+	if all_now:
+		while not _queue.is_empty():
+			_detail(_queue.pop_front())
+
+
+func _detail(k: int) -> void:
+	var sq: Dictionary = squares[k]
+	if sq["detail"] != null:
+		return
+	var root := Node3D.new()
+	root.name = "Square_%d" % k
+	var per := int(square / cell)
+	var g := MeshInstance3D.new()
+	g.mesh = _ground_mesh((k % nx) * per, floori(float(k) / nx) * per, per, 1)
+	g.material_override = mat
+	root.add_child(g)
+	var bt := Tri.new()
+	_draw_roads(bt, k)
+	_draw_buildings(bt, k, false)
+	root.add_child(bt.commit(mat))
+	add_child(root)
+	sq["detail"] = root
+	(sq["coarse"] as Node3D).visible = false
+
+
+## Triangles gathered into one mesh.
+class Tri:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+
+	func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, col: Color) -> void:
+		var nn := (b - a).cross(e - a)
+		if nn.length_squared() < 1e-10:
+			nn = (d - b).cross(e - b)
+		nn = nn.normalized()
+		if nn.y < -0.01:
+			nn = -nn
+		v.append_array([a, b, d, a, d, e])
+		for k in 6:
+			n.append(nn)
+			c.append(col)
+
+	func wall(a: Vector3, b: Vector3, top: float, bottom: float, out: Vector3, col: Color) -> void:
+		var p0 := Vector3(a.x, bottom, a.z)
+		var p1 := Vector3(b.x, bottom, b.z)
+		var p2 := Vector3(b.x, top, b.z)
+		var p3 := Vector3(a.x, top, a.z)
+		v.append_array([p0, p1, p2, p0, p2, p3])
+		for k in 6:
+			n.append(out)
+			c.append(col)
+
+	func commit(m: Material) -> MeshInstance3D:
+		var mi := MeshInstance3D.new()
+		mi.material_override = m
+		if v.is_empty():
+			return mi
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = n
+		arr[Mesh.ARRAY_COLOR] = c
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mi.mesh = am
+		return mi
+
+
+func _v3(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+
+func _draw_roads(bt: Tri, k: int) -> void:
+	for run in road_at[k]:
+		var r: Dictionary = roads[int(run[0])]
+		if bool(r["t"]):
+			continue
+		var kind := str(r["k"])
+		var pts: PackedVector2Array = r["pts"]
+		var ys: PackedFloat32Array = r["ys"]
+		var nor: PackedVector2Array = r["nor"]
+		var w := float(r["w"])
+		var half := w / 2.0
+		var lift := float(LIFT.get(kind, 0.1))
+		var col: Color = ROAD_COL.get(kind, ROAD_COL["residential"])
+		var bridge := bool(r["b"])
+		var fwy := kind in ["motorway", "motorway_link", "trunk", "trunk_link"]
+		var walks := kind in WALKS and not bridge
+		for i in range(int(run[1]), int(run[2])):
+			var a := pts[i]
+			var b := pts[i + 1]
+			var na := nor[i]
+			var nb := nor[i + 1]
+			var ya := ys[i] + lift
+			var yb := ys[i + 1] + lift
+			bt.quad(_v3(a + na * half, ya), _v3(a - na * half, ya), _v3(b - nb * half, yb), _v3(b + nb * half, yb), col)
+			if walks:
+				for sgn: float in [-1.0, 1.0]:
+					bt.quad(_v3(a + na * sgn * half, ys[i] + 0.04), _v3(a + na * sgn * (half + 2.4), ys[i] + 0.04),
+						_v3(b + nb * sgn * (half + 2.4), ys[i + 1] + 0.04), _v3(b + nb * sgn * half, ys[i + 1] + 0.04), Color(0.7, 0.69, 0.65))
+			if bridge:
+				# The deck: its edges, its underside, its parapets; a pier where it's high enough to need one.
+				for sgn: float in [-1.0, 1.0]:
+					var ea := a + na * sgn * half
+					var eb := b + nb * sgn * half
+					bt.wall(_v3(ea, 0), _v3(eb, 0), ya, ya - 1.4, _v3(na * sgn, 0), Color(0.62, 0.61, 0.58))
+					bt.quad(_v3(ea, ya + 0.9), _v3(eb, yb + 0.9), _v3(eb, yb), _v3(ea, ya), Color(0.72, 0.71, 0.68))
+				bt.quad(_v3(a + na * half, ya - 1.4), _v3(a - na * half, ya - 1.4), _v3(b - nb * half, yb - 1.4), _v3(b + nb * half, yb - 1.4), Color(0.45, 0.44, 0.42))
+				var gy := ground(a.x, a.y)
+				if i % 4 == 2 and ya - gy > 4.0:
+					var dir := (b - a).normalized()
+					for c in [a + na * half * 0.5, a - na * half * 0.5]:
+						var cc: Vector2 = c
+						for q in 4:
+							var o := [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]
+							var p0: Vector2 = cc + (dir * o[q].x + na * o[q].y) * 0.8
+							var p1: Vector2 = cc + (dir * o[(q + 1) % 4].x + na * o[(q + 1) % 4].y) * 0.8
+							bt.wall(_v3(p0, 0), _v3(p1, 0), ya - 1.4, gy - 0.5, _v3((p0 + p1) / 2.0 - cc, 0).normalized(), Color(0.66, 0.65, 0.62))
+			else:
+				# A verge down the sides, so a road on a slope doesn't float.
+				for sgn: float in [-1.0, 1.0]:
+					var ea := a + na * sgn * (half + (2.4 if walks else 0.0))
+					var eb := b + nb * sgn * (half + (2.4 if walks else 0.0))
+					bt.wall(_v3(ea, 0), _v3(eb, 0), minf(ya, ys[i] + 0.04), ys[i] - 1.5, _v3(na * sgn, 0), col.darkened(0.2))
+			# Lane lines: a freeway's every 3.66 m, dashed, with solid edge lines; a two-way street's centre line.
+			if fwy and i % 2 == 0:
+				var lanes := maxi(int(r["lanes"]), 1)
+				var left := -half + 0.6
+				var seg := b - a
+				var dash := minf(3.0, seg.length())
+				for l in range(1, lanes):
+					var off := left + l * 3.66
+					_paint(bt, a, na, a + seg.normalized() * dash, nb, -off, 0.12, ya + 0.02, Color(0.92, 0.92, 0.88))
+			if fwy:
+				_paint(bt, a, na, b, nb, -(-half + 0.6), 0.15, ya + 0.02, Color(0.95, 0.85, 0.3))
+				_paint(bt, a, na, b, nb, -(half - 2.4), 0.15, ya + 0.02, Color(0.92, 0.92, 0.88))
+			elif kind in ["primary", "secondary", "tertiary"] and str(r["o"]) not in ["yes", "-1"]:
+				_paint(bt, a, na, b, nb, 0.15, 0.1, ya + 0.02, Color(0.95, 0.8, 0.25))
+				_paint(bt, a, na, b, nb, -0.15, 0.1, ya + 0.02, Color(0.95, 0.8, 0.25))
+
+
+## A painted line `off` metres to the right of a segment's middle (the left is +normal), `w` wide.
+func _paint(bt: Tri, a: Vector2, na: Vector2, b: Vector2, nb: Vector2, off: float, w: float, y: float, col: Color) -> void:
+	var pa := a - na * off
+	var pb := b - nb * off
+	bt.quad(_v3(pa + na * w / 2.0, y), _v3(pa - na * w / 2.0, y), _v3(pb - nb * w / 2.0, y), _v3(pb + nb * w / 2.0, y), col)
+
+
+func _draw_buildings(bt: Tri, k: int, towers_only: bool) -> void:
+	var first := b_index[k * 2]
+	var count := b_index[k * 2 + 1]
+	for n in range(first, first + count):
+		var m := n * 6
+		var top_h := b_meta[m + 3] / 100.0
+		if (top_h > 40.0) != towers_only:
+			continue
+		var start := b_meta[m]
+		var cnt := b_meta[m + 1]
+		var base := b_meta[m + 2] / 100.0
+		var packed := b_meta[m + 4]
+		var col := Color(((packed >> 16) & 255) / 255.0, ((packed >> 8) & 255) / 255.0, (packed & 255) / 255.0)
+		var poly := PackedVector2Array()
+		for q in cnt:
+			poly.append(Vector2(b_verts[(start + q) * 2], b_verts[(start + q) * 2 + 1]))
+		var area := 0.0
+		for q in cnt:
+			area += poly[q].cross(poly[(q + 1) % cnt])
+		var turn := 1.0 if area > 0.0 else -1.0
+		var top := base + top_h
+		for q in cnt:
+			var a := poly[q]
+			var b := poly[(q + 1) % cnt]
+			var e := (b - a).normalized()
+			var out := Vector3(e.y, 0.0, -e.x) * turn
+			var shade := 0.9 + 0.1 * absf(out.x)
+			bt.wall(_v3(a, 0), _v3(b, 0), top, base - 0.6, out, col * shade)
+		var roof := col.darkened(0.12)
+		if absf(area) < 500.0 and top_h < 9.0:
+			roof = Color(0.62, 0.36, 0.26) if (packed & 3) != 0 else Color(0.5, 0.48, 0.46)  # tile or shingle
+		var tris := Geometry2D.triangulate_polygon(poly)
+		for t in range(0, tris.size(), 3):
+			bt.v.append_array([_v3(poly[tris[t]], top), _v3(poly[tris[t + 1]], top), _v3(poly[tris[t + 2]], top)])
+			for z in 3:
+				bt.n.append(Vector3.UP)
+				bt.c.append(roof)
+
+
+## The towers, everywhere at once: the skyline is seen from the hills.
+func _skyline() -> void:
+	var bt := Tri.new()
+	for k in nx * nz:
+		_draw_buildings(bt, k, true)
+	var mi := bt.commit(mat)
+	mi.name = "Skyline"
+	add_child(mi)
+
+
+func _build_water() -> void:
+	var bt := Tri.new()
+	for w in map["water"]:
+		var flat: Array = w["p"]
+		var poly := PackedVector2Array()
+		for i in range(0, flat.size(), 2):
+			poly.append(Vector2(float(flat[i]), float(flat[i + 1])))
+		var y := float(w["y"])
+		var tris := Geometry2D.triangulate_polygon(poly)
+		for t in range(0, tris.size(), 3):
+			bt.v.append_array([_v3(poly[tris[t]], y), _v3(poly[tris[t + 1]], y), _v3(poly[tris[t + 2]], y)])
+			for z in 3:
+				bt.n.append(Vector3.UP)
+				bt.c.append(Color(0.24, 0.4, 0.5))
+	var mi := bt.commit(mat)
+	mi.name = "Water"
+	add_child(mi)
+	for st in map.get("stadiums", []):
+		_stadium(st)
+
+
+## A ballpark's stands, on the map's outline of it: tiers rising from the field to the outline, tall
+## behind home plate and low round the outfield, set into the hill. (The shape is this game's own.)
+func _stadium(st: Dictionary) -> void:
+	var flat: Array = st["p"]
+	var outline := PackedVector2Array()
+	for i in range(0, flat.size(), 2):
+		outline.append(Vector2(float(flat[i]), float(flat[i + 1])))
+	var c := Vector2.ZERO
+	for q in outline:
+		c += q
+	c /= outline.size()
+	var field := ground(c.x, c.y) + 0.3
+	var home := Vector2(float(st["home"][0]), float(st["home"][1]))
+	var bt := Tri.new()
+	var n := outline.size()
+	for i in n:
+		var a := outline[i]
+		var b := outline[(i + 1) % n]
+		# How much of the bowl is stands here: all of it behind home plate, a low bank in the outfield.
+		var behind := clampf(((a + b) / 2.0 - c).normalized().dot(home) * 0.5 + 0.5, 0.0, 1.0)
+		var top := field + lerpf(6.0, 34.0, smoothstep(0.25, 0.75, behind))
+		var ia := c + (a - c) * 0.62
+		var ib := c + (b - c) * 0.62
+		for tier in 5:
+			var f0 := tier / 5.0
+			var f1 := (tier + 1) / 5.0
+			var y := lerpf(field + 2.0, top, f1)
+			var col := Color(0.2, 0.38, 0.62) if tier % 2 == 0 else Color(0.85, 0.83, 0.78)
+			bt.quad(_v3(ia.lerp(a, f0), y), _v3(ib.lerp(b, f0), y), _v3(ib.lerp(b, f1), y), _v3(ia.lerp(a, f1), y), col)
+			bt.wall(_v3(ia.lerp(a, f0), 0), _v3(ib.lerp(b, f0), 0), y, lerpf(field + 2.0, top, f0), _v3(c - a, 0).normalized(), Color(0.75, 0.74, 0.7))
+		var out := _v3(a - c, 0).normalized()
+		bt.wall(_v3(a, 0), _v3(b, 0), top + 1.0, minf(ground(a.x, a.y), field) - 1.0, out, Color(0.82, 0.81, 0.77))
+	# The roof over the top rows behind home plate.
+	for i in n:
+		var a := outline[i]
+		var b := outline[(i + 1) % n]
+		var behind := ((a + b) / 2.0 - c).normalized().dot(home)
+		if behind > 0.35:
+			var top := field + 36.0
+			bt.quad(_v3(a, top), _v3(b, top), _v3(c + (b - c) * 0.9, top), _v3(c + (a - c) * 0.9, top), Color(0.9, 0.9, 0.88))
+	var mi := bt.commit(mat)
+	mi.name = "Ballpark"
+	add_child(mi)
+
+
+# ---------------------------------------------------------------- names over the map
+
+func _build_labels() -> void:
+	_labels = Node3D.new()
+	_labels.name = "Labels"
+	add_child(_labels)
+	for p in map["places"]:
+		var kind := str(p["k"])
+		if kind not in ["neighbourhood", "suburb", "quarter", "peak", "viewpoint", "attraction", "museum"]:
+			continue
+		var at := Vector2(float(p["p"][0]), float(p["p"][1]))
+		var big := kind in ["neighbourhood", "suburb", "quarter"]
+		_label(str(p["n"]), at, 60.0 if big else 25.0, 46 if big else 30, Color(1, 0.97, 0.85) if big else Color(0.85, 1, 0.9), 5000.0 if big else 1800.0)
+	for a in map["named"]:
+		if float(a["a"]) < 20000.0 and str(a["n"]) not in ["Dodger Stadium"]:
+			continue
+		_label(str(a["n"]), Vector2(float(a["p"][0]), float(a["p"][1])), 30.0, 30, Color(0.9, 1.0, 0.85), 2500.0)
+	# Freeway numbers, once a kilometre or so along each.
+	var seen := {}
+	for r in roads:
+		if str(r["k"]) != "motorway" or str(r["ref"]) == "":
+			continue
+		var pts: PackedVector2Array = r["pts"]
+		var mid := pts[pts.size() >> 1]
+		var key := "%s_%d_%d" % [str(r["ref"]), floori(mid.x / 900.0), floori(mid.y / 900.0)]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		_label(str(r["ref"]).split(";")[0], mid, 18.0, 28, Color(1.0, 1.0, 1.0), 2200.0)
+
+
+func _label(text: String, at: Vector2, up: float, size: int, col: Color, reach: float) -> void:
+	var lb := Label3D.new()
+	lb.text = text
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.font_size = size
+	lb.pixel_size = 0.25 if size > 40 else 0.12
+	lb.outline_size = 10
+	lb.modulate = col
+	lb.no_depth_test = size > 40
+	lb.visibility_range_end = reach
+	lb.position = Vector3(at.x, ground(at.x, at.y) + up, at.y)
+	_labels.add_child(lb)
+
+
+# ---------------------------------------------------------------- a car to drive, and the traffic
+
+func _car_node(col: Color) -> Node3D:
+	var n := Node3D.new()
+	var parts := [[Vector3(1.85, 0.7, 4.7), 0.55, col], [Vector3(1.7, 0.55, 2.5), 1.15, col.darkened(0.1)], [Vector3(1.72, 0.4, 2.3), 1.2, Color(0.15, 0.18, 0.22)]]
+	for part in parts:
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = part[0]
+		mi.mesh = box
+		mi.position.y = part[1]
+		var m := StandardMaterial3D.new()
+		m.albedo_color = part[2]
+		mi.material_override = m
+		n.add_child(mi)
+	return n
+
+
+func _build_car() -> void:
+	car = _car_node(Color(0.7, 0.12, 0.1))
+	car.name = "YourCar"
+	add_child(car)
+	var lb := Label3D.new()
+	lb.text = "you"
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.font_size = 30
+	lb.pixel_size = 0.03
+	lb.outline_size = 8
+	lb.position.y = 3.2
+	car.add_child(lb)
+	_park_car(Vector2(-1450.0, -2930.0))
+
+
+## Puts the car on the nearest road to a place.
+func _park_car(p: Vector2) -> void:
+	var best := Vector2i(-1, -1)
+	var gap := INF
+	for key in _hash:
+		var c: Vector2i = key
+		if absf(c.x * 32.0 - p.x) > 200.0 or absf(c.y * 32.0 - p.y) > 200.0:
+			continue
+		for seg: Vector2i in _hash[key]:
+			var near_road: Dictionary = roads[seg.x]
+			if str(near_road["k"]) in ["footway", "path", "steps", "track", "service"]:
+				continue
+			var q: Vector2 = (near_road["pts"] as PackedVector2Array)[seg.y]
+			if q.distance_to(p) < gap:
+				gap = q.distance_to(p)
+				best = seg
+	if best.x < 0:
+		car.position = Vector3(p.x, ground(p.x, p.y), p.y)
+		return
+	var r: Dictionary = roads[best.x]
+	var pts: PackedVector2Array = r["pts"]
+	var a := pts[best.y]
+	var b := pts[best.y + 1]
+	car.position = Vector3(a.x, (r["ys"] as PackedFloat32Array)[best.y] + float(LIFT.get(str(r["k"]), 0.1)) + 0.05, a.y)
+	car.rotation.y = atan2(-(b - a).x, -(b - a).y)
+	car_speed = 0.0
+
+
+func drive_step(delta: float, throttle: float, steer: float) -> void:
+	var top := 34.0
+	if throttle > 0.0:
+		car_speed = move_toward(car_speed, top, 4.5 * throttle * delta)
+	elif throttle < 0.0:
+		car_speed = move_toward(car_speed, -6.0, 9.0 * -throttle * delta)
+	else:
+		car_speed = move_toward(car_speed, 0.0, 1.5 * delta)
+	car.rotation.y += steer * delta * clampf(absf(car_speed) / 6.0, 0.0, 1.0) * (1.6 if absf(car_speed) < 15.0 else 0.8) * signf(car_speed)
+	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
+	var p := Vector2(car.position.x, car.position.z) + heading * car_speed * delta
+	p.x = clampf(p.x, x0 + 5.0, x0 + nx * square - 5.0)
+	p.y = clampf(p.y, z0 + 5.0, z0 + nz * square - 5.0)
+	var y := surface(p, car.position.y)
+	if y > car.position.y + 1.6:
+		car_speed = 0.0  # a wall of earth or a kerb too high: stop
+		return
+	car.position = Vector3(p.x, lerpf(car.position.y, y, minf(1.0, delta * 12.0)) if y < car.position.y - 0.5 else y, p.y)
+
+
+func toggle_drive() -> void:
+	if mode == "drive":
+		mode = "free"
+		car_speed = 0.0
+		rig.follow_target = null
+		_say("Out of the car. The camera's yours again.")
+	else:
+		mode = "drive"
+		rig.distance = 22.0
+		rig.pitch_deg = -14.0
+		_say("Driving: W/↑ go, S/↓ brake and reverse, A/D or ←/→ steer. Roads, bridges and freeways are at their real sizes. V to get out.")
+
+
+## Cars on the bigger roads: each keeps its lane at its lane's speed, and at the end of a road takes
+## one that carries on from there. (They don't yet give way to one another.)
+func _build_traffic(count: int) -> void:
+	var total := 0.0
+	var weights: Array[float] = []
+	for ri in roads.size():
+		var r: Dictionary = roads[ri]
+		var kind := str(r["k"])
+		if not SPEED.has(kind) or bool(r["t"]):
+			continue
+		var pts: PackedVector2Array = r["pts"]
+		if pts.size() < 2:
+			continue
+		_lanes.append(ri)
+		var lanes := maxi(int(r["lanes"]), 1)
+		total += _len(r) * lanes * (3.0 if kind == "motorway" else 1.0)
+		weights.append(total)
+		for e in 2:
+			var key := _key(pts[0] if e == 0 else pts[pts.size() - 1])
+			if not _ends.has(key):
+				_ends[key] = []
+			(_ends[key] as Array).append([ri, e])
+	if _lanes.is_empty():
+		return
+	for n in count:
+		var pick := _rng.randf() * total
+		var at := weights.bsearch(pick)
+		var ri: int = _lanes[clampi(at, 0, _lanes.size() - 1)]
+		var r: Dictionary = roads[ri]
+		var dirs := _dirs(r)
+		var node := _car_node(CAR_COLORS[_rng.randi() % CAR_COLORS.size()])
+		add_child(node)
+		var c := {"node": node, "road": ri, "dir": dirs[_rng.randi() % dirs.size()], "lane": 0, "d": _rng.randf() * _len(r), "v": 0.0}
+		_lane_for(c)
+		_traffic.append(c)
+		_place(c)
+
+
+func _len(r: Dictionary) -> float:
+	if not r.has("len"):
+		var pts: PackedVector2Array = r["pts"]
+		var cum := PackedFloat32Array([0.0])
+		for i in pts.size() - 1:
+			cum.append(cum[i] + pts[i].distance_to(pts[i + 1]))
+		r["cum"] = cum
+		r["len"] = cum[cum.size() - 1]
+	return float(r["len"])
+
+
+func _key(p: Vector2) -> Vector2i:
+	return Vector2i(roundi(p.x * 2.0), roundi(p.y * 2.0))
+
+
+func _dirs(r: Dictionary) -> Array:
+	var o := str(r["o"])
+	if o == "yes" or str(r["k"]) in ["motorway", "motorway_link"]:
+		return [1]
+	if o == "-1":
+		return [-1]
+	return [1, -1]
+
+
+func _lane_for(c: Dictionary) -> void:
+	var r: Dictionary = roads[int(c["road"])]
+	var lanes := maxi(int(r["lanes"]), 1)
+	var per_way := lanes if _dirs(r).size() == 1 else maxi(lanes >> 1, 1)
+	c["lane"] = _rng.randi() % per_way
+	c["v"] = float(SPEED.get(str(r["k"]), 12.0)) * (1.0 - 0.07 * int(c["lane"]))
+
+
+func _place(c: Dictionary) -> void:
+	var r: Dictionary = roads[int(c["road"])]
+	var pts: PackedVector2Array = r["pts"]
+	var cum: PackedFloat32Array = r["cum"]
+	var ys: PackedFloat32Array = r["ys"]
+	var d := clampf(float(c["d"]), 0.0, float(r["len"]))
+	var i := clampi(cum.bsearch(d) - 1, 0, pts.size() - 2)
+	var t := clampf((d - cum[i]) / maxf(cum[i + 1] - cum[i], 0.001), 0.0, 1.0)
+	var dir := (pts[i + 1] - pts[i]).normalized() * float(c["dir"])
+	var lanes := maxi(int(r["lanes"]), 1)
+	var w := float(r["w"])
+	var right := Vector2(-dir.y, dir.x)  # to the right of the way the car is going
+	var off := 3.3 * (int(c["lane"]) + 0.5)  # two-way: lanes counted out from the middle
+	if _dirs(r).size() == 1:
+		# One way: lanes counted from the inside (fast) lane, which on a freeway is by the barrier.
+		if str(r["k"]) in ["motorway", "motorway_link", "trunk", "trunk_link"]:
+			off = -w / 2.0 + 0.6 + 3.66 * (int(c["lane"]) + 0.5)
+		else:
+			off = 3.3 * (int(c["lane"]) + 0.5 - lanes / 2.0)
+	var mid := pts[i].lerp(pts[i + 1], t)
+	var p := mid + right * off
+	var node: Node3D = c["node"]
+	node.position = Vector3(p.x, lerpf(ys[i], ys[i + 1], t) + float(LIFT.get(str(r["k"]), 0.1)), p.y)
+	node.rotation.y = atan2(-dir.x, -dir.y)
+
+
+func _traffic_step(delta: float) -> void:
+	var focus := Vector2(rig.position.x, rig.position.z)
+	for c in _traffic:
+		var r: Dictionary = roads[int(c["road"])]
+		c["d"] = float(c["d"]) + float(c["v"]) * delta * float(c["dir"])
+		if float(c["d"]) < 0.0 or float(c["d"]) > float(r["len"]):
+			_next_road(c)
+		var node: Node3D = c["node"]
+		var far := Vector2(node.position.x, node.position.z).distance_to(focus) > 2600.0
+		node.visible = not far
+		if not far:
+			_place(c)
+
+
+func _next_road(c: Dictionary) -> void:
+	var r: Dictionary = roads[int(c["road"])]
+	var pts: PackedVector2Array = r["pts"]
+	var at := pts[pts.size() - 1] if float(c["dir"]) > 0.0 else pts[0]
+	var options: Array = []
+	for e in _ends.get(_key(at), []):
+		var ri := int(e[0])
+		if ri == int(c["road"]):
+			continue
+		var r2: Dictionary = roads[ri]
+		var way := 1 if int(e[1]) == 0 else -1  # leaving from its start runs forward; from its end, backward
+		if _dirs(r2).has(way):
+			options.append([ri, way])
+	if options.is_empty():
+		# A dead end, or the edge of the map: it's next seen somewhere else on the same kind of road.
+		var ri: int = _lanes[_rng.randi() % _lanes.size()]
+		var r3: Dictionary = roads[ri]
+		c["road"] = ri
+		var dirs := _dirs(r3)
+		c["dir"] = dirs[_rng.randi() % dirs.size()]
+		c["d"] = _rng.randf() * _len(r3)
+		_lane_for(c)
+		return
+	var pick: Array = options[_rng.randi() % options.size()]
+	c["road"] = int(pick[0])
+	c["dir"] = int(pick[1])
+	var nr: Dictionary = roads[int(pick[0])]
+	c["d"] = 0.0 if int(pick[1]) > 0 else _len(nr)
+	var lanes := maxi(int(nr["lanes"]), 1)
+	var per_way := lanes if _dirs(nr).size() == 1 else maxi(lanes >> 1, 1)
+	c["lane"] = mini(int(c["lane"]), per_way - 1)
+	c["v"] = float(SPEED.get(str(nr["k"]), 12.0)) * (1.0 - 0.07 * int(c["lane"]))
+
+
+# ---------------------------------------------------------------- the screen, the keys, the clock
+
+func _hud_label(size: int) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("outline_size", 6)
+	return l
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_hud_top = _hud_label(17)
+	_hud_top.position = Vector2(16, 12)
+	layer.add_child(_hud_top)
+	_hud_msg = _hud_label(15)
+	_hud_msg.position = Vector2(16, 84)
+	_hud_msg.size = Vector2(620, 80)
+	_hud_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layer.add_child(_hud_msg)
+	_hud_right = _hud_label(14)
+	_hud_right.anchor_left = 1.0
+	_hud_right.anchor_right = 1.0
+	_hud_right.offset_left = -560.0
+	_hud_right.offset_right = -16.0
+	_hud_right.offset_top = 12.0
+	_hud_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hud_right.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layer.add_child(_hud_right)
+	_hud_keys = _hud_label(14)
+	_hud_keys.text = HELP
+	_hud_keys.anchor_top = 1.0
+	_hud_keys.anchor_bottom = 1.0
+	_hud_keys.offset_left = 16.0
+	_hud_keys.offset_top = -100.0
+	_hud_keys.offset_bottom = -12.0
+	_hud_keys.offset_right = 900.0
+	layer.add_child(_hud_keys)
+
+
+func _say(text: String) -> void:
+	_hud_msg.text = text
+	_msg_t = 8.0
+
+
+## The neighbourhood nearest a place.
+func neighbourhood(p: Vector2) -> String:
+	var best := "Los Angeles"
+	var gap := INF
+	for q in map["places"]:
+		if str(q["k"]) not in ["neighbourhood", "suburb", "quarter"]:
+			continue
+		var d := p.distance_to(Vector2(float(q["p"][0]), float(q["p"][1])))
+		if d < gap:
+			gap = d
+			best = str(q["n"])
+	return best
+
+
+func _update_hud() -> void:
+	var at := Vector2(car.position.x, car.position.z) if mode == "drive" else Vector2(rig.position.x, rig.position.z)
+	var y := car.position.y if mode == "drive" else ground(at.x, at.y)
+	var road := _road_name(at, y)
+	_hud_top.text = "LOS ANGELES, TODAY · Hollywood to Downtown · prototype\n%s · %d m (%d ft) above the sea%s\n%s" % [
+		neighbourhood(at), roundi(y), roundi(y * 3.2808), (" · " + road) if road != "" else "",
+		("driving, %d mph" % roundi(absf(car_speed) * 2.237)) if mode == "drive" else "free camera"]
+	var lit := 0
+	for sq in squares:
+		if sq["detail"] != null:
+			lit += 1
+	_hud_right.text = "%d:%02d · %d squares of 768 m · %d drawn in detail\nMap data © OpenStreetMap contributors · heights USGS 3DEP" % [
+		int(hour), int(fmod(hour, 1.0) * 60.0), nx * nz, lit]
+
+
+func _road_name(p: Vector2, y: float) -> String:
+	var key := Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))
+	for seg: Vector2i in _hash.get(key, []):
+		var r: Dictionary = roads[seg.x]
+		var pts: PackedVector2Array = r["pts"]
+		var a := pts[seg.y]
+		var ab := pts[seg.y + 1] - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if p.distance_to(a + ab * t) <= float(r["w"]) / 2.0 + 1.0 and absf((r["ys"] as PackedFloat32Array)[seg.y] - y) < 3.0:
+			var called := str(r["n"])
+			if str(r["ref"]) != "" and str(r["k"]) in ["motorway", "motorway_link"]:
+				called = "%s%s" % [str(r["ref"]).split(";")[0], (" · " + called) if called != "" else ""]
+			if called != "":
+				var lanes := int(r["lanes"])
+				return "%s%s" % [called, (", %d lanes" % lanes) if lanes > 0 else ""]
+	return ""
+
+
+func _view_to(at: Vector3, yaw: float, pitch: float, dist: float) -> void:
+	rig.position = Vector3(at.x, ground(at.x, at.z), at.z)
+	rig.yaw_deg = yaw
+	rig.pitch_deg = pitch
+	rig.distance = dist
+	rig._apply()
+
+
+func _process(delta: float) -> void:
+	if mode == "drive":
+		var throttle := 0.0
+		var steer := 0.0
+		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+			throttle = 1.0
+		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+			throttle = -1.0
+		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+			steer = 1.0
+		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+			steer = -1.0
+		drive_step(delta, throttle, steer)
+		rig.position = rig.position.lerp(car.position, minf(1.0, delta * 6.0))
+		rig.yaw_deg = rad_to_deg(lerp_angle(deg_to_rad(rig.yaw_deg), car.rotation.y, minf(1.0, delta * 2.5)))
+		rig._apply()
+	_traffic_step(delta)
+	_check_t -= delta
+	if _check_t <= 0.0:
+		_check_t = 0.4
+		_stream()
+		_update_hud()
+	if not _queue.is_empty():
+		_detail(_queue.pop_front())
+	if _msg_t > 0.0:
+		_msg_t -= delta
+		if _msg_t <= 0.0:
+			_hud_msg.text = ""
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match (event as InputEventKey).physical_keycode:
+		KEY_V, KEY_ENTER:
+			toggle_drive()
+		KEY_T:
+			hour = fmod(hour + 3.0, 24.0)
+			_update_sun()
+			_say("%d:00" % int(hour))
+		KEY_L:
+			labels_on = not labels_on
+			_labels.visible = labels_on
+		KEY_H:
+			_hud_keys.visible = not _hud_keys.visible
+		KEY_O:
+			mode = "free"
+			_view_to(Vector3(0, 0, 0), 0.0, -60.0, 7000.0)
+		KEY_F5:
+			if save():
+				_say("Saved.")
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+
+# ---------------------------------------------------------------- saving
+
+func save() -> bool:
+	var data := {"version": SAVE_VERSION, "cam": [rig.position.x, rig.position.z, rig.yaw_deg, rig.pitch_deg, rig.distance],
+		"car": [car.position.x, car.position.y, car.position.z, car.rotation.y], "mode": mode, "hour": hour, "labels": labels_on}
+	var tmp := save_path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data))
+	f.close()
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(save_path)) == OK
+
+
+func _load() -> bool:
+	if not FileAccess.file_exists(save_path):
+		return false
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	if not (data is Dictionary) or int((data as Dictionary).get("version", 0)) != SAVE_VERSION:
+		var aside := "%s.unreadable-%d.json" % [save_path.get_basename(), int(Time.get_unix_time_from_system())]
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path), ProjectSettings.globalize_path(aside))
+		return false
+	var d: Dictionary = data
+	var cam: Array = d["cam"]
+	_view_to(Vector3(float(cam[0]), 0, float(cam[1])), float(cam[2]), float(cam[3]), float(cam[4]))
+	var c: Array = d["car"]
+	car.position = Vector3(float(c[0]), float(c[1]), float(c[2]))
+	car.rotation.y = float(c[3])
+	hour = float(d.get("hour", 15.0))
+	labels_on = bool(d.get("labels", true))
+	_labels.visible = labels_on
+	if str(d.get("mode", "free")) == "drive":
+		toggle_drive()
+	return true
