@@ -14,7 +14,7 @@ const SHOTS := [
 	["5_the_hollywood_bowl", -4985, -2770, 0, -26, 230, 16.0],
 	["6_the_greek_theatre", -1040, -3550, 60, -30, 190, 16.0],
 	["7_downtown_skyline_from_the_north", 3000, 3900, 165, -14, 1100, 15.5],
-	["8_city_hall", 3893, 3736, 225, -16, 330, 15.0],
+	["8_city_hall", 3893, 3736, 225, -14, 420, 15.0],
 	["9_bunker_hill_library_tower_and_central_library", 2819, 4029, 215, -8, 620, 14.5],
 	["10_disney_hall_and_the_music_center", 3263, 3524, 210, -24, 260, 15.0],
 	["11_crypto_com_arena", 1654, 4905, 135, -26, 420, 15.0],

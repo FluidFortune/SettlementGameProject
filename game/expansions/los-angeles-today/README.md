@@ -11,6 +11,9 @@ In the Godot editor open `expansions/los-angeles-today/la.tscn` and press **Run 
 mouse as in the main game; W/A/S/D, Q/E, R/F the camera; **V** drive a car (W/S go and brake, A/D steer, V again to get
 out); **T** time of day; **L** labels; **O** the whole map.
 
+**The mayor** (owner, 8 Dec): Zora. A character of this scenario, not the city's real mayor. She welcomes you when the
+city opens; her name is in the readout and over City Hall.
+
 ## What's there
 - **15 by 14 squares of 768 m** (11.5 by 10.75 km): from La Brea Avenue to the river, from Mount Lee down to South Park.
   Hollywood, the Hollywood Hills and the Cahuenga Pass, Griffith Park, Los Feliz, Silver Lake and its reservoir, Echo

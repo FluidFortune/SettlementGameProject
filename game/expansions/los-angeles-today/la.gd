@@ -21,6 +21,9 @@ const Rig = preload("res://scripts/camera/camera_rig.gd")
 const Landmarks = preload("res://expansions/los-angeles-today/la_landmarks.gd")
 const Traffic = preload("res://expansions/los-angeles-today/la_traffic.gd")
 const CARS := 100000
+## The city's mayor in this scenario (the owner, 8 Dec: "You should make Zora the Mayor of Los Angeles"). A character
+## of the game's, not the city's real mayor.
+const MAYOR := "Zora"
 const NEAR := 2300.0  # squares this close to where you're looking are drawn in detail
 const FAR := 2900.0  # and let go again beyond this
 const LIFT := {"motorway": 0.16, "trunk": 0.15, "motorway_link": 0.155, "trunk_link": 0.15, "primary": 0.14, "primary_link": 0.14,
@@ -160,7 +163,7 @@ func _ready() -> void:
 	_stream(true)
 	_lap("stream")
 	built_ok = true
-	_say("Los Angeles today: Hollywood to Downtown, with the hills. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey.")
+	_say("Welcome to Los Angeles. — Mayor %s\nHollywood to Downtown, with the hills. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey." % MAYOR)
 
 
 var _t0 := 0
@@ -984,6 +987,12 @@ func _build_labels() -> void:
 	_labels = Node3D.new()
 	_labels.name = "Labels"
 	add_child(_labels)
+	# Over City Hall, where the mayor works.
+	_label("Office of the Mayor · Mayor %s" % MAYOR, Vector2(3893.0, 3736.0), 160.0, 30, Color(1.0, 0.85, 0.5), 4000.0)
+	var sign_up: Label3D = _labels.get_child(_labels.get_child_count() - 1)
+	sign_up.pixel_size = 0.3
+	sign_up.visibility_range_begin = 0.0
+	sign_up.no_depth_test = true
 	for p in map["places"]:
 		var kind := str(p["k"])
 		if kind not in ["neighbourhood", "suburb", "quarter", "peak", "viewpoint", "attraction", "museum"]:
@@ -1294,8 +1303,8 @@ func _update_hud() -> void:
 	for sq in squares:
 		if sq["detail"] != null:
 			lit += 1
-	_hud_right.text = "%d:%02d · %d squares of 768 m · %d drawn in detail\nMap data © OpenStreetMap contributors · heights USGS 3DEP" % [
-		int(hour), int(fmod(hour, 1.0) * 60.0), nx * nz, lit]
+	_hud_right.text = "City of Los Angeles · Mayor %s\n%d:%02d · %d squares of 768 m · %d drawn in detail\nMap data © OpenStreetMap contributors · heights USGS 3DEP" % [
+		MAYOR, int(hour), int(fmod(hour, 1.0) * 60.0), nx * nz, lit]
 
 
 func _road_name(p: Vector2, y: float) -> String:

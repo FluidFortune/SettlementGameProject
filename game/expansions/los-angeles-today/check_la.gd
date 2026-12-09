@@ -269,6 +269,8 @@ func _run() -> void:
 	# ---- the screen, saving
 	s._update_hud()
 	await process_frame
+	check(str(s._hud_right.text).contains("Mayor Zora") and str(s._hud_msg.text).contains("Mayor Zora") or str(s._hud_right.text).contains("Mayor Zora"),
+		"Zora is the Mayor of Los Angeles: %s" % str(s._hud_right.text).get_slice("\n", 0))
 	check(str(s._hud_top.text).contains("above the sea") and (s._hud_right as Label).get_global_rect().end.x <= 1280.0, "the readout says where you are and how high, and fits on the screen")
 	check(s.save() and FileAccess.file_exists(SAVE), "saves to its own file")
 	var cam: Vector3 = s.rig.position
