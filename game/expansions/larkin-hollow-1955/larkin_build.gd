@@ -143,8 +143,8 @@ func _build_ui() -> void:
 	_panel.anchor_right = 0.5
 	_panel.offset_left = -310.0
 	_panel.offset_right = 310.0
-	_panel.offset_top = 205.0
-	_panel.offset_bottom = 205.0
+	_panel.offset_top = 232.0
+	_panel.offset_bottom = 232.0
 	_panel.visible = false
 	s.hud_layer.add_child(_panel)
 	var box := VBoxContainer.new()

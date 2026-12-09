@@ -4,24 +4,26 @@ Set aside by the owner on 4 Dec 2026 as an expansion pack, to be folded into the
 Scenario" on 5 Dec. **The 1827 game never loads any of it.** The prototype is a scene of its own with its own save, so the
 1827 game, its saves and its tests are unaffected.
 
-## Playing the prototype (5 Dec)
+## Playing the prototype
 In the Godot editor: in the FileSystem panel open `expansions/larkin-hollow-1955/larkin.tscn`, then press **Run Current
 Scene** (the clapperboard ▶ at the top right; Cmd+R on a Mac, F6 elsewhere). Don't use Play Project (that's the 1827 game).
 From a terminal: `godot --path game res://expansions/larkin-hollow-1955/larkin.tscn`.
 
 It saves to `user://larkin_1955.json` (every 30 s, on F5, and on closing) and never opens `saves/settlement_save.json`.
-Delete that one file to start the town afresh.
+Delete that one file to start the town afresh. A town saved by an earlier build still opens. If a build ever can't read
+the file, it is kept under another name (`larkin_1955.unreadable-….json`), never written over.
+
+The keys are listed at the foot of the screen when the town opens (H, or the Keys button, hides them).
 
 | Keys | |
 |---|---|
 | Mouse | the same camera as the main game: scroll zoom, thumb wheel turn, right-drag orbit, wheel-press drag pan |
 | W/A/S/D, Q/E, R/F, O | move, turn, tilt the camera; O for the whole town from above |
-| V (or Enter, Tab, or the button) | drive the Kettle (W/↑ go, S/↓ brake and reverse, A/D or ←/→ steer); V again to park. The camera swings in behind it. (Tab alone didn't reach the game inside the Mac editor, 5 Dec.) |
+| V (or Enter, Tab, or the button) | drive the Kettle (W/↑ go, S/↓ brake and reverse, A/D or ←/→ steer); V again to park. The camera swings in behind it. (Tab alone didn't reach the game inside the Mac editor.) |
 | G | walk as Jonah, Dr. Finch follows (Shift to hurry); V beside the Kettle to drive again |
-| Buttons | along the bottom: drive, walk, dial, pause, speeds, town from above |
 | T | try the dial (stopped, in or by the Kettle): it answers warmer or colder to somewhere only the pair know |
-| Space, 1–5 | pause; speed: 1 minute, 10 minutes, 1 hour, 6 hours or 1 day a second |
-| B | the build bar (see below) |
+| B | the build bar (below). With it open: Enter finishes a route or approves a plan, Esc drops the plan (again: the tool), Backspace takes a point back, C switches bends between sweeping and tight |
+| Space, 1–5 | pause (and back to the speed you were at); 1 minute, 10 minutes, 1 hour, 6 hours or 1 day a second |
 | F5, H | save; hide the key list |
 
 What's there: the nine squares; Founders' Square with the courthouse clock tower (stopped at 2:50), the Hale cabin by the
@@ -29,41 +31,66 @@ creek, the bandstand; Main Street and Hale Street shops; Westside and Eastside n
 stadium, the drive-in; the depot, grain elevator and a freight train; the highway strip; orchards, the water tower, the
 reservoir and quarry, farms and the cemetery; autumn trees; traffic; pedestrians round the square; day and night.
 **Cedar Heights builds itself out**: 140 lots, eight crews of four working weekdays 7 to 4, each lot going surveyed,
-graded, foundation, framed, roofed, finished, then sold and lived in (about five working weeks a house); nothing appears
-at once. The town is stored as records (roads, buildings, lots with their stage) so later builds can change it.
+graded, foundation, framed, roofed, finished, then sold and lived in (about five working weeks a house).
 
-Checks: `godot --headless --path game -s res://expansions/larkin-hollow-1955/check_larkin.gd` (builds, traffic, driving,
-twelve weeks of building out, no lot skips a stage, no Sunday work, saves and loads, the 1827 save untouched).
-Screenshots: `shots_larkin.gd` (Xvfb + OpenGL), written to `user://shots/hill_valley_*.png`.
+## Building (B)
+Pick a tool, click on the ground. A panel shows what the plan would take down (in red, with how many families) and how
+long it will take; **Approve and build** or **Drop it**. Nothing appears at once, ever: everything goes in stages,
+weekdays 7 to 4, and what's being worked on is drawn as it goes up. Speed 5 (a day a second) helps.
 
-## Building (5 Dec, second build)
-Press **B** (or the **Build ▸** button) for the build bar: Backroad, Neighbourhood road, Boulevard, Freeway, and
-Residential, Commercial and Industrial zones. Click on the ground to plan; a panel shows what the plan would take down
-(houses in red, with how many families) and how long it will take; **Approve and build** or **Drop it**. Esc drops a plan.
-- **Roads** run straight north–south or east–west: click where it starts, then where it ends. A road crew surveys it,
-  grades it, paves it; then it opens and traffic uses it.
-- **The freeway**: click as many points as you like along the route, then Enter or **Finish route**; Backspace takes a
-  point back. It can't run through the courthouse or the Hale cabin. It's raised 7 m on piers, built in sections of up to
-  96 m: cleared (what's in the way comes down; families moved out need homes), graded, piers, deck, paved, open. Where it
-  crosses a main road (an arterial, a boulevard or the highway) it gets an interchange with four ramps. Each end gets an
-  end piece down to the ground; if that doesn't land on a road, a **temporary roadway** (gravel, striped barrels) runs to
-  the nearest one. Cars use the open stretches.
-- **Zones**: click one corner, then the opposite one. A zone's streets are built first; then builders put up the lots:
-  houses only while families are looking for homes; shops and warehouses as the town grows, and their jobs bring
-  families. Six road crews of eight and six builder crews of four come to town when there's work, and bring families too.
-  Cedar Heights' houses also take waiting families as they sell.
-- Nothing appears at once, ever: everything goes in stages, weekdays 7 to 4. Speed 5 (a day a second) helps.
+- **Backroad, Neighbourhood road, Boulevard.** Click along the way it should go: two clicks for a straight one, more
+  for one with bends. It can run at any angle; a click that's nearly north–south, east–west or diagonal is squared up,
+  and an end near an existing road joins it. Bends are rounded: **sweeping** (the default) or **tight** (C). A bend
+  too sharp for the road's width is refused and shown in red. Crews survey, grade and pave; then it opens to traffic.
+- **Freeway.** Click along the route (bends are long curves; too sharp is refused). It can't run through the courthouse
+  or the Hale cabin. Raised 7 m on piers, built in sections of up to 96 m, starting from the end clicked first: cleared
+  (what's in the way comes down; families moved out need homes), graded, piers, deck, paved, open. Where it crosses a
+  main road it gets four ramps, unless "Freeway ramps at main roads" is switched to no. Each end gets an end piece down
+  to the ground; if that doesn't land on a road, a **temporary roadway** (gravel, striped barrels) runs to the nearest.
+- **Ramp.** Click on a freeway (planned, being built or open) where the ramp should join it, then where it should come
+  down. The side you click decides the carriageway; whether its foot is ahead or behind decides if it's a way off or a
+  way on, and the plan says which. Its foot joins a road within 25 m; elsewhere, build a road to it or nothing can use it.
+- **Zones** (residential, commercial, industrial): click two corners. Streets go in first; then builders put up the
+  lots: houses only while families are looking for homes, shops and warehouses as the town grows. **A zone has to be
+  joined to the town's roads** before anything is built in it; the readout says when one is cut off.
+- **Housing demand.** Road crews and builders coming to town, families moved out of a freeway's way, new shops and
+  warehouses, each finished freeway section and each monorail station bring families looking for homes.
+- **Traffic.** Streets, both carriageways, ramps, end pieces and temporary roadways are one network. Cars go up the
+  ramps, along the freeway and down again; nothing drives up a ramp it couldn't come down from. An open freeway brings
+  more cars.
+- **The Kettle on the freeway.** Drive up an end piece or a ramp and along the deck. It won't go off the edge, and
+  nobody gets out up there.
 
-## Still to come (owner, 5 Dec)
-- Freeway ramps you place yourself, curves, and freeway traffic joining the streets at the ramps (cars on the freeway
-  stay on it for now). Roads at an angle.
-- **"The Disney Option"** (a futuristic extra, off unless chosen): monorails down the middle of freeways and boulevards,
-  with stations of different kinds. Station entries at either side of the street, not in the middle; freeway-line
-  stations reached from frontage roads or station parking lots with pedestrian bridges over the road.
-- Rule for all of it: always time for construction; never "plop, it's built".
+### The monorail option (the owner's "Disney Option")
+Off until **Monorail option** is switched on in the build bar; then five more tools appear. What's built stays if it's
+switched off again. The designs are this game's own.
+- **Monorail line.** Click on an open boulevard or freeway where the line should start, then further along the same
+  one. A beam on pylons down the middle, 7.4 m over the road or the deck, built in pieces: footings, pylons, beam.
+- **Stations**, placed on a line afterwards (at least 90 m apart), built foundations, structure, fitting out:
+  - *Street stop* (boulevard): a way up at **each side of the street**, a footbridge from each over the traffic.
+  - *Main station* (boulevard): the same, with a station hall on the side you click.
+  - *Frontage-road station* (freeway): a 150 m frontage road each side, a tower on each, footbridges over the carriageways.
+  - *Park-and-ride* (freeway): a parking lot for about 60 cars on the side you click, a tower, a footbridge over the road.
+- A train runs once the whole line is open, and waits at the stations that are.
 
-Inspired by the feel of a mid-century small town (a square with a clock tower, neighbourhoods, a new subdivision going up,
-a lone old tree, a controlled pair with a secret errand). Names, designs, characters and the machine are original.
+## The files
+| File | What it does |
+|---|---|
+| `larkin.gd`, `larkin.tscn` | the scene: the town from the kit, drawing, the Kettle and the pair, the clock, the screen, saving |
+| `larkin_build.gd` | planning and building: roads, the freeway, ramps, zones, crews, the works as they go up |
+| `larkin_traffic.gd` | the one network everything drives on, and the cars |
+| `larkin_monorail.gd` | the monorail option: lines, stations, trains |
+| `larkin_path.gd` | the sums on lines (lengths, bends, crossings); `larkin_batch.gd` draws with simple shapes; `larkin_rig.gd` the chase camera |
+| `check_larkin.gd` | 82 headless checks over game-years: `godot --headless --path game -s res://expansions/larkin-hollow-1955/check_larkin.gd` |
+| `shots_larkin.gd` | renders (Xvfb + OpenGL) to `user://shots/hill_valley_*.png`; built by the game's own crews, never posed |
+| `fixtures/town_5dec_build.json.gz` | a town saved by the 5 Dec build (freeway half built), so later builds are checked against opening it. A test file, not anyone's game. |
+| `AUDIT.md` | the code audit of 8 Dec: what was found and fixed |
+
+## Still to come
+- One line can't yet run from a boulevard onto a freeway; nobody rides the trains yet (stations draw families, that's all).
+- Cars don't give way to each other or to the Kettle; pedestrians keep to the square.
+- The town's own neighbourhoods have a few dead-end streets where one block stops short of the next.
+- Tying it to the 1827 game: see "What integrating it needs" below.
 
 ## What is in the kit
 | File | What it holds |

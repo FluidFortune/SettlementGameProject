@@ -1424,6 +1424,17 @@ Kettle wouldn't drive: Tab is kept by the Mac editor, so V/Enter and on-screen b
 boulevards, the freeway, zones; every plan shows what it takes down and is approved before work starts; crews build in
 stages on weekdays; families displaced, crews arriving and new jobs make the demand that starts houses in zones. Checked
 over 14 months of game time: nothing opens at once, nothing skips a stage in a day.
+**Audit and the next pieces (owner, 8 Dec):** "Full code audit and add those things in. I know we're ahead of the current
+game. Nothing says we can't experiment with a later phase. Then tie it together. So go for it." The audit is written up in
+`game/expansions/larkin-hollow-1955/AUDIT.md`; its worst finds were that the key list had been drawn off the top of the
+screen since the first build, that every road was lit from underneath (near-black), and that a save the build couldn't
+read would have been written over. Added: routes through any number of points at any angle, with rounded bends and a
+smallest bend per road class; a Ramp tool; one traffic network of streets, carriageways, ramps and end pieces; the Kettle
+up on the deck; zones need a road to the town (decided here: it makes "build streets" matter, and the readout says when a
+zone is cut off); and the monorail option, the owner's "Disney Option" (5 Dec): off unless switched on, lines down the
+middle of boulevards and freeways, four kinds of station with ways up at the sides and footbridges, all built in stages.
+The monorail's look is the game's own. A town saved by the 5 Dec build still opens (kept as a fixture and checked).
+Still not on the website. Idea for tying it together: one of the 1827 families is the Pells, so Jonah Pell can be theirs.
 
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to

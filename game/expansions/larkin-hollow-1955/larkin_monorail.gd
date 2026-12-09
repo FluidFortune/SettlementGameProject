@@ -16,10 +16,10 @@ const Path = preload("res://expansions/larkin-hollow-1955/larkin_path.gd")
 
 const TOOLS := ["monorail", "st_stop", "st_main", "st_frontage", "st_parkride"]
 const KINDS := {
-	"st_stop": {"label": "Station: street stop", "host": "road", "days": [3.0, 8.0, 5.0], "len": 30.0, "draw": 3.0},
-	"st_main": {"label": "Station: main station", "host": "road", "days": [5.0, 14.0, 10.0], "len": 48.0, "draw": 6.0},
-	"st_frontage": {"label": "Station: frontage roads", "host": "fwy", "days": [4.0, 12.0, 8.0], "len": 40.0, "draw": 4.0},
-	"st_parkride": {"label": "Station: park-and-ride", "host": "fwy", "days": [5.0, 12.0, 8.0], "len": 40.0, "draw": 6.0},
+	"st_stop": {"name": "a street stop", "label": "Station: street stop", "host": "road", "days": [3.0, 8.0, 5.0], "len": 30.0, "draw": 3.0},
+	"st_main": {"name": "a main station", "label": "Station: main station", "host": "road", "days": [5.0, 14.0, 10.0], "len": 48.0, "draw": 6.0},
+	"st_frontage": {"name": "a frontage-road station", "label": "Station: frontage roads", "host": "fwy", "days": [4.0, 12.0, 8.0], "len": 40.0, "draw": 4.0},
+	"st_parkride": {"name": "a park-and-ride station", "label": "Station: park-and-ride", "host": "fwy", "days": [5.0, 12.0, 8.0], "len": 40.0, "draw": 6.0},
 }
 const BEAM_DAYS := [3.0, 5.0, 4.0]
 const BEAM_STAGES := ["planned", "footings going in", "pylons going up", "the beam being set"]
@@ -176,7 +176,7 @@ func _click_station(tool: String, p: Vector2) -> void:
 		return
 	var l: Dictionary = best["line"]
 	if str(l["host"]) != str(info["host"]):
-		s._say("%s goes on a line along %s. This line runs along %s." % [str(info["label"]).trim_prefix("Station: ").capitalize(),
+		s._say("%s goes on a line along %s. This line runs along %s." % [_cap(str(info["name"])),
 			"a boulevard" if str(info["host"]) == "road" else "a freeway", "a freeway" if str(l["host"]) == "fwy" else "a boulevard"])
 		return
 	var total := Path.length(s.path(l))
@@ -204,7 +204,7 @@ func _click_station(tool: String, p: Vector2) -> void:
 	s.build.plan = {"type": "station", "kind": tool, "line": str(l["id"]), "d": d, "side": float(best["side"]),
 		"bands": parts["bands"], "roads": parts["roads"], "hit": dm["hit"]}
 	s.build.show_plan("%s on %s.\n%s\n%s\nAbout %d working days for one crew: foundations, the structure, then fitting out." % [
-		str(info["label"]).trim_prefix("Station: ").capitalize(), str(l["name"]), str(parts["text"]),
+		_cap(str(info["name"])), str(l["name"]), str(parts["text"]),
 		s.build.describe_hits(dm["hit"]), ceili(crew_days)], str(dm["blocked_by"]))
 
 
@@ -305,6 +305,10 @@ func approve(plan: Dictionary, seq: int) -> void:
 	s._say("The station is approved. It opens when it's fitted out.")
 
 
+func _cap(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
 func days(it: Dictionary, done: int) -> float:
 	if str(it["role"]) == "beam":
 		return BEAM_DAYS[done]
@@ -330,12 +334,12 @@ func opened(it: Dictionary) -> void:
 	if str(it["role"]) == "beam":
 		if line_open(str(it["line"])):
 			var l: Dictionary = s.rec(str(it["line"]))
-			s._say("%s is open: %d m of it. A train starts running." % [str(l["name"]).capitalize(), int(Path.length(s.path(l)))], true)
+			s._say("%s is open: %d m of it. A train starts running." % [_cap(str(l["name"])), int(Path.length(s.path(l)))], true)
 		return
 	var info: Dictionary = KINDS[str(it["kind"])]
 	# A station makes its neighbourhood somewhere people want to live.
 	s.state["waiting"] = float(s.state["waiting"]) + float(info["draw"])
-	s._say("%s opens on the monorail; %d more families want to live near it." % [str(info["label"]).trim_prefix("Station: ").capitalize(), int(float(info["draw"]))], true)
+	s._say("%s opens on the monorail; %d more families want to live near it." % [_cap(str(info["name"])), int(float(info["draw"]))], true)
 
 
 func status_line() -> String:

@@ -208,3 +208,5 @@ The site lists a Fedora laptop and an M1 Mac Mini. The owner currently plays on 
 Logitech MX Master 3S). Treat the MacBook Air as the baseline machine for performance and memory.
 
 **Expansion pack (owner, 4 Dec):** Larkin Hollow, 1955: a content kit in `game/expansions/larkin-hollow-1955/`, data only, to be integrated later. The nine-zone region is its first need and also the plan for the adjacent land (about 1828). See design-notes.
+
+**Hill Valley Scenario (8 Dec):** audited (see the pack's AUDIT.md) and extended: roads at any angle with bends, ramps placed by hand, one traffic network with the freeway, the Kettle on the deck, zones that need a road to the town, and the monorail option with four kinds of station. Still an experiment ahead of the main game; tying it to 1827 is the pack README's integration list.
