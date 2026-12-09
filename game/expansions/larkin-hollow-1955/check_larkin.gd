@@ -266,6 +266,63 @@ func _run() -> void:
 		if str(s.traffic.edges[int(c["e"])]["kind"]) == "fwy" and h < 6.5:
 			low += 1
 	check(low == 0, "cars on the freeway are up on its deck")
+	# ---- manners: cars keep their distance, wait their turn, and the traffic still flows
+	var close := 0
+	var looks := 0
+	var pace := 0.0
+	for k in 3000:
+		s.traffic.step(0.1)
+		if k > 400 and k % 20 == 0:
+			looks += 1
+			var out: Array = s.traffic.cars.filter(func(c): return int(c["e"]) >= 0)
+			for i in out.size():
+				pace += float(out[i]["v"]) / out.size()
+				var a: Vector3 = (out[i]["node"] as Node3D).position
+				for j in range(i + 1, out.size()):
+					var b: Vector3 = (out[j]["node"] as Node3D).position
+					if absf(a.y - b.y) < 2.0 and Vector2(a.x - b.x, a.z - b.z).length() < 2.2:
+						close += 1
+	print("  five minutes of traffic: %d cars, %d times two were on top of each other in %d looks, average %.1f m/s, gave way %d times, %d moved on out of a jam" % [
+		s.traffic.cars.size(), close, looks, pace / looks, int(s.traffic.stats["waits"]), int(s.traffic.stats["unstuck"])])
+	check(float(close) / looks < 0.5, "cars keep clear of one another")
+	check(int(s.traffic.stats["waits"]) > 20, "they stop and give way at junctions")
+	check(pace / looks > 4.0 and int(s.traffic.stats["unstuck"]) < 8, "and the traffic keeps moving")
+	var fast_lane := 0
+	var slow_lane := 0
+	for c in s.traffic.cars:
+		if int(c["e"]) >= 0 and str(s.traffic.edges[int(c["e"])]["kind"]) == "fwy":
+			if int(c["lane"]) == 1:
+				fast_lane += 1
+			else:
+				slow_lane += 1
+	check(fast_lane > 0 and slow_lane > 0, "the freeway has a fast lane and a slow one (%d and %d cars)" % [fast_lane, slow_lane])
+	# The Kettle parked in the northbound lane of Main Street: cars queue behind it, none drives through it.
+	s.kettle.position = Vector3(282.6, s.ground(282.6, 330.0) + 0.15, 330.0)
+	s.kettle.rotation = Vector3.ZERO
+	var queued := false
+	var nearest := INF
+	for k in 3000:
+		s.traffic.step(0.1)
+		for c in s.traffic.cars:
+			var at: Vector3 = (c["node"] as Node3D).position
+			var gap := Vector2(at.x - 282.6, at.z - 330.0).length()
+			nearest = minf(nearest, gap)
+			if gap < 16.0 and at.z > 330.0 and absf(at.x - 282.6) < 1.5 and float(c["v"]) < 0.2:
+				queued = true
+		if queued and k > 300:
+			break
+	check(queued and nearest > 3.4, "a car waits behind the Kettle parked in its lane, and none drives through it (nearest came %.1f m)" % nearest)
+	# ---- merge lanes: a ramp's top opens onto a lane on the deck
+	var joins_ok := true
+	var gaps_found := 0
+	for w in s.state["works"]:
+		if str(w["role"]) != "ramp":
+			continue
+		var j: Dictionary = bd.ramp_join(w)
+		joins_ok = joins_ok and absf(Path.length(j["lane"]) - 60.0) < 1.0
+		for sp in bd.route(str(w["fwy"]))["spans"]:
+			gaps_found += (bd._wall_gaps(str(w["fwy"]), float(j["side"]), float(sp[0]), float(sp[1])) as Array).size()
+	check(joins_ok and gaps_found >= 6, "every ramp has a 60 m merge lane on the deck, and the deck's wall is open beside it")
 	# ---- the monorail option: off until it's switched on; lines down the middle; four kinds of station
 	check(not (s.mono._buttons[0] as Button).visible and s.mono.status_line() == "", "the monorail's tools are out of sight until its option is switched on")
 	s.mono.toggle()
@@ -344,6 +401,21 @@ func _run() -> void:
 	check(s.kettle_up() and absf(s.kettle.position.z - 560.0) < 15.5, "and stops at the edge of the deck")
 	s.toggle_walk()
 	check(s.mode == "drive", "nobody gets out up there")
+	# From the slow lane, across the merge lane, down the eastbound exit to Main Street.
+	var drift := deg_to_rad(6.2)
+	s.kettle.position = Vector3(60.0, float(s.ground(60.0, 560.0)) + 7.15, 568.1)
+	s.kettle.rotation = Vector3(0.0, atan2(-cos(drift), -sin(drift)), 0.0)
+	s.kettle_speed = 0.0
+	var top_h := 0.0
+	for k in 900:
+		if s.kettle.position.x >= 154.0:
+			s.kettle.rotation.y = -PI / 2.0
+			if top_h == 0.0:
+				top_h = s.kettle.position.y - float(s.ground(s.kettle.position.x, s.kettle.position.z))
+		s.drive_step(1.0 / 30.0, 0.5 if s.kettle_speed < 12.0 else 0.0, 0.0)
+		if s.kettle.position.x > 276.0:
+			break
+	check(top_h > 6.8 and s.kettle.position.x > 276.0 and not s.kettle_up(), "the Kettle leaves the deck by the merge lane and drives down the ramp to Main Street (%.1f m up at the ramp's top)" % top_h)
 	s.kettle.position = Vector3(280.0, s.ground(280.0, 650.0) + 0.15, 650.0)
 	s.kettle.rotation.y = 0.0
 	s.kettle_speed = 0.0

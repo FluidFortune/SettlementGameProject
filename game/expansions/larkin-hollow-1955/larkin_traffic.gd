@@ -19,7 +19,14 @@ const SPEED := {"arterial": 12.0, "street": 9.0, "highway": 16.0, "country": 12.
 const FWY_LANE := 7.5
 const FWY_SPEED := 24.0
 const RAMP_SPEED := 11.0
-const MERGE := 36.0  # a ramp leaves or joins its carriageway over this length
+## How roads rank where they meet: the smaller gives way to the bigger.
+const RANK := {"highway": 3, "boulevard": 3, "arterial": 3, "country": 2, "street": 1, "backroad": 1, "gravel": 1,
+	"frontage": 1, "temporary": 1}
+const SPACE := 2.6  # clear road a car leaves between itself and the one in front
+const BRAKE := 4.0
+const ACCEL := 2.2
+const GAP_TIME := 3.2  # a car giving way wants the bigger road clear for this many seconds
+const MERGE_TIME := 2.4  # and a car joining the freeway, for this many
 const DECK := 7.0
 
 var s  # the scene (larkin.gd)
@@ -31,6 +38,15 @@ var joined := {}  # road or work id -> true when a car from the square can reach
 var live := {}  # ramp or end-piece id -> true when cars can use it
 var cars: Array = []
 var took := {"exit": 0, "entry": 0, "end": 0}  # times a car has taken each kind of ramp
+var stats := {"waits": 0, "unstuck": 0}  # times a car has stopped to give way; cars moved on out of a jam
+var ins: Array = []  # for each junction, the stretches that arrive at it
+var _real := PackedByteArray()  # 1 where roads really meet, so somebody may have to give way
+var _top := PackedInt32Array()  # the biggest road at each junction
+var _mixed := PackedByteArray()  # 1 where roads of different sizes meet
+var _busy_until := PackedFloat32Array()  # a junction is taken until this moment...
+var _busy_car := PackedInt32Array()  # ...by this car
+var _rows := {}  # stretch and lane -> the cars on it, front first
+var _now := 0.0
 var dirty := true
 var _grid := {}
 var _streets: Array[int] = []
@@ -134,8 +150,38 @@ func build() -> void:
 			var back := _edge(n1, n0, Path.reversed(p), lane, lane, speed, "street", str(a["id"]))
 			edges[there]["rev"] = back
 			edges[back]["rev"] = there
+			edges[there]["road"] = kind
+			edges[back]["road"] = kind
+			edges[there]["at"] = float(stops[k + 1][0])
+			edges[back]["at"] = float(stops[k][0])
 	for f in s.state["freeways"]:
 		_freeway(f, feet)
+	# How each stretch ranks where it meets others, and how far short of its end a car waits if it must.
+	for e in edges:
+		match str(e["kind"]):
+			"fwy":
+				e["rank"] = 5
+				e["lanes"] = 2
+			"entry":
+				var line: PackedVector2Array = e["path"]
+				e["rank"] = 0
+				e["stop"] = line[line.size() - 2].distance_to(line[line.size() - 1]) + 4.0
+			"exit":
+				e["stop"] = 6.0
+			"end":
+				var h: PackedFloat32Array = e["h"]
+				if h[h.size() - 1] < 0.5:
+					e["stop"] = 6.0
+				else:
+					e["rank"] = 0
+			_:
+				e["rank"] = int(RANK.get(str(e["road"]), 1))
+				e["lanes"] = 2 if str(e["road"]) == "boulevard" else 1
+				var half := 0.0
+				for cu in cuts.get(str(e["ref"]), []):
+					if absf(float(cu["s"]) - float(e["at"])) < 1.5:
+						half = maxf(half, float(cu["half"]))
+				e["stop"] = minf(half, float(e["len"]) * 0.45)
 	# Leave out what leads nowhere. (A street's dead end is fine: you turn round.)
 	outs.resize(pos.size())
 	for i in outs.size():
@@ -167,6 +213,32 @@ func build() -> void:
 				_fwy.append(i)
 			else:
 				live[str(e["ref"])] = true
+	# Who arrives at each junction, and which junctions are real ones (roads meet; somebody gives way).
+	var count := pos.size()
+	ins.resize(count)
+	_real.resize(count)
+	_top.resize(count)
+	_mixed.resize(count)
+	_busy_until.resize(count)
+	_busy_car.resize(count)
+	for n in count:
+		ins[n] = []
+		_busy_until[n] = 0.0
+		_busy_car[n] = -1
+	for i in edges.size():
+		if bool(edges[i]["ok"]):
+			(ins[int(edges[i]["to"])] as Array).append(i)
+	for n in count:
+		var arriving: Array = ins[n]
+		var hi := 0
+		var lo := 99
+		for i in arriving:
+			hi = maxi(hi, int(edges[int(i)]["rank"]))
+			lo = mini(lo, int(edges[int(i)]["rank"]))
+		var two_one_ways := arriving.size() == 2 and int(edges[int(arriving[0])]["rev"]) < 0 and int(edges[int(arriving[1])]["rev"]) < 0
+		_real[n] = 1 if arriving.size() >= 3 or two_one_ways else 0
+		_top[n] = hi
+		_mixed[n] = 1 if hi != lo else 0
 	# What a car setting out from the square can reach.
 	var root := -1
 	var nearest := INF
@@ -260,7 +332,8 @@ func _edge(from: int, to: int, line: PackedVector2Array, off0: float, off1: floa
 		total += line[i].distance_to(line[i + 1])
 		cum.append(total)
 	edges.append({"from": from, "to": to, "path": line, "cum": cum, "len": maxf(total, 0.01), "off0": off0, "off1": off1,
-		"v": speed, "kind": kind, "ref": ref, "h": h, "rev": -1, "ok": true, "box": Path.bounds(line, 16.0)})
+		"v": speed, "kind": kind, "ref": ref, "h": h, "rev": -1, "ok": true, "box": Path.bounds(line, 16.0),
+		"rank": 1, "stop": 0.0, "lanes": 1, "road": "", "at": 0.0})
 	return edges.size() - 1
 
 
@@ -289,7 +362,7 @@ func _freeway(f: Dictionary, feet: Dictionary) -> void:
 		var cw := int(top.z)
 		# A ramp whose foot is further on the way its carriageway is going is a way off; otherwise a way on.
 		var leaves := (foot.x - top.x) * cw > 0.0
-		var d := clampf(top.x + (-MERGE if leaves else MERGE) * cw, 0.0, total)
+		var d := clampf(top.x + (-1.0 if leaves else 1.0) * cw * float(s.build.MERGE), 0.0, total)
 		(marks[cw] as Array).append(d)
 		ramps.append({"it": it, "cw": cw, "exit": leaves, "d": d, "path": rp})
 	var rows := {1: [], -1: []}  # per carriageway: [[distance, junction], ...]
@@ -399,7 +472,7 @@ func spawn(count: int) -> void:
 	ensure()
 	for c in cars:
 		_place(c)
-		_put(c)
+		_put(c, 0.0)
 
 
 ## More cars. About a third of all cars are fond of the freeway: they take a way on when they pass
@@ -423,29 +496,42 @@ func _add_cars(count: int, fond := false) -> void:
 		var node: Node3D = s._car_node(s.CAR_COLORS.get(str(cols[_rng.randi() % cols.size()]), Color.WHITE), float((kind["size_m"] as Array)[0]))
 		node.visible = false
 		_root.add_child(node)
-		cars.append({"node": node, "e": -1, "d": 0.0, "fond": fond or _rng.randf() < 0.3, "fresh": fond,
-			"f": _rng.randf_range(0.75, 1.15) * minf(1.0, float(kind.get("top_speed_kmh", 80)) / 80.0)})
+		var pace := _rng.randf_range(0.75, 1.15) * minf(1.0, float(kind.get("top_speed_kmh", 80)) / 80.0)
+		# "lane": on a road with two lanes each way, the quicker cars keep to the inner one.
+		cars.append({"id": cars.size(), "node": node, "e": -1, "d": 0.0, "v": 0.0, "next": -1, "fond": fond or _rng.randf() < 0.3,
+			"fresh": fond, "f": pace, "lane": 1 if pace > 0.97 else 0, "lat": 0.0, "len": float((kind["size_m"] as Array)[0]),
+			"wait": 0.0, "still": 0.0, "turn": false})
 
 
-## Somewhere on a street, anywhere in town.
+## Somewhere on a street, anywhere in town (a car new to the freeway's traffic starts on the freeway).
 func _place(c: Dictionary) -> void:
+	c["next"] = -1
+	c["wait"] = 0.0
+	c["still"] = 0.0
+	var on: Array[int] = _streets
 	if bool(c.get("fresh", false)) and not _fwy.is_empty():
 		c.erase("fresh")
-		c["e"] = _fwy[_rng.randi() % _fwy.size()]
-		c["d"] = _rng.randf() * float(edges[int(c["e"])]["len"])
-		(c["node"] as Node3D).visible = true
-		return
-	if _streets.is_empty():
+		on = _fwy
+	if on.is_empty():
 		c["e"] = -1
 		(c["node"] as Node3D).visible = false
 		return
-	c["e"] = _streets[_rng.randi() % _streets.size()]
-	c["d"] = _rng.randf() * float(edges[int(c["e"])]["len"])
+	c["e"] = on[_rng.randi() % on.size()]
+	var e: Dictionary = edges[int(c["e"])]
+	c["d"] = _rng.randf() * float(e["len"])
+	c["v"] = float(e["v"]) * float(c["f"]) * 0.5
 	(c["node"] as Node3D).visible = true
 
 
+## One moment of traffic. Each car keeps clear of the one in front, slows for the Kettle in its
+## way, and at the end of its stretch waits its turn: for room beyond, for a junction to be clear,
+## and for a gap on a bigger road before pulling out onto it.
 func step(delta: float) -> void:
 	ensure()
+	if edges.is_empty():
+		return
+	_now += delta
+	_rows.clear()
 	for c in cars:
 		var ei := int(c["e"])
 		if ei < 0 or ei >= edges.size() or not bool(edges[ei]["ok"]):
@@ -453,29 +539,141 @@ func step(delta: float) -> void:
 			ei = int(c["e"])
 			if ei < 0:
 				continue
-		var e: Dictionary = edges[ei]
-		var d := float(c["d"]) + float(e["v"]) * float(c["f"]) * delta
-		var hops := 0
-		while d >= float(e["len"]) and hops < 6:
-			hops += 1
+		var key := _key(ei, int(c["lane"]))
+		if not _rows.has(key):
+			_rows[key] = []
+		(_rows[key] as Array).append(c)
+	for key in _rows:
+		(_rows[key] as Array).sort_custom(func(a, b): return float(a["d"]) > float(b["d"]))
+	var kettle: Node3D = s.kettle
+	for key in _rows:
+		var row: Array = _rows[key]
+		for i in row.size():
+			_drive(row[i], row[i - 1] if i > 0 else {}, kettle, delta)
+
+
+## The cars on one stretch share a row; on a stretch with two lanes each way, each lane has its own.
+func _key(ei: int, lane: int) -> int:
+	return ei * 2 + (lane if int(edges[ei]["lanes"]) == 2 else 0)
+
+
+func _drive(c: Dictionary, leader: Dictionary, kettle: Node3D, delta: float) -> void:
+	var ei := int(c["e"])
+	var e: Dictionary = edges[ei]
+	var d := float(c["d"])
+	var v := float(c["v"])
+	var room := INF  # how much road it has before it must be stopped
+	var go := true  # may it carry on past the end of this stretch?
+	var behind := not leader.is_empty() and int(leader["e"]) == ei
+	if behind:
+		room = float(leader["d"]) - d - SPACE - (float(leader["len"]) + float(c["len"])) / 2.0
+	else:
+		var look := _ahead(c, e, d)
+		room = look.x
+		go = look.y > 0.5
+	var node: Node3D = c["node"]
+	if kettle != null and kettle.visible and absf(kettle.position.y - node.position.y) < 3.0:
+		var rel := Vector2(kettle.position.x - node.position.x, kettle.position.z - node.position.z)
+		var heading := Vector2(-sin(node.rotation.y), -cos(node.rotation.y))
+		var along := rel.dot(heading)
+		if along > 0.0 and along < 70.0 and absf(rel.cross(heading)) < 2.3:
+			room = minf(room, along - 4.2 - float(c["len"]) / 2.0)
+	var want := float(e["v"]) * float(c["f"])
+	if bool(c["turn"]) and float(e["len"]) - d < 16.0:
+		want = minf(want, 4.5)  # slow for the corner
+	var target := minf(want, sqrt(2.0 * BRAKE * maxf(room, 0.0)))
+	v = move_toward(v, target, (ACCEL if target > v else BRAKE * 2.5) * delta)
+	if room <= 0.0:
+		v = 0.0
+	d += v * delta
+	if v < 0.3:
+		c["still"] = float(c["still"]) + delta
+		if not go and not behind:
+			if float(c["wait"]) == 0.0:
+				stats["waits"] = int(stats["waits"]) + 1
+			c["wait"] = float(c["wait"]) + delta
+	else:
+		c["still"] = 0.0
+	if float(c["still"]) > 45.0:
+		# A jam that isn't clearing: this one turns off and is next seen somewhere else.
+		stats["unstuck"] = int(stats["unstuck"]) + 1
+		_place(c)
+		_put(c, 0.0)
+		return
+	if d >= float(e["len"]):
+		var next := int(c["next"])
+		if go and not behind and next >= 0:
 			d -= float(e["len"])
-			var next := _choose(ei, bool(c["fond"]))
-			if next < 0:
-				_place(c)
-				next = int(c["e"])
-				d = float(c["d"])
-				if next < 0:
-					break
-			ei = next
-			e = edges[ei]
-			var kind := str(e["kind"])
+			c["e"] = next
+			c["next"] = -1
+			c["wait"] = 0.0
+			var kind := str(edges[next]["kind"])
 			if took.has(kind):
 				took[kind] = int(took[kind]) + 1
-		if ei < 0:
-			continue
-		c["e"] = ei
-		c["d"] = minf(d, float(e["len"]))
-		_put(c)
+		else:
+			d = float(e["len"]) - 0.01
+			v = 0.0
+	c["d"] = d
+	c["v"] = v
+	_put(c, delta)
+
+
+## For the front car on a stretch: (how much road it has before it must be stopped, 1 if it may
+## carry on past the end). It settles here which way it will go next.
+func _ahead(c: Dictionary, e: Dictionary, d: float) -> Vector2:
+	var to_end := float(e["len"]) - d
+	var next := int(c["next"])
+	if next < 0 or next >= edges.size() or not bool(edges[next]["ok"]) or int(edges[next]["from"]) != int(e["to"]):
+		next = _choose(int(c["e"]), bool(c["fond"]))
+		c["next"] = next
+		c["turn"] = false
+		if next >= 0:
+			var here: PackedVector2Array = e["path"]
+			var there: PackedVector2Array = edges[next]["path"]
+			c["turn"] = (here[here.size() - 1] - here[here.size() - 2]).normalized().dot((there[1] - there[0]).normalized()) < 0.8
+	if next < 0:
+		return Vector2(to_end - 1.0, 0.0)
+	var stop := float(e["stop"])
+	# Room on the stretch it's going to: it doesn't pull out into the back of a queue.
+	var beyond := INF
+	var row: Array = _rows.get(_key(next, int(c["lane"])), [])
+	if not row.is_empty():
+		var last: Dictionary = row[row.size() - 1]
+		if int(last["e"]) == next:
+			beyond = float(last["d"]) - SPACE - (float(last["len"]) + float(c["len"])) / 2.0
+	if beyond < 0.0:
+		return Vector2(to_end - stop, 0.0)
+	var node := int(e["to"])
+	if _real[node] == 0 or to_end < stop - 1.0 or _may_cross(c, e, node, to_end - stop):
+		return Vector2(to_end + beyond, 1.0)
+	return Vector2(maxf(to_end - stop, 0.0), 0.0)
+
+
+## May this car cross the junction at the end of its stretch now? Not while another is crossing;
+## and from a smaller road, not until the bigger road is clear for a few seconds. Where equal
+## roads meet it's one at a time, first come first served.
+func _may_cross(c: Dictionary, e: Dictionary, node: int, to_line: float) -> bool:
+	var id := int(c["id"])
+	if _now < _busy_until[node] and _busy_car[node] != id:
+		return false
+	var rank := int(e["rank"])
+	var minor := _mixed[node] == 1 and rank < _top[node]
+	if minor and float(c["wait"]) < 9.0:
+		var clear_for := MERGE_TIME if str(e["kind"]) == "entry" else GAP_TIME
+		for m in ins[node]:
+			var main: Dictionary = edges[int(m)]
+			if int(main["rank"]) <= rank:
+				continue
+			for lane in int(main["lanes"]):
+				for other in _rows.get(int(m) * 2 + lane, []):
+					var v_other := float(other["v"])
+					if v_other > 0.5 and float(main["len"]) - float(other["d"]) < v_other * clear_for + 4.0:
+						return false
+	# Its turn. Once it's about to cross it holds the junction until it's through.
+	if (minor or _mixed[node] == 0) and to_line < maxf(float(c["v"]), 2.0) * 0.8 + 1.0:
+		_busy_until[node] = _now + (maxf(to_line, 0.0) + float(e["stop"]) + 10.0) / maxf(float(e["v"]) * 0.6, 3.0)
+		_busy_car[node] = id
+	return true
 
 
 ## Which way at the end of a stretch. Not back the way it came unless there's nothing else. A car
@@ -509,8 +707,8 @@ func _choose(ei: int, fond: bool) -> int:
 	return int(options[options.size() - 1])
 
 
-## Puts a car where it is on its stretch.
-func _put(c: Dictionary) -> void:
+## Puts a car where it is on its stretch. On a road with two lanes each way it eases over to its lane.
+func _put(c: Dictionary, delta: float) -> void:
 	var ei := int(c["e"])
 	if ei < 0:
 		return
@@ -524,23 +722,29 @@ func _put(c: Dictionary) -> void:
 	var t := clampf((d - cum[i]) / maxf(cum[i + 1] - cum[i], 0.001), 0.0, 1.0)
 	var mid := line[i].lerp(line[i + 1], t)
 	var dir := (line[i + 1] - line[i]).normalized()
-	var p := mid + Vector2(-dir.y, dir.x) * lerpf(float(e["off0"]), float(e["off1"]), d / float(e["len"]))
+	var lane_want := 0.0
+	if int(e["lanes"]) == 2:
+		lane_want = -2.6 if int(c["lane"]) == 1 else 1.4
+	c["lat"] = lane_want if delta <= 0.0 else move_toward(float(c["lat"]), lane_want, 1.8 * delta)
+	var p := mid + Vector2(-dir.y, dir.x) * (lerpf(float(e["off0"]), float(e["off1"]), d / float(e["len"])) + float(c["lat"]))
 	var h: PackedFloat32Array = e["h"]
 	var y: float = s.road_y(p)
 	if not h.is_empty():
 		y = float(s.ground(mid.x, mid.y)) + DECK * lerpf(h[i], h[i + 1], t) + 0.16
 	var node: Node3D = c["node"]
 	node.position = Vector3(p.x, y + 0.01, p.y)
-	node.rotation.y = atan2(-dir.x, -dir.y)
+	var facing := atan2(-dir.x, -dir.y)
+	node.rotation.y = facing if delta <= 0.0 else lerp_angle(node.rotation.y, facing, minf(1.0, delta * 9.0))
 
 
 ## After the network is worked out again: each car carries on along whatever it was on.
 func _reattach() -> void:
 	for c in cars:
 		var node: Node3D = c["node"]
+		c["next"] = -1
 		if not node.visible:
 			_place(c)
-			_put(c)
+			_put(c, 0.0)
 			continue
 		var p := Vector2(node.position.x, node.position.z)
 		var heading := Vector2(-sin(node.rotation.y), -cos(node.rotation.y))
@@ -562,6 +766,7 @@ func _reattach() -> void:
 			best_d = near.x
 		if best < 0:
 			_place(c)
+			_put(c, 0.0)
 		else:
 			c["e"] = best
 			c["d"] = best_d
