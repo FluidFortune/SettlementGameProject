@@ -1,112 +1,146 @@
 # Los Angeles, today (a third playable scenario, not part of the game)
 
 Asked for by the owner on 8 Dec 2026: "a scenario of modern day Los Angeles as a third playable… that would give a good
-idea of what that would look like and also make sure freeways are actually to scale", from Hollywood to Downtown, with
-the hilly areas: "Echo Park. Silverlake. Los Feliz… Dodger Stadium built into the hill." Like the Hill Valley Scenario
-it is a scene of its own with its own save; the 1827 game never loads it.
+idea of what that would look like and also make sure freeways are actually to scale". It began as Hollywood to Downtown
+with the hills; on 9 Dec the owner asked for the rest: "Complete the map down to Long Beach and the ports of Los Angeles
+and Long Beach, the bridges at the ports, Palos Verdes, the Friendship Bell, the Sunken City, Venice Beach, Santa Monica,
+Marina Del Rey, LAX… Build it. Cut the data into tiles. Up the street numbers." Like the Hill Valley Scenario it is a
+scene of its own with its own save; the 1827 game never loads it.
 
 ## Playing it
 In the Godot editor open `expansions/los-angeles-today/la.tscn` and press **Run Current Scene** (Cmd+R). It saves to
 `user://la_today.json` (F5, and on closing). Keys are listed on screen (H hides them):
-mouse as in the main game; W/A/S/D, Q/E, R/F the camera; **V** drive a car (W/S go and brake, A/D steer, V again to get
-out); **T** time of day; **L** labels; **O** the whole map.
+mouse as in the main game; W/A/S/D, Q/E, R/F the camera; **1–0** go to a place (**G** lists them: Hollywood, Downtown,
+the Santa Monica Pier, Venice and Marina del Rey, LAX, Inglewood, USC, Palos Verdes, San Pedro and the port, Long
+Beach); **O** the whole region from above; **V** drive a car (W/S go and brake, A/D steer, V again to get out); **T**
+time of day; **L** labels.
+
+It is a place to look at and drive through. There is nothing to build or change in it yet: no bulldozing, zoning,
+roads or renovation. Hill Valley's building tools are the obvious next step here (see "Not in yet").
 
 **The mayor** (owner, 8 Dec): Zora. A character of this scenario, not the city's real mayor. She welcomes you when the
-city opens; her name is in the readout and over City Hall. Her banners hang all over the city (owner, 8 Dec: "authoritarian banners
-throughout the city that say 'Hail Mayor Zora'"): a poster in the old propaganda style, her heroic profile against red
-sunburst rays (dirty blonde hair, a strong cheekbone; drawn from shapes by `tools/make_banners.py`, nobody's photograph),
-"HAIL / MAYOR ZORA" below. About 840 drop banners on buildings (more downtown and in Hollywood) and one on every street
-light along the main streets. Across the front of City Hall, facing Grand Park: "ALL FOR ONE AND ONE FOR ZORA", 70 m
-long, between two medallions of her.
+city opens; her name is in the readout and over City Hall. Her banners hang all over the city (owner, 8 Dec:
+"authoritarian banners throughout the city that say 'Hail Mayor Zora'"): a poster in the old propaganda style, her
+heroic profile against red sunburst rays (dirty blonde hair, a strong cheekbone; drawn from shapes by
+`tools/make_banners.py`, nobody's photograph), "HAIL / MAYOR ZORA" below; drop banners on buildings in every square
+drawn in detail (more downtown and in Hollywood) and one on every street light along the main streets. Across the front
+of City Hall, facing Grand Park: "ALL FOR ONE AND ONE FOR ZORA", 70 m long.
 
 ## What's there
-- **15 by 14 squares of 768 m** (11.5 by 10.75 km): from La Brea Avenue to the river, from Mount Lee down to South Park.
-  Hollywood, the Hollywood Hills and the Cahuenga Pass, Griffith Park, Los Feliz, Silver Lake and its reservoir, Echo
-  Park and its lake, Elysian Park, Chavez Ravine and Dodger Stadium, Chinatown, Downtown.
-- **The ground** from the USGS 3DEP survey on an 8 m grid, 36 m by the river to 523 m on Mount Lee. Nothing is shaped
-  by hand: Chavez Ravine, the stadium's terraced lots, the 101's trench through Hollywood all come from the survey. The
-  checks hold it to the heights the map records for nine peaks (all within 6.5 m).
+- **47 by 63 squares of 768 m** (36 by 48 km): from Santa Monica and the Pacific Palisades' edge east to the river and
+  past Downtown, from Mount Lee south to Point Fermin and Long Beach. Hollywood and the hills, Griffith Park, Silver
+  Lake, Echo Park, Dodger Stadium, Downtown, Koreatown, West Hollywood, Beverly Hills, Mid-City, Culver City, Westwood
+  and UCLA, Santa Monica, Venice, Marina del Rey, LAX, Inglewood, South LA and USC, the South Bay, the Palos Verdes
+  peninsula, San Pedro, Wilmington, Terminal Island, Long Beach.
+- **The ground** from the USGS 3DEP survey on an 8 m grid: the sea to 525 m on Mount Lee, 449 m on San Pedro Hill. The
+  checks hold it to the heights the map records for 18 peaks (17 within 6.5 m; the worst, Ridgecrest Hill, 11.8 m).
+- **The sea** is everything on the sea's side of OpenStreetMap's coastline, which runs into the harbours along the
+  wharves; water mapped as an area that opens onto it at sea level (Marina del Rey's basins, the channels) is the sea
+  too. The land within two cells of it is kept at least 1.5 m above it (the survey's sea floor runs under the wharves).
 - **Every street and freeway** from OpenStreetMap, at its real width: freeway lanes 3.66 m (12 ft) with a 2.4 m shoulder
-  outside and a 0.6 m one by the barrier; streets 3.3 m a lane with parking along the kerb, sidewalks. Bridges carry
-  their decks on piers; tunnels are left out. Lane lines on the freeways, centre lines on two-way streets. The ground is
-  graded flat under every road, as a road is.
-- **126,721 buildings** on their real footprints; heights where the map has them (downtown's towers: the Wilshire Grand
-  at 335 m, the U.S. Bank Tower at 310 m), otherwise by size. Towers over 40 m are always drawn, so the skyline is seen
-  from the hills; everything else is drawn in detail within about 2.3 km of where you're looking.
-- Water (Silver Lake and Ivanhoe reservoirs, Echo Park Lake, Hollywood Reservoir, the LA River), parks, the chaparral
-  on the unbuilt hillsides, Metro and rail lines, neighbourhood and landmark names, freeway numbers.
-- **Landmarks** (8 Dec, owner: "Make sure city landmarks actually reflect city landmarks as best you can"). Each
-  stands on the map's own footprint at its real height; where the map has only an outline, the recognisable shape is
-  built to the real dimensions (`la_landmarks.gd`):
-  - *Dodger Stadium*: field level and set into Chavez Ravine (the hill rises 28 m within 150 m), centre field 25°
-    east of north, 330 ft down the lines and 395 ft to centre, the five decks in their seat colours, foul poles; the
-    outfield pavilions are the map's.
-  - *Griffith Observatory*: white, 35.9 m to the top of the copper planetarium dome, a telescope dome each end, 338 m
-    up on Mount Hollywood's shoulder. *The Greek Theatre*: its seats up the canyon; the stage house is the map's.
-  - *The Hollywood Bowl*: the white concentric arches of the shell, the stage, and seats climbing 30 m up the hill.
-  - *Downtown*: City Hall (from the map's five parts: 138.4 m, the stepped top and pyramid), the U.S. Bank Tower
-    (the Library Tower, 310 m, from its thirteen parts: the setbacks and the glass crown), the Wilshire Grand (roof at
-    284 m, sail and spire to 335.3 m), Central Library's tower and tiled pyramid with its torch, the Bonaventure's
-    five glass cylinders, the Disney Hall's steel sails, the Crypto.com Arena's oval and domed roof, Union Station's
-    halls and clock tower, Pershing Square's purple bell tower.
-  - *Hollywood*: the Capitol Records tower (its fins and the needle), the TCL Chinese Theatre's red columns and bronze
-    roofs over the forecourt, the Wiltern's tower at Wilshire and Western, the Hollywood Sign's nine panels on Mount
-    Lee (plain: the lettering is a licensed trademark).
-  - *Theatres* (25): a lit marquee over the door and a blade sign with the name up the front, facing the street.
-    Broadway's are all there (the Million Dollar, Los Angeles, Palace, State, Globe, Tower, Rialto, Orpheum, United
-    Artists, Arcade, Cameo, Roxie, Olympic), and Hollywood's (the Pantages, El Capitan, Egyptian, Palladium, Fonda,
-    Montalban, Fox), the Wiltern, the Vista, the El Rey. The Eastern Columbia's turquoise clock tower; the Bradbury's brick.
-  - *The Cinerama Dome*'s geodesic dome; *Original Tommy's* at Beverly and Rampart, the stand and its sign on a pole;
-    *L.A. Live*'s video screens round its plaza (the Ritz-Carlton tower, the Peacock, the Regal are the map's).
-  - Roof shapes and colours the map gives (domes, pyramids, building colours, parts with their own heights) are drawn
-    for every building, not just these.
-- **A car to drive** on the roads and bridges at their real heights; **360 cars** on the freeways and bigger streets,
-  each keeping its lane.
+  outside and a 0.6 m one by the barrier; streets 3.3 m a lane with parking along the kerb, sidewalks that stop at the
+  kerb of the road they meet; lane lines, centre lines, centre turn lanes as mapped. Bridges carry their decks on piers,
+  and clear what they cross: a bridge is raised where it passes over a road or a line on a lower layer (6.4 m a layer),
+  easing back down at no more than 6%. The roads the map marks as being rebuilt (the Vincent Thomas Bridge's deck among
+  them) are drawn as they're being built. 201,634 roads.
+- **1.47 million buildings** on their real footprints; heights where the map has them, otherwise by size. Houses without
+  a mapped roof get a hipped one, tile or shingle. USC and UCLA are brick and tile, LMU and the Palos Verdes hills white
+  stucco and tile, the Getty travertine. Each building's walls say what it is (rows of windows, office glass,
+  shopfronts on the main streets; `building.gdshader`), and some windows are lit at night. Buildings on piers stand on
+  the deck.
+- **Pools** (17,000 of them), lakes and reservoirs, piers (the Santa Monica Pier's deck on its piles), breakwaters, the
+  runways and taxiways at LAX with their markings, beaches, the landslide's broken ground.
+- **The Metro** (`la_metro.gd`): every rail line in the open, ballast and two rails at standard gauge, on viaducts where
+  it's raised; platforms with canopies; M signs at the subway's entrances; the stations named. Trains run the A, B, C, D,
+  E and K lines (and the Waterfront Red Car, the Getty's tram, Angels Flight): 113 of them, light-rail trains of three
+  27 m cars, subway trains of six; up to 25 m/s, 25 s at each station. The A Line stops at 35 stations in the region.
+  Subway trains run underground, unseen.
+- **Traffic** (`la_traffic.gd`): the roads are filled at a busy weekday afternoon's density, half as many again as the
+  first map's 100,000 cars came to (owner, 9 Dec: "Up the street numbers"): 1.36 million cars across the region's
+  roads. Those within about 3.6 km of where you're looking are driven car by car (60,000 to 80,000 round Downtown,
+  fewer at the beach); as you go, the roads ahead fill and those behind are let go. Each car keeps its lane and its
+  distance, waits at red lights (11,588 signalled junctions) and for room in the lane it's turning into. 18 to 26 ms
+  a frame on the build server with 80,000 cars.
+- **Along the streets**: street trees (palms on many), street lights on the main streets, signals cycling red and green.
+
+### Landmarks
+Each stands on the map's own footprint at its real height; where the map has only an outline, the recognisable shape is
+built to the real thing's dimensions (`la_landmarks.gd`, placed by `tools/landmarks_region.py`). Shapes only: no logos.
+- *Hollywood to Downtown* (8 Dec): Dodger Stadium in Chavez Ravine, Griffith Observatory, the Hollywood Bowl, the Greek,
+  City Hall, the U.S. Bank Tower, Central Library, the Bonaventure, Disney Hall, the Crypto.com Arena, Union Station,
+  Pershing Square's bell tower, the Capitol Records tower, the Chinese Theatre, the Wiltern, the Cinerama Dome, Original
+  Tommy's, L.A. Live, the Eastern Columbia, the Hollywood Sign (plain panels: its lettering is a licensed trademark),
+  and 30 theatres' and venues' marquees and blade signs, Broadway's and West Hollywood's among them.
+- *The Wilshire Grand*, redrawn (owner, 9 Dec: "the top of it looks… weird and not well-formed"): the map has the block's
+  outline and a few parts of the tower without heights, so it was a thin sliver with boxes floating over it. Now the
+  podium over the block, the tower (the slab along Wilshire at the Figueroa end) in glass to its 73rd floor at 253 m,
+  the sail-shaped crown rising 30 m toward that end (to 283 m), and the spire up the sail's high edge to 335.3 m.
+- *The harbour*: the Vincent Thomas Bridge (green, its 457 m main span 56 m over the Main Channel, towers 111 m, blue
+  lights on its cables); the Long Beach International Gateway (two towers of two white pylons, 157 m, stays fanning to
+  the deck, 62 m clear); the container cranes along the terminals (50, where the map has them, each facing the water);
+  the Queen Mary (black hull, white decks, three red funnels); the USS Iowa; the Aquarium of the Pacific's wave roof;
+  Angels Gate Lighthouse at the end of the breakwater; boats moored along the marinas' docks (6,900).
+- *San Pedro and Palos Verdes*: the Korean Bell of Friendship's pavilion in Angels Gate Park; Point Fermin Lighthouse;
+  Sunken City's broken slabs at the foot of the cliff; Point Vicente Lighthouse; Terranea and the peninsula's hills of
+  stucco houses with tile roofs and pools; Crenshaw Boulevard's end, a barrier and the trail on into the Portuguese Bend
+  Reserve; the Portuguese Bend landslide (its broken ground, and Palos Verdes Drive South across it patched and
+  re-patched); Palos Verdes Drive's segments named; the Gaffey Street overpass.
+- *The coast*: the Santa Monica Pier with the Pacific Wheel (lit at night) and the West Coaster; the Third Street
+  Promenade's ivy dinosaurs; the VENICE sign over Windward Avenue; Marina del Rey's basins and boats.
+- *LAX*: the Theme Building's crossed arches and its lifted restaurant; the control tower; the gateway's fifteen glass
+  pylons (lit) and LAX.
+- *Campuses*: USC's brick and tile, Tommy Trojan, the Coliseum's bowl and its Peristyle with the Olympic torch; UCLA's
+  Royce Hall (twin towers facing Powell) and Powell Library (its octagonal dome); LMU's Sacred Heart Chapel.
+- *Inglewood*: SoFi Stadium under its canopy; the Kia Forum's ring of eighty white columns; Intuit Dome; Randy's Donuts'
+  giant donut.
+- *The Westside*: the Beverly Center (and its escalator tubes), the Grove's fountain and trolley, the Farmers Market
+  clock tower, the Academy Museum's sphere, LACMA's neighbours the Petersen (red, wrapped in steel ribbons) and the La
+  Brea Tar Pits (the Lake Pit and its mammoths); West Hollywood's venues with marquees: the Whisky a Go Go, the Roxy, the
+  Troubadour, the Comedy Store, the Viper Room; Chateau Marmont, the Pacific Design Center; the Sunset Strip's
+  billboards (plain, lit).
+
+## How it's drawn: tiles
+The region is too big to draw or even hold at once, so the data is cut into the squares (`tools/build_region.py`):
+- `data/tiles/t<k>.bin.gz`: one file per square (2,961) with its buildings and pools, read when the square is wanted.
+- `data/ground.bin.gz`: the ground on its 8 m grid and what covers it (heights in decimetres).
+- `data/network.bin.gz`: every road's line and heights, kind, width, lanes, which squares it runs through, where road
+  ends meet, the signals. Kept flat in the scene; a road is made into a record only when something needs it.
+- `data/towers.bin.gz`: the buildings over 40 m (965), always drawn.
+- `data/map.json.gz`, `data/metro.json.gz`, `data/names.json.gz`: landmarks, lakes, places, piers, runways; rail.
+
+Within about 2.3 km of where you're looking (more as you rise), each square is drawn in detail: its ground, roads,
+buildings, pools, rails, trees, lights, signals and banners. Beyond, the ground is drawn coarsely (96 m) in blocks of
+4 by 4 squares, each leaving out the squares drawn in detail; the freeways and the towers are drawn everywhere. The
+haze thins as you rise, so the whole region can be seen from high up.
 
 ## To scale: what was measured
 The map draws each of a freeway's two carriageways as its own line. Where the 101 is four lanes each way, the two lines
 are 17 to 18 m apart; four lanes at 12 ft with their shoulders is 17.6 m. Drawn that way, the carriageways meet with a
-median of 0.6 m to spare (18 places checked). Near interchanges, where the map counts merge lanes, its lines sit closer
-than their lane counts allow, and the carriageways overlap there by up to a few metres: the map's mistake, left as is.
+median gap of 0.3 m (14 places checked). Every freeway carriageway in the region (3,117) is its lanes at 3.66 m and
+its shoulders.
 
 ## Not in yet
-- **Building on the hills** (the owner, 8 Dec: for Los Angeles only): roads and freeways held to a real maximum grade,
-  cut into hillsides, built on fill or carried on viaducts, each staged like Hill Valley's. Next.
-- Cars don't give way to each other or change lanes; nobody walks.
-- Flyovers in the four-level interchange are as high as the map's ends of them make them, which is often too low.
-- **Every building has walls that say what it is** (`building.gdshader`): rows of windows on flats and hotels, glass
-  curtain walls on offices and towers, shopfronts at street level along the main streets, windows on houses. At night a
-  share of the windows are lit. No textures: drawn from each building's kind and height.
-- **Along the streets**: street trees (palms on a quarter of the streets and many main ones), street lights on the main
-  streets (lit at night), and signals at 1,492 junctions where main streets meet, cycling red and green.
-- **100,000 cars** (`la_traffic.gd`, `car.gdshader`), on every road at densities by kind: about 18,000 on the freeways,
-  27,000 on the major arterials, 25,000 on the secondary streets, 16,000 on residential streets. Each is in one lane of
-  one road and keeps behind the car ahead; at the end of the road it waits for a green where there is a signal and for
-  room in the lane it's turning into, then carries on (mostly straight on). Queues back up from red lights and from full
-  lanes. Cars leave by the roads off the map and come in by the roads onto it. To keep this fast: a sixteenth of the
-  cars are worked out each frame (those out of sight, a fifth as often), and in between the graphics card carries each
-  on along its heading at its speed, no further than it was free to go; all of them are drawn as sixteen multimeshes.
-  About 10 ms a frame on the build server.
-- **Lanes as mapped**: most streets carry their lane count from the map (Sunset, Vermont, Western: five to seven), drawn
-  with broken white lines between the lanes, a double yellow line, or a centre turn lane between yellow lines on streets
-  with an odd number of lanes. Cars drive in those lanes.
-- **Sidewalks stop at junctions**, at the kerb of the road they meet, and stand a kerb's height above the road. The
-  same for the painted lines and the street trees.
-- The landmarks are simplified massing, recognisable by their shapes, not detailed models. Cars don't change lanes,
-  turn across each other's paths without looking, or have lights at night; nobody walks.
-- Not modelled as landmarks yet (they are on the map as plain buildings): the Pantages, El Capitan, the Cinerama Dome,
-  the Hollywood Palladium, the Music Center's other halls, the Bradbury Building.
+- **Playing it**: bulldozing, zoning, roads, renovating and rebuilding. Hill Valley's tools (`larkin_build.gd`) are the
+  model; for Los Angeles also building on the hills (the owner, 8 Dec): roads held to a real maximum grade, cut into
+  hillsides, built on fill or carried on viaducts.
+- Cars don't change lanes, turn across each other's paths without looking, or have lights at night; nobody walks.
+  Cars aren't driven beyond about 3.6 km of where you're looking (they're counted there, not moved).
+- Flyovers in the big interchanges are as high as the map's ends of them make them, which is sometimes too low.
+- The landmarks are simplified massing, recognisable by their shapes, not detailed models.
+- A square takes about 85 ms to draw in detail, so moving far (the number keys) brings the city in over a second or two.
+- The map's peaks: Ridgecrest Hill is 11.8 m lower in the survey than the map records.
 
 ## Files
 | File | |
 |---|---|
-| `la.gd`, `la.tscn` | the scene |
+| `la.gd`, `la.tscn` | the scene: reading the data, drawing squares as they're wanted, driving, the readout |
 | `la_landmarks.gd` | the landmarks |
-| `la_traffic.gd`, `car.gdshader` | the 100,000 cars |
+| `la_traffic.gd`, `car.gdshader` | the traffic |
+| `la_metro.gd` | rail lines, stations, trains |
 | `building.gdshader` | windows, glass and shopfronts on the buildings' walls |
 | `check_la.gd` | headless checks: `godot --headless --path game -s res://expansions/los-angeles-today/check_la.gd` |
 | `shots_la.gd` | renders (Xvfb + OpenGL) to `user://shots/la_*.png` |
-| `data/` | made by `tools/build_data.py` from the sources it names (the OpenStreetMap extract and the terrain tiles, not committed) |
-| `tools/` | `extract.py`, `extract_rel.py` (from the .pbf), `build_data.py` (everything else) |
+| `data/` | made by `tools/build_region.py` from the sources it names (the OpenStreetMap extract and the terrain tiles, not committed) |
+| `tools/` | `extract_region.py` and `extract_construction.py` (from the .pbf), `build_region.py` with `landmarks_region.py` (everything else), `make_banners.py`; `extract.py`, `extract_rel.py`, `build_data.py` built the first, smaller map |
 
 Map data © OpenStreetMap contributors, under the Open Database Licence. Heights: USGS 3DEP, via the AWS Terrain Tiles.

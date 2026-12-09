@@ -1,16 +1,19 @@
 extends Node3D
 ## Los Angeles, today: a third playable scenario, apart from the 1827 game and the Hill Valley Scenario.
-## The real city from Hollywood to Downtown, with the hills: Hollywood Hills, Griffith Park, Los Feliz,
-## Silver Lake, Echo Park, Elysian Park and Dodger Stadium in Chavez Ravine. 15 by 14 squares of 768 m.
+## The real region from Santa Monica to Long Beach and from Hollywood down to Point Fermin: the Hollywood
+## Hills, Downtown, the Westside, the beach cities, LAX, Inglewood, the Palos Verdes peninsula, San Pedro
+## and the twin ports. 47 by 63 squares of 768 m (36 by 48 km).
 ##
-## Everything is built from public map data by tools/build_data.py (the result is in data/):
-## the ground from the USGS 3DEP survey, and the streets, freeways, rail lines, water and buildings
-## from OpenStreetMap (© OpenStreetMap contributors, ODbL). Roads are drawn at their real widths:
-## a freeway lane is 3.66 m (12 ft), with a 2.4 m shoulder outside and a narrow one by the barrier.
+## Everything is built from public map data by tools/build_region.py (the result is in data/): the ground
+## from the USGS 3DEP survey, and the streets, freeways, rail lines, water and buildings from OpenStreetMap
+## (© OpenStreetMap contributors, ODbL). Roads are drawn at their real widths: a freeway lane is 3.66 m
+## (12 ft), with a 2.4 m shoulder outside and a narrow one by the barrier.
 ##
-## The city is big, so it's drawn as it's needed: the ground everywhere, coarsely; and close to where
-## you are looking, the ground in detail, the roads and the buildings, square by square. Towers over
-## 40 m are drawn everywhere, so the skyline is always there.
+## The region is big, so it's drawn as it's needed: the ground everywhere, coarsely, with the freeways and
+## the towers over 40 m (the skyline is always there); and close to where you are looking, square by
+## square, the ground in detail, the roads, the buildings (each square's are in their own file, read when
+## it's wanted), the trees, lights and signals. The traffic is driven car by car within a few kilometres
+## of where you're looking (la_traffic.gd); the Metro's trains run their lines (la_metro.gd).
 ##
 ## Run it on its own (Run Current Scene). It saves to user://la_today.json and opens nothing else.
 
@@ -20,7 +23,9 @@ const SAVE_VERSION := 1
 const Rig = preload("res://scripts/camera/camera_rig.gd")
 const Landmarks = preload("res://expansions/los-angeles-today/la_landmarks.gd")
 const Traffic = preload("res://expansions/los-angeles-today/la_traffic.gd")
-const CARS := 100000
+const Metro = preload("res://expansions/los-angeles-today/la_metro.gd")
+const BLOCK := 4  # far away, the ground is drawn in blocks of 4 by 4 squares
+const COARSE := 12  # every 12th point of the 8 m grid (96 m)
 ## The city's mayor in this scenario (the owner, 8 Dec: "You should make Zora the Mayor of Los Angeles"). A character
 ## of the game's, not the city's real mayor.
 const MAYOR := "Zora"
@@ -35,12 +40,20 @@ const ROAD_COL := {"motorway": Color(0.36, 0.36, 0.37), "motorway_link": Color(0
 	"steps": Color(0.7, 0.68, 0.64), "track": Color(0.58, 0.5, 0.38)}
 const WALKS := ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "trunk"]
 const COVER_COL := [Color(0.56, 0.56, 0.49), Color(0.38, 0.54, 0.28), Color(0.45, 0.46, 0.32), Color(0.3, 0.42, 0.25), Color(0.38, 0.6, 0.3),
-	Color(0.42, 0.42, 0.43), Color(0.3, 0.42, 0.48), Color(0.4, 0.55, 0.32), Color(0.62, 0.61, 0.56), Color(0.55, 0.53, 0.5), Color(0.35, 0.57, 0.29)]
+	Color(0.42, 0.42, 0.43), Color(0.3, 0.42, 0.48), Color(0.4, 0.55, 0.32), Color(0.62, 0.61, 0.56), Color(0.55, 0.53, 0.5), Color(0.35, 0.57, 0.29),
+	Color(0.86, 0.8, 0.64), Color(0.33, 0.33, 0.34), Color(0.56, 0.5, 0.4), Color(0.21, 0.43, 0.52), Color(0.18, 0.39, 0.5), Color(0.16, 0.36, 0.48)]
+const SEA := 14  # cover 14 to 16: the sea, shallow to deep
 const SPEED := {"motorway": 29.0, "trunk": 22.0, "motorway_link": 16.0, "trunk_link": 14.0, "primary": 14.0, "primary_link": 11.0,
 	"secondary": 13.0, "secondary_link": 10.0, "tertiary": 11.0, "tertiary_link": 9.0, "residential": 8.5, "unclassified": 8.5}
 const CAR_COLORS := [Color(0.9, 0.9, 0.9), Color(0.1, 0.1, 0.12), Color(0.55, 0.56, 0.58), Color(0.7, 0.72, 0.74), Color(0.2, 0.3, 0.55),
 	Color(0.6, 0.1, 0.1), Color(0.85, 0.85, 0.82), Color(0.25, 0.25, 0.28), Color(0.4, 0.45, 0.5), Color(0.75, 0.6, 0.3)]
-const HELP := "Mouse: scroll zoom · right-drag orbit · wheel-press pan · thumb wheel turn\nW/A/S/D move · Q/E turn · R/F tilt · O the whole map\nV drive a car (W/S go and brake, A/D steer; V again to get out)\nT time of day · L labels · H hide these · F5 save"
+const HELP := "Mouse: scroll zoom · right-drag orbit · wheel-press pan · thumb wheel turn\nW/A/S/D move · Q/E turn · R/F tilt · O the whole region · 1–0 go to a place (G lists them)\nV drive a car (W/S go and brake, A/D steer; V again to get out)\nT time of day · L labels · H hide these · F5 save"
+## Places to go to, on the number keys: [name, longitude, latitude, yaw, pitch, distance].
+const PLACES := [["Hollywood", -118.3389, 34.1017, 200.0, -24.0, 900.0], ["Downtown", -118.2525, 34.049, 200.0, -26.0, 1100.0],
+	["Santa Monica Pier", -118.4973, 34.0092, 120.0, -22.0, 700.0], ["Venice and Marina del Rey", -118.468, 33.982, 150.0, -30.0, 1300.0],
+	["LAX", -118.4024, 33.9435, 180.0, -30.0, 1600.0], ["Inglewood: SoFi, the Forum, Intuit Dome", -118.3375, 33.9545, 160.0, -28.0, 1100.0],
+	["USC and Exposition Park", -118.2851, 34.0205, 200.0, -26.0, 800.0], ["Palos Verdes: Point Vicente and Portuguese Bend", -118.39, 33.745, 300.0, -22.0, 1800.0],
+	["San Pedro and the Port of Los Angeles", -118.2725, 33.7495, 160.0, -22.0, 1500.0], ["Long Beach: the Queen Mary and downtown", -118.19, 33.7625, 330.0, -24.0, 1400.0]]
 
 var save_path := SAVE_PATH
 var built_ok := false
@@ -50,20 +63,42 @@ var gz := 0
 var x0 := 0.0
 var z0 := 0.0
 var cell := 8.0
-var heights := PackedFloat32Array()
+var hdm := PackedByteArray()  # the ground's heights, decimetres (int16), the 8 m grid row by row
 var cover := PackedByteArray()
-var nx := 15
-var nz := 14
+var nx := 47
+var nz := 63
 var square := 768.0
 var map: Dictionary = {}
-var roads: Array = []  # each: {k, w, pts: PackedVector2Array, ys: PackedFloat32Array, nor: PackedVector2Array, b, t, ...}
-var road_at := {}  # square index -> [[road, from point, to point], ...]
-var _hash := {}  # 32 m cell -> [road index, point index] of the segments over it, for driving
-# Buildings, as read: per building [first vertex, vertex count, base cm, height cm, colour, square].
-var b_meta := PackedInt32Array()
-var b_index := PackedInt32Array()
-var b_verts := PackedFloat32Array()
-var b_stride := 10  # numbers per building: first vertex, vertex count, base cm, height cm, colour, square, min height cm, roof shape, roof height cm, roof colour
+# The road network, kept flat (road(ri) gives one as a Dictionary, made when it's first wanted).
+var nr := 0
+var r_kind := PackedInt32Array()
+var r_w := PackedFloat32Array()
+var r_lanes := PackedInt32Array()
+var r_one := PackedInt32Array()  # 1 one-way as mapped, -1 one-way against, 0 both ways
+var r_flags := PackedInt32Array()  # 1 bridge, 2 tunnel, 4 on the Portuguese Bend landslide
+var r_name := PackedInt32Array()
+var r_ref := PackedInt32Array()
+var r_poff := PackedInt32Array()
+var r_coff := PackedInt32Array()
+var all_pts := PackedVector2Array()
+var all_ys := PackedFloat32Array()
+var all_cuts := PackedFloat32Array()
+var run_off := PackedInt32Array()
+var run_flat := PackedInt32Array()  # [road, from point, to point] by square
+var end_off := PackedInt32Array()
+var end_list := PackedInt32Array()  # per road end (road * 2 + side): the road ends meeting it, itself included
+var sig_of := PackedInt32Array()  # per road end: its signal, or -1
+var names: Array = []
+var kinds: Array = []
+var lane_km: Dictionary = {}
+var _rd: Array = []  # road dictionaries made so far
+var _hash := {}  # 32 m cell -> [Vector2i(road, segment)], for driving on; made a square at a time
+var _hashed := {}
+var towers: Dictionary = {}  # {meta, verts}: the buildings over 40 m, everywhere
+var _towers_sq := {}  # square -> [tower index]
+var b_stride := 11  # numbers per building: first vertex, vertex count, base cm, height cm, colour, square, min height cm, roof shape, roof height cm, roof colour, kind
+var _blocks: Array = []  # far ground, per block of BLOCK x BLOCK squares: {mi, dirty}
+var metro: RefCounted
 var landmarks: RefCounted
 var squares: Array = []  # per square: {coarse, detail: Node3D or null, state}
 var _queue: Array[int] = []
@@ -78,8 +113,8 @@ var bmat: ShaderMaterial  # the buildings', with windows
 var glow_mat: StandardMaterial3D  # signs, screens: lit day and night
 var lamp_mat: StandardMaterial3D  # street lights: lit at night
 var sig_mats: Array[StandardMaterial3D] = []  # signal lamps: red and green for each of the two ways through a junction
-var _signals: Array = []  # [{p, axis, at square}], from where three or more streets meet
-var _sig_at := {}  # road end key -> index into _signals
+var _signals: Array = []  # [{p, axis, w, sq}]: where three or more streets meet and one is a main street
+var _sig_sq := {}  # square -> [signal index]
 var _sig_t := 0.0
 var _tree_mesh: ArrayMesh
 var _palm_mesh: ArrayMesh
@@ -98,7 +133,6 @@ var mode := "free"
 var car: Node3D
 var car_speed := 0.0
 var traffic: RefCounted  # la_traffic.gd: the city's cars
-var _ends := {}  # point key -> [[road, end (0 start, 1 end)], ...]
 var _rng := RandomNumberGenerator.new()
 
 
@@ -128,46 +162,53 @@ func _ready() -> void:
 	_furniture_meshes()
 	_read_ground()
 	_lap("_read_ground()")
+	_read_network()
+	_lap("_read_network()")
 	_read_map()
+	_read_towers()
 	_lap("_read_map()")
-	_read_buildings()
-	_lap("_read_buildings()")
 	_environment()
-	_lap("_environment()")
 	_coarse_ground()
 	_lap("_coarse_ground()")
 	_skyline()
+	_far_freeways()
 	_build_banners()
 	_lap("_skyline()")
 	_build_water()
+	_build_coast()
 	_lap("_build_water()")
+	metro = Metro.new()
+	metro.set("s", self)
+	metro.call("build")
+	_lap("metro")
 	_build_labels()
 	_lap("_build_labels()")
-	_build_car()
-	_lap("_build_car()")
 	rig = Rig.new()
 	rig.name = "CameraRig"
 	add_child(rig)
 	rig.world_min = Vector2(x0, z0)
 	rig.world_max = Vector2(x0 + nx * square, z0 + nz * square)
-	rig.max_distance = 7000.0
+	rig.max_distance = 30000.0
 	rig.ground = ground
-	(rig.get_child(0) as Camera3D).far = 16000.0
+	(rig.get_child(0) as Camera3D).far = 70000.0
+	(rig.get_child(0) as Camera3D).near = 0.3
+	_build_car()
+	_lap("_build_car()")
 	_build_hud()
-	_build_ends()
-	_find_signals()
 	traffic = Traffic.new()
 	traffic.set("s", self)
-	traffic.call("setup", CARS)
+	traffic.call("setup")
 	_lap("traffic")
 	var loaded := _load()
 	if not loaded:
-		_view_to(Vector3(-1450.0, 0.0, -2930.0), 205.0, -24.0, 900.0)  # from Hollywood, toward Downtown
+		_go_to(0)  # from Hollywood, toward Downtown
+		_park_car(_xz(-118.3389, 34.1017))
 	_update_sun()
 	_stream(true)
+	traffic.call("refresh", true)
 	_lap("stream")
 	built_ok = true
-	_say("Welcome to Los Angeles. — Mayor %s\nHollywood to Downtown, with the hills. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey." % MAYOR)
+	_say("Welcome to Los Angeles. — Mayor %s\nSanta Monica to Long Beach, Hollywood to Point Fermin. Keys 1–0 go to places. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey." % MAYOR)
 
 
 var _t0 := 0
@@ -198,69 +239,184 @@ func _read_ground() -> void:
 	x0 = b.decode_float(8)
 	z0 = b.decode_float(12)
 	cell = b.decode_float(16)
+	square = b.decode_float(20)
+	nx = b.decode_s32(24)
+	nz = b.decode_s32(28)
 	var n := gx * gz
-	heights = b.slice(20, 20 + n * 4).to_float32_array()
-	cover = b.slice(20 + n * 4, 20 + n * 5)
+	hdm = b.slice(32, 32 + n * 2)
+	cover = b.slice(32 + n * 2, 32 + n * 3)
+
+
+## Longitude and latitude to the map's metres (east and south of 34.0875 N, 118.285 W).
+func _xz(lon: float, lat: float) -> Vector2:
+	return Vector2((lon + 118.285) * 111320.0 * cos(deg_to_rad(34.0875)), -(lat - 34.0875) * 110574.0)
+
+
+## The ground's height at a point of the grid.
+func _h(i: int, j: int) -> float:
+	return hdm.decode_s16((clampi(j, 0, gz - 1) * gx + clampi(i, 0, gx - 1)) * 2) * 0.1
 
 
 func _read_map() -> void:
-	var text := _unzip("map.json.gz").get_string_from_utf8()
-	map = JSON.parse_string(text)
-	nx = int(map["squares"][0])
-	nz = int(map["squares"][1])
-	square = float(map["square"])
-	for k in nx * nz:
-		road_at[k] = []
-	for r in map["roads"]:
-		var flat: Array = r["p"]
-		var pts := PackedVector2Array()
-		for i in range(0, flat.size(), 2):
-			pts.append(Vector2(float(flat[i]), float(flat[i + 1])))
-		var ys := PackedFloat32Array(r["y"])
-		var nor := PackedVector2Array()
-		nor.resize(pts.size())
-		for i in pts.size():
-			var a := pts[maxi(i - 1, 0)]
-			var b := pts[mini(i + 1, pts.size() - 1)]
-			var d := (b - a).normalized()
-			nor[i] = Vector2(-d.y, d.x)
-		var rec := {"k": str(r["k"]), "w": float(r["w"]), "pts": pts, "ys": ys, "nor": nor, "b": r.has("b"), "t": r.has("t"),
-			"n": str(r.get("n", "")), "ref": str(r.get("r", "")), "lanes": int(str(r.get("l", "0")).split(";")[0].to_int()), "o": str(r.get("o", "")),
-			"cuts": PackedFloat32Array(r.get("c", []))}
-		var ri := roads.size()
-		roads.append(rec)
-		# Its segments, by the square their middle is in; and the 32 m cells they cross, for driving on.
-		var run_sq := -1
-		var run_from := 0
-		for i in pts.size() - 1:
-			var mid := (pts[i] + pts[i + 1]) / 2.0
-			var sq := _square_of(mid)
-			if sq != run_sq:
-				if run_sq >= 0:
-					(road_at[run_sq] as Array).append([ri, run_from, i])
-				run_sq = sq
-				run_from = i
-			if not bool(rec["t"]):
-				var key := Vector2i(floori(mid.x / 32.0), floori(mid.y / 32.0))
-				if not _hash.has(key):
-					_hash[key] = []
-				(_hash[key] as Array).append(Vector2i(ri, i))
-		if run_sq >= 0:
-			(road_at[run_sq] as Array).append([ri, run_from, pts.size() - 1])
+	map = JSON.parse_string(_unzip("map.json.gz").get_string_from_utf8())
 
 
-func _read_buildings() -> void:
-	var b := _unzip("buildings.bin.gz")
-	var nb := b.decode_s32(0)
-	var nv := b.decode_s32(4)
-	var nc := b.decode_s32(8)
-	b_stride = b.decode_s32(12)
-	var at := 16
-	b_meta = b.slice(at, at + nb * 4 * b_stride).to_int32_array()
+## The road network: every road's line and heights, kind, width and lanes; which squares it runs through;
+## where road ends meet; the signals.
+func _read_network() -> void:
+	var b := _unzip("network.bin.gz")
+	nr = b.decode_s32(4)
+	var npts := b.decode_s32(8)
+	var ncut := b.decode_s32(12)
+	var nrun := b.decode_s32(16)
+	var nsig := b.decode_s32(24)
+	var nsq := b.decode_s32(28)
+	var cursor := [32]  # (a lambda can't move a local on; it can move what's in an array)
+	var take := func(count: int) -> PackedByteArray:
+		var out := b.slice(cursor[0], cursor[0] + count * 4)
+		cursor[0] += count * 4
+		return out
+	r_kind = (take.call(nr) as PackedByteArray).to_int32_array()
+	r_w = (take.call(nr) as PackedByteArray).to_float32_array()
+	r_lanes = (take.call(nr) as PackedByteArray).to_int32_array()
+	r_one = (take.call(nr) as PackedByteArray).to_int32_array()
+	r_flags = (take.call(nr) as PackedByteArray).to_int32_array()
+	r_name = (take.call(nr) as PackedByteArray).to_int32_array()
+	r_ref = (take.call(nr) as PackedByteArray).to_int32_array()
+	r_poff = (take.call(nr + 1) as PackedByteArray).to_int32_array()
+	r_coff = (take.call(nr + 1) as PackedByteArray).to_int32_array()
+	all_pts = (take.call(npts * 2) as PackedByteArray).to_vector2_array()
+	all_ys = (take.call(npts) as PackedByteArray).to_float32_array()
+	all_cuts = (take.call(ncut) as PackedByteArray).to_float32_array()  # (the count is of numbers, two a cut)
+	run_off = (take.call(nsq + 1) as PackedByteArray).to_int32_array()
+	run_flat = (take.call(nrun * 3) as PackedByteArray).to_int32_array()
+	end_off = (take.call(nr * 2 + 1) as PackedByteArray).to_int32_array()
+	end_list = (take.call(end_off[nr * 2]) as PackedByteArray).to_int32_array()
+	sig_of = (take.call(nr * 2) as PackedByteArray).to_int32_array()
+	var sg := (take.call(nsig * 6) as PackedByteArray).to_float32_array()
+	for i in nsig:
+		var o := i * 6
+		var k := int(sg[o + 5])
+		_signals.append({"p": Vector2(sg[o], sg[o + 1]), "axis": Vector2(sg[o + 2], sg[o + 3]), "w": sg[o + 4], "sq": k})
+		if not _sig_sq.has(k):
+			_sig_sq[k] = []
+		(_sig_sq[k] as Array).append(i)
+	var nm: Dictionary = JSON.parse_string(_unzip("names.json.gz").get_string_from_utf8())
+	names = nm["names"]
+	kinds = nm["kinds"]
+	lane_km = nm.get("lane_km", {})
+	_rd.resize(nr)
+
+
+## A road as a Dictionary: {k, w, pts, ys, nor, b, t, slide, n, ref, lanes, o, cuts}. Made the first time it's asked for.
+func road(ri: int) -> Dictionary:
+	var r: Variant = _rd[ri]
+	if r != null:
+		return r
+	var a := r_poff[ri]
+	var e := r_poff[ri + 1]
+	var pts := all_pts.slice(a, e)
+	var nor := PackedVector2Array()
+	nor.resize(pts.size())
+	for i in pts.size():
+		var d := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		nor[i] = Vector2(-d.y, d.x)
+	var fl := r_flags[ri]
+	var rec := {"k": str(kinds[r_kind[ri]]), "w": r_w[ri], "pts": pts, "ys": all_ys.slice(a, e), "nor": nor, "b": (fl & 1) != 0, "t": (fl & 2) != 0,
+		"slide": (fl & 4) != 0, "n": str(names[r_name[ri]]), "ref": str(names[r_ref[ri]]), "lanes": r_lanes[ri],
+		"o": "yes" if r_one[ri] == 1 else ("-1" if r_one[ri] == -1 else ""), "cuts": all_cuts.slice(r_coff[ri] * 2, r_coff[ri + 1] * 2)}
+	_rd[ri] = rec
+	return rec
+
+
+func kind_of(ri: int) -> String:
+	return str(kinds[r_kind[ri]])
+
+
+## The road ends that meet a road's end (side 1) or start (side 0), as road * 2 + side, itself included.
+func ends_of(ri: int, side: int) -> PackedInt32Array:
+	var e := ri * 2 + side
+	return end_list.slice(end_off[e], end_off[e + 1])
+
+
+## [road, from point, to point] for each road that runs through a square.
+func runs_in(k: int) -> Array:
+	var out: Array = []
+	for q in range(run_off[k], run_off[k + 1]):
+		out.append([run_flat[q * 3], run_flat[q * 3 + 1], run_flat[q * 3 + 2]])
+	return out
+
+
+## The 32 m cells a square's road segments cross, for driving on.
+func _ensure_hash(k: int) -> void:
+	if _hashed.has(k):
+		return
+	_hashed[k] = true
+	for q in range(run_off[k], run_off[k + 1]):
+		var ri := run_flat[q * 3]
+		if (r_flags[ri] & 2) != 0:
+			continue
+		var a := r_poff[ri]
+		for i in range(run_flat[q * 3 + 1], run_flat[q * 3 + 2]):
+			var mid := (all_pts[a + i] + all_pts[a + i + 1]) / 2.0
+			var key := Vector2i(floori(mid.x / 32.0), floori(mid.y / 32.0))
+			if not _hash.has(key):
+				_hash[key] = []
+			(_hash[key] as Array).append(Vector2i(ri, i))
+
+
+func _segs_near(key: Vector2i) -> Array:
+	_ensure_hash(_square_of(Vector2((key.x + 0.5) * 32.0, (key.y + 0.5) * 32.0)))
+	return _hash.get(key, [])
+
+
+## The towers: buildings over 40 m, all of them, drawn everywhere.
+func _read_towers() -> void:
+	towers = _read_bld(_unzip("towers.bin.gz"), 0, Vector2.ZERO, false)
+	var meta: PackedInt32Array = towers["meta"]
+	for n in int(towers["count"]):
+		var k := meta[n * b_stride + 5]
+		if not _towers_sq.has(k):
+			_towers_sq[k] = []
+		(_towers_sq[k] as Array).append(n)
+
+
+## Buildings from bytes: a count, a vertex count, 11 numbers each, then the vertices (int16 decimetres from
+## the square's corner, or float32 metres).
+func _read_bld(b: PackedByteArray, at: int, corner: Vector2, rel: bool) -> Dictionary:
+	var nb := b.decode_s32(at)
+	var nv := b.decode_s32(at + 4)
+	at += 8
+	var meta := b.slice(at, at + nb * 4 * b_stride).to_int32_array()
 	at += nb * 4 * b_stride
-	b_index = b.slice(at, at + nc * 8).to_int32_array()
-	at += nc * 8
-	b_verts = b.slice(at, at + nv * 8).to_float32_array()
+	var verts := PackedVector2Array()
+	if rel:
+		verts.resize(nv)
+		for q in nv:
+			verts[q] = corner + Vector2(b.decode_s16(at + q * 4), b.decode_s16(at + q * 4 + 2)) * 0.1
+		at += nv * 4
+	else:
+		verts = b.slice(at, at + nv * 8).to_vector2_array()
+		at += nv * 8
+	return {"count": nb, "meta": meta, "verts": verts, "end": at}
+
+
+## A square's own file: its buildings and its pools.
+func _read_tile(k: int) -> Dictionary:
+	var b := _unzip("tiles/t%d.bin.gz" % k)
+	var corner := Vector2(b.decode_float(8), b.decode_float(12))
+	var d := _read_bld(b, 16, corner, true)
+	var at := int(d["end"])
+	var pools: Array = []
+	var np := b.decode_s32(at)
+	at += 4
+	for q in np:
+		var cnt := b.decode_s32(at)
+		var y := b.decode_float(at + 4)
+		pools.append([b.slice(at + 8, at + 8 + cnt * 8).to_vector2_array(), y])
+		at += 8 + cnt * 8
+	d["pools"] = pools
+	return d
 
 
 func _square_of(p: Vector2) -> int:
@@ -277,8 +433,9 @@ func ground(x: float, z: float) -> float:
 	var j := int(fz)
 	var tx := fx - i
 	var tz := fz - j
-	var k := j * gx + i
-	return lerpf(lerpf(heights[k], heights[k + 1], tx), lerpf(heights[k + gx], heights[k + gx + 1], tx), tz)
+	var k := (j * gx + i) * 2
+	var g2 := gx * 2
+	return lerpf(lerpf(hdm.decode_s16(k), hdm.decode_s16(k + 2), tx), lerpf(hdm.decode_s16(k + g2), hdm.decode_s16(k + g2 + 2), tx), tz) * 0.1
 
 
 func cover_at(x: float, z: float) -> int:
@@ -294,8 +451,8 @@ func surface(p: Vector2, y: float) -> float:
 	var key := Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))
 	for dx in [-1, 0, 1]:
 		for dz in [-1, 0, 1]:
-			for seg: Vector2i in _hash.get(key + Vector2i(dx, dz), []):
-				var r: Dictionary = roads[seg.x]
+			for seg: Vector2i in _segs_near(key + Vector2i(dx, dz)):
+				var r: Dictionary = road(seg.x)
 				var pts: PackedVector2Array = r["pts"]
 				var a := pts[seg.y]
 				var b := pts[seg.y + 1]
@@ -354,38 +511,72 @@ func _update_sun() -> void:
 
 ## The colour of the ground at a grid point: what covers it, shaded a little by how steep it is.
 func _ground_col(i: int, j: int) -> Color:
-	var c: Color = COVER_COL[cover[j * gx + i]]
-	var h := heights[j * gx + i]
-	var east := heights[j * gx + mini(i + 1, gx - 1)] - h
-	var south := heights[mini(j + 1, gz - 1) * gx + i] - h
+	var cv := cover[j * gx + i]
+	var c: Color = COVER_COL[cv]
+	if cv >= SEA:
+		var w := float(((i * 73856093) ^ (j * 19349663)) & 1023) / 1023.0
+		var o := c * (0.97 + w * 0.06)
+		o.a = 1.0
+		return o
+	var h := _h(i, j)
+	var east := _h(i + 1, j) - h
+	var south := _h(i, j + 1) - h
 	var shade := clampf(1.0 - (east * 0.5 - south * 0.3) / cell, 0.75, 1.15)
 	var n := float(((i * 73856093) ^ (j * 19349663)) & 1023) / 1023.0  # a little speckle, so a field isn't one flat colour
 	var out := c * (shade - 0.02 + n * 0.04)
+	if cv == 13:
+		out = out.lerp(Color(0.42, 0.37, 0.3), float(((i * 31) ^ (j * 17)) % 7) / 14.0)  # the slide: broken, slumped ground
 	out.a = 1.0
 	return out
 
 
-## A piece of the ground as a mesh, every `step` grid points.
-func _ground_mesh(i0: int, j0: int, count: int, step: int) -> ArrayMesh:
+## A piece of the ground as a mesh, every `step` grid points, `count` cells across; with a skirt round its
+## edges (so no gap shows against the coarser ground beside it). `skip` (for the far ground): squares not to cover.
+func _ground_mesh(i0: int, j0: int, count: int, step: int, skirt: bool, skip := {}) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
 	var side := int(count / float(step)) + 1
+	var drop := 0.25 if step == 1 else 0.9
 	for jj in side:
 		for ii in side:
 			var i := mini(i0 + ii * step, gx - 1)
 			var j := mini(j0 + jj * step, gz - 1)
-			var h := heights[j * gx + i]
-			verts.append(Vector3(x0 + i * cell, h - (0.25 if step == 1 else 1.5), z0 + j * cell))
-			var hx := heights[j * gx + mini(i + 1, gx - 1)] - heights[j * gx + maxi(i - 1, 0)]
-			var hz := heights[mini(j + 1, gz - 1) * gx + i] - heights[maxi(j - 1, 0) * gx + i]
+			var h := _h(i, j)
+			verts.append(Vector3(x0 + i * cell, h - drop, z0 + j * cell))
+			var hx := _h(i + 1, j) - _h(i - 1, j)
+			var hz := _h(i, j + 1) - _h(i, j - 1)
 			norms.append(Vector3(-hx, 2.0 * cell, -hz).normalized())
 			cols.append(_ground_col(i, j))
+	var per := int(square / cell)
 	for jj in side - 1:
 		for ii in side - 1:
+			if not skip.is_empty():
+				var sq := floori(float(i0 + ii * step) / per) + floori(float(j0 + jj * step) / per) * nx
+				if skip.has(sq):
+					continue
 			var a := jj * side + ii
 			idx.append_array([a, a + 1, a + side, a + 1, a + side + 1, a + side])
+	if skirt:
+		var rim: Array[int] = []
+		for ii in side:
+			rim.append(ii)
+		for jj in range(1, side):
+			rim.append(jj * side + side - 1)
+		for ii in range(side - 2, -1, -1):
+			rim.append((side - 1) * side + ii)
+		for jj in range(side - 2, -1, -1):
+			rim.append(jj * side)
+		var first := verts.size()
+		for q in rim:
+			verts.append(verts[q] - Vector3(0, 8.0, 0))
+			norms.append(norms[q])
+			cols.append(cols[q].darkened(0.2))
+		for q in rim.size() - 1:
+			var a := rim[q]
+			var b := rim[q + 1]
+			idx.append_array([a, b, first + q, b, first + q + 1, first + q])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
@@ -393,70 +584,147 @@ func _ground_mesh(i0: int, j0: int, count: int, step: int) -> ArrayMesh:
 	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
+	if idx.is_empty():
+		return m
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
 
 
+## The ground everywhere, coarsely, in blocks of squares; each block leaves out the squares drawn in detail.
 func _coarse_ground() -> void:
-	var per := int(square / cell)
 	for k in nx * nz:
 		var i := k % nx
 		var j := floori(float(k) / nx)
-		var mi := MeshInstance3D.new()
-		mi.name = "Ground_%d" % k
-		mi.mesh = _ground_mesh(i * per, j * per, per, 4)
-		mi.material_override = mat
-		add_child(mi)
-		squares.append({"coarse": mi, "detail": null, "centre": Vector2(x0 + (i + 0.5) * square, z0 + (j + 0.5) * square)})
+		squares.append({"detail": null, "centre": Vector2(x0 + (i + 0.5) * square, z0 + (j + 0.5) * square), "banners": 0})
+	var per := int(square / cell)
+	var bx := ceili(float(nx) / BLOCK)
+	var bz := ceili(float(nz) / BLOCK)
+	for bj in bz:
+		for bi in bx:
+			var mi := MeshInstance3D.new()
+			mi.name = "Ground_%d_%d" % [bi, bj]
+			mi.material_override = mat
+			add_child(mi)
+			var blk := {"mi": mi, "i0": bi * BLOCK * per, "j0": bj * BLOCK * per, "dirty": true}
+			_blocks.append(blk)
+			_rebuild_block(blk)
+
+
+func _rebuild_block(blk: Dictionary) -> void:
+	var per := int(square / cell)
+	var i0 := int(blk["i0"])
+	var j0 := int(blk["j0"])
+	var skip := {}
+	var bi := int(i0 / float(per))
+	var bj := int(j0 / float(per))
+	for j in range(bj, mini(bj + BLOCK, nz)):
+		for i in range(bi, mini(bi + BLOCK, nx)):
+			if squares[i + j * nx]["detail"] != null:
+				skip[i + j * nx] = true
+	(blk["mi"] as MeshInstance3D).mesh = _ground_mesh(i0, j0, BLOCK * per, COARSE, false, skip)
+	blk["dirty"] = false
+
+
+func _block_of(k: int) -> Dictionary:
+	var bx := ceili(float(nx) / BLOCK)
+	return _blocks[floori(float(k % nx) / BLOCK) + floori(floorf(float(k) / nx) / BLOCK) * bx]
 
 
 # ---------------------------------------------------------------- drawing a square in detail
 
 ## Squares near where you're looking are drawn in detail (a few each frame); far ones let go.
 func _stream(all_now := false) -> void:
-	var focus := Vector2(rig.position.x, rig.position.z)
-	if car.visible and mode == "drive":
-		focus = Vector2(car.position.x, car.position.z)
+	var focus := _focus()
 	var reach := NEAR + clampf(float(rig.distance) - 600.0, 0.0, 1200.0)
 	var want: Array = []
-	for k in squares.size():
+	var ci := floori((focus.x - x0) / square)
+	var cj := floori((focus.y - z0) / square)
+	var span := ceili((reach + FAR - NEAR) / square) + 1
+	for j in range(maxi(cj - span, 0), mini(cj + span + 1, nz)):
+		for i in range(maxi(ci - span, 0), mini(ci + span + 1, nx)):
+			var k := i + j * nx
+			var sq: Dictionary = squares[k]
+			var d := focus.distance_to(sq["centre"])
+			if d < reach and sq["detail"] == null and not _queue.has(k):
+				want.append([d, k])
+	for k in _detailed.keys():
 		var sq: Dictionary = squares[k]
-		var d := focus.distance_to(sq["centre"])
-		if d < reach and sq["detail"] == null and not _queue.has(k):
-			want.append([d, k])
-		elif d > reach + (FAR - NEAR) and sq["detail"] != null:
-			(sq["detail"] as Node).queue_free()
-			sq["detail"] = null
-			(sq["coarse"] as Node3D).visible = true
+		if focus.distance_to(sq["centre"]) > reach + (FAR - NEAR):
+			_let_go(k)
 	want.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	_queue.clear()
 	for w in want:
 		_queue.append(int(w[1]))
 	if all_now:
 		while not _queue.is_empty():
 			_detail(_queue.pop_front())
+		for blk in _blocks:
+			if bool(blk["dirty"]):
+				_rebuild_block(blk)
+
+
+var _detailed := {}  # squares drawn in detail
+
+
+func _focus() -> Vector2:
+	if car != null and car.visible and mode == "drive":
+		return Vector2(car.position.x, car.position.z)
+	return Vector2(rig.position.x, rig.position.z)
+
+
+func _let_go(k: int) -> void:
+	var sq: Dictionary = squares[k]
+	(sq["detail"] as Node).queue_free()
+	sq["detail"] = null
+	banner_count -= int(sq["banners"])
+	sq["banners"] = 0
+	_detailed.erase(k)
+	_block_of(k)["dirty"] = true
 
 
 func _detail(k: int) -> void:
 	var sq: Dictionary = squares[k]
 	if sq["detail"] != null:
 		return
+	var tile := _read_tile(k)
 	var root := Node3D.new()
 	root.name = "Square_%d" % k
 	var per := int(square / cell)
 	var g := MeshInstance3D.new()
-	g.mesh = _ground_mesh((k % nx) * per, floori(float(k) / nx) * per, per, 1)
+	g.mesh = _ground_mesh((k % nx) * per, floori(float(k) / nx) * per, per, 1, true)
 	g.material_override = mat
 	root.add_child(g)
 	var bt := Tri.new()
 	_draw_roads(bt, k)
+	_draw_pools(bt, tile)
+	metro.call("draw_square", bt, k)
 	root.add_child(bt.commit(mat))
 	var bb := Tri.new()
-	_draw_buildings(bb, k, false)
+	_draw_bld(bb, tile, -1)
 	root.add_child(bb.commit(bmat))
 	_furniture(root, k)
+	sq["banners"] = _square_banners(root, k, tile)
+	banner_count += int(sq["banners"])
 	add_child(root)
 	sq["detail"] = root
-	(sq["coarse"] as Node3D).visible = false
+	_detailed[k] = true
+	_block_of(k)["dirty"] = true
+
+
+func _draw_pools(bt: Tri, tile: Dictionary) -> void:
+	for pl in tile["pools"]:
+		var poly: PackedVector2Array = pl[0]
+		var y := float(pl[1]) + 0.12
+		var tris := Geometry2D.triangulate_polygon(poly)
+		for t in range(0, tris.size(), 3):
+			bt.v.append_array([_v3(poly[tris[t]], y), _v3(poly[tris[t + 1]], y), _v3(poly[tris[t + 2]], y)])
+			for z in 3:
+				bt.n.append(Vector3.UP)
+				bt.c.append(Color(0.25, 0.62, 0.78))
+		for q in poly.size():
+			var a := poly[q]
+			var b := poly[(q + 1) % poly.size()]
+			bt.quad(_v3(a, y + 0.25), _v3(b, y + 0.25), _v3(b, y), _v3(a, y), Color(0.85, 0.84, 0.8))
 
 
 ## Triangles gathered into one mesh.
@@ -533,10 +801,10 @@ func _v3(p: Vector2, y: float) -> Vector3:
 
 
 func _draw_roads(bt: Tri, k: int) -> void:
-	for run in road_at[k]:
-		var r: Dictionary = roads[int(run[0])]
-		if bool(r["t"]):
+	for run in runs_in(k):
+		if (r_flags[int(run[0])] & 2) != 0:
 			continue
+		var r := road(int(run[0]))
 		var kind := str(r["k"])
 		var pts: PackedVector2Array = r["pts"]
 		var ys: PackedFloat32Array = r["ys"]
@@ -555,7 +823,10 @@ func _draw_roads(bt: Tri, k: int) -> void:
 			var nb := nor[i + 1]
 			var ya := ys[i] + lift
 			var yb := ys[i + 1] + lift
-			bt.quad(_v3(a + na * half, ya), _v3(a - na * half, ya), _v3(b - nb * half, yb), _v3(b + nb * half, yb), col)
+			var patch := col
+			if bool(r["slide"]) and kind not in ["footway", "path", "track", "steps"]:
+				patch = col.lightened(0.12 * float((i * 7 + int(run[0])) % 3)) if i % 3 != 0 else col.darkened(0.25)
+			bt.quad(_v3(a + na * half, ya), _v3(a - na * half, ya), _v3(b - nb * half, yb), _v3(b + nb * half, yb), patch)
 			var spans := _open_spans(r, i)
 			if walks:
 				# Sidewalks, a kerb above the road, stopping at the kerb of any road that meets this one.
@@ -678,94 +949,120 @@ func _paint(bt: Tri, a: Vector2, na: Vector2, b: Vector2, nb: Vector2, off: floa
 	bt.quad(_v3(pa + na * w / 2.0, y), _v3(pa - na * w / 2.0, y), _v3(pb - nb * w / 2.0, y), _v3(pb + nb * w / 2.0, y), col)
 
 
-func _draw_buildings(bt: Tri, k: int, towers_only: bool) -> void:
-	var first := b_index[k * 2]
-	var count := b_index[k * 2 + 1]
+## Buildings, from a square's file or the towers: all of them (only < 0), or one square's towers (only = square).
+func _draw_bld(bt: Tri, d: Dictionary, only: int) -> void:
+	var meta: PackedInt32Array = d["meta"]
+	var verts: PackedVector2Array = d["verts"]
+	var list: Array = range(int(d["count"])) if only < 0 else _towers_sq.get(only, [])
+	for n: int in list:
+		_draw_one(bt, meta, verts, n)
+
+
+func _draw_one(bt: Tri, meta: PackedInt32Array, verts: PackedVector2Array, n: int) -> void:
 	var none := Vector2.ZERO
-	for n in range(first, first + count):
-		var m := n * b_stride
-		var top_h := b_meta[m + 3] / 100.0
-		if (top_h > 40.0) != towers_only:
-			continue
-		var start := b_meta[m]
-		var cnt := b_meta[m + 1]
-		var base := b_meta[m + 2] / 100.0
-		var packed := b_meta[m + 4]
-		var col := _unpack(packed)
-		var low := b_meta[m + 6] / 100.0
-		var shape := b_meta[m + 7]
-		var rise := b_meta[m + 8] / 100.0 if shape != 0 else 0.0
-		var kind := float(b_meta[m + 10]) if b_stride > 10 else 0.0
-		var poly := PackedVector2Array()
-		for q in cnt:
-			poly.append(Vector2(b_verts[(start + q) * 2], b_verts[(start + q) * 2 + 1]))
-		var area := 0.0
-		var mid := Vector2.ZERO
-		for q in cnt:
-			area += poly[q].cross(poly[(q + 1) % cnt])
-			mid += poly[q]
-		mid /= cnt
-		var turn := 1.0 if area > 0.0 else -1.0
-		var top := base + top_h
-		var eaves := top - rise
-		var bottom := base + low if low > 0.0 else base - 0.6
-		var along := 0.0
-		for q in cnt:
-			var a := poly[q]
-			var b := poly[(q + 1) % cnt]
-			var e := (b - a).normalized()
-			var out := Vector3(e.y, 0.0, -e.x) * turn
-			var shade := 0.9 + 0.1 * absf(out.x)
-			var length := a.distance_to(b)
-			# Windows start a little in from each corner.
-			bt.wall_uv(_v3(a, 0), _v3(b, 0), eaves, bottom, out, col * shade, along + 0.6, along + length + 0.6, base, kind if length > 3.0 else 0.0)
-			along += length + 1.3
-		var roof := col.darkened(0.12)
-		if b_meta[m + 9] != -1:
-			roof = _unpack(b_meta[m + 9])
-		elif absf(area) < 1000.0 and top_h < 9.0:
-			roof = Color(0.62, 0.36, 0.26) if (packed & 3) != 0 else Color(0.5, 0.48, 0.46)  # tile or shingle
-		if shape == 0 or rise <= 0.0:
-			var tris := Geometry2D.triangulate_polygon(poly)
+	var m := n * b_stride
+	var top_h := meta[m + 3] / 100.0
+	var start := meta[m]
+	var cnt := meta[m + 1]
+	var base := meta[m + 2] / 100.0
+	var packed := meta[m + 4]
+	var col := _unpack(packed)
+	var low := meta[m + 6] / 100.0
+	var shape := meta[m + 7]
+	var rise := meta[m + 8] / 100.0 if shape != 0 else 0.0
+	var kind := float(meta[m + 10])
+	var poly := verts.slice(start, start + cnt)
+	var area := 0.0
+	var mid := Vector2.ZERO
+	for q in cnt:
+		area += poly[q].cross(poly[(q + 1) % cnt])
+		mid += poly[q]
+	mid /= cnt
+	var turn := 1.0 if area > 0.0 else -1.0
+	var top := base + top_h
+	var eaves := top - rise
+	var bottom := base + low if low > 0.0 else base - 0.6
+	var along := 0.0
+	for q in cnt:
+		var a := poly[q]
+		var b := poly[(q + 1) % cnt]
+		var e := (b - a).normalized()
+		var out := Vector3(e.y, 0.0, -e.x) * turn
+		var shade := 0.9 + 0.1 * absf(out.x)
+		var length := a.distance_to(b)
+		# Windows start a little in from each corner.
+		bt.wall_uv(_v3(a, 0), _v3(b, 0), eaves, bottom, out, col * shade, along + 0.6, along + length + 0.6, base, kind if length > 3.0 else 0.0)
+		along += length + 1.3
+	var roof := col.darkened(0.12)
+	if meta[m + 9] != -1:
+		roof = _unpack(meta[m + 9])
+	if shape == 0 or rise <= 0.0:
+		var tris := Geometry2D.triangulate_polygon(poly)
+		for t in range(0, tris.size(), 3):
+			bt.add([_v3(poly[tris[t]], eaves), _v3(poly[tris[t + 1]], eaves), _v3(poly[tris[t + 2]], eaves)], Vector3.UP, roof, [none, none, none], 0.0)
+		if low > 0.0:
 			for t in range(0, tris.size(), 3):
-				bt.add([_v3(poly[tris[t]], eaves), _v3(poly[tris[t + 1]], eaves), _v3(poly[tris[t + 2]], eaves)], Vector3.UP, roof, [none, none, none], 0.0)
-			if low > 0.0:
-				for t in range(0, tris.size(), 3):
-					bt.add([_v3(poly[tris[t]], bottom), _v3(poly[tris[t + 1]], bottom), _v3(poly[tris[t + 2]], bottom)], Vector3.DOWN, col.darkened(0.3), [none, none, none], 0.0)
-		else:
-			# A pyramid (hipped and gabled roofs too, near enough), or a dome: rings drawn in toward the middle.
-			var rings := 1 if shape == 1 else 6
-			for j in rings:
-				var f0 := float(j) / rings
-				var f1 := float(j + 1) / rings
-				var s0 := 1.0 - f0 if shape == 1 else cos(PI / 2.0 * f0)
-				var s1 := 1.0 - f1 if shape == 1 else cos(PI / 2.0 * f1)
-				var y0 := eaves + rise * (f0 if shape == 1 else sin(PI / 2.0 * f0))
-				var y1 := eaves + rise * (f1 if shape == 1 else sin(PI / 2.0 * f1))
-				for q in cnt:
-					var a := poly[q]
-					var b := poly[(q + 1) % cnt]
-					var p00 := _v3(mid + (a - mid) * s0, y0)
-					var p01 := _v3(mid + (b - mid) * s0, y0)
-					var p11 := _v3(mid + (b - mid) * s1, y1)
-					var p10 := _v3(mid + (a - mid) * s1, y1)
-					var nn := (p01 - p00).cross(p10 - p00).normalized()
-					if nn.y < 0.0:
-						nn = -nn
-					bt.add([p00, p01, p11, p00, p11, p10], nn, roof, [none, none, none, none, none, none], 0.0)
+				bt.add([_v3(poly[tris[t]], bottom), _v3(poly[tris[t + 1]], bottom), _v3(poly[tris[t + 2]], bottom)], Vector3.DOWN, col.darkened(0.3), [none, none, none], 0.0)
+	else:
+		# A pyramid (hipped and gabled roofs too, near enough), or a dome: rings drawn in toward the middle.
+		var rings := 1 if shape == 1 else 6
+		for j in rings:
+			var f0 := float(j) / rings
+			var f1 := float(j + 1) / rings
+			var s0 := 1.0 - f0 if shape == 1 else cos(PI / 2.0 * f0)
+			var s1 := 1.0 - f1 if shape == 1 else cos(PI / 2.0 * f1)
+			var y0 := eaves + rise * (f0 if shape == 1 else sin(PI / 2.0 * f0))
+			var y1 := eaves + rise * (f1 if shape == 1 else sin(PI / 2.0 * f1))
+			for q in cnt:
+				var a := poly[q]
+				var b := poly[(q + 1) % cnt]
+				var p00 := _v3(mid + (a - mid) * s0, y0)
+				var p01 := _v3(mid + (b - mid) * s0, y0)
+				var p11 := _v3(mid + (b - mid) * s1, y1)
+				var p10 := _v3(mid + (a - mid) * s1, y1)
+				var nn := (p01 - p00).cross(p10 - p00).normalized()
+				if nn.y < 0.0:
+					nn = -nn
+				bt.add([p00, p01, p11, p00, p11, p10], nn, roof, [none, none, none, none, none, none], 0.0)
 
 
 func _unpack(packed: int) -> Color:
 	return Color(((packed >> 16) & 255) / 255.0, ((packed >> 8) & 255) / 255.0, (packed & 255) / 255.0)
 
 
-## The towers, everywhere at once: the skyline is seen from the hills.
+## The towers, everywhere at once: the skyline is seen from the hills, and from the beach.
 func _skyline() -> void:
 	var bt := Tri.new()
-	for k in nx * nz:
-		_draw_buildings(bt, k, true)
+	_draw_bld(bt, towers, -1)
 	var mi := bt.commit(bmat)
 	mi.name = "Skyline"
+	add_child(mi)
+
+
+## The freeways, everywhere, plainly: so they show from far off as they do from a plane. (Close by, each
+## square's roads are drawn in full over them.)
+func _far_freeways() -> void:
+	var bt := Tri.new()
+	for ri in nr:
+		var kind := kind_of(ri)
+		if (r_flags[ri] & 2) != 0 or kind not in ["motorway", "trunk"]:
+			continue
+		var a := r_poff[ri]
+		var e := r_poff[ri + 1]
+		var half := r_w[ri] / 2.0
+		var col: Color = ROAD_COL[kind]
+		var i := a
+		while i < e - 1:
+			var j := mini(i + 3, e - 1)
+			var p := all_pts[i]
+			var q := all_pts[j]
+			var d := (q - p).normalized()
+			var nn := Vector2(-d.y, d.x) * half
+			bt.quad(_v3(p + nn, all_ys[i] + 0.04), _v3(p - nn, all_ys[i] + 0.04), _v3(q - nn, all_ys[j] + 0.04), _v3(q + nn, all_ys[j] + 0.04), col)
+			i = j
+	var mi := bt.commit(mat)
+	mi.name = "FarFreeways"
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 
@@ -799,6 +1096,132 @@ func _build_water() -> void:
 	var lgi := lg.commit(glow_mat)
 	lgi.name = "Signs"
 	add_child(lgi)
+
+
+## Piers, breakwaters, runways: always drawn.
+func _build_coast() -> void:
+	var bt := Tri.new()
+	var rock := Color(0.5, 0.47, 0.42)
+	var wood := Color(0.55, 0.46, 0.36)
+	var deck_col := Color(0.62, 0.58, 0.52)
+	for pr in map.get("piers", []):
+		var flat: Array = pr["p"]
+		var pts := PackedVector2Array()
+		for i in range(0, flat.size(), 2):
+			pts.append(Vector2(float(flat[i]), float(flat[i + 1])))
+		if pts.size() < 2:
+			continue
+		var kind := str(pr["k"])
+		var line := int(pr.get("line", 0)) == 1 or pts.size() < 3
+		var wet := bool(pr.get("wet", false))
+		var length := 0.0
+		for i in pts.size() - 1:
+			length += pts[i].distance_to(pts[i + 1])
+		if kind == "pier":
+			var deck := 7.5 if str(pr["n"]) == "Santa Monica Pier" else (1.0 if line and length < 140.0 and wet else 4.0)
+			if not wet:
+				deck = float(pr["y"]) + 0.6
+			if line:
+				var w := float(pr["w"]) if float(pr["w"]) > 0.5 else 2.6
+				for i in pts.size() - 1:
+					var a := pts[i]
+					var b := pts[i + 1]
+					var d := (b - a).normalized()
+					var nn := Vector2(-d.y, d.x) * w / 2.0
+					bt.quad(_v3(a + nn, deck), _v3(a - nn, deck), _v3(b - nn, deck), _v3(b + nn, deck), deck_col if deck > 2.0 else wood)
+					if deck > 2.0:
+						var s := 0.0
+						var seg := a.distance_to(b)
+						while s < seg:
+							var p := a + d * s
+							for sgn: float in [-1.0, 1.0]:
+								var c := p + nn * sgn * 0.8
+								bt.wall(_v3(c - d * 0.3, 0), _v3(c + d * 0.3, 0), deck, -0.5, _v3(d, 0), wood.darkened(0.3))
+							s += 9.0
+			else:
+				var tris := Geometry2D.triangulate_polygon(pts)
+				for t in range(0, tris.size(), 3):
+					bt.v.append_array([_v3(pts[tris[t]], deck), _v3(pts[tris[t + 1]], deck), _v3(pts[tris[t + 2]], deck)])
+					for z in 3:
+						bt.n.append(Vector3.UP)
+						bt.c.append(deck_col)
+				for i in pts.size():
+					var a := pts[i]
+					var b := pts[(i + 1) % pts.size()]
+					bt.quad(_v3(a, deck + 1.0), _v3(b, deck + 1.0), _v3(b, deck - 1.2), _v3(a, deck - 1.2), wood)
+				# Piles under it, on a grid.
+				var box := Rect2(pts[0], Vector2.ZERO)
+				for q in pts:
+					box = box.expand(q)
+				var x := box.position.x
+				while x < box.end.x:
+					var z := box.position.y
+					while z < box.end.y:
+						var c := Vector2(x, z)
+						if Geometry2D.is_point_in_polygon(c, pts) and ground(c.x, c.y) < deck - 2.0:
+							bt.wall(_v3(c + Vector2(-0.3, 0), 0), _v3(c + Vector2(0.3, 0), 0), deck - 1.2, -1.0, Vector3(0, 0, 1), wood.darkened(0.35))
+							bt.wall(_v3(c + Vector2(0, -0.3), 0), _v3(c + Vector2(0, 0.3), 0), deck - 1.2, -1.0, Vector3(1, 0, 0), wood.darkened(0.35))
+						z += 8.0
+					x += 8.0
+		elif kind in ["breakwater", "groyne"]:
+			var w := float(pr["w"]) if float(pr["w"]) > 1.0 else (16.0 if kind == "breakwater" else 7.0)
+			var top := 4.2 if kind == "breakwater" else 2.4
+			if line:
+				for i in pts.size() - 1:
+					var a := pts[i]
+					var b := pts[i + 1]
+					var d := (b - a).normalized()
+					var nn := Vector2(-d.y, d.x)
+					var shade := rock * (0.9 + 0.2 * float((i * 37) % 5) / 5.0)
+					shade.a = 1.0
+					bt.quad(_v3(a + nn * w * 0.2, top), _v3(a - nn * w * 0.2, top), _v3(b - nn * w * 0.2, top), _v3(b + nn * w * 0.2, top), shade)
+					for sgn: float in [-1.0, 1.0]:
+						bt.quad(_v3(a + nn * sgn * w * 0.2, top), _v3(b + nn * sgn * w * 0.2, top), _v3(b + nn * sgn * w * 0.6, -1.0), _v3(a + nn * sgn * w * 0.6, -1.0), shade.darkened(0.1))
+	for rw in map.get("runways", []):
+		var flat: Array = rw["p"]
+		var pts := PackedVector2Array()
+		for i in range(0, flat.size(), 2):
+			pts.append(Vector2(float(flat[i]), float(flat[i + 1])))
+		var runway := str(rw["k"]) == "runway"
+		var w := float(rw["w"])
+		var total := 0.0
+		for i in pts.size() - 1:
+			var a := pts[i]
+			var b := pts[i + 1]
+			var d := (b - a).normalized()
+			var nn := Vector2(-d.y, d.x)
+			var ya := ground(a.x, a.y) + 0.06
+			var yb := ground(b.x, b.y) + 0.06
+			bt.quad(_v3(a + nn * w / 2.0, ya), _v3(a - nn * w / 2.0, ya), _v3(b - nn * w / 2.0, yb), _v3(b + nn * w / 2.0, yb), Color(0.27, 0.27, 0.28) if runway else Color(0.31, 0.31, 0.32))
+			var seg := a.distance_to(b)
+			var s := 0.0
+			while s < seg:
+				var p := a + d * s
+				var y := lerpf(ya, yb, s / seg) + 0.02
+				if runway:
+					if fmod(total + s, 60.0) < 36.0:
+						var q := p + d * minf(30.0, seg - s)
+						bt.quad(_v3(p + nn * 0.45, y), _v3(p - nn * 0.45, y), _v3(q - nn * 0.45, y), _v3(q + nn * 0.45, y), Color(0.92, 0.92, 0.9))
+				else:
+					var q := p + d * minf(10.0, seg - s)
+					bt.quad(_v3(p + nn * 0.15, y), _v3(p - nn * 0.15, y), _v3(q - nn * 0.15, y), _v3(q + nn * 0.15, y), Color(0.9, 0.75, 0.2))
+				s += 10.0 if not runway else 60.0
+			total += seg
+		if runway and pts.size() >= 2:
+			# Threshold bars at each end.
+			for e in 2:
+				var at := pts[0] if e == 0 else pts[pts.size() - 1]
+				var into := (pts[1] - pts[0]).normalized() if e == 0 else (pts[pts.size() - 2] - pts[pts.size() - 1]).normalized()
+				var nn := Vector2(-into.y, into.x)
+				var y := ground(at.x, at.y) + 0.09
+				for bar in range(-7, 8):
+					if bar == 0:
+						continue
+					var c := at + into * 8.0 + nn * bar * (w / 16.0)
+					bt.quad(_v3(c + nn * 0.9, y), _v3(c - nn * 0.9, y), _v3(c - nn * 0.9 + into * 45.0, y), _v3(c + nn * 0.9 + into * 45.0, y), Color(0.93, 0.93, 0.9))
+	var mi := bt.commit(mat)
+	mi.name = "Coast"
+	add_child(mi)
 
 
 # ---------------------------------------------------------------- along the streets: trees, lights, signals
@@ -864,6 +1287,10 @@ func _to_mesh(t: Tri, m: Material) -> ArrayMesh:
 	return am
 
 
+func new_tri() -> Tri:
+	return Tri.new()
+
+
 func _prism(t: Tri, at: Vector3, r: float, h: float, sides: int, col: Color) -> void:
 	for k in sides:
 		var a0 := TAU * k / sides
@@ -909,11 +1336,11 @@ func _furniture(root: Node3D, k: int) -> void:
 	var palms: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
 	var banners: Array[Transform3D] = []
-	for run in road_at[k]:
-		var r: Dictionary = roads[int(run[0])]
-		var kind := str(r["k"])
-		if bool(r["b"]) or bool(r["t"]) or kind not in ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "trunk"]:
+	for run in runs_in(k):
+		if kind_of(int(run[0])) not in ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "trunk"] or (r_flags[int(run[0])] & 3) != 0:
 			continue
+		var r := road(int(run[0]))
+		var kind := str(r["k"])
 		var pts: PackedVector2Array = r["pts"]
 		var ys: PackedFloat32Array = r["ys"]
 		var nor: PackedVector2Array = r["nor"]
@@ -979,9 +1406,8 @@ func _furniture(root: Node3D, k: int) -> void:
 	# Signals: a mast at two corners of each junction, a head facing each way through.
 	var housing := Tri.new()
 	var lamps_by: Array = [Tri.new(), Tri.new(), Tri.new(), Tri.new()]
-	for sg in _signals:
-		if int(sg["sq"]) != k:
-			continue
+	for si: int in _sig_sq.get(k, []):
+		var sg: Dictionary = _signals[si]
 		var at: Vector2 = sg["p"]
 		var axis: Vector2 = sg["axis"]
 		var across := Vector2(-axis.y, axis.x)
@@ -1027,49 +1453,9 @@ func _poster_material(file: String) -> StandardMaterial3D:
 
 ## The owner, 8 Dec: "authoritarian banners throughout the city that say 'Hail Mayor Zora'", and at City Hall
 ## "ALL FOR ONE AND ONE FOR ZORA". Besides those on the street lights: a tall drop banner on a building or two in
-## every square (more downtown and in Hollywood), on the face of each that's longest; and the long one across the
-## front of City Hall that looks onto Grand Park.
+## every square drawn in detail (more downtown and in Hollywood), on the face of each that's longest (see
+## _square_banners); and here, the long one across the front of City Hall that looks onto Grand Park.
 func _build_banners() -> void:
-	var faces := _Quads.new()
-	for k in nx * nz:
-		var centre: Vector2 = squares[k]["centre"]
-		var busy := centre.distance_to(Vector2(2900, 4300)) < 1800.0 or centre.distance_to(Vector2(-4300, -1500)) < 1400.0
-		var want := 8 if busy else 3
-		var first := b_index[k * 2]
-		var count := b_index[k * 2 + 1]
-		var picks: Array = []
-		for n in range(first, first + count):
-			var m := n * b_stride
-			var h := b_meta[m + 3] / 100.0
-			if h < 20.0 or h > 160.0 or b_meta[m + 6] > 0 or (b_stride > 10 and b_meta[m + 10] == 0):
-				continue
-			picks.append([float((n * 2654435761) & 0xffff), n])
-		picks.sort()
-		for pk in picks.slice(0, want):
-			var m := int(pk[1]) * b_stride
-			var poly := _poly_of(int(pk[1]))
-			var edge := _longest_edge(poly)
-			var a: Vector2 = edge[0]
-			var b: Vector2 = edge[1]
-			var h := b_meta[m + 3] / 100.0
-			var base := b_meta[m + 2] / 100.0
-			# A drop banner as tall as it can be, up to two-thirds of the building, at the poster's shape (1:2).
-			var tall := clampf(h * 0.66, 12.0, 60.0)
-			var w := minf(tall / 2.0, a.distance_to(b) * 0.8)
-			tall = w * 2.0
-			var top_y := base + h - 1.5
-			faces.add((a + b) / 2.0, edge[2], w / 2.0, top_y - tall, top_y, false)
-			banner_count += 1
-			# A long face gets a pair.
-			if a.distance_to(b) > w * 4.0:
-				var along := (b - a).normalized()
-				for sgn: float in [-1.0, 1.0]:
-					faces.add((a + b) / 2.0 + along * sgn * w * 1.4, edge[2], w / 2.0, top_y - tall, top_y, false)
-				banner_count += 2
-	var mi := faces.commit(banner_mat)
-	mi.name = "ZoraBanners"
-	add_child(mi)
-	# City Hall: across the face of its main block that looks toward Grand Park.
 	var park := Vector2(3600.0, 3640.0)
 	for a in map["named"]:
 		if str(a["n"]) == "Gloria Molina Grand Park":
@@ -1077,15 +1463,15 @@ func _build_banners() -> void:
 	var hall := Vector2(3893.0, 3736.0)
 	var best := -1
 	var best_area := 0.0
-	var sq := _square_of(hall)
-	for n in range(b_index[sq * 2], b_index[sq * 2] + b_index[sq * 2 + 1]):
+	var meta: PackedInt32Array = towers["meta"]
+	for n: int in _towers_sq.get(_square_of(hall), []):
 		var m := n * b_stride
-		var poly := _poly_of(n)
+		var poly := _poly_in(towers, n)
 		var mid := Vector2.ZERO
 		for q in poly:
 			mid += q
 		mid /= poly.size()
-		var h := b_meta[m + 3] / 100.0
+		var h := meta[m + 3] / 100.0
 		if mid.distance_to(hall) > 30.0 or h < 90.0 or h > 115.0:
 			continue  # the tower's shaft, above the wings and below its stepped top
 		var area := absf(_area_of(poly))
@@ -1093,7 +1479,7 @@ func _build_banners() -> void:
 			best_area = area
 			best = n
 	if best >= 0:
-		var poly := _poly_of(best)
+		var poly := _poly_in(towers, best)
 		var m := best * b_stride
 		var toward := (park - hall).normalized()
 		var pick: Array = []
@@ -1108,7 +1494,7 @@ func _build_banners() -> void:
 		var b: Vector2 = pick[1]
 		# On the plane of the tower's front, spanning the whole front of the building across the wings, high on them.
 		var w := 35.0
-		var top := b_meta[m + 2] / 100.0 + 42.0
+		var top := meta[m + 2] / 100.0 + 42.0
 		var hall_mat := _poster_material("banner_city_hall.png")
 		var hq := _Quads.new()
 		hq.add((a + b) / 2.0, pick[2], w, top - w * 2.0 / 6.0, top, false)
@@ -1118,6 +1504,54 @@ func _build_banners() -> void:
 		city_hall_banner = hm
 
 
+## A square's drop banners, on its buildings 20 to 160 m tall (its own, and its towers). Returns how many.
+func _square_banners(root: Node3D, k: int, tile: Dictionary) -> int:
+	var centre: Vector2 = squares[k]["centre"]
+	var busy := centre.distance_to(Vector2(2900, 4300)) < 1800.0 or centre.distance_to(Vector2(-4300, -1500)) < 1400.0
+	var want := 8 if busy else 3
+	var picks: Array = []
+	for src: Dictionary in [tile, towers]:
+		var meta: PackedInt32Array = src["meta"]
+		var list: Array = range(int(src["count"])) if src == tile else _towers_sq.get(k, [])
+		for n: int in list:
+			var m := n * b_stride
+			var h := meta[m + 3] / 100.0
+			if h < 20.0 or h > 160.0 or meta[m + 6] > 0 or meta[m + 10] == 0:
+				continue
+			picks.append([float(((n + k * 7919) * 2654435761) & 0xffff), n, src])
+	picks.sort_custom(func(p, q): return float(p[0]) < float(q[0]))
+	var faces := _Quads.new()
+	var count := 0
+	for pk in picks.slice(0, want):
+		var src: Dictionary = pk[2]
+		var meta: PackedInt32Array = src["meta"]
+		var m := int(pk[1]) * b_stride
+		var poly := _poly_in(src, int(pk[1]))
+		var edge := _longest_edge(poly)
+		var a: Vector2 = edge[0]
+		var b: Vector2 = edge[1]
+		var h := meta[m + 3] / 100.0
+		var base := meta[m + 2] / 100.0
+		# A drop banner as tall as it can be, up to two-thirds of the building, at the poster's shape (1:2).
+		var tall := clampf(h * 0.66, 12.0, 60.0)
+		var w := minf(tall / 2.0, a.distance_to(b) * 0.8)
+		tall = w * 2.0
+		var top_y := base + h - 1.5
+		faces.add((a + b) / 2.0, edge[2], w / 2.0, top_y - tall, top_y, false)
+		count += 1
+		# A long face gets a pair.
+		if a.distance_to(b) > w * 4.0:
+			var along := (b - a).normalized()
+			for sgn: float in [-1.0, 1.0]:
+				faces.add((a + b) / 2.0 + along * sgn * w * 1.4, edge[2], w / 2.0, top_y - tall, top_y, false)
+			count += 2
+	if count > 0:
+		var mi := faces.commit(banner_mat)
+		mi.name = "ZoraBanners"
+		root.add_child(mi)
+	return count
+
+
 var city_hall_banner: MeshInstance3D
 
 
@@ -1125,12 +1559,10 @@ func a_len(e: Array) -> float:
 	return (e[0] as Vector2).distance_to(e[1])
 
 
-func _poly_of(n: int) -> PackedVector2Array:
+func _poly_in(d: Dictionary, n: int) -> PackedVector2Array:
+	var meta: PackedInt32Array = d["meta"]
 	var m := n * b_stride
-	var out := PackedVector2Array()
-	for q in b_meta[m + 1]:
-		out.append(Vector2(b_verts[(b_meta[m] + q) * 2], b_verts[(b_meta[m] + q) * 2 + 1]))
-	return out
+	return (d["verts"] as PackedVector2Array).slice(meta[m], meta[m] + meta[m + 1])
 
 
 func _area_of(poly: PackedVector2Array) -> float:
@@ -1220,16 +1652,16 @@ func _build_labels() -> void:
 		_label(str(a["n"]), Vector2(float(a["p"][0]), float(a["p"][1])), 30.0, 30, Color(0.9, 1.0, 0.85), 2500.0)
 	# Freeway numbers, once a kilometre or so along each.
 	var seen := {}
-	for r in roads:
-		if str(r["k"]) != "motorway" or str(r["ref"]) == "":
+	for ri in nr:
+		if kind_of(ri) != "motorway" or r_ref[ri] == 0:
 			continue
-		var pts: PackedVector2Array = r["pts"]
-		var mid := pts[pts.size() >> 1]
-		var key := "%s_%d_%d" % [str(r["ref"]), floori(mid.x / 900.0), floori(mid.y / 900.0)]
+		var ref := str(names[r_ref[ri]])
+		var mid := all_pts[(r_poff[ri] + r_poff[ri + 1]) >> 1]
+		var key := "%s_%d_%d" % [ref, floori(mid.x / 900.0), floori(mid.y / 900.0)]
 		if seen.has(key):
 			continue
 		seen[key] = true
-		_label(str(r["ref"]).split(";")[0], mid, 18.0, 28, Color(1.0, 1.0, 1.0), 2200.0)
+		_label(ref.split(";")[0], mid, 18.0, 28, Color(1.0, 1.0, 1.0), 2200.0)
 
 
 func _label(text: String, at: Vector2, up: float, size: int, col: Color, reach: float) -> void:
@@ -1268,23 +1700,6 @@ func _car_node(col: Color) -> Node3D:
 	return n
 
 
-## Where roads end, by place: [[road, 0 for its start or 1 for its end], ...].
-func _build_ends() -> void:
-	for ri in roads.size():
-		var r: Dictionary = roads[ri]
-		if not SPEED.has(str(r["k"])) or bool(r["t"]):
-			continue
-		var pts: PackedVector2Array = r["pts"]
-		if pts.size() < 2:
-			continue
-		_len(r)
-		for e in 2:
-			var key := _key(pts[0] if e == 0 else pts[pts.size() - 1])
-			if not _ends.has(key):
-				_ends[key] = []
-			(_ends[key] as Array).append([ri, e])
-
-
 func _build_car() -> void:
 	car = _car_node(Color(0.7, 0.12, 0.1))
 	car.name = "YourCar"
@@ -1297,29 +1712,26 @@ func _build_car() -> void:
 	lb.outline_size = 8
 	lb.position.y = 3.2
 	car.add_child(lb)
-	_park_car(Vector2(-1450.0, -2930.0))
 
 
 ## Puts the car on the nearest road to a place.
 func _park_car(p: Vector2) -> void:
 	var best := Vector2i(-1, -1)
 	var gap := INF
-	for key in _hash:
-		var c: Vector2i = key
-		if absf(c.x * 32.0 - p.x) > 200.0 or absf(c.y * 32.0 - p.y) > 200.0:
-			continue
-		for seg: Vector2i in _hash[key]:
-			var near_road: Dictionary = roads[seg.x]
-			if str(near_road["k"]) in ["footway", "path", "steps", "track", "service"]:
-				continue
-			var q: Vector2 = (near_road["pts"] as PackedVector2Array)[seg.y]
-			if q.distance_to(p) < gap:
-				gap = q.distance_to(p)
-				best = seg
+	var c0 := Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))
+	for dz in range(-6, 7):
+		for dx in range(-6, 7):
+			for seg: Vector2i in _segs_near(c0 + Vector2i(dx, dz)):
+				if kind_of(seg.x) in ["footway", "path", "steps", "track", "service", "pedestrian"]:
+					continue
+				var q := all_pts[r_poff[seg.x] + seg.y]
+				if q.distance_to(p) < gap:
+					gap = q.distance_to(p)
+					best = seg
 	if best.x < 0:
 		car.position = Vector3(p.x, ground(p.x, p.y), p.y)
 		return
-	var r: Dictionary = roads[best.x]
+	var r := road(best.x)
 	var pts: PackedVector2Array = r["pts"]
 	var a := pts[best.y]
 	var b := pts[best.y + 1]
@@ -1385,10 +1797,11 @@ func _dirs(r: Dictionary) -> Array:
 	return [1, -1]
 
 
-## The traffic moves on, and the lights change.
+## The traffic moves on, the trains run, and the lights change.
 func _traffic_step(delta: float) -> void:
 	_sig_t += delta
 	traffic.call("step", delta)
+	metro.call("step", delta)
 	_show_signals()
 
 
@@ -1397,7 +1810,7 @@ func _green_for(sig: int, ri: int, side: int) -> bool:
 	var ph := _phase()
 	if ph == 1:
 		return false
-	var pts: PackedVector2Array = roads[ri]["pts"]
+	var pts: PackedVector2Array = road(ri)["pts"]
 	var dir := (pts[pts.size() - 1] - pts[pts.size() - 2]) if side == 1 else (pts[0] - pts[1])
 	var on_a := absf(dir.normalized().dot(_signals[sig]["axis"])) > 0.7
 	return on_a == (ph == 0)
@@ -1415,32 +1828,6 @@ func _show_signals() -> void:
 	sig_mats[1].emission_energy_multiplier = 2.5 if ph == 0 else 0.0  # its green
 	sig_mats[2].emission_energy_multiplier = 2.5 if ph != 2 else 0.0  # the other way's red
 	sig_mats[3].emission_energy_multiplier = 2.5 if ph == 2 else 0.0
-
-
-## Signals go where three or more street ends meet and at least one of them is a main street.
-func _find_signals() -> void:
-	var main := ["primary", "secondary", "trunk"]
-	for key in _ends:
-		var here: Array = _ends[key]
-		if here.size() < 3:
-			continue
-		var axis := Vector2.ZERO
-		var big := 0
-		for e in here:
-			var r: Dictionary = roads[int(e[0])]
-			if str(r["k"]) in ["motorway", "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link"]:
-				big = -99
-				break
-			if str(r["k"]) in main:
-				big += 1
-				var pts: PackedVector2Array = r["pts"]
-				axis = (pts[1] - pts[0]).normalized() if int(e[1]) == 0 else (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized()
-		if big <= 0:
-			continue
-		var first: Dictionary = roads[int(here[0][0])]
-		var at: Vector2 = (first["pts"] as PackedVector2Array)[0] if int(here[0][1]) == 0 else (first["pts"] as PackedVector2Array)[(first["pts"] as PackedVector2Array).size() - 1]
-		_sig_at[key] = _signals.size()
-		_signals.append({"p": at, "axis": axis, "sq": _square_of(at), "w": float(first["w"])})
 
 
 # ---------------------------------------------------------------- the screen, the keys, the clock
@@ -1506,22 +1893,27 @@ func neighbourhood(p: Vector2) -> String:
 func _update_hud() -> void:
 	var at := Vector2(car.position.x, car.position.z) if mode == "drive" else Vector2(rig.position.x, rig.position.z)
 	var y := car.position.y if mode == "drive" else ground(at.x, at.y)
-	var road := _road_name(at, y)
-	_hud_top.text = "LOS ANGELES, TODAY · Hollywood to Downtown · prototype\n%s · %d m (%d ft) above the sea%s\n%s" % [
-		neighbourhood(at), roundi(y), roundi(y * 3.2808), (" · " + road) if road != "" else "",
+	var on_road := _road_name(at, y)
+	_hud_top.text = "LOS ANGELES, TODAY · Santa Monica to Long Beach · prototype\n%s · %d m (%d ft) above the sea%s\n%s" % [
+		neighbourhood(at), roundi(y), roundi(y * 3.2808), (" · " + on_road) if on_road != "" else "",
 		("driving, %d mph" % roundi(absf(car_speed) * 2.237)) if mode == "drive" else "free camera"]
-	var lit := 0
-	for sq in squares:
-		if sq["detail"] != null:
-			lit += 1
-	_hud_right.text = "City of Los Angeles · Mayor %s\n%d:%02d · %d squares of 768 m · %d drawn in detail\nMap data © OpenStreetMap contributors · heights USGS 3DEP" % [
-		MAYOR, int(hour), int(fmod(hour, 1.0) * 60.0), nx * nz, lit]
+	_hud_right.text = "City of Los Angeles · Mayor %s\n%d:%02d · %d squares of 768 m · %d drawn in detail\n%s cars on the region's roads · %s driven around you · %d trains running\nMap data © OpenStreetMap contributors · heights USGS 3DEP" % [
+		MAYOR, int(hour), int(fmod(hour, 1.0) * 60.0), nx * nz, _detailed.size(), _thousands(int(traffic.get("region_cars"))), _thousands(int(traffic.get("live"))), int(metro.get("running"))]
+
+
+func _thousands(v: int) -> String:
+	var s := str(v)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return s + out
 
 
 func _road_name(p: Vector2, y: float) -> String:
 	var key := Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))
-	for seg: Vector2i in _hash.get(key, []):
-		var r: Dictionary = roads[seg.x]
+	for seg: Vector2i in _segs_near(key):
+		var r := road(seg.x)
 		var pts: PackedVector2Array = r["pts"]
 		var a := pts[seg.y]
 		var ab := pts[seg.y + 1] - a
@@ -1542,6 +1934,18 @@ func _view_to(at: Vector3, yaw: float, pitch: float, dist: float) -> void:
 	rig.pitch_deg = pitch
 	rig.distance = dist
 	rig._apply()
+
+
+## Goes to one of the places on the number keys.
+func _go_to(q: int) -> void:
+	var pl: Array = PLACES[q]
+	var at := _xz(float(pl[1]), float(pl[2]))
+	if mode == "drive":
+		toggle_drive()
+	_view_to(Vector3(at.x, 0, at.y), float(pl[3]), float(pl[4]), float(pl[5]))
+	env.fog_density = 0.00004 * clampf(2500.0 / float(pl[5]), 0.06, 1.0)
+	if _hud_msg != null:
+		_say(str(pl[0]))
 
 
 func _process(delta: float) -> void:
@@ -1566,8 +1970,15 @@ func _process(delta: float) -> void:
 		_check_t = 0.4
 		_stream()
 		_update_hud()
+		# The basin's haze thins as you rise above it, so the whole region can be seen from high up.
+		env.fog_density = 0.00004 * clampf(2500.0 / maxf(float(rig.distance), 1.0), 0.06, 1.0)
 	if not _queue.is_empty():
 		_detail(_queue.pop_front())
+	else:
+		for blk in _blocks:
+			if bool(blk["dirty"]):
+				_rebuild_block(blk)
+				break
 	if _msg_t > 0.0:
 		_msg_t -= delta
 		if _msg_t <= 0.0:
@@ -1591,7 +2002,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			_hud_keys.visible = not _hud_keys.visible
 		KEY_O:
 			mode = "free"
-			_view_to(Vector3(0, 0, 0), 0.0, -60.0, 7000.0)
+			_view_to(Vector3(x0 + nx * square / 2.0, 0, z0 + nz * square / 2.0 - 2500.0), 0.0, -62.0, 30000.0)
+			env.fog_density = 0.00004 * 0.06
+		KEY_G:
+			var lines: Array[String] = []
+			for q in PLACES.size():
+				lines.append("%d %s" % [(q + 1) % 10, PLACES[q][0]])
+			_say("Go to: " + " · ".join(lines))
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
+			var kc := (event as InputEventKey).physical_keycode
+			_go_to(9 if kc == KEY_0 else int(kc - KEY_1))
 		KEY_F5:
 			if save():
 				_say("Saved.")

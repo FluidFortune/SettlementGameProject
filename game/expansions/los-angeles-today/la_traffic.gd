@@ -1,18 +1,24 @@
 extends RefCounted
-## The city's traffic: 100,000 cars on its freeways and streets.
+## The region's traffic. The roads are filled at a busy weekday's density (DENSITY, cars per kilometre of
+## lane), and the cars on them are driven one by one within ZONE of where you're looking: as you go, the
+## roads ahead fill with cars and those left behind are let go. region_cars is how many the whole region's
+## roads hold at that density; live is how many are being driven.
 ##
 ## Each car is in one lane of one road and keeps behind the car ahead of it in that lane (the lane's
 ## cars are a chain: each knows the one ahead and the one behind). At the end of the road it waits
 ## for a green light where there is one, and for room in the lane it's turning into, then takes one
-## of the roads that carry on from there (mostly straight on). Cars leave by the roads off the map
-## and come in by the roads onto it, so the city keeps its traffic.
+## of the roads that carry on from there (mostly straight on). Cars that drive out of the zone leave it,
+## and as many come into it by the roads leading in, so it keeps its traffic.
 ##
-## So many can't each be worked out every frame. A tenth of them are worked out each frame (each
-## car every tenth frame, over the time since it last was); in between, the graphics card carries
+## So many can't each be worked out every frame. A sixteenth of them are worked out each frame (each
+## car every sixteenth frame, over the time since it last was); in between, the graphics card carries
 ## each car on along its heading at its speed, no further than it was found free to go. They're
 ## drawn as a few multimeshes with a shader (car.gdshader), not as nodes.
 
 const CHUNKS := 16
+const CAP := 160000  # cars that can be driven at once
+const ZONE := 3600.0  # roads in squares this close to where you're looking are driven
+const MOVE := 500.0  # the zone is moved when you've gone this far from its middle
 const NEAR := 2700.0  # cars nearer the camera than this are worked out every time their turn comes
 const FAR_EVERY := 5  # those further, every fifth time
 const GAP := 7.5  # from the front of one car to the front of the next, standing
@@ -20,12 +26,17 @@ const ACCEL := 2.4
 const BRAKE := 4.5
 const LANE := 3.3
 const FWY_LANE := 3.66
-## Cars per kilometre of lane, by road, before the total is scaled to the number wanted.
-const DENSITY := {"motorway": 30.0, "trunk": 22.0, "motorway_link": 16.0, "trunk_link": 14.0, "primary": 24.0, "primary_link": 12.0,
-	"secondary": 20.0, "secondary_link": 10.0, "tertiary": 12.0, "tertiary_link": 8.0, "residential": 4.0, "unclassified": 4.0}
+## Cars per kilometre of lane, by road: a busy weekday afternoon. (Half as many again as the 100,000 cars
+## on the first, smaller map came to: the owner, 9 Dec, "Up the street numbers".)
+const DENSITY := {"motorway": 87.0, "trunk": 64.0, "motorway_link": 47.0, "trunk_link": 41.0, "primary": 70.0, "primary_link": 35.0,
+	"secondary": 58.0, "secondary_link": 29.0, "tertiary": 35.0, "tertiary_link": 23.0, "residential": 11.7, "unclassified": 11.7}
 
 var s  # the scene (la.gd)
-var n := 0
+var n := CAP  # car slots
+var live := 0  # cars being driven
+var region_cars := 0
+var alive := PackedByteArray()
+var _free := PackedInt32Array()
 var road := PackedInt32Array()
 var way := PackedInt32Array()  # +1 along the road as mapped, -1 against
 var lane := PackedInt32Array()
@@ -42,8 +53,10 @@ var paint := PackedByteArray()
 var held := PackedFloat32Array()  # how long it has been standing
 var lat := PackedFloat32Array()  # how far right of its road's middle it drives
 var skip := PackedByteArray()  # far cars: turns left before it's worked out again
-# Per road, kept flat for speed: its length, width, height above the ground, speed, lanes each way,
-# the signal at each end and whether that end runs along the signal's first way.
+var _zero := PackedByteArray()  # let go, still to be taken off the screen
+# Per road, kept flat for speed (filled in when a road first comes into the zone): its length, width,
+# height above the ground, speed, lanes each way, the signal at each end and whether that end runs along
+# the signal's first way; and whether it's in the zone now.
 var r_len := PackedFloat32Array()
 var r_w := PackedFloat32Array()
 var r_lift := PackedFloat32Array()
@@ -51,19 +64,22 @@ var r_speed := PackedFloat32Array()
 var r_lanes := PackedInt32Array()  # per road * 2 + (1 going along it, 0 against)
 var r_sig := PackedInt32Array()  # per road * 2 + end side
 var r_axis_a := PackedByteArray()
+var r_live := PackedByteArray()
+var r_ready := PackedByteArray()
 var _pts: Array = []
 var _cum: Array = []
 var _ys: Array = []
 var _phase := 0
 var _focus := Vector2.ZERO
+var _zone_at := Vector2(INF, INF)
+var _live_roads: Array[int] = []
 var head := {}  # lane key -> the front car in it
 var tail := {}  # lane key -> the back car
 var now := 0.0
-var stats := {"through": 0, "left": 0, "came": 0, "red": 0}
-var _roads: Array = []  # indices of the roads cars drive on
-var _ok := PackedByteArray()  # per road: 1 if cars drive on it
-var _entries: Array = []  # [road, way]: where cars come onto the map (roads with nothing leading into them)
+var stats := {"through": 0, "left": 0, "came": 0, "red": 0, "zone_moves": 0}
+var _entries: Array = []  # [road, way]: where cars come into the zone (roads in it with nothing in it leading into them)
 var _entry_w := PackedFloat32Array()
+var _owed := 0  # cars that left the zone and haven't come back in yet
 var _options := {}  # road * 2 + side -> [[road, way, straightness], ...]
 var _frame := 0
 var _mm: Array[MultiMesh] = []
@@ -72,70 +88,23 @@ var mat: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(count: int) -> void:
+func setup() -> void:
 	_rng.seed = 90012
-	var nr: int = s.roads.size()
-	_ok.resize(nr)
-	r_len.resize(nr)
-	r_w.resize(nr)
-	r_lift.resize(nr)
-	r_speed.resize(nr)
+	var nr: int = s.nr
+	for arr_name in ["r_len", "r_w", "r_lift", "r_speed"]:
+		var a: PackedFloat32Array = get(arr_name)
+		a.resize(nr)
+		set(arr_name, a)
 	r_lanes.resize(nr * 2)
 	r_sig.resize(nr * 2)
-	r_sig.fill(-1)
 	r_axis_a.resize(nr * 2)
+	r_live.resize(nr)
+	r_ready.resize(nr)
 	_pts.resize(nr)
 	_cum.resize(nr)
 	_ys.resize(nr)
-	var weight := 0.0
-	var plan: Array = []  # [road, way, lane, cars wanted]
-	for ri in s.roads.size():
-		var r: Dictionary = s.roads[ri]
-		var kind := str(r["k"])
-		if not DENSITY.has(kind) or bool(r["t"]) or (r["pts"] as PackedVector2Array).size() < 2:
-			continue
-		_ok[ri] = 1
-		_roads.append(ri)
-		s._len(r)
-		r_len[ri] = float(r["len"])
-		r_w[ri] = float(r["w"])
-		r_lift[ri] = float(s.LIFT.get(kind, 0.1))
-		r_speed[ri] = float(s.SPEED.get(kind, 10.0))
-		r_lanes[ri * 2 + 1] = lanes(r, 1)
-		r_lanes[ri * 2] = lanes(r, -1)
-		_pts[ri] = r["pts"]
-		_cum[ri] = r["cum"]
-		_ys[ri] = r["ys"]
-		for side in 2:
-			var sig: int = s._sig_at.get(s._key(_end_point(r, side)), -1)
-			r_sig[ri * 2 + side] = sig
-			if sig >= 0:
-				var pts: PackedVector2Array = r["pts"]
-				var dir := (pts[pts.size() - 1] - pts[pts.size() - 2]) if side == 1 else (pts[0] - pts[1])
-				r_axis_a[ri * 2 + side] = 1 if absf(dir.normalized().dot(s._signals[sig]["axis"])) > 0.7 else 0
-		for w: int in s._dirs(r):
-			for l in lanes(r, w):
-				var want := float(DENSITY[kind]) * float(r["len"]) / 1000.0
-				plan.append([ri, w, l, want])
-				weight += want
-	var scale := float(count) / maxf(weight, 1.0)
-	# Each lane gets its share, as many as fit; what doesn't fit goes to the lanes after.
-	var spare := 0.0
-	var placed: Array = []
-	for pl in plan:
-		var r: Dictionary = s.roads[int(pl[0])]
-		var room := int(float(r["len"]) / (GAP + 1.5))
-		var want := float(pl[3]) * scale + spare
-		var k := mini(int(want), room)
-		if _rng.randf() < want - int(want) and k < room:
-			k += 1
-		spare = maxf(want - k, 0.0) * 0.5
-		if k > 0:
-			placed.append([pl[0], pl[1], pl[2], k])
-	for pl in placed:
-		n += int(pl[3])
-	n = mini(n, count)
 	# (Packed arrays are values: each is sized by name, not through a list of them.)
+	alive.resize(n)
 	road.resize(n)
 	way.resize(n)
 	lane.resize(n)
@@ -152,52 +121,178 @@ func setup(count: int) -> void:
 	lat.resize(n)
 	skip.resize(n)
 	paint.resize(n)
-	var i := 0
-	for pl in placed:
-		if i >= n:
-			break
-		var ri := int(pl[0])
-		var r: Dictionary = s.roads[ri]
-		var length := float(r["len"])
-		var k := mini(int(pl[3]), n - i)
-		var key := lane_key(ri, int(pl[1]), int(pl[2]))
-		var spacing := length / k
-		# From the back of the lane to the front: each new car is ahead of the one before.
-		var prev := -1
-		for j in k:
-			road[i] = ri
-			way[i] = int(pl[1])
-			lane[i] = int(pl[2])
-			prog[i] = clampf(spacing * (j + 0.5) + _rng.randf_range(-0.25, 0.25) * maxf(spacing - GAP, 0.0), 0.0, length - 0.1)
-			vmax[i] = speed_of(r, int(pl[2])) * _rng.randf_range(0.88, 1.08)
-			lat[i] = offset(r, int(pl[1]), int(pl[2]))
-			vel[i] = vmax[i] * 0.7
-			next_road[i] = -1
-			ahead[i] = -1
-			behind[i] = prev
-			if prev >= 0:
-				ahead[prev] = i
-			else:
-				tail[key] = i
-			prev = i
-			paint[i] = _rng.randi() % 10
-			_find_seg(i)
-			i += 1
-		head[key] = prev
-	# Where cars come onto the map: road ends nothing leads into.
-	for ri in _roads:
-		var r: Dictionary = s.roads[ri]
+	_zero.resize(n)
+	_free.resize(n)
+	for i in n:
+		_free[i] = n - 1 - i
+		paint[i] = _rng.randi() % 10
+	# How many the region's roads hold at this density.
+	var total := 0.0
+	for kind in s.lane_km:
+		total += float(DENSITY.get(kind, 0.0)) * float(s.lane_km[kind])
+	region_cars = int(total)
+	_build_meshes()
+
+
+func _prep(ri: int) -> void:
+	if r_ready[ri] == 1:
+		return
+	r_ready[ri] = 1
+	var r: Dictionary = s.road(ri)
+	var kind := str(r["k"])
+	s._len(r)
+	r_len[ri] = float(r["len"])
+	r_w[ri] = float(r["w"])
+	r_lift[ri] = float(s.LIFT.get(kind, 0.1))
+	r_speed[ri] = float(s.SPEED.get(kind, 10.0))
+	r_lanes[ri * 2 + 1] = lanes(r, 1)
+	r_lanes[ri * 2] = lanes(r, -1)
+	_pts[ri] = r["pts"]
+	_cum[ri] = r["cum"]
+	_ys[ri] = r["ys"]
+	var pts: PackedVector2Array = r["pts"]
+	for side in 2:
+		var sig: int = s.sig_of[ri * 2 + side]
+		r_sig[ri * 2 + side] = sig
+		if sig >= 0:
+			var dir := (pts[pts.size() - 1] - pts[pts.size() - 2]) if side == 1 else (pts[0] - pts[1])
+			r_axis_a[ri * 2 + side] = 1 if absf(dir.normalized().dot(s._signals[sig]["axis"])) > 0.7 else 0
+
+
+## Drives the roads near where you're looking: those coming into the zone are filled, those leaving it let go.
+func refresh(force := false) -> void:
+	var focus: Vector2 = s._focus()
+	if not force and focus.distance_to(_zone_at) < MOVE:
+		return
+	_zone_at = focus
+	stats["zone_moves"] = int(stats["zone_moves"]) + 1
+	var want := {}
+	var sq: float = s.square
+	var ci := floori((focus.x - s.x0) / sq)
+	var cj := floori((focus.y - s.z0) / sq)
+	var span := ceili(ZONE / sq) + 1
+	for j in range(maxi(cj - span, 0), mini(cj + span + 1, s.nz)):
+		for i in range(maxi(ci - span, 0), mini(ci + span + 1, s.nx)):
+			var centre := Vector2(s.x0 + (i + 0.5) * sq, s.z0 + (j + 0.5) * sq)
+			if centre.distance_to(focus) > ZONE:
+				continue
+			var k: int = i + j * s.nx
+			for q in range(s.run_off[k], s.run_off[k + 1]):
+				var ri: int = s.run_flat[q * 3]
+				if want.has(ri) or (s.r_flags[ri] & 2) != 0 or not DENSITY.has(s.kind_of(ri)):
+					continue
+				want[ri] = true
+	var keep: Array[int] = []
+	for ri in _live_roads:
+		if want.has(ri):
+			keep.append(ri)
+		else:
+			_clear_road(ri)
+			r_live[ri] = 0
+	var fresh: Array[int] = []
+	for ri: int in want:
+		if r_live[ri] == 0:
+			_prep(ri)
+			r_live[ri] = 1
+			keep.append(ri)
+			fresh.append(ri)
+	_live_roads = keep
+	_options.clear()
+	for ri in fresh:
+		_populate(ri)
+	# Where cars come into the zone: the starts of roads in it that nothing in it leads into.
+	_entries.clear()
+	_entry_w.clear()
+	var sum := 0.0
+	for ri in _live_roads:
+		var r: Dictionary = s.road(ri)
 		for w: int in s._dirs(r):
 			var start_side := 0 if w > 0 else 1  # the end it sets out from
 			var into := false
-			for e in s._ends.get(s._key(_end_point(r, start_side)), []):
-				if int(e[0]) != ri:
+			for e in s.ends_of(ri, start_side):
+				if (e >> 1) != ri and r_live[e >> 1] == 1:
 					into = true
 					break
 			if not into:
+				sum += float(DENSITY[str(r["k"])]) * lanes(r, w)
 				_entries.append([ri, w])
-				_entry_w.append((_entry_w[_entry_w.size() - 1] if not _entry_w.is_empty() else 0.0) + float(DENSITY[str(r["k"])]) * lanes(r, w))
-	_build_meshes()
+				_entry_w.append(sum)
+
+
+## Fills a road's lanes at its density, as far as there are cars to spare.
+func _populate(ri: int) -> void:
+	var r: Dictionary = s.road(ri)
+	var length := r_len[ri]
+	for w: int in s._dirs(r):
+		for l in lanes(r, w):
+			var want := float(DENSITY[str(r["k"])]) * length / 1000.0
+			var room := int(length / (GAP + 1.5))
+			var k := mini(int(want) + (1 if _rng.randf() < want - int(want) else 0), room)
+			if k <= 0:
+				continue
+			var key := lane_key(ri, w, l)
+			var spacing := length / k
+			# From the back of the lane to the front: each new car is ahead of the one before.
+			var prev := -1
+			for j in k:
+				if _free.is_empty():
+					break
+				var i := _alloc()
+				_zero[i] = 0
+				road[i] = ri
+				way[i] = w
+				lane[i] = l
+				prog[i] = clampf(spacing * (j + 0.5) + _rng.randf_range(-0.25, 0.25) * maxf(spacing - GAP, 0.0), 0.0, length - 0.1)
+				vmax[i] = speed_of(r, l) * _rng.randf_range(0.88, 1.08)
+				lat[i] = offset(r, w, l)
+				vel[i] = vmax[i] * 0.7
+				next_road[i] = -1
+				ahead[i] = -1
+				behind[i] = prev
+				last[i] = now
+				if prev >= 0:
+					ahead[prev] = i
+				else:
+					tail[key] = i
+				prev = i
+				_find_seg(i)
+			if prev >= 0:
+				head[key] = prev
+
+
+## Lets go every car on a road.
+func _clear_road(ri: int) -> void:
+	for w in [1, -1]:
+		for l in 8:
+			var key := lane_key(ri, w, l)
+			var i: int = tail.get(key, -1)
+			while i >= 0:
+				var nxt := ahead[i]
+				_kill(i)
+				i = nxt
+			head.erase(key)
+			tail.erase(key)
+
+
+func _alloc() -> int:
+	var i := _free[_free.size() - 1]
+	_free.resize(_free.size() - 1)
+	alive[i] = 1
+	live += 1
+	skip[i] = 0
+	held[i] = 0.0
+	return i
+
+
+func _kill(i: int) -> void:
+	if alive[i] == 0:
+		return
+	alive[i] = 0
+	live -= 1
+	_free.append(i)
+	ahead[i] = -1
+	behind[i] = -1
+	_zero[i] = 1  # taken off the screen when its chunk is next written
 
 
 ## How many lanes a road has the way a car is going.
@@ -229,34 +324,27 @@ func offset(r: Dictionary, w: int, l: int) -> float:
 	return middle + LANE * (l + 0.5)
 
 
-func _end_point(r: Dictionary, side: int) -> Vector2:
-	var pts: PackedVector2Array = r["pts"]
-	return pts[pts.size() - 1] if side == 1 else pts[0]
-
-
 func _find_seg(i: int) -> void:
 	var cum: PackedFloat32Array = _cum[road[i]]
 	var at := prog[i] if way[i] > 0 else r_len[road[i]] - prog[i]
 	seg[i] = clampi(cum.bsearch(at) - 1, 0, cum.size() - 2)
 
 
-## The roads that carry on from the end of one, with how straight on each is.
+## The roads in the zone that carry on from the end of one, with how straight on each is.
 func options(ri: int, side: int) -> Array:
 	var k := ri * 2 + side
 	if not _options.has(k):
-		var r: Dictionary = s.roads[ri]
-		var pts: PackedVector2Array = r["pts"]
+		var pts: PackedVector2Array = _pts[ri]
 		var heading := (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized() if side == 1 else (pts[0] - pts[1]).normalized()
 		var out: Array = []
-		for e in s._ends.get(s._key(_end_point(r, side)), []):
-			var r2i := int(e[0])
-			if r2i == ri or _ok[r2i] == 0:
+		for e in s.ends_of(ri, side):
+			var r2i: int = e >> 1
+			if r2i == ri or r_live[r2i] == 0:
 				continue
-			var r2: Dictionary = s.roads[r2i]
-			var w2 := 1 if int(e[1]) == 0 else -1
-			if not (s._dirs(r2) as Array).has(w2):
+			var w2 := 1 if (e & 1) == 0 else -1
+			if not (s._dirs(s.road(r2i)) as Array).has(w2):
 				continue
-			var p2: PackedVector2Array = r2["pts"]
+			var p2: PackedVector2Array = _pts[r2i]
 			var h2 := (p2[1] - p2[0]).normalized() if w2 > 0 else (p2[p2.size() - 2] - p2[p2.size() - 1]).normalized()
 			out.append([r2i, w2, heading.dot(h2)])
 		_options[k] = out
@@ -266,7 +354,7 @@ func options(ri: int, side: int) -> Array:
 func _choose(i: int) -> void:
 	var opts := options(road[i], 1 if way[i] > 0 else 0)
 	if opts.is_empty():
-		next_road[i] = -2  # nowhere: it leaves the map here (or turns off where nothing is drawn)
+		next_road[i] = -2  # nowhere: it leaves the zone here (or turns off where nothing is driven)
 		return
 	var total := 0.0
 	for o in opts:
@@ -326,32 +414,33 @@ func _join(i: int, ri: int, w: int, l: int, at: float) -> void:
 		head[key] = i
 	tail[key] = i
 	vmax[i] = r_speed[ri] * (1.0 - 0.05 * l) * _rng.randf_range(0.88, 1.08)
-	lat[i] = offset(s.roads[ri], w, l)
+	lat[i] = offset(s.road(ri), w, l)
 	_find_seg(i)
 
 
-## Brings a car in at one of the roads onto the map. False if there was no room at the one tried.
+## Brings a car in at one of the roads into the zone. False if there was no room at the one tried.
 func _come_in(i: int) -> bool:
 	if _entries.is_empty():
 		return false
 	var at := _entry_w.bsearch(_rng.randf() * _entry_w[_entry_w.size() - 1])
 	var pick: Array = _entries[clampi(at, 0, _entries.size() - 1)]
-	var r: Dictionary = s.roads[int(pick[0])]
+	var r: Dictionary = s.road(int(pick[0]))
 	var l := _rng.randi() % lanes(r, int(pick[1]))
 	if not _room(lane_key(int(pick[0]), int(pick[1]), l)):
 		return false
 	_join(i, int(pick[0]), int(pick[1]), l, 0.0)
 	vel[i] = vmax[i] * 0.5
+	last[i] = now
 	stats["came"] = int(stats["came"]) + 1
 	return true
 
 
-## Back into a lane at its start if there's room, else held at the front of the lane it was in.
-func _rejoin(i: int, ri: int, w: int, l: int, length: float) -> void:
-	if _room(lane_key(ri, w, l)):
-		_join(i, ri, w, l, 0.0)
-	else:
-		_park_at_end(i, length)
+## Leaves the zone: let go, and owed back at one of the ways in.
+func _leave(i: int) -> void:
+	_unlink(i)
+	_kill(i)
+	stats["left"] = int(stats["left"]) + 1
+	_owed += 1
 
 
 ## One car, worked out over the time since it last was.
@@ -370,6 +459,8 @@ func _step(i: int) -> void:
 		room = prog[a] - p - GAP
 	var to_end := length - p
 	var side := 1 if way[i] > 0 else 0
+	if next_road[i] >= 0 and r_live[next_road[i]] == 0:
+		next_road[i] = -1
 	if to_end < 60.0:
 		if next_road[i] == -1:
 			_choose(i)
@@ -393,12 +484,7 @@ func _step(i: int) -> void:
 	if p >= length:
 		var nr := next_road[i]
 		if nr == -2 or (nr == -1 and options(ri, side).is_empty()):
-			# Off the map (or up a road nothing's drawn on): it comes back in somewhere else.
-			_unlink(i)
-			stats["left"] = int(stats["left"]) + 1
-			if not _come_in(i):
-				_rejoin(i, ri, way[i], lane[i], length)
-			vel[i] = vmax[i] * 0.5
+			_leave(i)  # out of the zone (or up a road nothing's driven on)
 			return
 		if nr >= 0:
 			var nw := next_way[i]
@@ -413,10 +499,7 @@ func _step(i: int) -> void:
 		v = 0.0
 	if held[i] > 90.0:
 		# Stuck behind something that isn't clearing: it gives up, and is next seen coming in elsewhere.
-		_unlink(i)
-		if not _come_in(i):
-			_rejoin(i, ri, way[i], lane[i], length)
-		held[i] = 0.0
+		_leave(i)
 		return
 	prog[i] = p
 	vel[i] = v
@@ -431,32 +514,26 @@ func _step(i: int) -> void:
 	seg[i] = j
 
 
-func _park_at_end(i: int, length: float) -> void:
-	# Back in the lane it was in, at the front (it was the front car): stands until there's room.
-	var key := lane_key(road[i], way[i], lane[i])
-	var h: int = head.get(key, -1)
-	if h >= 0:
-		prog[h] = minf(prog[h], length - GAP)
-	ahead[i] = -1
-	behind[i] = h
-	if h >= 0:
-		ahead[h] = i
-	else:
-		tail[key] = i
-	head[key] = i
-	prog[i] = length - 0.01
-	vel[i] = 0.0
-
-
 ## Works out a share of the cars and sends them to the graphics card. Those near where the camera
-## is looking are worked out each time their turn comes; those out of sight, every few times.
+## is looking are worked out each time their turn comes; those further off, every few times.
 func step(delta: float) -> void:
 	now += delta
-	if n == 0:
-		return
 	_phase = s._phase()
-	var rig: Node3D = s.rig
-	_focus = Vector2(rig.position.x, rig.position.z)
+	if _frame % 30 == 0:
+		refresh()
+	_focus = s._focus()
+	# Cars that left come back in by the ways in, a few each frame.
+	var tries := mini(_owed, 60)
+	while tries > 0 and not _free.is_empty():
+		tries -= 1
+		var slot := _alloc()
+		_zero[slot] = 0
+		if _come_in(slot):
+			_owed -= 1
+		else:
+			alive[slot] = 0
+			live -= 1
+			_free.append(slot)
 	var near2 := NEAR * NEAR
 	var c := _frame % CHUNKS
 	_frame += 1
@@ -464,16 +541,28 @@ func step(delta: float) -> void:
 	var k := 0
 	var i := c
 	while i < n:
-		var o := k * 16
-		if skip[i] > 0:
-			skip[i] -= 1
-		else:
-			_step(i)
-			if Vector2(buf[o + 3], buf[o + 11]).distance_squared_to(_focus) > near2:
-				skip[i] = FAR_EVERY - 1
-			_write(buf, o, i)
+		if alive[i] == 1:
+			var o := k * 16
+			if skip[i] > 0:
+				skip[i] -= 1
+			else:
+				_step(i)
+				if alive[i] == 1:
+					_write(buf, o, i)
+					if Vector2(buf[o + 3], buf[o + 11]).distance_squared_to(_focus) > near2:
+						skip[i] = FAR_EVERY - 1
+				else:
+					for q in 16:
+						buf[o + q] = 0.0
+					_zero[i] = 0
+		elif _zero[i] == 1:
+			_zero[i] = 0
+			var o := k * 16
+			for q in 16:
+				buf[o + q] = 0.0
 		k += 1
 		i += CHUNKS
+	_buf[c] = buf
 	_mm[c].buffer = buf
 	mat.set_shader_parameter("now", now)
 
@@ -497,11 +586,15 @@ func _write(buf: PackedFloat32Array, o: int, i: int) -> void:
 	var p := pts[j].lerp(pts[j + 1], t) + Vector2(-f.y, f.x) * lat[i]
 	# Rows of a 3x4 matrix: its basis turns the car's -Z to face f.
 	buf[o] = -f.y
+	buf[o + 1] = 0.0
 	buf[o + 2] = -f.x
 	buf[o + 3] = p.x
+	buf[o + 4] = 0.0
 	buf[o + 5] = 1.0
+	buf[o + 6] = 0.0
 	buf[o + 7] = lerpf(ys[j], ys[j + 1], t) + r_lift[ri]
 	buf[o + 8] = f.x
+	buf[o + 9] = 0.0
 	buf[o + 10] = -f.y
 	buf[o + 11] = p.y
 	# Speed, when, how far it may be carried on before it's worked out again, its paint.
@@ -534,14 +627,7 @@ func _build_meshes() -> void:
 		mm.mesh = mesh
 		mm.instance_count = count
 		var buf := PackedFloat32Array()
-		buf.resize(count * 16)
-		var k := 0
-		var i := c
-		while i < n:
-			last[i] = 0.0
-			_write(buf, k * 16, i)
-			k += 1
-			i += CHUNKS
+		buf.resize(count * 16)  # all zero: no car there yet
 		mm.buffer = buf
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Cars_%d" % c

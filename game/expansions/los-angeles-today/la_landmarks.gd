@@ -46,8 +46,95 @@ func build(t) -> void:
 				top = _arena(t, outline, c, b, float(lm["h"]), float(lm["roof"]))
 			"chinese":
 				top = _chinese(t, outline, c, b)
-			"spire":
-				top = _spire(t, c, b, float(lm["roof"]), float(lm["h"]))
+			"wilshire_grand":
+				top = _wilshire_grand(t, outline, lm)
+			"arches":
+				top = _arches(t, lm)
+			"suspension":
+				top = _suspension(t, lm)
+			"cablestay":
+				top = _cablestay(t, lm)
+			"liner":
+				top = _liner(t, outline, lm)
+			"battleship":
+				top = _battleship(t, outline, lm)
+			"bell":
+				top = _bell(t, c, b)
+			"sunken":
+				top = _sunken(t, c, b)
+			"lighthouse_victorian":
+				top = _fermin(t, c, b)
+			"lighthouse":
+				top = _vicente(t, c, b)
+			"lighthouse_breakwater":
+				top = _angels(t, c, b)
+			"cranes":
+				top = _cranes(t, lm)
+			"aquarium":
+				top = _aquarium(t, outline, b)
+			"wheel":
+				top = _wheel(t, c, b, float(lm["h"]))
+			"coaster":
+				top = _coaster(t, c, b)
+			"promenade":
+				top = _promenade(t, c, b)
+			"venice_sign":
+				top = _venice_sign(t, c, b)
+			"theme":
+				top = _theme(t, c, b, float(lm["h"]))
+			"control_tower":
+				top = _control_tower(t, c, b, float(lm["h"]))
+			"pylons":
+				top = _pylons(t, c, b)
+			"statue":
+				top = _statue(t, c, b)
+			"coliseum":
+				top = _coliseum(t, outline, lm)
+			"royce":
+				top = _royce(t, outline, lm)
+			"powell":
+				top = _powell(t, outline, lm)
+			"chapel":
+				top = _chapel(t, outline, lm)
+			"sofi":
+				top = _sofi(t, outline, lm)
+			"forum":
+				top = _forum(t, outline, c, b, float(lm["h"]))
+			"intuit":
+				top = _intuit(t, outline, c, b)
+			"beverly_center":
+				top = _beverly(t, outline, b, float(lm["h"]))
+			"grove":
+				top = _grove(t, c)
+			"clock_tower":
+				top = _clock_tower(t, outline)
+			"sphere":
+				top = _sphere(t, c, b)
+			"petersen":
+				top = _petersen(t, outline, b)
+			"tarpits":
+				top = _tarpits(t, c, b)
+			"billboards":
+				top = _billboards(t, c)
+			"donut":
+				top = _donut(t, outline, c, b)
+			"road_end":
+				top = _road_end(t, c, b, str(lm["text"]))
+			"boats":
+				top = _boats(lm)
+			"label":
+				var lb := Label3D.new()
+				lb.text = str(lm["text"])
+				lb.font_size = 28
+				lb.pixel_size = 0.12
+				lb.outline_size = 10
+				lb.modulate = Color(1.0, 0.95, 0.8)
+				lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				lb.position = _v(c, b + float(lm.get("up", 12.0)))
+				lb.visibility_range_begin = 60.0
+				lb.visibility_range_end = 2500.0
+				s.add_child(lb)
+				top = b
 			"belltower":
 				_extrude(t, outline, b, b + float(lm["h"]), Color(0.5, 0.25, 0.58), Color(0.5, 0.25, 0.58))
 				top = b + float(lm["h"])
@@ -327,16 +414,6 @@ func _chinese(t, poly: PackedVector2Array, c: Vector2, b: float) -> float:
 	_box(t, at, Vector2.RIGHT, 6.0, 3.6, b + 20.0, b + 23.0, red)
 	_pyramid(t, at, Vector2.RIGHT, 9.0, 5.5, b + 23.0, b + 28.0, bronze, 0.15)
 	return b + 28.0
-
-
-## The Wilshire Grand: the map's tower up to its roof at 284 m, then its glass sail and the spire to 335 m.
-func _spire(t, c: Vector2, b: float, roof: float, h: float) -> float:
-	var u := Vector2(0.6, 0.8)
-	for k in 4:
-		var f := k / 4.0
-		_box(t, c, u, 15.0 * (1.0 - f), 1.2, b + roof + 4.0 * k, b + roof + 4.0 * (k + 1), Color(0.75, 0.85, 0.92))
-	_box(t, c, u, 0.7, 0.7, b + roof, b + h, WHITE)
-	return b + h
 
 
 ## An amphitheatre's seats: rows in arcs round its stage, each on the hillside where it falls,
@@ -653,3 +730,1073 @@ func _clock(t, c: Vector2) -> float:
 	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		_box(glow, c + d * 5.05, Vector2(d.y, d.x) if d.y != 0.0 else Vector2.UP, 2.2, 0.05, b + 1.5, b + 5.9, Color(1.0, 0.98, 0.9))
 	return b + 15.0
+
+
+# ---------------------------------------------------------------- the region's landmarks (9 Dec)
+
+## A square tube between two points (beams, cables, arches, crane members).
+func _beam(t, a: Vector3, b: Vector3, r: float, col: Color) -> void:
+	var d := b - a
+	if d.length() < 0.01:
+		return
+	d = d.normalized()
+	var e1 := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized() * r
+	var e2 := d.cross(e1).normalized() * r
+	var c := [e1 + e2, e1 - e2, -e1 - e2, -e1 + e2]
+	for k in 4:
+		var p: Vector3 = c[k]
+		var q: Vector3 = c[(k + 1) % 4]
+		var out := (p + q).normalized()
+		t.v.append_array([a + p, b + p, b + q, a + p, b + q, a + q])
+		for z in 6:
+			t.n.append(out)
+			t.c.append(col)
+
+
+func _rng_of(seed_v: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_v
+	return r
+
+
+## The deck's height along a bridge, from its profile [[distance from its start, height], ...].
+func _deck_y(prof: Array, d: float) -> float:
+	if prof.is_empty():
+		return 0.0
+	if d <= float(prof[0][0]):
+		return float(prof[0][1])
+	for k in prof.size() - 1:
+		var a: Array = prof[k]
+		var b: Array = prof[k + 1]
+		if d <= float(b[0]):
+			return lerpf(float(a[1]), float(b[1]), (d - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.01))
+	return float(prof[prof.size() - 1][1])
+
+
+## The Wilshire Grand Center: the podium over its whole block; the tower, the slab along Wilshire at the
+## Figueroa end, glass to its 73rd floor (253 m); its sail, the glass crown rising 30 m toward the end where
+## the spire stands (283 m); and the spire up the sail's high edge, to 335.3 m (1,100 ft).
+func _wilshire_grand(t, poly: PackedVector2Array, lm: Dictionary) -> float:
+	var b := float(lm["base"])
+	var glass := Color(0.36, 0.47, 0.56)
+	_extrude(t, poly, b - 0.6, b + 30.0, Color(0.48, 0.55, 0.6), Color(0.4, 0.44, 0.46))
+	var flat: Array = lm["tower"]
+	var hull := PackedVector2Array()
+	for i in range(0, flat.size(), 2):
+		hull.append(Vector2(float(flat[i]), float(flat[i + 1])))
+	var c := Vector2.ZERO
+	for q in hull:
+		c += q
+	c /= hull.size()
+	var u := _axis(hull)
+	var tip := c + u * 30.0
+	if lm.get("spire") != null:
+		tip = Vector2(float(lm["spire"][0]), float(lm["spire"][1]))
+	if (tip - c).dot(u) < 0.0:
+		u = -u
+	var lo := INF
+	var hi := -INF
+	for q in hull:
+		lo = minf(lo, (q - c).dot(u))
+		hi = maxf(hi, (q - c).dot(u))
+	var roof := b + float(lm["roof"])
+	var sail := b + float(lm["sail"])
+	var crown := func(q: Vector2) -> float:
+		var f := clampf(((q - c).dot(u) - lo) / maxf(hi - lo, 1.0), 0.0, 1.0)
+		return roof + (sail - roof) * pow(f, 1.6)
+	var area := 0.0
+	for i in hull.size():
+		area += hull[i].cross(hull[(i + 1) % hull.size()])
+	var turn := 1.0 if area > 0.0 else -1.0
+	for i in hull.size():
+		var a := hull[i]
+		var e := hull[(i + 1) % hull.size()]
+		var out := Vector2(e - a).normalized()
+		var n3 := Vector3(out.y, 0.0, -out.x) * turn
+		t.wall(_v(a, 0), _v(e, 0), roof, b + 30.0, n3, glass)
+		# Its floors: a lighter line every 3.6 m.
+		var y := b + 33.0
+		while y < roof:
+			t.wall(_v(a + Vector2(n3.x, n3.z) * 0.05, 0), _v(e + Vector2(n3.x, n3.z) * 0.05, 0), y + 0.35, y, n3, glass.lightened(0.25))
+			y += 3.6
+		# The sail's sides, up to the crown's line.
+		var ya: float = crown.call(a)
+		var ye: float = crown.call(e)
+		_tri(t, _v(a, roof), _v(e, roof), _v(e, ye), Color(0.62, 0.74, 0.82), n3)
+		_tri(t, _v(a, roof), _v(e, ye), _v(a, ya), Color(0.62, 0.74, 0.82), n3)
+	var tris := Geometry2D.triangulate_polygon(hull)
+	for i in range(0, tris.size(), 3):
+		var p0 := hull[tris[i]]
+		var p1 := hull[tris[i + 1]]
+		var p2 := hull[tris[i + 2]]
+		_tri(t, _v(p0, crown.call(p0)), _v(p1, crown.call(p1)), _v(p2, crown.call(p2)), Color(0.7, 0.8, 0.88), Vector3.UP)
+	# The spire: a mast tapering from the sail's high edge to the top; lit up its spine at night.
+	var top := b + float(lm["h"])
+	var foot := b + 245.0
+	for k in 6:
+		var f0 := k / 6.0
+		var f1 := (k + 1) / 6.0
+		_box(t, tip, u, lerpf(1.3, 0.25, f0), lerpf(1.3, 0.25, f0), lerpf(foot, top, f0), lerpf(foot, top, f1), Color(0.88, 0.9, 0.92))
+	_box(glow, tip - u * 1.4, u, 0.12, 0.12, foot, top - 6.0, Color(0.8, 0.9, 1.0))
+	return top
+
+
+## The Sixth Street Viaduct (2022): ten pairs of white arches leaning out from the deck's edges, hung with
+## cables, from the Boyle Heights end across the river and the rail yards to the Arts District.
+func _arches(t, lm: Dictionary) -> float:
+	var a := Vector2(float(lm["from"][0]), float(lm["from"][1]))
+	var e := Vector2(float(lm["to"][0]), float(lm["to"][1]))
+	var prof: Array = lm["prof"]
+	var u := (e - a).normalized()
+	var nn := Vector2(-u.y, u.x)
+	var length := a.distance_to(e)
+	var half := maxf(float(lm["width"]) / 2.0, 12.0)
+	var pairs := int(lm.get("pairs", 10))
+	var white := Color(0.93, 0.93, 0.9)
+	var top := 0.0
+	var start := length * 0.12
+	var span := (length * 0.76) / pairs
+	for k in pairs:
+		var s0 := start + k * span
+		var rise := 14.0 + 16.0 * sin(PI * (k + 0.5) / pairs)
+		for side: float in [-1.0, 1.0]:
+			var prev := Vector3.ZERO
+			for j in 13:
+				var f := j / 12.0
+				var d := s0 + f * span * 0.94
+				var h := rise * 4.0 * f * (1.0 - f)
+				var p := a + u * d + nn * side * (half + 0.6 + h * 0.22)
+				var cur := _v(p, _deck_y(prof, d) + h)
+				if j > 0:
+					_beam(t, prev, cur, 0.55 + 0.25 * (1.0 - absf(f - 0.5) * 2.0), white)
+				if j % 2 == 1 and j < 12:
+					var deck := a + u * d + nn * side * (half - 0.5)
+					_beam(t, cur, _v(deck, _deck_y(prof, d)), 0.05, Color(0.3, 0.3, 0.32))
+				prev = cur
+				top = maxf(top, cur.y)
+	return top
+
+
+## The Vincent Thomas Bridge (1963): a suspension bridge, painted green, its 457 m main span 56 m over the
+## Main Channel between San Pedro and Terminal Island; towers 111 m; blue lights along its cables.
+func _suspension(t, lm: Dictionary) -> float:
+	var a := Vector2(float(lm["from"][0]), float(lm["from"][1]))
+	var e := Vector2(float(lm["to"][0]), float(lm["to"][1]))
+	var prof: Array = lm["prof"]
+	var u := (e - a).normalized()
+	var nn := Vector2(-u.y, u.x)
+	var length := a.distance_to(e)
+	var mid := length / 2.0
+	var span := float(lm["span"])
+	var tower := float(lm["tower"])
+	var half := 9.5
+	var green := Color(0.33, 0.52, 0.44)
+	var towers := [mid - span / 2.0, mid + span / 2.0]
+	for d: float in towers:
+		var at := a + u * d
+		var deck := _deck_y(prof, d)
+		for side: float in [-1.0, 1.0]:
+			var leg := at + nn * side * (half + 1.5)
+			_box(t, leg, u, 2.2, 1.6, -0.5, tower, green)
+		for y: float in [deck - 3.0, tower * 0.68, tower - 2.0]:
+			_box(t, at, nn, half + 2.0, 1.4, y - 1.4, y + 1.4, green)
+	for side: float in [-1.0, 1.0]:
+		var cable: Array[Vector3] = []
+		var anchors := [maxf(mid - span / 2.0 - 154.0, 0.0), minf(mid + span / 2.0 + 154.0, length)]
+		var pts_d: Array[float] = []
+		var d0: float = anchors[0]
+		while d0 <= anchors[1]:
+			pts_d.append(d0)
+			d0 += 12.0
+		for d: float in pts_d:
+			var y: float
+			if d < towers[0]:
+				y = lerpf(_deck_y(prof, anchors[0]) + 2.0, tower, (d - anchors[0]) / maxf(towers[0] - anchors[0], 1.0))
+			elif d > towers[1]:
+				y = lerpf(tower, _deck_y(prof, anchors[1]) + 2.0, (d - towers[1]) / maxf(anchors[1] - towers[1], 1.0))
+			else:
+				var f: float = (d - float(towers[0])) / span
+				y = lerpf(tower, _deck_y(prof, d) + 4.0, 1.0 - pow(2.0 * f - 1.0, 2.0))
+			cable.append(_v(a + u * d + nn * side * (half + 1.5), y))
+		for k in cable.size() - 1:
+			_beam(t, cable[k], cable[k + 1], 0.38, green.darkened(0.1))
+			var deck := _deck_y(prof, pts_d[k])
+			if cable[k].y > deck + 2.5:
+				_beam(t, cable[k], Vector3(cable[k].x, deck, cable[k].z), 0.05, Color(0.25, 0.3, 0.28))
+			if k % 2 == 0:
+				_box(glow, Vector2(cable[k].x, cable[k].z), u, 0.25, 0.25, cable[k].y + 0.4, cable[k].y + 0.9, Color(0.35, 0.55, 1.0))
+	return tower
+
+
+## The Long Beach International Gateway (2020), which replaced the Gerald Desmond Bridge: cable-stayed,
+## its 305 m main span 62 m over the Back Channel; each of its two towers two white pylons, 157 m (515 ft).
+func _cablestay(t, lm: Dictionary) -> float:
+	var a := Vector2(float(lm["from"][0]), float(lm["from"][1]))
+	var e := Vector2(float(lm["to"][0]), float(lm["to"][1]))
+	var prof: Array = lm["prof"]
+	var u := (e - a).normalized()
+	var nn := Vector2(-u.y, u.x)
+	var length := a.distance_to(e)
+	var mid := length / 2.0
+	var span := float(lm["span"])
+	var tower := float(lm["tower"])
+	var half := 15.0
+	var white := Color(0.94, 0.94, 0.92)
+	for d: float in [mid - span / 2.0, mid + span / 2.0]:
+		var at := a + u * d
+		for side: float in [-1.0, 1.0]:
+			var p := at + nn * side * (half + 2.5)
+			for k in 8:
+				var f0 := k / 8.0
+				var f1 := (k + 1) / 8.0
+				_box(t, p, u, lerpf(3.4, 2.0, f0), lerpf(2.6, 1.5, f0), lerpf(-0.5, tower, f0), lerpf(-0.5, tower, f1), white)
+			# Stays fanning from the pylon's top third to the deck's edge, both ways.
+			for k in 20:
+				var y := tower * 0.62 + k * (tower * 0.35 / 20.0)
+				for way: float in [-1.0, 1.0]:
+					var dd := d + way * (14.0 + k * 7.0)
+					if dd < 0.0 or dd > length:
+						continue
+					var deck := a + u * dd + nn * side * (half - 0.5)
+					_beam(t, _v(p, y), _v(deck, _deck_y(prof, dd) + 1.0), 0.09, Color(0.82, 0.83, 0.85))
+	return tower
+
+
+## The Queen Mary (1936), moored at Long Beach since 1967: 310.7 m, her hull black over a red boot-topping,
+## white decks above, three red funnels with black tops.
+func _liner(t, poly: PackedVector2Array, lm: Dictionary) -> float:
+	return _ship(t, poly, lm, true)
+
+
+## The USS Iowa, at San Pedro: a battleship, haze grey, 270 m; three gun turrets of three 16-inch guns.
+func _battleship(t, poly: PackedVector2Array, lm: Dictionary) -> float:
+	return _ship(t, poly, lm, false)
+
+
+func _ship(t, poly: PackedVector2Array, _lm: Dictionary, liner: bool) -> float:
+	var c := Vector2.ZERO
+	for q in poly:
+		c += q
+	c /= poly.size()
+	var u := _axis(poly)
+	var v := Vector2(-u.y, u.x)
+	var lo := INF
+	var hi := -INF
+	var wide := 0.0
+	for q in poly:
+		lo = minf(lo, (q - c).dot(u))
+		hi = maxf(hi, (q - c).dot(u))
+		wide = maxf(wide, absf((q - c).dot(v)))
+	c += u * (lo + hi) / 2.0
+	var half := (hi - lo) / 2.0
+	# The bow is the narrower end.
+	var at_end := func(sgn: float) -> float:
+		var w := 0.0
+		for q in poly:
+			if ((q - c).dot(u)) * sgn > half * 0.8:
+				w = maxf(w, absf((q - c).dot(v)))
+		return w
+	if float(at_end.call(1.0)) > float(at_end.call(-1.0)):
+		u = -u
+	var sea := -0.3
+	if liner:
+		_extrude(t, poly, sea - 0.2, sea + 2.0, Color(0.6, 0.12, 0.1), Color(0.6, 0.12, 0.1))
+		_extrude(t, poly, sea + 2.0, sea + 16.0, Color(0.1, 0.1, 0.11), Color(0.72, 0.66, 0.55))
+		_box(t, c - u * half * 0.06, u, half * 0.52, wide * 0.8, sea + 16.0, sea + 26.0, WHITE)
+		_box(t, c - u * half * 0.1, u, half * 0.4, wide * 0.7, sea + 26.0, sea + 31.0, WHITE)
+		_box(t, c + u * half * 0.38, u, 4.0, wide * 0.6, sea + 26.0, sea + 33.0, WHITE)  # the bridge
+		for f: float in [0.2, 0.02, -0.16]:
+			var at := c + u * half * f
+			_box(t, at, u, 5.5, 3.8, sea + 31.0, sea + 48.0, Color(0.78, 0.18, 0.12))
+			_box(t, at, u, 5.6, 3.9, sea + 48.0, sea + 52.0, Color(0.08, 0.08, 0.08))
+		for f: float in [0.62, -0.66]:
+			_beam(t, _v(c + u * half * f, sea + 16.0), _v(c + u * half * f, sea + 62.0), 0.4, Color(0.6, 0.5, 0.36))
+		return sea + 62.0
+	var grey := Color(0.5, 0.53, 0.56)
+	_extrude(t, poly, sea - 0.2, sea + 9.0, grey, Color(0.42, 0.43, 0.43))
+	_box(t, c - u * half * 0.02, u, half * 0.2, wide * 0.55, sea + 9.0, sea + 18.0, grey)
+	_box(t, c + u * half * 0.08, u, half * 0.08, wide * 0.4, sea + 18.0, sea + 30.0, grey)
+	_box(t, c + u * half * 0.1, u, 3.0, 3.0, sea + 30.0, sea + 44.0, grey.darkened(0.1))
+	for f: float in [0.0, -0.12]:
+		_box(t, c + u * half * f, u, 3.5, 3.0, sea + 18.0, sea + 32.0, grey.darkened(0.05))
+	for f: float in [0.52, 0.36, -0.46]:
+		var at := c + u * half * f
+		var aim := u if f > 0.0 else -u
+		_box(t, at, u, 6.5, 7.0, sea + 9.0, sea + 13.0, grey.lightened(0.05))
+		for g in 3:
+			var foot := at + aim * 6.0 + v * (g - 1) * 2.0
+			_beam(t, _v(foot, sea + 11.5), _v(foot + aim * 16.0, sea + 12.2), 0.45, grey.darkened(0.2))
+	return sea + 44.0
+
+
+## The Korean Bell of Friendship (1976), in Angels Gate Park above the harbour mouth: a bronze bell in a
+## pavilion of stone and painted wood under a double roof, green tiles turned up at the corners.
+func _bell(t, c: Vector2, b: float) -> float:
+	var u := Vector2.RIGHT
+	_box(t, c, u, 9.0, 9.0, b - 1.0, b + 1.2, Color(0.75, 0.72, 0.66))
+	for i in 4:
+		for j in 4:
+			if i in [1, 2] and j in [1, 2]:
+				continue
+			var p := c + Vector2(-6.0 + i * 4.0, -6.0 + j * 4.0)
+			_cylinder(t, p, 0.35, b + 1.2, b + 6.0, Color(0.62, 0.18, 0.14), 8)
+	_box(t, c, u, 7.0, 7.0, b + 6.0, b + 6.8, Color(0.25, 0.48, 0.42))
+	_pyramid(t, c, u, 9.5, 9.5, b + 6.8, b + 9.4, Color(0.22, 0.45, 0.42), 0.45)
+	_box(t, c, u, 4.6, 4.6, b + 9.4, b + 10.4, Color(0.62, 0.18, 0.14))
+	_pyramid(t, c, u, 6.2, 6.2, b + 10.4, b + 13.0, Color(0.22, 0.45, 0.42), 0.15)
+	_cylinder(t, c, 1.15, b + 2.4, b + 5.4, Color(0.45, 0.37, 0.2), 16)
+	_dome(t, c, 1.15, b + 5.4, 0.6, Color(0.45, 0.37, 0.2), 16)
+	return b + 13.0
+
+
+## Sunken City: the streets and house sites that slid into the sea at Point Fermin in 1929, broken slabs
+## of pavement tipped every way at the foot of the cliff, painted with graffiti.
+func _sunken(t, c: Vector2, _b: float) -> float:
+	var r := _rng_of(1929)
+	var top := 0.0
+	var paint := [Color(0.85, 0.25, 0.4), Color(0.2, 0.6, 0.85), Color(0.95, 0.8, 0.2), Color(0.3, 0.75, 0.35)]
+	for k in 34:
+		var p := c + Vector2(r.randf_range(-70.0, 70.0), r.randf_range(-20.0, 55.0))
+		var y: float = maxf(s.ground(p.x, p.y), 0.3)
+		var u := Vector2.from_angle(r.randf() * TAU)
+		var v := Vector2(-u.y, u.x)
+		var hu := r.randf_range(2.0, 4.5)
+		var hv := r.randf_range(1.5, 3.5)
+		var col := Color(0.36, 0.36, 0.37) if r.randf() < 0.5 else Color(0.66, 0.65, 0.6)
+		if r.randf() < 0.3:
+			col = paint[r.randi() % paint.size()]
+		var tilt := [r.randf_range(-1.5, 1.5), r.randf_range(-1.5, 1.5), r.randf_range(-1.5, 1.5), r.randf_range(-1.5, 1.5)]
+		var q := [p - u * hu - v * hv, p + u * hu - v * hv, p + u * hu + v * hv, p - u * hu + v * hv]
+		var top4: Array[Vector3] = []
+		for i in 4:
+			top4.append(_v(q[i], y + 0.6 + float(tilt[i])))
+		t.quad(top4[0], top4[1], top4[2], top4[3], col)
+		for i in 4:
+			var a3: Vector3 = top4[i]
+			var b3: Vector3 = top4[(i + 1) % 4]
+			t.quad(a3, b3, Vector3(b3.x, b3.y - 0.5, b3.z), Vector3(a3.x, a3.y - 0.5, a3.z), col.darkened(0.3))
+		top = maxf(top, y + 2.0)
+	return top
+
+
+## Point Fermin Lighthouse (1874): a Stick-style Victorian house with its lantern on a tower in the middle.
+func _fermin(t, c: Vector2, b: float) -> float:
+	var u := Vector2.RIGHT
+	var white := Color(0.94, 0.92, 0.86)
+	var trim := Color(0.55, 0.22, 0.18)
+	_box(t, c, u, 6.0, 6.0, b - 0.5, b + 7.5, white)
+	_pyramid(t, c, u, 7.0, 7.0, b + 7.5, b + 10.5, trim, 0.25)
+	_box(t, c, u, 1.9, 1.9, b + 10.5, b + 14.0, white)
+	_box(t, c, u, 2.4, 2.4, b + 14.0, b + 14.4, Color(0.2, 0.2, 0.2))
+	_cylinder(t, c, 1.5, b + 14.4, b + 16.6, Color(0.16, 0.2, 0.22), 8)
+	_box(glow, c, u, 0.8, 0.8, b + 14.8, b + 16.2, Color(1.0, 0.9, 0.6))
+	_pyramid(t, c, u, 1.8, 1.8, b + 16.6, b + 18.4, trim)
+	return b + 18.4
+
+
+## Point Vicente Lighthouse (1926): a white tower on the cliff, 20 m, its lantern under a red dome.
+func _vicente(t, c: Vector2, b: float) -> float:
+	for k in 4:
+		_cylinder(t, c, lerpf(2.8, 2.1, k / 4.0), b - 0.5 + k * 4.0, b + 3.5 + k * 4.0, WHITE, 16)
+	_cylinder(t, c, 2.9, b + 15.5, b + 16.1, Color(0.2, 0.2, 0.2), 16)
+	_cylinder(t, c, 1.8, b + 16.1, b + 18.6, Color(0.16, 0.2, 0.22), 12)
+	_cylinder(glow, c, 0.8, b + 16.4, b + 18.2, Color(1.0, 0.95, 0.75), 8)
+	_dome(t, c, 1.9, b + 18.6, 1.4, Color(0.62, 0.14, 0.1), 12)
+	return b + 20.0
+
+
+## Angels Gate Lighthouse (1913), at the end of the San Pedro breakwater: an octagonal tower in black and
+## white stripes on a square base.
+func _angels(t, c: Vector2, b: float) -> float:
+	b = maxf(b, 4.2)
+	_box(t, c, Vector2.RIGHT, 5.0, 5.0, b - 1.0, b + 5.0, WHITE)
+	for k in 8:
+		var a0 := TAU * k / 8.0
+		var a1 := TAU * (k + 1) / 8.0
+		var p0 := c + Vector2(cos(a0), sin(a0)) * 2.7
+		var p1 := c + Vector2(cos(a1), sin(a1)) * 2.7
+		t.wall(_v(p0, 0), _v(p1, 0), b + 18.0, b + 5.0, Vector3(cos((a0 + a1) / 2.0), 0, sin((a0 + a1) / 2.0)), Color(0.08, 0.08, 0.08) if k % 2 == 0 else WHITE)
+	_cylinder(t, c, 1.7, b + 18.0, b + 20.4, Color(0.16, 0.2, 0.22), 8)
+	_cylinder(glow, c, 0.7, b + 18.3, b + 20.0, Color(0.6, 1.0, 0.6), 8)
+	_pyramid(t, c, Vector2.RIGHT, 1.9, 1.9, b + 20.4, b + 22.0, Color(0.1, 0.1, 0.1))
+	return b + 22.0
+
+
+## The container cranes along the port's terminals: each a portal on four legs on its rails, an A-frame
+## above, and a boom reaching out over the water and back over the yard.
+func _cranes(t, lm: Dictionary) -> float:
+	var paints := [Color(0.85, 0.2, 0.15), Color(0.9, 0.9, 0.88), Color(0.2, 0.4, 0.75), Color(0.92, 0.6, 0.15)]
+	var top := 0.0
+	var n := 0
+	for cr in lm["cranes"]:
+		var p := Vector2(float(cr[0]), float(cr[1]))
+		var d := Vector2.from_angle(float(cr[2]))
+		var v := Vector2(-d.y, d.x)
+		var y := float(cr[3])
+		var col: Color = paints[n % paints.size()]
+		var frame := col if n % 3 != 1 else WHITE
+		n += 1
+		var legs: Array[Vector2] = []
+		for a in [-1.0, 1.0]:
+			for w in [-1.0, 1.0]:
+				legs.append(p + d * a * 15.0 + v * w * 9.0)
+		for q in legs:
+			_beam(t, _v(q, y), _v(q, y + 46.0), 0.8, frame)
+		for w: float in [-1.0, 1.0]:
+			_beam(t, _v(p - d * 15.0 + v * w * 9.0, y + 46.0), _v(p + d * 15.0 + v * w * 9.0, y + 46.0), 0.9, frame)
+			_beam(t, _v(p - d * 15.0 + v * w * 9.0, y + 12.0), _v(p + d * 15.0 + v * w * 9.0, y + 12.0), 0.6, frame)
+			# The boom: out over the water, back over the yard.
+			_beam(t, _v(p - d * 40.0 + v * w * 3.5, y + 48.0), _v(p + d * 72.0 + v * w * 3.5, y + 48.0), 1.1, col)
+			# The A-frame, and its stays to the boom's ends.
+			var apex := _v(p - d * 13.0 + v * w * 4.0, y + 82.0)
+			_beam(t, _v(p - d * 15.0 + v * w * 9.0, y + 46.0), apex, 0.7, frame)
+			_beam(t, _v(p + d * 4.0 + v * w * 9.0, y + 46.0), apex, 0.6, frame)
+			_beam(t, apex, _v(p + d * 72.0 + v * w * 3.5, y + 49.0), 0.18, Color(0.3, 0.3, 0.3))
+			_beam(t, apex, _v(p - d * 40.0 + v * w * 3.5, y + 49.0), 0.18, Color(0.3, 0.3, 0.3))
+		for w2: float in [-1.0, 1.0]:
+			_beam(t, _v(p - d * 15.0 + v * w2 * 9.0, y + 46.0), _v(p - d * 15.0 - v * w2 * 9.0, y + 46.0), 0.8, frame)
+		_box(t, p - d * 22.0, d, 6.0, 4.5, y + 49.0, y + 55.0, frame.darkened(0.1))
+		_box(t, p + d * 10.0, d, 2.0, 2.0, y + 42.0, y + 46.0, Color(0.25, 0.3, 0.35))  # the operator's cab
+		top = maxf(top, y + 82.0)
+	return top
+
+
+## The Aquarium of the Pacific: its blue roof in waves.
+func _aquarium(t, poly: PackedVector2Array, b: float) -> float:
+	if poly.size() < 3:
+		return b
+	var u := _axis(poly)
+	var v := Vector2(-u.y, u.x)
+	var c := Vector2.ZERO
+	for q in poly:
+		c += q
+	c /= poly.size()
+	var lo := INF
+	var hi := -INF
+	var wl := INF
+	var wh := -INF
+	for q in poly:
+		lo = minf(lo, (q - c).dot(u))
+		hi = maxf(hi, (q - c).dot(u))
+		wl = minf(wl, (q - c).dot(v))
+		wh = maxf(wh, (q - c).dot(v))
+	var blue := Color(0.22, 0.42, 0.72)
+	var top := b + 18.6
+	for k in 36:
+		var f0 := k / 36.0
+		var f1 := (k + 1) / 36.0
+		var y0 := b + 18.6 + 5.0 * absf(sin(PI * 3.0 * f0))
+		var y1 := b + 18.6 + 5.0 * absf(sin(PI * 3.0 * f1))
+		var a0 := c + u * lerpf(lo, hi, f0)
+		var a1 := c + u * lerpf(lo, hi, f1)
+		t.quad(_v(a0 + v * wl * 0.7, y0), _v(a1 + v * wl * 0.7, y1), _v(a1 + v * wh * 0.7, y1), _v(a0 + v * wh * 0.7, y0), blue)
+		top = maxf(top, y0)
+	return top
+
+
+## The Santa Monica Pier's deck runs out to sea along this line.
+func _pier_axis() -> Vector2:
+	for pr in s.map.get("piers", []):
+		if str(pr["n"]) == "Santa Monica Pier":
+			var flat: Array = pr["p"]
+			var poly := PackedVector2Array()
+			for i in range(0, flat.size(), 2):
+				poly.append(Vector2(float(flat[i]), float(flat[i + 1])))
+			return _axis(poly) if poly.size() > 2 else Vector2(-0.9, 0.43)
+	return Vector2(-0.9, 0.43)
+
+
+## The Pacific Wheel on the Santa Monica Pier: a Ferris wheel 26 m tall, its rim lit with LEDs at night.
+func _wheel(t, c: Vector2, b: float, h: float) -> float:
+	var u := _pier_axis()
+	var nn := Vector2(-u.y, u.x)
+	var r := h / 2.0 - 1.5
+	var hub := b + h / 2.0 + 0.5
+	var cols := [Color(1.0, 0.3, 0.3), Color(1.0, 0.85, 0.3), Color(0.3, 0.8, 1.0), Color(0.6, 1.0, 0.4)]
+	for side: float in [-1.0, 1.0]:
+		var off := nn * side * 1.2
+		for k in 36:
+			var a0 := TAU * k / 36.0
+			var a1 := TAU * (k + 1) / 36.0
+			var p0 := _v(c + off + u * cos(a0) * r, hub + sin(a0) * r)
+			var p1 := _v(c + off + u * cos(a1) * r, hub + sin(a1) * r)
+			_beam(t, p0, p1, 0.22, WHITE)
+			if k % 2 == 0:
+				_beam(t, _v(c + off, hub), p0, 0.08, WHITE)
+				_box(glow, Vector2(p0.x, p0.z), u, 0.2, 0.2, p0.y - 0.2, p0.y + 0.2, cols[(k >> 1) % cols.size()])
+		for leg: float in [-1.0, 1.0]:
+			_beam(t, _v(c + off * 2.5 + u * leg * 6.5, b), _v(c + off, hub), 0.35, WHITE)
+	for k in 20:
+		var a := TAU * k / 20.0
+		var p := c + u * cos(a) * r
+		_box(t, p, u, 0.8, 0.9, hub + sin(a) * r - 2.2, hub + sin(a) * r - 0.6, cols[k % cols.size()].darkened(0.2))
+	return hub + r
+
+
+## The West Coaster: a steel roller coaster looping round Pacific Park on the pier.
+func _coaster(t, c: Vector2, b: float) -> float:
+	var u := _pier_axis()
+	var v := Vector2(-u.y, u.x)
+	var prev := Vector3.ZERO
+	var red := Color(0.82, 0.16, 0.12)
+	for k in 73:
+		var a := TAU * k / 72.0
+		var p := c + u * cos(a) * 32.0 + v * sin(a) * 15.0
+		var y := b + 7.0 + 4.0 * sin(a * 2.0) + 2.5 * sin(a * 3.0 + 1.0)
+		var cur := _v(p, y)
+		if k > 0:
+			_beam(t, prev, cur, 0.3, red)
+			_beam(t, prev + Vector3(0, -0.8, 0), cur + Vector3(0, -0.8, 0), 0.15, red)
+		if k % 3 == 0:
+			_beam(t, _v(p, b), cur, 0.22, WHITE)
+		prev = cur
+	return b + 14.0
+
+
+## The Third Street Promenade: its ivy dinosaurs over their fountains, down the middle of the street.
+func _promenade(t, c: Vector2, b: float) -> float:
+	var line: PackedVector2Array = PackedVector2Array()
+	var best := 0.0
+	for run in s.runs_in(s._square_of(c)):
+		var r: Dictionary = s.road(int(run[0]))
+		if "Promenade" in str(r["n"]) and (r["pts"] as PackedVector2Array).size() > 1:
+			var pts: PackedVector2Array = r["pts"]
+			var length := pts[0].distance_to(pts[pts.size() - 1])
+			if length > best:
+				best = length
+				line = pts
+	var spots: Array[Vector2] = [c]
+	if line.size() > 1:
+		spots = [line[line.size() >> 2], line[line.size() >> 1], line[(line.size() * 3) >> 2]]
+	var green := Color(0.24, 0.42, 0.2)
+	for p in spots:
+		var y: float = s.ground(p.x, p.y)
+		_cylinder(t, p, 3.2, y, y + 0.7, Color(0.7, 0.68, 0.62), 16)
+		_cylinder(t, p, 2.9, y + 0.5, y + 0.72, Color(0.3, 0.5, 0.62), 16)
+		_box(t, p, Vector2.RIGHT, 2.0, 0.9, y + 0.7, y + 3.2, green)  # body
+		_beam(t, _v(p + Vector2(1.6, 0), y + 2.8), _v(p + Vector2(3.0, 0), y + 6.0), 0.4, green)  # neck
+		_box(t, p + Vector2(3.3, 0), Vector2.RIGHT, 0.7, 0.4, y + 5.7, y + 6.5, green)  # head
+		_beam(t, _v(p - Vector2(1.8, 0), y + 2.4), _v(p - Vector2(4.0, 0), y + 1.0), 0.35, green)  # tail
+		for leg: float in [-1.0, 1.0]:
+			_box(t, p + Vector2(leg * 1.2, 0.5), Vector2.RIGHT, 0.3, 0.3, y + 0.7, y + 1.6, green)
+			_box(t, p + Vector2(leg * 1.2, -0.5), Vector2.RIGHT, 0.3, 0.3, y + 0.7, y + 1.6, green)
+	return b + 6.5
+
+
+## The VENICE sign over Windward Avenue, lit at night.
+func _venice_sign(t, c: Vector2, b: float) -> float:
+	var dir := _street_dir(c)
+	var across := Vector2(-dir.y, dir.x)
+	var y := b + 9.0
+	for side: float in [-1.0, 1.0]:
+		_beam(t, _v(c + across * side * 9.0, b), _v(c + across * side * 9.0, y + 1.6), 0.2, Color(0.2, 0.2, 0.22))
+	_beam(t, _v(c - across * 9.0, y + 1.6), _v(c + across * 9.0, y + 1.6), 0.15, Color(0.2, 0.2, 0.22))
+	_box(t, c, across, 7.0, 0.15, y - 0.8, y + 1.4, Color(0.15, 0.15, 0.16))
+	for side: float in [-1.0, 1.0]:
+		_sign_text("VENICE", _v(c + dir * side * 0.2, y + 0.3), dir * side, 110, Color(1.0, 0.95, 0.75))
+	return y + 1.6
+
+
+## Which way the street nearest a place runs.
+func _street_dir(c: Vector2) -> Vector2:
+	var best := Vector2.RIGHT
+	var gap := INF
+	for run in s.runs_in(s._square_of(c)):
+		var ri := int(run[0])
+		if s.kind_of(ri) in ["footway", "path", "steps", "track", "service"]:
+			continue
+		var pts: PackedVector2Array = s.road(ri)["pts"]
+		for i in range(int(run[1]), int(run[2])):
+			var d := Geometry2D.get_closest_point_to_segment(c, pts[i], pts[i + 1]).distance_to(c)
+			if d < gap:
+				gap = d
+				best = (pts[i + 1] - pts[i]).normalized()
+	return best
+
+
+## LAX's Theme Building (1961): two white parabolic arches crossing over a round restaurant lifted on its core.
+func _theme(t, c: Vector2, b: float, h: float) -> float:
+	var white := Color(0.95, 0.95, 0.93)
+	for axis: Vector2 in [Vector2(0.94, 0.34), Vector2(-0.34, 0.94)]:
+		for k in 16:
+			var f0 := -1.0 + k / 8.0
+			var f1 := -1.0 + (k + 1) / 8.0
+			var p0 := _v(c + axis * f0 * 36.0, b + h * (1.0 - f0 * f0))
+			var p1 := _v(c + axis * f1 * 36.0, b + h * (1.0 - f1 * f1))
+			_beam(t, p0, p1, lerpf(0.8, 1.6, absf(f0)), white)
+	_cylinder(t, c, 3.5, b, b + 17.0, white, 12)
+	_cylinder(t, c, 13.0, b + 15.0, b + 19.0, white, 32)
+	_dome(t, c, 13.0, b + 19.0, 2.5, white, 32)
+	_cylinder(glow, c, 12.8, b + 14.6, b + 15.0, Color(0.6, 0.4, 1.0), 32, false)
+	return b + h
+
+
+## LAX's control tower (1996): 84 m, its shaft spreading at the top into the cab.
+func _control_tower(t, c: Vector2, b: float, h: float) -> float:
+	for k in 6:
+		_cylinder(t, c, lerpf(4.5, 2.6, k / 6.0), b + k * 11.0, b + (k + 1) * 11.0, Color(0.88, 0.88, 0.86), 12)
+	for k in 8:
+		var a := TAU * k / 8.0
+		var d := Vector2(cos(a), sin(a))
+		_beam(t, _v(c + d * 2.6, b + 58.0), _v(c + d * 7.0, b + 66.0), 0.5, Color(0.88, 0.88, 0.86))
+	_cylinder(t, c, 7.5, b + 66.0, b + 67.0, Color(0.85, 0.85, 0.83), 16)
+	_cylinder(t, c, 7.2, b + 67.0, b + 73.0, Color(0.2, 0.3, 0.3), 16)
+	_cylinder(t, c, 7.8, b + 73.0, b + 75.0, Color(0.9, 0.9, 0.88), 16)
+	_beam(t, _v(c, b + 75.0), _v(c, b + h), 0.2, Color(0.7, 0.2, 0.2))
+	return b + h
+
+
+## The LAX gateway: fifteen glass pylons in a ring at Century and Sepulveda, lit in colours at night; and LAX.
+func _pylons(_t, c: Vector2, b: float) -> float:
+	var cols := [Color(0.85, 0.55, 0.95), Color(0.5, 0.75, 1.0), Color(0.95, 0.6, 0.75)]
+	for k in 15:
+		var a := TAU * k / 15.0
+		var p := c + Vector2(cos(a), sin(a)) * 60.0
+		var y: float = s.ground(p.x, p.y)
+		for j in 3:
+			_box(glow, p, Vector2(cos(a), sin(a)), lerpf(1.3, 0.8, j / 3.0), lerpf(1.3, 0.8, j / 3.0), y + j * 10.0, y + (j + 1) * 10.0, cols[k % cols.size()])
+	_sign_text("LAX", _v(c + Vector2(70.0, 0.0), b + 5.0), Vector2(1, 0), 400, Color(0.95, 0.95, 0.95))
+	_sign_text("LAX", _v(c + Vector2(70.0, 0.0), b + 5.0), Vector2(-1, 0), 400, Color(0.95, 0.95, 0.95))
+	return b + 30.0
+
+
+## Tommy Trojan (1930): the bronze Trojan on his granite pedestal at the heart of USC.
+func _statue(t, c: Vector2, b: float) -> float:
+	var bronze := Color(0.36, 0.28, 0.18)
+	_box(t, c, Vector2.RIGHT, 1.6, 1.6, b, b + 3.4, Color(0.55, 0.55, 0.56))
+	_box(t, c, Vector2.RIGHT, 0.4, 0.28, b + 3.4, b + 5.0, bronze)
+	_box(t, c, Vector2.RIGHT, 0.2, 0.2, b + 5.0, b + 5.4, bronze)
+	_cylinder(t, c + Vector2(0.45, 0.2), 0.55, b + 3.9, b + 4.0, bronze, 10)
+	_beam(t, _v(c - Vector2(0.4, 0), b + 4.6), _v(c - Vector2(0.8, 0), b + 6.0), 0.05, bronze)
+	return b + 6.0
+
+
+## The Los Angeles Memorial Coliseum (1923): its bowl, sunk into the ground, rows of seats round the field;
+## and at the east end the Peristyle, a colonnade of arches with the Olympic torch on top.
+func _coliseum(t, poly: PackedVector2Array, lm: Dictionary) -> float:
+	var b := float(lm["base"]) + 0.3
+	var c := Vector2.ZERO
+	for q in poly:
+		c += q
+	c /= poly.size()
+	var u := _axis(poly)
+	if u.x < 0.0:
+		u = -u  # toward the east end
+	var v := Vector2(-u.y, u.x)
+	var ru := 0.0
+	var rv := 0.0
+	for q in poly:
+		ru = maxf(ru, absf((q - c).dot(u)))
+		rv = maxf(rv, absf((q - c).dot(v)))
+	ru = minf(ru * 0.82, 165.0)
+	rv = minf(rv * 0.82, 120.0)
+	var ring := func(f: float, a: float) -> Vector2:
+		return c + u * cos(a) * ru * f + v * sin(a) * rv * f
+	# The field.
+	for k in 48:
+		var a0 := TAU * k / 48.0
+		var a1 := TAU * (k + 1) / 48.0
+		_tri(t, _v(c, b), _v(ring.call(0.48, a0), b), _v(ring.call(0.48, a1), b), Color(0.32, 0.55, 0.27), Vector3.UP)
+	var rows := 26
+	for r in rows:
+		var f0 := 0.48 + 0.5 * r / rows
+		var f1 := 0.48 + 0.5 * (r + 1) / rows
+		var y := b + 0.4 + r * 0.72
+		var col := Color(0.55, 0.16, 0.14) if r % 2 == 0 else Color(0.5, 0.14, 0.12)
+		for k in 64:
+			var a0 := TAU * k / 64.0
+			var a1 := TAU * (k + 1) / 64.0
+			t.quad(_v(ring.call(f0, a0), y), _v(ring.call(f0, a1), y), _v(ring.call(f1, a1), y), _v(ring.call(f1, a0), y), col)
+			t.quad(_v(ring.call(f0, a0), y), _v(ring.call(f0, a1), y), _v(ring.call(f0, a1), y - 0.72), _v(ring.call(f0, a0), y - 0.72), Color(0.68, 0.64, 0.58))
+	var rim := b + rows * 0.72 + 0.4
+	for k in 64:
+		var a0 := TAU * k / 64.0
+		var a1 := TAU * (k + 1) / 64.0
+		var p0: Vector2 = ring.call(0.98, a0)
+		var p1: Vector2 = ring.call(0.98, a1)
+		t.wall(_v(p0, 0), _v(p1, 0), rim + 1.0, b - 1.0, _v(((p0 + p1) / 2.0 - c).normalized(), 0), Color(0.82, 0.74, 0.6))
+	# The Peristyle: 13 arches across the east end.
+	var east := c + u * ru * 0.98
+	for k in 14:
+		var p := east + v * (k - 6.5) * 6.4
+		_box(t, p, u, 2.0, 1.0, b, rim + 14.0, Color(0.86, 0.78, 0.64))
+	_box(t, east, u, 2.4, 45.0, rim + 10.0, rim + 16.0, Color(0.86, 0.78, 0.64))
+	_box(t, east, u, 3.0, 3.0, rim + 16.0, rim + 20.0, Color(0.86, 0.78, 0.64))
+	_cylinder(t, east, 2.2, rim + 20.0, rim + 22.0, Color(0.55, 0.45, 0.3), 12)
+	_cylinder(glow, east, 1.4, rim + 22.0, rim + 24.5, Color(1.0, 0.6, 0.2), 8)
+	return rim + 24.5
+
+
+## Royce Hall (1929): UCLA's Romanesque hall of brick, its twin towers on the front facing Powell Library.
+func _royce(t, poly: PackedVector2Array, lm: Dictionary) -> float:
+	var b := float(lm["base"])
+	var brick := Color(0.66, 0.36, 0.26)
+	var tile := Color(0.66, 0.33, 0.23)
+	var c := Vector2.ZERO
+	for q in poly:
+		c += q
+	c /= poly.size()
+	var face := (Vector2(float(lm["face"][0]), float(lm["face"][1])) - c).normalized()
+	var deep := 0.0
+	for q in poly:
+		deep = maxf(deep, (q - c).dot(face))
+	_extrude(t, poly, b - 0.5, b + 17.0, brick, tile)
+	var front := c + face * (deep - 6.0)
+	var side := Vector2(-face.y, face.x)
+	for sgn: float in [-1.0, 1.0]:
+		var p := front + side * sgn * 15.0
+		_box(t, p, face, 4.2, 4.2, b + 17.0, b + 31.0, brick)
+		_box(t, p, face, 3.6, 3.6, b + 31.0, b + 33.0, Color(0.85, 0.8, 0.7))
+		_pyramid(t, p, face, 3.8, 3.8, b + 33.0, b + 35.6, tile)
+	_pyramid(t, c, face, 20.0, 12.0, b + 17.0, b + 22.0, tile, 0.3)
+	return b + 35.6
+
+
+## Powell Library (1929): brick and tile, its octagonal domed tower facing Royce Hall across the quad.
+func _powell(t, poly: PackedVector2Array, lm: Dictionary) -> float:
+	var b := float(lm["base"])
+	var brick := Color(0.66, 0.36, 0.26)
+	var tile := Color(0.66, 0.33, 0.23)
+	var c := Vector2.ZERO
+	for q in poly:
+		c += q
+	c /= poly.size()
+	var face := (Vector2(float(lm["face"][0]), float(lm["face"][1])) - c).normalized()
+	_extrude(t, poly, b - 0.5, b + 16.0, brick, tile)
+	_pyramid(t, c, face, 18.0, 14.0, b + 16.0, b + 20.0, tile, 0.4)
+	var tower := c + face * 8.0
+	_cylinder(t, tower, 9.0, b + 16.0, b + 29.0, brick, 8)
+	_cylinder(t, tower, 9.4, b + 29.0, b + 30.0, Color(0.85, 0.8, 0.7), 8)
+	_dome(t, tower, 8.6, b + 30.0, 7.0, tile, 8)
+	_cylinder(t, tower, 1.4, b + 36.5, b + 38.8, Color(0.85, 0.8, 0.7), 8)
+	return b + 38.8
+
+
+## LMU's Sacred Heart Chapel (1953): white, a tall bell tower at its front, tile roofs.
+func _chapel(t, poly: PackedVector2Array, lm: Dictionary) -> float:
+	var b := float(lm["base"])
+	var white := Color(0.94, 0.92, 0.87)
+	var tile := Color(0.66, 0.33, 0.23)
+	var c := Vector2.ZERO
+	for q in poly:
+		c += q
+	c /= poly.size()
+	var u := _axis(poly)
+	var reach := 0.0
+	for q in poly:
+		reach = maxf(reach, (q - c).dot(u))
+	_extrude(t, poly, b - 0.5, b + 14.0, white, white)
+	_pyramid(t, c, u, reach, 10.0, b + 14.0, b + 19.0, tile, 0.85)
+	var tw := c + u * (reach - 4.0) + Vector2(-u.y, u.x) * 9.0
+	_box(t, tw, u, 3.6, 3.6, b - 0.5, b + 28.0, white)
+	_box(t, tw, u, 3.2, 3.2, b + 28.0, b + 32.0, Color(0.3, 0.3, 0.3))
+	_box(t, tw, u, 3.6, 3.6, b + 32.0, b + 33.0, white)
+	_dome(t, tw, 3.4, b + 33.0, 3.6, tile, 12)
+	_beam(t, _v(tw, b + 36.6), _v(tw, b + 37.8), 0.12, Color(0.85, 0.75, 0.4))
+	return b + 37.8
+
+
+## SoFi Stadium (2020): its bowl sunk into the ground under a vast translucent canopy, a rounded oblong that also
+## covers the plaza and the YouTube Theater; open at the sides, on columns.
+func _sofi(t, poly: PackedVector2Array, lm: Dictionary) -> float:
+	var b := float(lm["base"])
+	var c := Vector2.ZERO
+	for q in poly:
+		c += q
+	c /= poly.size()
+	var u := _axis(poly)
+	var v := Vector2(-u.y, u.x)
+	var ru := 0.0
+	var rv := 0.0
+	for q in poly:
+		ru = maxf(ru, absf((q - c).dot(u)))
+		rv = maxf(rv, absf((q - c).dot(v)))
+	ru *= 0.92
+	rv *= 0.8
+	var canopy := Color(0.93, 0.94, 0.95)
+	var edge := func(a: float) -> Vector2:
+		# A superellipse: an oblong with rounded ends.
+		var ca := cos(a)
+		var sa := sin(a)
+		return c + u * signf(ca) * pow(absf(ca), 0.6) * ru + v * signf(sa) * pow(absf(sa), 0.6) * rv
+	var rings := 8
+	for r in rings:
+		var f0 := float(r) / rings
+		var f1 := float(r + 1) / rings
+		var y0 := b + 52.0 - 40.0 * f0 * f0
+		var y1 := b + 52.0 - 40.0 * f1 * f1
+		for k in 48:
+			var a0: Vector2 = edge.call(TAU * k / 48.0)
+			var a1: Vector2 = edge.call(TAU * (k + 1) / 48.0)
+			t.quad(_v(c + (a0 - c) * f0, y0), _v(c + (a1 - c) * f0, y0), _v(c + (a1 - c) * f1, y1), _v(c + (a0 - c) * f1, y1), canopy.darkened(0.05 * (r % 2)))
+	for k in 48:
+		var p: Vector2 = edge.call(TAU * k / 48.0)
+		_beam(t, _v(p, s.ground(p.x, p.y)), _v(p, b + 12.0), 0.6, Color(0.75, 0.75, 0.76))
+	return b + 52.0
+
+
+## The Kia Forum (1967): "the Fabulous Forum", round, ringed by eighty tall white columns.
+func _forum(t, poly: PackedVector2Array, c: Vector2, b: float, h: float) -> float:
+	var r := 0.0
+	for q in poly:
+		r = maxf(r, q.distance_to(c))
+	r = minf(r, 66.0)
+	_cylinder(t, c, r - 4.0, b - 0.5, b + h - 1.0, Color(0.86, 0.82, 0.74), 48)
+	_dome(t, c, r - 2.0, b + h - 1.0, 5.0, Color(0.88, 0.86, 0.82), 48)
+	for k in 80:
+		var a := TAU * k / 80.0
+		var p := c + Vector2(cos(a), sin(a)) * r
+		_box(t, p, Vector2(cos(a), sin(a)), 0.6, 0.9, b - 0.5, b + h, WHITE)
+	_cylinder(t, c, r + 0.8, b + h, b + h + 1.4, WHITE, 80, false)
+	return b + h + 5.0
+
+
+## Intuit Dome (2024), the Clippers' arena: a great oval, pale and fritted, its roof covered in solar panels.
+func _intuit(t, poly: PackedVector2Array, c: Vector2, b: float) -> float:
+	_extrude(t, poly, b - 0.5, b + 26.0, Color(0.86, 0.87, 0.89), Color(0.86, 0.87, 0.89))
+	var inner := PackedVector2Array()
+	for q in poly:
+		inner.append(c + (q - c) * 0.88)
+	_extrude(t, inner, b + 26.0, b + 32.0, Color(0.7, 0.72, 0.75), Color(0.14, 0.18, 0.3))
+	return b + 32.0
+
+
+## The Beverly Center (1982): a windowless box of shops lifted over eight floors of parking, its glass
+## escalator tubes climbing the outside.
+func _beverly(t, poly: PackedVector2Array, b: float, h: float) -> float:
+	var grey := Color(0.56, 0.58, 0.6)
+	_extrude(t, poly, b - 0.5, b + h, grey, Color(0.5, 0.5, 0.5))
+	var c := Vector2.ZERO
+	for q in poly:
+		c += q
+	c /= poly.size()
+	var y := b + 3.0
+	while y < b + 26.0:
+		var ring := PackedVector2Array()
+		for q in poly:
+			ring.append(c + (q - c) * 1.003)
+		for i in ring.size():
+			var r0 := ring[i]
+			var r1 := ring[(i + 1) % ring.size()]
+			t.wall(_v(r0, 0), _v(r1, 0), y + 0.8, y, _v((r0 + r1) / 2.0 - c, 0).normalized(), grey.darkened(0.25))
+		y += 3.2
+	# The escalator tubes on its longest face.
+	var best := 0
+	var far := -INF
+	for i in poly.size():
+		var e := poly[(i + 1) % poly.size()] - poly[i]
+		if e.length() > far:
+			far = e.length()
+			best = i
+	var a := poly[best]
+	var e2 := poly[(best + 1) % poly.size()]
+	var out := (a + e2) / 2.0 - c
+	out = out.normalized() * 3.0
+	_beam(t, _v(a.lerp(e2, 0.2) + out, b + 1.0), _v(a.lerp(e2, 0.5) + out, b + 30.0), 2.2, Color(0.55, 0.65, 0.72))
+	_beam(t, _v(a.lerp(e2, 0.5) + out, b + 1.0), _v(a.lerp(e2, 0.8) + out, b + 30.0), 2.2, Color(0.55, 0.65, 0.72))
+	return b + h
+
+
+## The Grove: its fountain in the middle, and a green trolley.
+func _grove(t, c: Vector2) -> float:
+	var y: float = s.ground(c.x, c.y)
+	_cylinder(t, c, 12.0, y, y + 0.8, Color(0.78, 0.74, 0.66), 24)
+	_cylinder(t, c, 11.4, y + 0.6, y + 0.82, Color(0.3, 0.5, 0.65), 24)
+	_cylinder(t, c, 1.5, y + 0.8, y + 3.5, Color(0.78, 0.74, 0.66), 12)
+	_cylinder(glow, c, 0.5, y + 3.5, y + 7.0, Color(0.85, 0.92, 1.0), 8)
+	var p := c + Vector2(30.0, 8.0)
+	var ty: float = s.ground(p.x, p.y)
+	_box(t, p, Vector2.RIGHT, 4.5, 1.3, ty + 0.4, ty + 3.0, Color(0.15, 0.4, 0.25))
+	_box(t, p, Vector2.RIGHT, 4.5, 1.3, ty + 3.0, ty + 4.6, Color(0.6, 0.15, 0.12))
+	return y + 7.0
+
+
+## The Original Farmers Market's white clock tower at Third and Fairfax.
+func _clock_tower(t, poly: PackedVector2Array) -> float:
+	var c := poly[0]
+	var best := -INF
+	for q in poly:
+		if q.x - q.y > best:  # its east and north corner, at the crossroads
+			best = q.x - q.y
+			c = q
+	var y: float = s.ground(c.x, c.y)
+	_box(t, c, Vector2.RIGHT, 2.2, 2.2, y - 0.5, y + 17.0, Color(0.95, 0.94, 0.9))
+	_pyramid(t, c, Vector2.RIGHT, 2.6, 2.6, y + 17.0, y + 20.0, Color(0.2, 0.4, 0.3))
+	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		_box(glow, c + d * 2.25, Vector2(d.y, d.x) if d.y != 0.0 else Vector2.UP, 1.1, 0.04, y + 13.0, y + 15.2, Color(1.0, 0.98, 0.9))
+	_sign_text("FARMERS MARKET", _v(c + Vector2(0, 2.3), y + 10.5), Vector2(0, 1), 70, Color(0.2, 0.4, 0.3))
+	return y + 20.0
+
+
+## The Academy Museum's sphere (2021): a concrete ball 40 m across, lifted on legs, its top a glass dome.
+func _sphere(t, c: Vector2, b: float) -> float:
+	var mid := b + 24.0
+	_dome(t, c, 19.0, mid, 19.0, Color(0.6, 0.72, 0.78), 24)
+	_dome(t, c, 19.0, mid, -16.0, Color(0.78, 0.76, 0.72), 24)
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		_beam(t, _v(c + Vector2(cos(a), sin(a)) * 7.0, b), _v(c + Vector2(cos(a), sin(a)) * 9.0, mid - 12.0), 1.0, Color(0.78, 0.76, 0.72))
+	return mid + 19.0
+
+
+## The Petersen: its red building wrapped in ribbons of stainless steel.
+func _petersen(t, poly: PackedVector2Array, b: float) -> float:
+	var c := Vector2.ZERO
+	for q in poly:
+		c += q
+	c /= poly.size()
+	for k in 5:
+		var along := 0.0
+		for i in poly.size():
+			var a := poly[i]
+			var e := poly[(i + 1) % poly.size()]
+			var out_a := c + (a - c) * 1.06 + (a - c).normalized() * (1.0 + k * 0.4)
+			var out_e := c + (e - c) * 1.06 + (e - c).normalized() * (1.0 + k * 0.4)
+			var d := a.distance_to(e)
+			var n := maxi(1, int(d / 4.0))
+			for j in n:
+				var f0 := float(j) / n
+				var f1 := float(j + 1) / n
+				var s0 := along + d * f0
+				var s1 := along + d * f1
+				var y0 := b + 5.0 + k * 4.4 + 2.5 * sin(s0 * 0.035 + k)
+				var y1 := b + 5.0 + k * 4.4 + 2.5 * sin(s1 * 0.035 + k)
+				var p0 := out_a.lerp(out_e, f0)
+				var p1 := out_a.lerp(out_e, f1)
+				t.quad(_v(p0, y0 + 1.2), _v(p1, y1 + 1.2), _v(p1, y1), _v(p0, y0), Color(0.83, 0.84, 0.86))
+			along += d
+	return b + 28.0
+
+
+## The La Brea Tar Pits: the Lake Pit's black water, and its mammoths, one of them stuck.
+func _tarpits(t, c: Vector2, b: float) -> float:
+	var pit := c + Vector2(-60.0, 40.0)
+	var y: float = s.ground(pit.x, pit.y) + 0.15
+	for k in 24:
+		var a0 := TAU * k / 24.0
+		var a1 := TAU * (k + 1) / 24.0
+		_tri(t, _v(pit, y), _v(pit + Vector2(cos(a0) * 34.0, sin(a0) * 20.0), y), _v(pit + Vector2(cos(a1) * 34.0, sin(a1) * 20.0), y), Color(0.07, 0.07, 0.06), Vector3.UP)
+	for m in [[pit + Vector2(6.0, 2.0), 1.0, -1.2], [pit + Vector2(-30.0, -16.0), 1.0, 0.0], [pit + Vector2(-36.0, -14.0), 0.6, 0.0]]:
+		var p: Vector2 = m[0]
+		var sc: float = m[1]
+		var my: float = maxf(s.ground(p.x, p.y), y) + float(m[2])
+		var brown := Color(0.36, 0.3, 0.26)
+		_box(t, p, Vector2.RIGHT, 2.6 * sc, 1.2 * sc, my + 1.4 * sc, my + 3.4 * sc, brown)
+		_box(t, p + Vector2(2.9 * sc, 0), Vector2.RIGHT, 0.9 * sc, 0.8 * sc, my + 2.2 * sc, my + 3.8 * sc, brown)
+		_beam(t, _v(p + Vector2(3.6 * sc, 0), my + 2.4 * sc), _v(p + Vector2(4.2 * sc, 0), my + 0.4), 0.3 * sc, brown)
+		for lx: float in [-1.8, 1.8]:
+			for lz: float in [-0.8, 0.8]:
+				_box(t, p + Vector2(lx * sc, lz * sc), Vector2.RIGHT, 0.4 * sc, 0.4 * sc, my, my + 1.5 * sc, brown)
+		for side: float in [-1.0, 1.0]:
+			_beam(t, _v(p + Vector2(3.4 * sc, side * 0.5 * sc), my + 2.2 * sc), _v(p + Vector2(5.0 * sc, side * 0.9 * sc), my + 3.0 * sc), 0.12 * sc, Color(0.92, 0.9, 0.82))
+	return b + 5.0
+
+
+## The Sunset Strip's billboards: big lit boards on poles along Sunset Boulevard through West Hollywood.
+func _billboards(t, c: Vector2) -> float:
+	var cols := [Color(0.95, 0.35, 0.3), Color(0.3, 0.6, 0.95), Color(0.95, 0.85, 0.35), Color(0.6, 0.35, 0.9), Color(0.3, 0.85, 0.6), Color(0.95, 0.55, 0.2)]
+	var n := 0
+	var top := 0.0
+	var since := 0.0
+	for dz in range(-4, 5):
+		for dx in range(-30, 31):
+			var key := Vector2i(floori(c.x / 32.0) + dx, floori(c.y / 32.0) + dz)
+			for sg: Vector2i in s._segs_near(key):
+				var r: Dictionary = s.road(sg.x)
+				if not str(r["n"]).ends_with("Sunset Boulevard"):
+					continue
+				var pts: PackedVector2Array = r["pts"]
+				var a := pts[sg.y]
+				var e := pts[sg.y + 1]
+				since += a.distance_to(e)
+				if since < 130.0 or a.distance_to(c) > 1100.0:
+					continue
+				since = 0.0
+				var d := (e - a).normalized()
+				var nn := Vector2(-d.y, d.x) * (1.0 if n % 2 == 0 else -1.0)
+				var p := a + nn * (float(r["w"]) / 2.0 + 8.0)
+				var y: float = s.ground(p.x, p.y)
+				_box(t, p, d, 0.35, 0.35, y, y + 11.0, Color(0.35, 0.35, 0.36))
+				_box(t, p - nn * 0.4, d, 7.4, 0.3, y + 10.0, y + 15.2, Color(0.2, 0.2, 0.22))
+				_box(glow, p - nn * 0.65, d, 7.0, 0.05, y + 10.3, y + 14.9, cols[n % cols.size()])
+				n += 1
+				top = maxf(top, y + 15.2)
+	return top
+
+
+## Randy's Donuts (1953) in Inglewood: the giant donut on its roof, 10 m across.
+func _donut(t, poly: PackedVector2Array, c: Vector2, b: float) -> float:
+	if poly.size() >= 3:
+		c = _bounds(poly).get_center()
+	var d := _street_dir(c)
+	var y := b + 5.5 + 5.0
+	var brown := Color(0.72, 0.48, 0.24)
+	var big := 3.6
+	var tube := 1.35
+	for i in 24:
+		var a0 := TAU * i / 24.0
+		var a1 := TAU * (i + 1) / 24.0
+		for j in 8:
+			var b0 := TAU * j / 8.0
+			var b1 := TAU * (j + 1) / 8.0
+			var pt := func(a: float, bb: float) -> Vector3:
+				var rr := big + tube * cos(bb)
+				var p := c + d * cos(a) * rr
+				return _v(p, y + sin(a) * rr) + _v(Vector2(-d.y, d.x) * tube * sin(bb), 0)
+			t.quad(pt.call(a0, b0), pt.call(a1, b0), pt.call(a1, b1), pt.call(a0, b1), brown if j != 2 else brown.lightened(0.2))
+	for side: float in [-1.0, 1.0]:
+		_beam(t, _v(c + d * side * 2.0, b + 4.5), _v(c + d * side * 2.0, y - big), 0.2, Color(0.3, 0.3, 0.3))
+	return y + big + tube
+
+
+## Where Crenshaw Boulevard ends, high on the Palos Verdes hills: a barrier, and beyond it the trail on
+## into the Portuguese Bend Reserve and down toward the slide.
+func _road_end(t, c: Vector2, b: float, text: String) -> float:
+	var d := _street_dir(c)
+	var across := Vector2(-d.y, d.x)
+	for k in 8:
+		var p := c + across * (k - 3.5) * 1.1
+		_box(t, p, across, 0.55, 0.12, b + 0.6, b + 1.2, Color(0.95, 0.8, 0.1) if k % 2 == 0 else Color(0.1, 0.1, 0.1))
+	for sgn: float in [-1.0, 1.0]:
+		_box(t, c + across * sgn * 4.6, across, 0.1, 0.1, b, b + 1.2, Color(0.4, 0.4, 0.4))
+	var lb := Label3D.new()
+	lb.text = text
+	lb.font_size = 26
+	lb.pixel_size = 0.03
+	lb.outline_size = 8
+	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lb.position = _v(c, b + 4.0)
+	lb.visibility_range_end = 900.0
+	s.add_child(lb)
+	return b + 1.2
+
+
+## Boats moored in the marinas, along the docks.
+func _boats(lm: Dictionary) -> float:
+	var meshes: Array[ArrayMesh] = []
+	for sail in 2:
+		var tt = s.new_tri()
+		_box(tt, Vector2.ZERO, Vector2(0, -1), 5.0, 1.6, -0.3, 1.0, WHITE)
+		_box(tt, Vector2(0, -5.4), Vector2(0, -1), 0.6, 1.0, -0.3, 0.9, WHITE)
+		_box(tt, Vector2(0, 0.8), Vector2(0, -1), 2.2, 1.1, 1.0, 2.2, Color(0.85, 0.87, 0.9) if sail == 0 else Color(0.3, 0.32, 0.36))
+		if sail == 1:
+			_beam(tt, Vector3(0, 1.0, -1.0), Vector3(0, 13.0, -1.0), 0.07, Color(0.85, 0.85, 0.85))
+		meshes.append(s._to_mesh(tt, s.mat))
+	for sail in 2:
+		var list: Array = []
+		for bt in lm["boats"]:
+			if (int(bt[4]) == 2) == (sail == 1):
+				list.append(bt)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = meshes[sail]
+		mm.instance_count = list.size()
+		for i in list.size():
+			var bt: Array = list[i]
+			var sc := float(bt[3]) / 10.0
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(bt[2])).scaled(Vector3(sc, 1.0, sc)), Vector3(float(bt[0]), -0.1, float(bt[1]))))
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Boats_%d" % sail
+		mmi.multimesh = mm
+		s.add_child(mmi)
+	return 2.0

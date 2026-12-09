@@ -1510,6 +1510,36 @@ Mayor Zora' depicting a female figure with dirty blonde hair and a strong but al
 City Hall a banner that says 'ALL FOR ONE AND ONE FOR ZORA.'" Done as a poster in the old propaganda-poster style, drawn
 by a script from shapes (so it is nobody's likeness or photograph): about 840 on buildings, one on every main-street
 light, and the long one across City Hall's front facing Grand Park.
+Then (9 Dec, 00:20): "The 6th Street/Whittier Blvd. Bridge is missing… it looks like we can expand the map dramatically.
+Complete the map down to Long Beach and the ports of Los Angeles and Long Beach, the bridges at the ports, Palos Verdes,
+the Friendship Bell, the Sunken City, Venice Beach, Santa Monica, Marina Del Rey, LAX… USC… UCLA… Loyola… Sofi Stadium,
+the Forum, Intuit Dome. Also the building in L.A. that's taller than Library Tower, the top of it looks… weird and not
+well-formed… Build it. Cut the data into tiles. Up the street numbers." And Terranea, the Palos Verdes mansions, Crenshaw
+Boulevard's end and the landslide, Palos Verdes Drive, the Gaffey overpass; "Add more obvious landmarks", the Beverly
+Center, the Grove, West Hollywood's venues, the Santa Monica Pier and the Promenade, "Subway stations… light rail
+lines…". Decided:
+- *The region*: 47 by 63 squares (36 by 48 km), Santa Monica to Long Beach, Hollywood to Point Fermin: 1.47 million
+  buildings, 201,634 roads. Too much to hold at once, so the data is cut by square: each square's buildings in a file of
+  its own (2,961), read when the square is drawn in detail; the road network kept flat and made into records only as
+  needed; the far ground drawn coarsely in blocks that leave out the squares drawn in detail; freeways and towers
+  everywhere. About 108 MB of data in the repository, no file over 36 MB.
+- *The sea* from OpenStreetMap's coastline (everything on its sea side), not the survey's heights: the survey has the
+  harbours' water at varying heights. Water areas opening onto it at sea level (Marina del Rey) join it.
+- *Traffic*: "Up the street numbers" taken as density: half as many again as the first map's 100,000 came to, which
+  fills the region's roads with 1.36 million cars. Only those within about 3.6 km of the camera are driven (60,000 to
+  80,000 downtown); roads coming into that zone are filled and those leaving it let go. The readout says both numbers,
+  so it doesn't claim more is moving than is.
+- *The Metro*: the route relations' ways chained into tracks, trains running them and stopping at their stations; rails
+  drawn where they're in the open. Subway trains run unseen underground.
+- *Landmarks*: each found on the map by name (or, where it has no name there, by its coordinates: the Korean Bell, the
+  Aquarium, Randy's Donuts, the LAX pylons) and built to its real dimensions; shapes only, no logos. The two harbour
+  bridges' decks are laid at their real clearances (56 m and 62 m), since the survey's ground has no bridges in it.
+- *The Wilshire Grand* was a thin sliver with boxes floating over it: the map has the block's outline and tower parts
+  without heights. Now drawn whole from the real numbers: 73rd floor 253 m, the sail to 283 m, the spire 335.3 m.
+- The Vincent Thomas Bridge's deck is mapped as being rebuilt (highway=construction); such roads are drawn as the road
+  they're being built as.
+- *How to play it* (asked the same night): it has no building tools yet; it's for looking and driving. Hill Valley's
+  tools are the model for that, and building on the hills is still the next step there.
 
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to

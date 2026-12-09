@@ -2,7 +2,7 @@ extends SceneTree
 ## Renders the Los Angeles scenario (needs a display; Xvfb on a server):
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path game \
 ##       -s res://expansions/los-angeles-today/shots_la.gd [-- only=3,7]
-## Shots go to user://shots/la_*.png. The city is the map's; the cars are the running traffic.
+## Shots go to user://shots/la_*.png. The region is the map's; the cars are the running traffic, the trains the Metro's.
 
 var s: Node3D
 var only: Array = []
@@ -25,7 +25,7 @@ const SHOTS := [
 	["16_the_hollywood_sign_on_mount_lee", -3379, -5152, 10, -10, 330, 15.0],
 	["17_silver_lake_reservoir", 2100, -1350, 30, -32, 800, 15.0],
 	["18_the_four_level_interchange", 3520, 2950, 200, -45, 420, 14.0],
-	["19_the_whole_map", 0, 0, 0, -62, 9500, 14.0],
+	["19_the_whole_region", -2304, 16300, 0, -62, 30000, 14.0],
 	["21_broadway_theatres", 2949, 4625, -34, -7, 70, 15.0],
 	["22_broadway_at_night", 2949, 4625, -34, -7, 70, 20.0],
 	["23_original_tommys", 778, 1985, 30, -20, 45, 16.0],
@@ -42,6 +42,38 @@ const SHOTS := [
 	["34_hail_mayor_zora_on_broadway", 2949, 4625, -34, -7, 70, 15.0],
 	["35_banners_on_hollywood_boulevard", -4700, -1495, 268, -30, 220, 15.0],
 	["36_banners_over_downtown", 2800, 4100, 200, -18, 700, 15.0],
+	["37_the_sixth_street_viaduct", "@Sixth Street Viaduct", 0, 300, -12, 480, 16.0],
+	["38_the_vincent_thomas_bridge", "@Vincent Thomas Bridge", 0, 160, -10, 1400, 16.0],
+	["39_the_long_beach_international_gateway", "@Long Beach International Gateway", 0, 200, -12, 1200, 15.5],
+	["40_container_cranes_on_terminal_island", "#-118.2665,33.7535", 0, 120, -20, 700, 15.0],
+	["41_the_queen_mary", "@The Queen Mary", 0, 230, -16, 520, 15.5],
+	["42_the_uss_iowa", "@Battleship USS Iowa", 0, 250, -18, 420, 15.0],
+	["43_the_korean_bell_of_friendship", "@Korean Bell of Friendship", 0, 200, -12, 60, 15.0],
+	["44_sunken_city_and_point_fermin", "@Sunken City", 0, 340, -22, 300, 15.5],
+	["45_point_vicente_lighthouse", "@Point Vicente Lighthouse", 0, 60, -8, 180, 16.5],
+	["46_terranea_and_the_palos_verdes_coast", "#-118.3945,33.7345", 0, 20, -16, 1100, 16.0],
+	["47_the_portuguese_bend_landslide", "@Portuguese Bend landslide", 0, 10, -24, 1700, 15.0],
+	["48_where_crenshaw_boulevard_ends", "@Crenshaw Boulevard ends", 0, 170, -18, 160, 15.0],
+	["49_the_santa_monica_pier", "@Pacific Wheel", 0, 300, -14, 330, 15.5],
+	["50_the_third_street_promenade", "@Third Street Promenade", 0, 160, -30, 260, 15.0],
+	["51_venice_beach", "@Venice sign", 0, 250, -20, 230, 16.0],
+	["52_marina_del_rey", "#-118.452,33.979", 0, 200, -32, 1000, 15.0],
+	["53_lax_and_the_theme_building", "@Theme Building", 0, 250, -20, 520, 15.0],
+	["54_lax_from_above", "#-118.408,33.942", 0, 0, -50, 4200, 15.0],
+	["55_sofi_the_forum_and_intuit_dome", "@SoFi Stadium", 0, 200, -26, 1300, 15.5],
+	["56_usc_and_the_coliseum", "@Los Angeles Memorial Coliseum", 0, 210, -28, 750, 15.5],
+	["57_ucla_royce_hall_and_powell", "@Royce Hall", 0, 260, -24, 330, 15.5],
+	["58_lmu_sacred_heart_chapel", "@Sacred Heart Chapel", 0, 220, -16, 260, 15.5],
+	["59_beverly_center_and_west_hollywood", "@Beverly Center", 0, 200, -22, 650, 15.5],
+	["60_the_grove_and_farmers_market", "@The Grove", 0, 210, -28, 380, 15.0],
+	["61_the_sunset_strip", "@Sunset Strip billboards", 0, 250, -14, 500, 17.2],
+	["62_academy_museum_lacma_petersen", "@Academy Museum", 0, 200, -22, 420, 15.0],
+	["63_the_wilshire_grand_crown", "@Wilshire Grand Center", 0, 230, -12, 1250, 15.5],
+	["64_metro_at_expo_park", "#-118.2856,34.0182", 0, 200, -22, 260, 15.0],
+	["65_the_c_line_on_the_105", "#-118.2805,33.9285", 0, 160, -18, 420, 15.0],
+	["66_long_beach_and_the_aquarium", "@Aquarium of the Pacific", 0, 210, -18, 700, 15.5],
+	["67_randys_donuts", "@Randy's Donuts", 0, 200, -12, 90, 15.0],
+	["68_angels_gate_lighthouse", "@Angels Gate Lighthouse", 0, 300, -8, 140, 15.5],
 ]
 
 func _initialize() -> void:
@@ -74,7 +106,10 @@ func _run() -> void:
 		s.hour = float(v[6])
 		s._update_sun()
 		var at := Vector2.ZERO
-		if v[1] is String:
+		if v[1] is String and str(v[1]).begins_with("#"):
+			var ll := str(v[1]).trim_prefix("#").split(",")
+			at = s._xz(float(ll[0]), float(ll[1]))
+		elif v[1] is String:
 			for lm in s.map["landmarks"]:
 				if str(v[1]) == "@home" and lm.has("home"):
 					# Above the stands behind home plate, looking out to centre field.
@@ -86,6 +121,7 @@ func _run() -> void:
 		if str(v[1]) == "@signal":
 			at = s._signals[s._signals.size() >> 1]["p"]
 		s._view_to(Vector3(at.x, 0, at.y), float(v[3]), float(v[4]), float(v[5]))
+		s.env.fog_density = 0.00004 * clampf(2500.0 / float(v[5]), 0.06, 1.0)
 		s._stream(true)
 		for k in 64:
 			s._traffic_step(0.1)
@@ -93,8 +129,11 @@ func _run() -> void:
 		await _shot(str(v[0]))
 	if only.is_empty() or only.has("20"):
 		# At the wheel on Sunset.
-		var sunset: Array = s.roads.filter(func(r): return str(r["n"]) == "West Sunset Boulevard" and str(r["k"]) == "primary")
-		s._park_car((sunset[int(sunset.size() * 0.4)]["pts"] as PackedVector2Array)[0])
+		var sunset: Array = []
+		for ri in s.nr:
+			if s.kind_of(ri) == "primary" and str(s.names[s.r_name[ri]]) == "West Sunset Boulevard":
+				sunset.append(ri)
+		s._park_car(s.road(sunset[int(sunset.size() * 0.4)])["pts"][0])
 		s.toggle_drive()
 		for k in 240:
 			s.drive_step(1.0 / 30.0, 1.0 if s.car_speed < 13.0 else 0.0, 0.0)
