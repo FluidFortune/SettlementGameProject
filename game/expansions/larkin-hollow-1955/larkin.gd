@@ -17,6 +17,7 @@ const Build = preload("res://expansions/larkin-hollow-1955/larkin_build.gd")
 const Path = preload("res://expansions/larkin-hollow-1955/larkin_path.gd")
 const Traffic = preload("res://expansions/larkin-hollow-1955/larkin_traffic.gd")
 const Mono = preload("res://expansions/larkin-hollow-1955/larkin_monorail.gd")
+const Works = preload("res://expansions/larkin-hollow-1955/larkin_works.gd")
 const Terrain = preload("res://scripts/simulation/terrain.gd")
 const WorldData = preload("res://scripts/persistence/world_data.gd")
 const DIR := "res://expansions/larkin-hollow-1955/"
@@ -65,7 +66,7 @@ const ROAD_COLORS := {"arterial": Color(0.28, 0.28, 0.29), "street": Color(0.32,
 const HELP := ("Camera: scroll to zoom · thumb wheel or Q/E to turn · right-drag to orbit · wheel-press drag to pan · W/A/S/D to move · R/F to tilt · O for the whole town\n"
 	+ "V (or Enter): drive the Kettle — W/↑ go, S/↓ brake and reverse, A/D or ←/→ steer; up a ramp and along the freeway if you like; V again to park\n"
 	+ "G: walk as Jonah, Dr. Finch follows (Shift to hurry)    T: try the dial (stopped, in or beside the Kettle)\n"
-	+ "B: build — roads, boulevards, a freeway and its ramps, zones, and (if you switch the option on) a monorail. Click to place; Enter to finish a route or approve a plan; Esc to drop it\n"
+	+ "B: build — roads, boulevards, a freeway and its ramps, zones, (if you switch the option on) a monorail; take down, renovate or rebuild a building, or put up a house, a shop or a warehouse. Click to place; Enter to finish a route or approve a plan; Esc to drop it\n"
 	+ "Space: pause · 1–5: speed · F5: save · H: hide these keys. This town saves to its own file; your 1827 game is never opened.")
 
 var save_path := SAVE_PATH
@@ -126,6 +127,7 @@ var hud_layer: CanvasLayer
 var build: Build
 var traffic: Traffic
 var mono: Mono
+var works: Works
 var hud_stack: VBoxContainer
 var streets_stale := false
 var trees_stale := false
@@ -178,6 +180,11 @@ func _ready() -> void:
 	traffic.name = "TrafficNetwork"
 	traffic.s = self
 	add_child(traffic)
+	works = Works.new()
+	works.name = "Works"
+	works.s = self
+	add_child(works)
+	works.setup()
 	_build_hud()
 	build.setup()
 	mono = Mono.new()
@@ -1827,6 +1834,7 @@ func advance(minutes: float) -> void:
 		if changed:
 			_assign_crews()
 		build.advance_step(step, working)
+		works.advance_step(step, working)
 		mono.advance_step(step)
 
 
@@ -1900,6 +1908,7 @@ func _process(delta: float) -> void:
 		_draw_zone(zid)
 	_place_crews(Time.get_ticks_msec() / 1000.0)
 	build.frame(delta, rate > 0.0)
+	works.frame(delta, rate > 0.0)
 	mono.frame(delta, rate > 0.0)
 	_run_train()
 	match mode:
@@ -2155,6 +2164,9 @@ func _update_hud(dt: float) -> void:
 	var more := mono.status_line()
 	if more != "":
 		lines += "\n" + more
+	var works_line := works.status_line()
+	if works_line != "":
+		lines += "\n" + works_line
 	_hud_right.text = lines
 
 

@@ -100,9 +100,11 @@ func _run() -> void:
 	for k in 5:
 		await process_frame
 	s._hud_keys.visible = false
+	s.build.set_speed(0)
 	for v in SHOTS:
 		if not only.is_empty() and not only.has(str(v[0]).split("_")[0]):
 			continue
+		s.build.state["t_min"] = float(s.build.day()) * 1440.0 + float(v[6]) * 60.0
 		s.hour = float(v[6])
 		s._update_sun()
 		var at := Vector2.ZERO
@@ -143,5 +145,112 @@ func _run() -> void:
 		s._stream(true)
 		s._update_hud()
 		await _shot("20_driving_on_sunset")
+	if only.is_empty() or only.has("69") or only.has("70") or only.has("71") or only.has("72") or only.has("73"):
+		await _building()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://la_shots.json"))
 	quit()
+
+
+## Building in Koreatown: a tower going up, apartments and a park finished, a renovation and a demolition under way.
+func _building() -> void:
+	var b = s.build
+	var c: Vector2 = s._xz(-118.2900, 34.0610)
+	s._view_to(Vector3(c.x, 0, c.y), 200.0, -30.0, 600.0)
+	s._stream(true)
+	b.toggle_bar()
+	var used := {}
+	var place := func(type: String, floors: int, size: float) -> bool:
+		for r in range(0, 9):
+			for q in 12:
+				var at: Vector2 = c + Vector2.from_angle(TAU * q / 12.0 + r) * (r * 55.0)
+				var key := "%d_%d" % [int(at.x / 20.0), int(at.y / 20.0)]
+				if used.has(key):
+					continue
+				var box := PackedVector2Array([at + Vector2(-size, -size), at + Vector2(size, -size), at + Vector2(size, size), at + Vector2(-size, size)])
+				var keys: Array = b.buildings_in(box)
+				if keys.size() < 2:
+					continue
+				b.select(keys)
+				if type == "bulldoze":
+					b.plan_bulldoze()
+				elif type == "renovate":
+					var tallest: String = keys[0]
+					for k2: String in keys:
+						if float(b.info(k2)["h"]) > float(b.info(tallest)["h"]):
+							tallest = k2
+					b.select([tallest])
+					b.plan_renovate({"facade": 4, "add": 2, "use": 1})
+				else:
+					b.plan_rebuild(type, floors)
+				if not b._ok_btn.disabled:
+					used[key] = true
+					b.approve()
+					return true
+				b.drop()
+		return false
+	place.call("tower", 42, 34.0)
+	b.advance(60.0 * 24.0 * 175.0)
+	place.call("apartments", 6, 26.0)
+	place.call("park", 0, 24.0)
+	place.call("mixed", 5, 22.0)
+	b.advance(60.0 * 24.0 * 90.0)
+	place.call("renovate", 0, 14.0)
+	place.call("bulldoze", 0, 18.0)
+	place.call("offices", 12, 26.0)
+	b.advance(60.0 * 24.0 * 3.0 + 60.0 * 3.0)
+	b.state["t_min"] = float(b.day()) * 1440.0 + 15.0 * 60.0
+	s.hour = 15.0
+	s._update_sun()
+	b._draw_sites()
+	b.tool = ""
+	b._hover = ""
+	b._draw_ghost()
+	print("projects: ", b.status_line())
+	for p in b.state["projects"]:
+		print("  ", p["title"], ": ", p["days"][mini(int(p["stage"]), p["days"].size() - 1)][0], " ", snappedf(float(p["prog"]), 0.01))
+	var views := [["70_building_in_koreatown", c, 200.0, -32.0, 560.0]]
+	var tower := Vector2.ZERO
+	var reno := Vector2.ZERO
+	for p in b.state["projects"]:
+		if str(p.get("build", "")) == "tower":
+			tower = Vector2(float(p["c"][0]), float(p["c"][1]))
+		if str(p["type"]) == "renovate":
+			reno = Vector2(float(p["c"][0]), float(p["c"][1]))
+	if tower != Vector2.ZERO:
+		views.append(["71_a_tower_going_up", tower, 160.0, -20.0, 420.0])
+	if reno != Vector2.ZERO:
+		views.append(["72_a_renovation", reno, 200.0, -16.0, 150.0])
+	for v in views:
+		if not only.is_empty() and not only.has(str(v[0]).split("_")[0]):
+			continue
+		var at: Vector2 = v[1]
+		s._view_to(Vector3(at.x, 0, at.y), float(v[2]), float(v[3]), float(v[4]))
+		s.env.fog_density = 0.00004
+		s._stream(true)
+		for k in 30:
+			s._traffic_step(0.1)
+		s._update_hud()
+		await _shot(str(v[0]))
+	if only.is_empty() or only.has("73"):
+		b.advance(60.0 * 24.0 * 400.0)
+		b.state["t_min"] = float(b.day()) * 1440.0 + 15.5 * 60.0
+		s.hour = 15.5
+		s._update_sun()
+		b.drop_tool()
+		b._draw_sites()
+		s._view_to(Vector3(c.x, 0, c.y), 200.0, -30.0, 560.0)
+		s._stream(true)
+		s._update_hud()
+		await _shot("73_built")
+	if only.is_empty() or only.has("69"):
+		# Picking a building: its outline, and the panel with what it is and what can be done.
+		s._view_to(Vector3(c.x, 0, c.y), 160.0, -24.0, 300.0)
+		s._stream(true)
+		# As a click would: whatever is under the middle of the screen.
+		b.tool = "select"
+		var hit: Dictionary = b.pick(Vector2(640, 390))
+		if str(hit.get("key", "")) != "":
+			b.select([str(hit["key"])])
+		b._draw_ghost()
+		s._update_hud()
+		await _shot("69_picking_a_building")

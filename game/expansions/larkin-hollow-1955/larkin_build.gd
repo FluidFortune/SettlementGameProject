@@ -140,6 +140,8 @@ func _build_ui() -> void:
 	s._button(_bar, "Ramp", pick_tool.bind("ramp"))
 	for key in ZONES:
 		s._button(_bar, str(ZONES[key]["label"]), pick_tool.bind(key))
+	for key in s.works.TOOLS:
+		s._button(_bar, str(s.works.LABELS[key]), pick_tool.bind(key))
 	_bends_btn = s._button(_bar, "", toggle_bends)
 	_auto_btn = s._button(_bar, "", toggle_auto)
 	_finish_btn = s._button(_bar, "Finish route (Enter)", finish_route)
@@ -213,6 +215,8 @@ func pick_tool(t: String) -> void:
 		s._say("%s: click one corner, then the opposite corner." % str(ZONES[t]["label"]))
 	elif s.mono.handles(tool):
 		s.mono.picked(tool)
+	elif s.works.handles(tool):
+		s.works.picked(tool)
 
 
 ## Drops the plan in hand (the tool stays).
@@ -223,6 +227,7 @@ func drop() -> void:
 	_panel.visible = false
 	_ghost.mesh = null
 	s.mono.dropped()
+	s.works.dropped()
 
 
 func drop_tool() -> void:
@@ -343,6 +348,8 @@ func click(p: Vector2, twice := false) -> void:
 		_click_ramp(p)
 	elif s.mono.handles(tool):
 		s.mono.click(tool, p, twice)
+	elif s.works.handles(tool):
+		s.works.click(tool, p, twice)
 
 
 func finish_route() -> void:
@@ -951,7 +958,10 @@ func approve() -> void:
 			_doom(plan["hit"], [it])
 			s._say("The ramp is approved. It opens when it's paved%s." % ("" if str(plan["to"]) != "" else "; remember it needs a road at its foot"))
 		_:
-			s.mono.approve(plan, seq)
+			if str(plan["type"]).begins_with("works_"):
+				s.works.approve(plan, seq)
+			else:
+				s.mono.approve(plan, seq)
 	plan = {}
 	points.clear()
 	_ramp_on = {}
@@ -1793,6 +1803,8 @@ func _ghost_points(bt: Batch) -> void:
 				ghost_line(bt, PackedVector2Array([pts[0], Vector2(m.x, m.z)]), RAMP_W, GOOD)
 	elif s.mono.handles(tool) and m.x != INF:
 		s.mono.ghost(bt, tool, Vector2(m.x, m.z))
+	elif s.works.handles(tool) and m.x != INF:
+		s.works.ghost(bt, tool, Vector2(m.x, m.z))
 
 
 func _ghost_plan(bt: Batch) -> void:
@@ -1815,7 +1827,10 @@ func _ghost_plan(bt: Batch) -> void:
 			for line in plan["lay"]["streets"]:
 				ghost_line(bt, line, 10.0, GOOD)
 		_:
-			s.mono.ghost_plan(bt, plan)
+			if str(plan["type"]).begins_with("works_"):
+				s.works.ghost_plan(bt, plan)
+			else:
+				s.mono.ghost_plan(bt, plan)
 	for b in plan.get("hit", []):
 		bt.box(Vector3(float(b["x"]), s.ground(float(b["x"]), float(b["z"])) - 0.2, float(b["z"])), Vector3(float(b["w"]) + 1.0, float(b["h"]) + 4.0, float(b["d"]) + 1.0), float(b["yaw"]), BAD)
 

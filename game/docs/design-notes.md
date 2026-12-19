@@ -1541,6 +1541,25 @@ lines…". Decided:
 - *How to play it* (asked the same night): it has no building tools yet; it's for looking and driving. Hill Valley's
   tools are the model for that, and building on the hills is still the next step there.
 
+**Building tools in both scenarios (owner, 19 Dec): "Yeah, let's give building tools to both, just start building
+out."** Following the question of 9 Dec, "how do I actually PLAY it? Like to add/subtract/renovate/rebuild?" Decided:
+- *The same pattern in both*: a plan says what it takes down and what goes up (and about how many households and jobs,
+  or families), and is approved; crews then work it in stages in working hours, seen as it goes. Nothing at once.
+- *Los Angeles* (`la_build.gd`): a clock that runs (paused up to a day a second; work Monday to Friday, 7 to 3:30, the
+  start day Monday 14 Dec 2026); pick a building by clicking it (the click is followed into the walls it hits) or
+  drag across an area; take down, renovate (facade, floors added, use), rebuild (houses, apartments, shops with flats,
+  offices, a tower on a podium, shops, a warehouse, a park), or build on open ground on a lot dragged out and lined up
+  with the nearest street. Twelve crews. The map is never changed: what's done is kept in the save as changes laid
+  over it, and each square is drawn with them. Households and jobs are estimates from floor area, not people; there's
+  no money. Not across a street (the map's own streets are checked), not into the sea. Roads and zones in Los Angeles
+  are next.
+- *Hill Valley* (`larkin_works.gd`): it already had roads, zones, the freeway and the monorail; it gains taking down,
+  renovating and rebuilding single buildings, and putting up a house, a shop or a warehouse beside a road. Wrecking
+  and renovation crews (two each); families moved out look for homes, as when a freeway takes houses; what's rebuilt
+  or put up becomes a lot for the town's builders, as a zone's lots are. The courthouse and the Hale cabin stay.
+- Checked in both (`check_la.gd`, `check_larkin.gd`): plans, approval, crews, weekends, the work finishing, the squares
+  or zones drawn again, saving and loading what was done. Neither is on the website (the owner's call).
+
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to
 come into play." And: "This could also be where further exploration starts to occur and region building starts." So:

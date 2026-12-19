@@ -24,6 +24,7 @@ const Rig = preload("res://scripts/camera/camera_rig.gd")
 const Landmarks = preload("res://expansions/los-angeles-today/la_landmarks.gd")
 const Traffic = preload("res://expansions/los-angeles-today/la_traffic.gd")
 const Metro = preload("res://expansions/los-angeles-today/la_metro.gd")
+const Build = preload("res://expansions/los-angeles-today/la_build.gd")
 const BLOCK := 4  # far away, the ground is drawn in blocks of 4 by 4 squares
 const COARSE := 12  # every 12th point of the 8 m grid (96 m)
 ## The city's mayor in this scenario (the owner, 8 Dec: "You should make Zora the Mayor of Los Angeles"). A character
@@ -47,7 +48,7 @@ const SPEED := {"motorway": 29.0, "trunk": 22.0, "motorway_link": 16.0, "trunk_l
 	"secondary": 13.0, "secondary_link": 10.0, "tertiary": 11.0, "tertiary_link": 9.0, "residential": 8.5, "unclassified": 8.5}
 const CAR_COLORS := [Color(0.9, 0.9, 0.9), Color(0.1, 0.1, 0.12), Color(0.55, 0.56, 0.58), Color(0.7, 0.72, 0.74), Color(0.2, 0.3, 0.55),
 	Color(0.6, 0.1, 0.1), Color(0.85, 0.85, 0.82), Color(0.25, 0.25, 0.28), Color(0.4, 0.45, 0.5), Color(0.75, 0.6, 0.3)]
-const HELP := "Mouse: scroll zoom · right-drag orbit · wheel-press pan · thumb wheel turn\nW/A/S/D move · Q/E turn · R/F tilt · O the whole region · 1–0 go to a place (G lists them)\nV drive a car (W/S go and brake, A/D steer; V again to get out)\nT time of day · L labels · H hide these · F5 save"
+const HELP := "Mouse: scroll zoom · right-drag orbit · wheel-press pan · thumb wheel turn\nW/A/S/D move · Q/E turn · R/F tilt · O the whole region · 1–0 go to a place (G lists them)\nB build: click a building, or drag across an area · P pause · −/+ slower, faster · T three hours on\nV drive a car (W/S go and brake, A/D steer; V again to get out) · L labels · H hide these · F5 save"
 ## Places to go to, on the number keys: [name, longitude, latitude, yaw, pitch, distance].
 const PLACES := [["Hollywood", -118.3389, 34.1017, 200.0, -24.0, 900.0], ["Downtown", -118.2525, 34.049, 200.0, -26.0, 1100.0],
 	["Santa Monica Pier", -118.4973, 34.0092, 120.0, -22.0, 700.0], ["Venice and Marina del Rey", -118.468, 33.982, 150.0, -30.0, 1300.0],
@@ -133,6 +134,9 @@ var mode := "free"
 var car: Node3D
 var car_speed := 0.0
 var traffic: RefCounted  # la_traffic.gd: the city's cars
+var build: Node  # la_build.gd: what you build, take down, renovate
+var hud_layer: CanvasLayer
+var _sun_hour := -1.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -195,6 +199,11 @@ func _ready() -> void:
 	_build_car()
 	_lap("_build_car()")
 	_build_hud()
+	build = Build.new()
+	build.name = "Build"
+	build.set("s", self)
+	add_child(build)
+	build.call("setup")
 	traffic = Traffic.new()
 	traffic.set("s", self)
 	traffic.call("setup")
@@ -676,6 +685,7 @@ func _let_go(k: int) -> void:
 	var sq: Dictionary = squares[k]
 	(sq["detail"] as Node).queue_free()
 	sq["detail"] = null
+	sq["tile"] = null
 	banner_count -= int(sq["banners"])
 	sq["banners"] = 0
 	_detailed.erase(k)
@@ -700,13 +710,15 @@ func _detail(k: int) -> void:
 	metro.call("draw_square", bt, k)
 	root.add_child(bt.commit(mat))
 	var bb := Tri.new()
-	_draw_bld(bb, tile, -1)
+	_draw_bld(bb, tile, -1, k)
+	build.call("draw_added", bb, k, false)
 	root.add_child(bb.commit(bmat))
 	_furniture(root, k)
 	sq["banners"] = _square_banners(root, k, tile)
 	banner_count += int(sq["banners"])
 	add_child(root)
 	sq["detail"] = root
+	sq["tile"] = tile
 	_detailed[k] = true
 	_block_of(k)["dirty"] = true
 
@@ -949,12 +961,23 @@ func _paint(bt: Tri, a: Vector2, na: Vector2, b: Vector2, nb: Vector2, off: floa
 	bt.quad(_v3(pa + na * w / 2.0, y), _v3(pa - na * w / 2.0, y), _v3(pb - nb * w / 2.0, y), _v3(pb + nb * w / 2.0, y), col)
 
 
-## Buildings, from a square's file or the towers: all of them (only < 0), or one square's towers (only = square).
-func _draw_bld(bt: Tri, d: Dictionary, only: int) -> void:
+## Buildings from a square's file (k its square) or the towers (k -2): drawn as they are now, changed where
+## something was done to them, and not at all where they've come down (la_build.gd keeps what was done).
+func _draw_bld(bt: Tri, d: Dictionary, only: int, k := -1) -> void:
 	var meta: PackedInt32Array = d["meta"]
 	var verts: PackedVector2Array = d["verts"]
 	var list: Array = range(int(d["count"])) if only < 0 else _towers_sq.get(only, [])
+	var edits: Dictionary = build.state.get("edits", {}) if build != null else {}
 	for n: int in list:
+		if not edits.is_empty():
+			var key := ("t:%d" % n) if k == -2 else ("%d:%d" % [k, n])
+			if edits.has(key):
+				if build.hidden(key):
+					continue
+				var changed: PackedInt32Array = build.changed_meta(key, meta, n * b_stride)
+				if not changed.is_empty():
+					_draw_one(bt, changed, verts, 0)
+					continue
 		_draw_one(bt, meta, verts, n)
 
 
@@ -1033,10 +1056,23 @@ func _unpack(packed: int) -> Color:
 ## The towers, everywhere at once: the skyline is seen from the hills, and from the beach.
 func _skyline() -> void:
 	var bt := Tri.new()
-	_draw_bld(bt, towers, -1)
+	_draw_bld(bt, towers, -1, -2)
+	if build != null:
+		build.call("draw_added", bt, -1, true)
 	var mi := bt.commit(bmat)
 	mi.name = "Skyline"
 	add_child(mi)
+	_sky_mi = mi
+
+
+var _sky_mi: MeshInstance3D
+
+
+## The skyline again, after a tower was changed (or one over 40 m was built).
+func _redo_skyline() -> void:
+	if _sky_mi != null:
+		_sky_mi.queue_free()
+	_skyline()
 
 
 ## The freeways, everywhere, plainly: so they show from far off as they do from a plane. (Close by, each
@@ -1514,6 +1550,8 @@ func _square_banners(root: Node3D, k: int, tile: Dictionary) -> int:
 		var meta: PackedInt32Array = src["meta"]
 		var list: Array = range(int(src["count"])) if src == tile else _towers_sq.get(k, [])
 		for n: int in list:
+			if build.hidden(("%d:%d" % [k, n]) if src == tile else ("t:%d" % n)):
+				continue
 			var m := n * b_stride
 			var h := meta[m + 3] / 100.0
 			if h < 20.0 or h > 160.0 or meta[m + 6] > 0 or meta[m + 10] == 0:
@@ -1843,11 +1881,12 @@ func _hud_label(size: int) -> Label:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	hud_layer = layer
 	_hud_top = _hud_label(17)
 	_hud_top.position = Vector2(16, 12)
 	layer.add_child(_hud_top)
 	_hud_msg = _hud_label(15)
-	_hud_msg.position = Vector2(16, 84)
+	_hud_msg.position = Vector2(16, 96)
 	_hud_msg.size = Vector2(620, 80)
 	_hud_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layer.add_child(_hud_msg)
@@ -1865,7 +1904,7 @@ func _build_hud() -> void:
 	_hud_keys.anchor_top = 1.0
 	_hud_keys.anchor_bottom = 1.0
 	_hud_keys.offset_left = 16.0
-	_hud_keys.offset_top = -100.0
+	_hud_keys.offset_top = -112.0
 	_hud_keys.offset_bottom = -12.0
 	_hud_keys.offset_right = 900.0
 	layer.add_child(_hud_keys)
@@ -1897,8 +1936,9 @@ func _update_hud() -> void:
 	_hud_top.text = "LOS ANGELES, TODAY · Santa Monica to Long Beach · prototype\n%s · %d m (%d ft) above the sea%s\n%s" % [
 		neighbourhood(at), roundi(y), roundi(y * 3.2808), (" · " + on_road) if on_road != "" else "",
 		("driving, %d mph" % roundi(absf(car_speed) * 2.237)) if mode == "drive" else "free camera"]
-	_hud_right.text = "City of Los Angeles · Mayor %s\n%d:%02d · %d squares of 768 m · %d drawn in detail\n%s cars on the region's roads · %s driven around you · %d trains running\nMap data © OpenStreetMap contributors · heights USGS 3DEP" % [
-		MAYOR, int(hour), int(fmod(hour, 1.0) * 60.0), nx * nz, _detailed.size(), _thousands(int(traffic.get("region_cars"))), _thousands(int(traffic.get("live"))), int(metro.get("running"))]
+	var works: String = build.status_line()
+	_hud_right.text = "City of Los Angeles · Mayor %s\n%s%s\n%d squares of 768 m · %d drawn in detail\n%s cars on the region's roads · %s driven around you · %d trains running\nMap data © OpenStreetMap contributors · heights USGS 3DEP" % [
+		MAYOR, build.date_text(), (" · " + works) if works != "" else "", nx * nz, _detailed.size(), _thousands(int(traffic.get("region_cars"))), _thousands(int(traffic.get("live"))), int(metro.get("running"))]
 
 
 func _thousands(v: int) -> String:
@@ -1965,6 +2005,11 @@ func _process(delta: float) -> void:
 		rig.yaw_deg = rad_to_deg(lerp_angle(deg_to_rad(rig.yaw_deg), car.rotation.y, minf(1.0, delta * 2.5)))
 		rig._apply()
 	_traffic_step(delta)
+	build.call("frame", delta)
+	hour = build.hour()
+	if absf(hour - _sun_hour) > 0.02:
+		_sun_hour = hour
+		_update_sun()
 	_check_t -= delta
 	if _check_t <= 0.0:
 		_check_t = 0.4
@@ -1986,15 +2031,19 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if build.handle_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match (event as InputEventKey).physical_keycode:
 		KEY_V, KEY_ENTER:
 			toggle_drive()
 		KEY_T:
-			hour = fmod(hour + 3.0, 24.0)
+			build.advance(180.0)
+			hour = build.hour()
 			_update_sun()
-			_say("%d:00" % int(hour))
+			_say(build.date_text())
 		KEY_L:
 			labels_on = not labels_on
 			_labels.visible = labels_on
@@ -2024,7 +2073,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func save() -> bool:
 	var data := {"version": SAVE_VERSION, "cam": [rig.position.x, rig.position.z, rig.yaw_deg, rig.pitch_deg, rig.distance],
-		"car": [car.position.x, car.position.y, car.position.z, car.rotation.y], "mode": mode, "hour": hour, "labels": labels_on}
+		"car": [car.position.x, car.position.y, car.position.z, car.rotation.y], "mode": mode, "hour": hour, "labels": labels_on, "build": build.save_state()}
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -2048,7 +2097,12 @@ func _load() -> bool:
 	var c: Array = d["car"]
 	car.position = Vector3(float(c[0]), float(c[1]), float(c[2]))
 	car.rotation.y = float(c[3])
-	hour = float(d.get("hour", 15.0))
+	if d.has("build"):
+		build.load_state(d["build"])
+		_redo_skyline()
+	else:
+		build.state["t_min"] = float(d.get("hour", 15.0)) * 60.0
+	hour = build.hour()
 	labels_on = bool(d.get("labels", true))
 	_labels.visible = labels_on
 	if str(d.get("mode", "free")) == "drive":

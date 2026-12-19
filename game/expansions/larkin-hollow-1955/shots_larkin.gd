@@ -219,5 +219,56 @@ func _run() -> void:
 	_view(-400, 522, 180, -32, 95, 22.0)
 	s.mono.frame(1.1, false)
 	await _shot("26_park_and_ride_at_ten_at_night")
+	await _works()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://larkin_shots.json"))
 	quit()
+
+
+## Taking down a house, renovating the shop beside it, and what's built afterwards (19 Dec).
+func _works() -> void:
+	var bd = s.build
+	var w = s.works
+	var shop: Dictionary = {}
+	for b in s.state["buildings"]:
+		if str(b["kind"]) == "shop" and not b.has("doomed") and shop.is_empty():
+			shop = b
+	var sp := Vector2(float(shop["x"]), float(shop["z"]))
+	var house: Dictionary = {}
+	var gap := INF
+	for b in s.state["buildings"]:
+		if str(b["kind"]) == "house" and int(b.get("stage", 6)) == 6 and not b.has("doomed"):
+			var d := Vector2(float(b["x"]), float(b["z"])).distance_to(sp)
+			if d < gap:
+				gap = d
+				house = b
+	var hp := Vector2(float(house["x"]), float(house["z"]))
+	if not bd.bar_open():
+		bd.toggle_bar()
+	bd.pick_tool("take_down")
+	bd.click(hp)
+	var mid := (hp + sp) / 2.0
+	_view(mid.x, mid.y, 30, -30, 90, 14.5)
+	bd._draw_ghost()
+	await _shot("27_taking_down_a_house_planned")
+	bd.approve()
+	bd.pick_tool("renovate")
+	bd.click(sp)
+	w.spec["col"] = 3
+	w.spec["storey"] = true
+	w._plan_renovate()
+	bd.approve()
+	bd.pick_tool("rebuild")
+	# On until the house is coming down and the shop is under its netting.
+	for k in 400:
+		if int(s.state["wrecking"][0]["stage"]) >= 1 and int(s.state["renovations"][0]["stage"]) >= 1:
+			break
+		s.advance(30.0)
+	var keep := float(s.state["t_min"])
+	_view(sp.x, sp.y, 30, -24, 70, fmod(keep / 60.0, 24.0))
+	w._draw_sites()
+	await _shot("28_coming_down_and_scaffolding_up")
+	for d in 40:
+		s.advance(1440.0)
+	bd.toggle_bar()
+	_view(mid.x, mid.y, 30, -26, 80, 15.0)
+	await _shot("29_renovated")

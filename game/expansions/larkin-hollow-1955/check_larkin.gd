@@ -601,6 +601,8 @@ func _run() -> void:
 	check(s.kettle.position.z < 540.0 and not s.kettle_up(), "on Main Street it passes under the freeway")
 	s.kettle_speed = 0.0
 	s._set_mode("free", false)
+	# ---- taking down, renovating, rebuilding, putting up (19 Dec)
+	_works(s)
 	# ---- weekends, the dial, saving
 	s.state["t_min"] = floorf(float(s.state["t_min"]) / 10080.0) * 10080.0 + 1440.0 + 600.0  # the Sunday after, 10 am
 	check(s.weekday() == 0 and not s.working_hours(), "no work on a Sunday")
@@ -707,3 +709,96 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(OLD))
 	print("%d failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+
+## The tools for single buildings: take one down, renovate one, rebuild one, put up a shop beside a road.
+func _works(s: Node3D) -> void:
+	var w = s.works
+	var house: Dictionary = {}
+	var other: Dictionary = {}
+	var shop: Dictionary = {}
+	var court: Dictionary = {}
+	for b in s.state["buildings"]:
+		if str(b["type"]) == "courthouse":
+			court = b
+		elif str(b["kind"]) == "house" and int(b.get("stage", 6)) == 6 and not b.has("doomed"):
+			if house.is_empty():
+				house = b
+			elif other.is_empty() and Vector2(float(b["x"]), float(b["z"])).distance_to(Vector2(float(house["x"]), float(house["z"]))) > 60.0:
+				other = b
+		elif str(b["kind"]) == "shop" and shop.is_empty() and not b.has("doomed"):
+			shop = b
+	if not s.build.bar_open():
+		s.build.toggle_bar()
+	s.build.pick_tool("take_down")
+	s.build.click(Vector2(float(court["x"]), float(court["z"])))
+	check(s.build.plan.is_empty(), "the courthouse can't be taken down")
+	var hid := str(house["id"])
+	s.build.click(Vector2(float(house["x"]), float(house["z"])))
+	check(str(s.build.plan.get("type", "")) == "works_take_down" and s.build.can_approve() and str(s.build._panel_text.text).contains("family moves out"),
+		"a house can be taken down: %s" % str(s.build._panel_text.text).get_slice("town.", 0))
+	s.build.approve()
+	check(not (s.state["wrecking"] as Array).is_empty() and bool(s.state["wrecking"][0]["crew"]), "a wrecking crew has it")
+	_days(s, 10)
+	check(s.rec(hid).is_empty() and (s.state["wrecking"] as Array).is_empty(), "in a few working days it's gone")
+	# Renovating a shop: new paint, another storey.
+	var sid := str(shop["id"])
+	var h0 := float(shop["h"])
+	var c0 := str(shop["col"])
+	s.build.pick_tool("renovate")
+	s.build.click(Vector2(float(shop["x"]), float(shop["z"])))
+	w.spec["col"] = 2
+	w.spec["storey"] = true
+	w._plan_renovate()
+	check(str(s.build.plan.get("type", "")) == "works_renovate" and s.build.can_approve(), "a shop can be renovated")
+	s.build.approve()
+	_days(s, 30)
+	check(float(s.rec(sid)["h"]) > h0 + 3.0 and str(s.rec(sid)["col"]) != c0 and (s.state["renovations"] as Array).is_empty(), "renovated: new paint, another storey (%.1f m)" % float(s.rec(sid)["h"]))
+	# Rebuilding a house as a split-level.
+	var oid := str(other["id"])
+	s.build.pick_tool("rebuild")
+	s.build.click(Vector2(float(other["x"]), float(other["z"])))
+	w.spec["type"] = 1
+	w._plan_rebuild()
+	var ok_rebuild: bool = s.build.can_approve()
+	if not ok_rebuild:
+		w.spec["type"] = 2
+		w._plan_rebuild()
+		ok_rebuild = s.build.can_approve()
+	check(ok_rebuild, "a house can be rebuilt as something newer: %s" % str(s.build._panel_text.text).get_slice(".", 0))
+	s.build.approve()
+	_days(s, 14)
+	var new_lot: Dictionary = {}
+	for b in s.state["buildings"]:
+		if str(b.get("estate", "")).begins_with("rebuilt_"):
+			new_lot = b
+	check(s.rec(oid).is_empty() and not new_lot.is_empty(), "the old house comes down and a new lot is there for the builders")
+	# Putting up a shop beside a road.
+	var placed := false
+	for r in s.state["roads"]:
+		if placed or not s.is_open(r) or str(r["kind"]) not in ["street", "arterial"]:
+			continue
+		var line: PackedVector2Array = s.path(r)
+		if line.size() < 2 or Path.length(line) < 80.0:
+			continue
+		var mid := Path.at(line, Path.length(line) / 2.0)
+		var dir := (line[1] - line[0]).normalized()
+		for side: float in [-1.0, 1.0]:
+			var p := mid + Vector2(-dir.y, dir.x) * side * 26.0
+			s.build.pick_tool("place_shop")
+			s.build.click(p)
+			if s.build.can_approve():
+				s.build.approve()
+				placed = true
+				break
+			s.build.drop()
+	check(placed, "a shop can be put up beside a road")
+	var shop_lot: Dictionary = {}
+	for b in s.state["buildings"]:
+		if str(b.get("estate", "")).begins_with("placed_"):
+			shop_lot = b
+	_days(s, 45)
+	check(not shop_lot.is_empty() and int(shop_lot["stage"]) >= 5, "and the builders put it up (stage %d)" % int(shop_lot.get("stage", -1)))
+	check(int(new_lot.get("stage", -1)) >= 1 or float(s.state["waiting"]) < 1.0, "the rebuilt lot is started once there's a family for it (stage %d)" % int(new_lot.get("stage", -1)))
+	s.build.toggle_bar()

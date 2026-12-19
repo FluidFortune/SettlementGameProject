@@ -12,11 +12,31 @@ In the Godot editor open `expansions/los-angeles-today/la.tscn` and press **Run 
 `user://la_today.json` (F5, and on closing). Keys are listed on screen (H hides them):
 mouse as in the main game; W/A/S/D, Q/E, R/F the camera; **1–0** go to a place (**G** lists them: Hollywood, Downtown,
 the Santa Monica Pier, Venice and Marina del Rey, LAX, Inglewood, USC, Palos Verdes, San Pedro and the port, Long
-Beach); **O** the whole region from above; **V** drive a car (W/S go and brake, A/D steer, V again to get out); **T**
-time of day; **L** labels.
+Beach); **O** the whole region from above; **V** drive a car (W/S go and brake, A/D steer, V again to get out);
+**B** build (below); **P** pause the clock, **−/+** slower and faster (a minute a second up to a day a second), **T**
+three hours on; **L** labels.
 
-It is a place to look at and drive through. There is nothing to build or change in it yet: no bulldozing, zoning,
-roads or renovation. Hill Valley's building tools are the obvious next step here (see "Not in yet").
+### Building (B)
+The owner, 9 Dec: "how do I actually PLAY it? Like to add/subtract/renovate/rebuild?" and, 19 Dec, "let's give building
+tools to both, just start building out." With the bar open (`la_build.gd`):
+- **Select**: click a building to see what it is (houses, flats, shops, offices; floors, height, footprint, the street
+  and neighbourhood, about how many households live there or how many work there). Shift-click adds one; drag across
+  an area to pick everything in it (up to 2,500 buildings). Then:
+  - **Take down** (or Delete): fenced off, taken down, hauled away. A bare lot is left, fenced.
+  - **Renovate…**: a new facade (twelve to choose from), up to six floors added, a change of use (flats, shops,
+    offices, a house, sheds). Scaffolding goes up, the work goes on under green netting, the scaffolding comes down.
+  - **Rebuild…**: what goes up on the lot: houses (laid out in a row on it), apartments (3–12 floors), shops with flats
+    above, offices (3–24), a tower on a four-floor podium (20–80 floors), shops, a warehouse, or a park. The lot is
+    the building's footprint, or (for several) the outline round them. It's taken down first, then built.
+- **Build on open ground**: drag out a lot (it lines up with the nearest street); anything standing on it comes down first.
+- **Projects** lists what's under way and how long each has left.
+Nothing changes at once: each plan says what it takes down and what goes up, with about how many households and jobs,
+and how many working days it takes; **Approve** (Enter) or drop it (Esc). Twelve crews work, Monday to Friday, 7 am to
+3:30 pm; more projects than that wait their turn. Building goes: dug out, foundations, going up (a bare concrete frame,
+a tower crane over anything above four floors), finished. A lot may not cross a street (except where the map draws one
+under the buildings being rebuilt), go into the sea, or run off the map. A park is graded and planted with trees.
+What's done is kept in the save as changes laid over the map; the map's own data is never changed. A tower changed or
+built over 40 m joins the skyline seen from everywhere.
 
 **The mayor** (owner, 8 Dec): Zora. A character of this scenario, not the city's real mayor. She welcomes you when the
 city opens; her name is in the readout and over City Hall. Her banners hang all over the city (owner, 8 Dec:
@@ -120,9 +140,11 @@ median gap of 0.3 m (14 places checked). Every freeway carriageway in the region
 its shoulders.
 
 ## Not in yet
-- **Playing it**: bulldozing, zoning, roads, renovating and rebuilding. Hill Valley's tools (`larkin_build.gd`) are the
-  model; for Los Angeles also building on the hills (the owner, 8 Dec): roads held to a real maximum grade, cut into
-  hillsides, built on fill or carried on viaducts.
+- **Roads and zones**: new streets and freeways, and zoning, aren't in Los Angeles yet (Hill Valley has them). Nor is
+  building on the hills (the owner, 8 Dec): roads held to a real maximum grade, cut into hillsides, built on fill or
+  carried on viaducts. Nobody lives in or moves out of the buildings: the households and jobs are estimates, not people.
+- The landmarks can't be picked (they're drawn whole, not from the map's buildings); a building the map draws in parts
+  (City Hall, the U.S. Bank Tower) is picked a part at a time, or all at once by dragging across it.
 - Cars don't change lanes, turn across each other's paths without looking, or have lights at night; nobody walks.
   Cars aren't driven beyond about 3.6 km of where you're looking (they're counted there, not moved).
 - Flyovers in the big interchanges are as high as the map's ends of them make them, which is sometimes too low.
@@ -137,6 +159,7 @@ its shoulders.
 | `la_landmarks.gd` | the landmarks |
 | `la_traffic.gd`, `car.gdshader` | the traffic |
 | `la_metro.gd` | rail lines, stations, trains |
+| `la_build.gd` | the clock; picking buildings; taking down, renovating, rebuilding, building on open ground; crews and sites |
 | `building.gdshader` | windows, glass and shopfronts on the buildings' walls |
 | `check_la.gd` | headless checks: `godot --headless --path game -s res://expansions/los-angeles-today/check_la.gd` |
 | `shots_la.gd` | renders (Xvfb + OpenGL) to `user://shots/la_*.png` |

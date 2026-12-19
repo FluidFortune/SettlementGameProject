@@ -350,7 +350,7 @@ func _run() -> void:
 	await process_frame
 	check(str(s._hud_right.text).contains("Mayor Zora") and str(s._hud_msg.text).contains("Mayor Zora") or str(s._hud_right.text).contains("Mayor Zora"),
 		"Zora is the Mayor of Los Angeles: %s" % str(s._hud_right.text).get_slice("\n", 0))
-	check(str(s._hud_right.text).contains("cars on the region's roads") and str(s._hud_right.text).contains("trains running"), "it says how many cars and trains: %s" % str(s._hud_right.text).get_slice("\n", 2))
+	check(str(s._hud_right.text).contains("cars on the region's roads") and str(s._hud_right.text).contains("trains running"), "it says how many cars and trains: %s" % str(s._hud_right.text).get_slice("\n", 3))
 	check(str(s._hud_top.text).contains("above the sea") and (s._hud_right as Label).get_global_rect().end.x <= 1280.0, "the readout says where you are and how high, and fits on the screen")
 	check(s.banner_count > 100 and s.city_hall_banner != null and s.city_hall_banner.mesh != null,
 		"Mayor Zora's banners hang on %d buildings round Downtown, and across the front of City Hall" % s.banner_count)
@@ -360,12 +360,16 @@ func _run() -> void:
 		if ch is MultiMeshInstance3D and (ch as MultiMeshInstance3D).multimesh.mesh == s._banner_mesh:
 			on_poles += (ch as MultiMeshInstance3D).multimesh.instance_count
 	check(on_poles > 20, "and on the street lights (%d in one square downtown)" % on_poles)
+	var built: Dictionary = _building(s)
 	check(s.save() and FileAccess.file_exists(SAVE), "saves to its own file")
 	var cam: Vector3 = s.rig.position
 	s.queue_free()
 	await process_frame
 	var s2: Node3D = await _open()
 	check(Vector2(s2.rig.position.x, s2.rig.position.z).distance_to(Vector2(cam.x, cam.z)) < 1.0, "and opens where it was left")
+	var reopened = s2.build
+	check(reopened.state["added"].size() == int(built["added"]) and reopened.hidden(str(built["gone"])) and reopened.date_text() == str(built["date"]) and reopened.state["projects"].size() == int(built["projects"]),
+		"with what was built, taken down and under way, on the same day (%s)" % reopened.date_text())
 	s2.queue_free()
 	await process_frame
 	var after := FileAccess.get_modified_time(main_save) if FileAccess.file_exists(main_save) else -1
@@ -373,3 +377,106 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	print("%d failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## Building: take down, renovate, rebuild, build on open ground, a park; crews, working hours; the squares redrawn.
+func _building(s: Node3D) -> Dictionary:
+	var b = s.build
+	b.set_speed(0)
+	check(b.date_text().begins_with("Mon 14 Dec 2026"), "the clock starts on a Monday: %s" % b.date_text())
+	var c: Vector2 = s._xz(-118.2900, 34.0610)
+	s._view_to(Vector3(c.x, 0, c.y), 200.0, -30.0, 500.0)
+	s._stream(true)
+	b.toggle_bar()
+	check(b.bar_open(), "B opens the build bar")
+	# Picking: what's under the middle of the screen, as a click.
+	var hit: Dictionary = b.pick(Vector2(640, 360))
+	check(hit.has("ground") or str(hit.get("key", "")) != "", "a click finds the building or the ground under it (%s)" % str(hit.get("key", "ground")))
+	var keys: Array = b.buildings_in(PackedVector2Array([c + Vector2(-40, -40), c + Vector2(40, -40), c + Vector2(40, 40), c + Vector2(-40, 40)]))
+	check(keys.size() >= 3, "dragging across a block picks its buildings (%d)" % keys.size())
+	var k0: String = keys[0]
+	var i0: Dictionary = b.info(k0)
+	var sq := int(i0["sq"])
+	b.select([k0])
+	check(str(b._panel_text.text).contains("floor") and str(b._panel_text.text).contains("m²"), "picking one says what it is: %s" % str(b._panel_text.text).get_slice("\n", 0))
+	# Taking it down.
+	b.plan_bulldoze()
+	check(not b._ok_btn.disabled and str(b._panel_text.text).contains("working days"), "taking it down is planned: %s" % str(b._panel_text.text).get_slice("\n", 1))
+	b.approve()
+	check(b.state["projects"].size() == 1 and b.hidden(k0) and s.squares[sq]["detail"] != null, "approved: a crew has it, and its square is drawn again without it (its site draws it)")
+	b.state["t_min"] = float(b.day() + (5 - b.weekday())) * 1440.0 + 8.0 * 60.0  # Saturday morning
+	var p0 := float(b.state["projects"][0]["prog"])
+	var st0 := int(b.state["projects"][0]["stage"])
+	b.advance(36.0 * 60.0)
+	check(float(b.state["projects"][0]["prog"]) == p0 and int(b.state["projects"][0]["stage"]) == st0, "nobody works at weekends")
+	b.advance(60.0 * 24.0 * 10.0)
+	check(b.state["projects"].is_empty() and (b.state["edits"][k0] as Dictionary).has("gone") and b.state["lots"].size() == 1, "in ten days it's down and hauled away, a bare lot left")
+	# Renovating the next: a new facade, two floors more, flats.
+	var k1: String = keys[1]
+	var h1 := float(b.info(k1)["h"])
+	b.select([k1])
+	b.plan_renovate({"facade": 4, "add": 2, "use": 1})
+	b.approve()
+	b.advance(60.0 * 24.0 * 120.0)
+	var i1: Dictionary = b.info(k1)
+	check(absf(float(i1["h"]) - h1 - 6.8) < 0.01 and int(i1["kind"]) == 4 and int(i1["col"]) == b._pack(b.FACADES[4][1]) and not b.hidden(k1),
+		"renovated: two floors higher (%.1f m), sky blue, flats" % float(i1["h"]))
+	# Rebuilding the third as apartments; a park on the bare lot.
+	var k2: String = keys[2]
+	b.select([k2])
+	b.plan_rebuild("apartments", 7)
+	check(not b._ok_btn.disabled and str(b._panel_text.text).contains("households"), "rebuilding as apartments: %s" % str(b._panel_text.text).get_slice("\n", 0))
+	b.approve()
+	var lot: PackedVector2Array = b._unflat(b.state["lots"][0]["poly"])
+	b.tool = "build"
+	b.plan_build(lot, "park")
+	b.approve()
+	# Across a street is refused.
+	var across: PackedVector2Array = b.lot_from(c + Vector2(-200, -12), c + Vector2(200, 12))
+	b.plan_build(across, "offices", 8)
+	check(b._ok_btn.disabled and str(b._panel_text.text).contains("street"), "a lot across a street is refused: %s" % str(b._panel_text.text).get_slice("\n", 2))
+	b.drop()
+	# More projects than crews: the last waits.
+	var many: Array = b.buildings_in(PackedVector2Array([c + Vector2(-300, -300), c + Vector2(300, -300), c + Vector2(300, 300), c + Vector2(-300, 300)]))
+	var started := 0
+	for key: String in many:
+		if started >= 12 or b.hidden(key):
+			continue
+		b.select([key])
+		b.plan_bulldoze()
+		b.approve()
+		started += 1
+	var going := 0
+	var waiting := 0
+	for p in b.state["projects"]:
+		if bool(p["crew"]):
+			going += 1
+		else:
+			waiting += 1
+	check(going == 12 and waiting >= 1, "twelve crews: %d projects under way, %d waiting" % [going, waiting])
+	b.advance(60.0 * 24.0 * 200.0)
+	var apts := 0
+	for a in b.state["added"]:
+		if int(a["kind"]) == 4:
+			apts += 1
+	check(apts >= 1 and b.state["parks"].size() == 1 and b.state["projects"].is_empty(), "the apartments and the park are finished, and the crews have done the rest")
+	# A tower on a lot of its own, drawn with the skyline.
+	var lot2: PackedVector2Array = b._unflat(b.state["lots"][b.state["lots"].size() - 1]["poly"])
+	var lot_area: float = absf(b._area(lot2))
+	b.plan_build(lot2, "tower", 30)
+	var tower_ok: bool = not b._ok_btn.disabled
+	if tower_ok:
+		b.approve()
+		b.advance(60.0 * 24.0 * 420.0)
+	var tall := 0
+	for a in b.state["added"]:
+		if float(a["h"]) > 100.0:
+			tall += 1
+	check(tower_ok and tall >= 1 and s._sky_mi != null, "a 30-floor tower goes up on a cleared lot of %d m² in about a year, and stands on the skyline" % int(lot_area))
+	var count := 0
+	for ch in s.squares[sq]["detail"].get_children():
+		if ch is MeshInstance3D:
+			count += 1
+	check(s.squares[sq]["detail"] != null and count > 0, "its square is drawn with all of it")
+	b.toggle_bar()
+	return {"added": b.state["added"].size(), "gone": k0, "date": b.date_text(), "projects": b.state["projects"].size()}

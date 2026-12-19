@@ -71,6 +71,18 @@ weekdays 7 to 4, and what's being worked on is drawn as it goes up. Speed 5 (a d
   when it's being driven along the main one.
 - **The Kettle on the freeway.** Drive up an end piece or a ramp and along the deck. It won't go off the edge, and
   nobody gets out up there.
+- **Take down** (19 Dec): click a building (shift-click for more). The plan says who lives or works there; families
+  moved out look for new homes in town. A wrecking crew (there are two) empties it, takes it down and clears the
+  ground, a fence round it and a machine at it; the lot is left open. The courthouse and the Hale cabin can't be taken
+  down, renovated or rebuilt.
+- **Renovate**: click a house, a shop or a business; choose new paint for the walls and the roof, and whether it gets
+  another storey. A renovation crew (two) puts up scaffolding, works under green netting, takes the scaffolding down;
+  the family stays in, the shop stays open.
+- **Rebuild**: click a building and choose what goes in its place: one of the house types (ranch house, split-level,
+  Cape Cod, bungalow, farmhouse), a shop or a warehouse. It's taken down first; then the town's builders put up the new
+  one as they do a zone's lots (a house once a family is waiting for one). One that won't fit its lot is refused.
+- **Put up a house, a shop or a warehouse**: click on open ground near a road; it's placed beside the road, its front
+  to it, if there's room, and the builders put it up.
 
 ### The monorail option (the owner's "Disney Option")
 Off until **Monorail option** is switched on in the build bar; then five more tools appear. What's built stays if it's
@@ -106,8 +118,9 @@ switched off again. The designs are this game's own.
 | `larkin_build.gd` | planning and building: roads, the freeway, ramps, zones, crews, the works as they go up |
 | `larkin_traffic.gd` | the one network everything drives on, the cars, and how they give way |
 | `larkin_monorail.gd` | the monorail option: lines, stations, trains, and who rides |
+| `larkin_works.gd` | single buildings: taking down, renovating, rebuilding, putting up a house, a shop or a warehouse |
 | `larkin_path.gd` | the sums on lines (lengths, bends, crossings); `larkin_batch.gd` draws with simple shapes; `larkin_rig.gd` the chase camera |
-| `check_larkin.gd` | 114 headless checks over game-years: `godot --headless --path game -s res://expansions/larkin-hollow-1955/check_larkin.gd` |
+| `check_larkin.gd` | 126 headless checks over game-years: `godot --headless --path game -s res://expansions/larkin-hollow-1955/check_larkin.gd` |
 | `shots_larkin.gd` | renders (Xvfb + OpenGL) to `user://shots/hill_valley_*.png`; built by the game's own crews, never posed |
 | `fixtures/town_5dec_build.json.gz`, `town_8dec_build.json.gz` | towns saved by the 5 Dec build (freeway half built) and the 8 Dec build (a monorail line on each of two roads, part built; ramps without merge lanes), so later builds are checked against opening them and carrying on. Test files, not anyone's game. |
 | `AUDIT.md` | the code audit of 8 Dec: what was found and fixed |
