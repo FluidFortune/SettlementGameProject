@@ -109,6 +109,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var hour := 15.0
+var detail_reach := NEAR  # how far round the view squares are drawn in detail (tour_la.gd lowers it to film on a slow machine)
 var mat: StandardMaterial3D
 var bmat: ShaderMaterial  # the buildings', with windows
 var glow_mat: StandardMaterial3D  # signs, screens: lit day and night
@@ -644,7 +645,7 @@ func _block_of(k: int) -> Dictionary:
 ## Squares near where you're looking are drawn in detail (a few each frame); far ones let go.
 func _stream(all_now := false) -> void:
 	var focus := _focus()
-	var reach := NEAR + clampf(float(rig.distance) - 600.0, 0.0, 1200.0)
+	var reach := detail_reach + clampf(float(rig.distance) - 600.0, 0.0, 1200.0)
 	var want: Array = []
 	var ci := floori((focus.x - x0) / square)
 	var cj := floori((focus.y - z0) / square)

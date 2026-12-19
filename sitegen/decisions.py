@@ -517,6 +517,15 @@ PAGES=[
      'Owner, 1 December: "Clean up it\'s format (pages are too long.)" On his tablet the decision tree ran to 52 screens and Part I of Thinking Forward to 34.'),
    D('decided','Show the maps and photographs the water volume could only link?','Yes, where the source record allows it: the 1873 irrigation map, the 1862 Johnson map, the modern basin map, the USGS photograph and NASA\'s two satellite images are shown with their credits. The circa-1850 habitat map is not: its copyright is identified and no permission is established.',
      'The owner\'s standing call (29–30 November): images by others stay in, credited with a source link. The volume\'s own revision record: "Photographic plates remain incomplete because the original image files were unavailable."'),
+   D('decided','Show the Hill Valley and Los Angeles scenarios on the site?','Yes, from 19 December, on a page of their own: <a href="where-were-going.html">Where we\'re going</a>. A three-minute highlight of driving around both, screenshots from the game, concept art of where each is heading, and the road from the first house to the city. Until then both were kept off the site, at the owner\'s call.',
+     'Owner, 19 December: "Add a \u201cwhere we\'re going\u201d section with mock ups of Hill Valley and Los Angeles along with our drivable path." Then: "Put it live to the website. Include screen shots and a 3 minute highlight video of driving around the scenarios."','',[
+     D('decided','How is the video made?','From the game as it runs, with Godot\'s movie maker (30 frames a second, drawn in software on a server). A script steers the car along real roads in place of the keys; the towns, traffic, trains, signals and light are the game\'s own. To film on a slow machine Los Angeles draws fewer squares in full detail and two shadow splits instead of four, and the caption says so. Title cards go between the clips; nothing is painted on the frames.',
+       'The site\'s rule: screenshots from a real playthrough, never staged or edited images presented as gameplay. A scripted drive is how the screenshots have always been taken; the settings that differ are named.'),
+     D('decided','What are the mock-ups?','Concept art in the site\'s illustrated style, marked "Concept art · not a screenshot" on the picture and in the caption: Hill Valley with the 1824 cabin kept in the 1955 square, and Los Angeles with zones painted on the flats and roads cut into the hills. The zone card in it is a mock-up of a tool not yet built.',
+       'Kept apart from the screenshots so nobody mistakes a plan for the game. Original designs only, as the Hill Valley pack\'s content guard asks.'),
+     D('decided','"Our drivable path"?','Drawn as a road down the page: the paved stretch is what plays now (1824 to 1827), the two towns further on were built ahead as prototypes, and the stretches between are the plan (the adjacent land, a region of zones, an era layer, roads and zones in Los Angeles, building on the hills, the long game).',
+       'Read as the path the game will drive along from here; the owner can redirect it.'),
+   ]),
   ]),
  ]),
 ]

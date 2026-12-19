@@ -218,3 +218,7 @@ Logitech MX Master 3S). Treat the MacBook Air as the baseline machine for perfor
 **Los Angeles, today (9 Dec):** the whole region, Santa Monica to Long Beach and Hollywood to Point Fermin (47 by 63 squares), cut into a file per square and drawn as it's needed; the sea from the coastline; the harbour bridges, the ports' cranes, the Queen Mary, Palos Verdes, the beach cities, LAX, Inglewood's stadiums, the campuses and the Westside's landmarks; the Wilshire Grand redrawn; the Metro's lines and trains; 1.36 million cars at the region's density, driven within a few kilometres of the camera. No building tools yet: next there. See the pack's README.
 
 **Building tools (19 Dec):** Los Angeles gets a running clock and twelve crews: pick a building or an area, take it down, renovate it, rebuild on its lot (houses to a tower on a podium, or a park), or build on open ground; saved as changes over the map. Hill Valley gets taking down, renovating and rebuilding single buildings, and putting up a house, a shop or a warehouse. Next: roads and zones in Los Angeles, and building on its hills.
+
+**Where we're going (19 Dec):** both scenarios go on the website, on a page of their own: a three-minute highlight of
+driving around them recorded from the game, screenshots, concept art of where each is heading, and the road ahead from
+the first house to the city.

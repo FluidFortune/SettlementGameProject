@@ -1560,6 +1560,26 @@ out."** Following the question of 9 Dec, "how do I actually PLAY it? Like to add
 - Checked in both (`check_la.gd`, `check_larkin.gd`): plans, approval, crews, weekends, the work finishing, the squares
   or zones drawn again, saving and loading what was done. Neither is on the website (the owner's call).
 
+**Where we're going: both scenarios on the website (owner, 19 Dec).** "Add a “where we're going” section with mock ups
+of Hill Valley and Los Angeles along with our drivable path." Then: "Put it live to the website. Include screen shots and
+a 3 minute highlight video of driving around the scenarios." So the two scenarios are no longer kept off the site.
+- A page of its own, `where-were-going.html` (menu: after Roadmap), linked from the home page and the roadmap: the video,
+  four screenshots of each scenario, concept art of where each is heading, and the road ahead.
+- *The video* is recorded from the game with Godot's movie maker: `tour_larkin.gd` and `tour_la.gd` (each scenario's
+  folder) drive the car along real roads in place of the keys (Hill Valley: a route through the traffic's own junctions;
+  Los Angeles: a street followed by name from a starting point), print each clip's frames, and the site's
+  `sitegen/highlight_video.py` cuts them together with title cards. To film on a software renderer Los Angeles draws
+  squares in detail to 1300 m instead of 2300 (`la.gd` now has `detail_reach`, which only the tour lowers) and two shadow
+  splits instead of four, and draws the traffic's car meshes only up to the highest slot used (the same picture). The
+  caption says so.
+- *The mock-ups* are concept art in the site's illustrated style (`sitegen/where_going_art.py`), marked as such on the
+  picture: Hill Valley with the 1824 cabin kept in the 1955 square; Los Angeles with zones painted on the flats and roads
+  cut into the hills (the zone card in it is a mock-up of a tool not yet built).
+- *"Our drivable path"* is read as the road the game drives along: drawn as a road down the page, the paved stretch
+  playable (1824 to 1827), the two towns built ahead as prototypes, the stretches between the plan (the adjacent land, a
+  region of zones, an era layer, roads and zones in Los Angeles, building on the hills, the long game). The owner can
+  redirect it.
+
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to
 come into play." And: "This could also be where further exploration starts to occur and region building starts." So:

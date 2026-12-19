@@ -122,6 +122,7 @@ switched off again. The designs are this game's own.
 | `larkin_path.gd` | the sums on lines (lengths, bends, crossings); `larkin_batch.gd` draws with simple shapes; `larkin_rig.gd` the chase camera |
 | `check_larkin.gd` | 126 headless checks over game-years: `godot --headless --path game -s res://expansions/larkin-hollow-1955/check_larkin.gd` |
 | `shots_larkin.gd` | renders (Xvfb + OpenGL) to `user://shots/hill_valley_*.png`; built by the game's own crews, never posed |
+| `tour_larkin.gd` | the drive for the highlight video: the town grown as for the renders, then the Kettle driven through the traffic's junctions under Godot's movie maker; prints each clip's frames |
 | `fixtures/town_5dec_build.json.gz`, `town_8dec_build.json.gz` | towns saved by the 5 Dec build (freeway half built) and the 8 Dec build (a monorail line on each of two roads, part built; ramps without merge lanes), so later builds are checked against opening them and carrying on. Test files, not anyone's game. |
 | `AUDIT.md` | the code audit of 8 Dec: what was found and fixed |
 

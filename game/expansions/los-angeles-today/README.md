@@ -145,7 +145,8 @@ its shoulders.
   carried on viaducts. Nobody lives in or moves out of the buildings: the households and jobs are estimates, not people.
 - The landmarks can't be picked (they're drawn whole, not from the map's buildings); a building the map draws in parts
   (City Hall, the U.S. Bank Tower) is picked a part at a time, or all at once by dragging across it.
-- Cars don't change lanes, turn across each other's paths without looking, or have lights at night; nobody walks.
+- Cars don't change lanes, turn across each other's paths without looking, or have lights at night, and they don't see
+  your car (it passes through them); nobody walks.
   Cars aren't driven beyond about 3.6 km of where you're looking (they're counted there, not moved).
 - Flyovers in the big interchanges are as high as the map's ends of them make them, which is sometimes too low.
 - The landmarks are simplified massing, recognisable by their shapes, not detailed models.
@@ -163,6 +164,7 @@ its shoulders.
 | `building.gdshader` | windows, glass and shopfronts on the buildings' walls |
 | `check_la.gd` | headless checks: `godot --headless --path game -s res://expansions/los-angeles-today/check_la.gd` |
 | `shots_la.gd` | renders (Xvfb + OpenGL) to `user://shots/la_*.png` |
+| `tour_la.gd` | the drive for the highlight video: Godot's movie maker, the car steered along streets by name; prints each clip's frames |
 | `data/` | made by `tools/build_region.py` from the sources it names (the OpenStreetMap extract and the terrain tiles, not committed) |
 | `tools/` | `extract_region.py` and `extract_construction.py` (from the .pbf), `build_region.py` with `landmarks_region.py` (everything else), `make_banners.py`; `extract.py`, `extract_rel.py`, `build_data.py` built the first, smaller map |
 
