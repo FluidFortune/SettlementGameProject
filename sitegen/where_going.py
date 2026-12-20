@@ -32,14 +32,18 @@ HV_SHOTS = [
      'The new building tools (19 Dec): a house coming down, the shop next door under scaffolding.'),
 ]
 LA_SHOTS = [
+    ('la_the_whole_county.jpg', 'Los Angeles County from high above: the coast from Malibu to Long Beach, the San Gabriel Mountains, the Antelope Valley beyond them, and Santa Catalina Island out at sea',
+     'The whole county from 135 km up (20 Dec): the Antelope Valley, the mountains, the basin, the coast and Catalina.'),
     ('la_griffith_park_to_downtown.jpg', 'Los Angeles: the hills above Los Feliz with the city and downtown beyond',
-     'From the hills above Los Feliz towards downtown: the region at real scale, from the map and the survey.'),
+     'From the hills above Los Feliz towards downtown: the city at real scale, from the map and the survey.'),
     ('la_hollywood_boulevard.jpg', 'Los Angeles: driving along Hollywood Boulevard',
      'At the wheel on Hollywood Boulevard, in the traffic.'),
     ('la_sixth_street_viaduct.jpg', 'Los Angeles: driving onto the Sixth Street Viaduct, its white arches ahead',
      'Onto the Sixth Street Viaduct, its arches ahead (rebuilt 19 Dec: a solid deck, ten pairs of arches, Y-shaped bents).'),
     ('la_building_in_koreatown.jpg', 'Los Angeles: crews building in Koreatown, a tower going up under a crane',
      'The new building tools (19 Dec): crews at work in Koreatown, a tower going up.'),
+    ('la_avalon_on_catalina.jpg', 'Avalon on Santa Catalina Island: the town round its bay, the island\'s hills behind and the coast road',
+     'Avalon on Catalina, 35 km out to sea: the islands are in the county too.'),
 ]
 
 ROAD = [
@@ -50,7 +54,7 @@ ROAD = [
     ('Planned', 'A region of zones', 'Land in squares a few kilometres across: the one you are in runs in full, the rest in summary. It is the plan for the adjacent land, and the first thing a town needs.', 'planned', 'roadmap-forward.html'),
     ('Planned', 'An era layer', 'Rules and building kits by year, so 1827 keeps cabins and hay while 1955 has paved streets, electric light, telephone poles and a water tower.', 'planned', ''),
     ('Built ahead', 'Hill Valley, 1955', 'A town built ahead of the game as a prototype: roads at any angle, zones, a freeway with ramps, a monorail, crews who build, a car to drive, and taking down, renovating and rebuilding.', 'ahead', '#hill-valley'),
-    ('Built ahead', 'Los Angeles, today', 'The whole region at real scale, Santa Monica to Long Beach: 1.36 million cars, the Metro, a car to drive, and crews to take down, renovate and rebuild.', 'ahead', '#los-angeles'),
+    ('Built ahead', 'Los Angeles, today', 'The whole of Los Angeles County at real scale, the Antelope Valley to Long Beach and out to Catalina: 3.6 million cars, the Metro, a car to drive, and crews to take down, renovate and rebuild.', 'ahead', '#los-angeles'),
     ('Next there', 'Roads and zones in Los Angeles', 'New streets and freeways, and zoning, as Hill Valley has them.', 'next', ''),
     ('Then', 'Building on the hills', 'Roads held to a real grade, cut into hillsides, built on fill or carried on viaducts, and houses on the slopes.', 'next', ''),
     ('Later', 'The long game', 'Following the building of a place rather than one family, with its real history and the paths it didn\'t take: the owner\'s Los Angeles of railways is one of them.', 'later', ''),
@@ -161,12 +165,16 @@ def body():
           '<li>a way to reach it: a scenario to load, or the long game\'s own growth.</li></ul></section>')
     # Los Angeles.
     b += '<section class="section" id="los-angeles"><p class="eyebrow">Scenario · Prototype</p><h2>Los Angeles, today</h2>'
-    b += ('<p>The whole region at its real size, from Santa Monica to Long Beach and from Hollywood to Point Fermin, built from '
-          'OpenStreetMap and the USGS elevation survey: every street, freeway and bridge, the buildings from the map, the hills '
-          'where they are, the ports and the beaches, the landmarks, the Metro\'s lines and trains, and 1.36 million cars at the '
-          'region\'s density, driven within a few kilometres of where you are. Since 19 December it has a running clock and '
-          'twelve crews: pick a building or an area, take it down, renovate it, rebuild on its lot, from houses to a tower on a '
-          'podium, or a park.</p>')
+    b += ('<p>The whole of Los Angeles County at its real size, built from OpenStreetMap and the USGS elevation survey: the '
+          'Antelope Valley and the Santa Clarita Valley, the San Gabriel Mountains to Mount Baldy, the San Fernando and San '
+          'Gabriel Valleys, the city, Malibu and the beach cities, Long Beach and the ports, and the islands of Santa Catalina '
+          'and San Clemente. Every street, freeway and bridge (471,012 roads), 3.06 million buildings from the map, the hills '
+          'and mountains where they are, the landmarks, the Metro\'s lines and trains, and 3.6 million cars at a busy '
+          'afternoon\'s density, driven within a few kilometres of where you are. Only what\'s near you is drawn in full, '
+          'square by square; the rest of the county stays in view, coarser. Until 20 December it was Santa Monica to Long '
+          'Beach (the owner, that day: "Let\'s do the full thing."). Since 19 December it has a running clock and twelve crews: '
+          'pick a building or an area, take it down, renovate it, rebuild on its lot, from houses to a tower on a podium, or a '
+          'park.</p>')
     b += '<h3>In the game now</h3>' + shots(LA_SHOTS)
     b += ('<figure class="wg-concept"><img src="art/los-angeles-ahead.svg" alt="Concept art of Los Angeles ahead: roads cut into the '
           'hills in switchbacks with houses on terraces and stilts, downtown towers with one going up under a crane, the freeway '
@@ -176,7 +184,8 @@ def body():
           'The zone card is a mock-up of a tool that isn\'t built yet. An illustration of the plan, not a screenshot.</figcaption></figure>')
     b += ('<p><strong>Where it\'s going.</strong> Next, the tools Hill Valley already has: new streets and freeways, and zoning. '
           'Then building on the hills, which is why Los Angeles was chosen (the owner, 8 December: "What about elevation? I\'m '
-          'thinking Los Angeles. Hollywood Hills."). Later, people in the buildings rather than estimates of them.</p></section>')
+          'thinking Los Angeles. Hollywood Hills."). Later, people in the buildings rather than estimates of them. And the owner\'s '
+          'open questions for the county, to be decided later: a bridge to Catalina, and tunnels to the Antelope Valley.</p></section>')
     # The road.
     b += '<section class="section" id="the-road"><p class="eyebrow">Our drivable path</p><h2>The road ahead</h2>'
     b += ('<p>From the first house to the city, as a road. The paved stretch is built and playable; the two towns further on '

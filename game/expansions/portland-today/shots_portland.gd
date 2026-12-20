@@ -77,6 +77,8 @@ func _run() -> void:
 	for k in 5:
 		await process_frame
 	s._hud_keys.visible = false
+	s._hud_msg.text = ""  # (the welcome: a shot shows the game, not its greeting)
+	s._msg_t = 0.0
 	s.build.set_speed(0)
 	for v in SHOTS:
 		if not only.is_empty() and not only.has(str(v[0]).split("_")[0]):

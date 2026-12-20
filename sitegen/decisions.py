@@ -525,6 +525,13 @@ PAGES=[
        'Kept apart from the screenshots so nobody mistakes a plan for the game. Original designs only, as the Hill Valley pack\'s content guard asks.'),
      D('decided','"Our drivable path"?','Drawn as a road down the page: the paved stretch is what plays now (1824 to 1827), the two towns further on were built ahead as prototypes, and the stretches between are the plan (the adjacent land, a region of zones, an era layer, roads and zones in Los Angeles, building on the hills, the long game).',
        'Read as the path the game will drive along from here; the owner can redirect it.'),
+     D('decided','Los Angeles: the whole county?','Yes, from 20 December: the scenario is all of Los Angeles County, the Antelope Valley to Long Beach and out to Catalina and San Clemente (159 by 294 squares of 768 m; the 22,073 the county line touches drawn in full, the rest coarser). Its ground is kept square by square and loaded as you go, so a county opens in about ten seconds. Until then it was Santa Monica to Long Beach.',
+       'Owner, 20 December: "What would a full county view of Los Angeles take up space-wise?" Then: "Let\'s do the full thing."','',[
+       D('open','A bridge to Catalina?','The owner\'s idea, for later: "a crazy hypothetical would be to build a bridge to Catalina, but maybe that\'s better for a future design decision." Not decided.',
+         'Owner, 20 December.'),
+       D('open','Tunnels to the Antelope Valley?','The owner\'s idea, for later, among "a few future design decisions that would potentially improve traffic flow." Not decided.',
+         'Owner, 20 December.'),
+     ]),
    ]),
   ]),
  ]),
