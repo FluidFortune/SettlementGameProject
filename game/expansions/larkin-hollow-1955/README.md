@@ -127,8 +127,8 @@ switched off again. The designs are this game's own.
 | `AUDIT.md` | the code audit of 8 Dec: what was found and fixed |
 
 ## Still to come
-- Cars keep the lane they were given: nobody changes lane along a road or overtakes. The Kettle still drives through
-  cars (they stop for it; it doesn't have to stop for them).
+- Cars keep the lane they were given: nobody changes lane along a road or overtakes. (Since 19 Dec the Kettle stops
+  against a car instead of driving through it, and the tour brakes for the cars ahead.)
 - What's seen on the platforms is played at one game-minute a second whatever speed the game is at, so at a day a
   second it's a sample, not the count; the counts on the boards are the real ones.
 - An end piece that comes down onto a road at a slant overlaps that road for its last few metres.

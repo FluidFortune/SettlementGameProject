@@ -57,6 +57,22 @@ const PLACES := [["Hollywood", -118.3389, 34.1017, 200.0, -24.0, 900.0], ["Downt
 	["San Pedro and the Port of Los Angeles", -118.2725, 33.7495, 160.0, -22.0, 1500.0], ["Long Beach: the Queen Mary and downtown", -118.19, 33.7625, 330.0, -24.0, 1400.0]]
 
 var save_path := SAVE_PATH
+## What makes this scene Los Angeles. Another city on the same engine (Portland: portland.gd) extends this script and
+## sets these in its _init().
+var data_dir := DIR
+var mayor := MAYOR  # "" for a city without one in the scenario
+var places: Array = PLACES
+var title_line := "LOS ANGELES, TODAY · Santa Monica to Long Beach · prototype"
+var city_line := "City of Los Angeles · Mayor %s" % MAYOR
+var city_name := "Los Angeles"
+var welcome := "Welcome to Los Angeles. — Mayor %s\nSanta Monica to Long Beach, Hollywood to Point Fermin. Keys 1–0 go to places. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey." % MAYOR
+var start_car := Vector2(-118.3389, 34.1017)  # where the car is parked in a new game (longitude, latitude)
+var banners := true  # Mayor Zora's banners and the Office of the Mayor
+var landmarks_script: Script = Landmarks  # what draws the landmarks (Portland's own extends it)
+var haze := 0.00004  # the fog's density at street level (it thins as you rise); Portland's air is clearer than the basin's
+var palm_streets := true  # palms along some streets (Los Angeles); Portland's are all broadleaf and fir
+var lon0 := -118.285  # the map's origin (from map.json's "origin")
+var lat0 := 34.0875
 var built_ok := false
 # The ground: heights (m) on an 8 m grid, and what covers each point.
 var gx := 0
@@ -177,7 +193,8 @@ func _ready() -> void:
 	_lap("_coarse_ground()")
 	_skyline()
 	_far_freeways()
-	_build_banners()
+	if banners:
+		_build_banners()
 	_lap("_skyline()")
 	_build_water()
 	_build_coast()
@@ -212,13 +229,13 @@ func _ready() -> void:
 	var loaded := _load()
 	if not loaded:
 		_go_to(0)  # from Hollywood, toward Downtown
-		_park_car(_xz(-118.3389, 34.1017))
+		_park_car(_xz(start_car.x, start_car.y))
 	_update_sun()
 	_stream(true)
 	traffic.call("refresh", true)
 	_lap("stream")
 	built_ok = true
-	_say("Welcome to Los Angeles. — Mayor %s\nSanta Monica to Long Beach, Hollywood to Point Fermin. Keys 1–0 go to places. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey." % MAYOR)
+	_say(welcome)
 
 
 var _t0 := 0
@@ -239,7 +256,7 @@ func _notification(what: int) -> void:
 # ---------------------------------------------------------------- reading the data
 
 func _unzip(file: String) -> PackedByteArray:
-	return FileAccess.get_file_as_bytes(DIR + file).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+	return FileAccess.get_file_as_bytes(data_dir + file).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 
 
 func _read_ground() -> void:
@@ -257,9 +274,9 @@ func _read_ground() -> void:
 	cover = b.slice(32 + n * 2, 32 + n * 3)
 
 
-## Longitude and latitude to the map's metres (east and south of 34.0875 N, 118.285 W).
+## Longitude and latitude to the map's metres (east and south of its origin; Los Angeles: 34.0875 N, 118.285 W).
 func _xz(lon: float, lat: float) -> Vector2:
-	return Vector2((lon + 118.285) * 111320.0 * cos(deg_to_rad(34.0875)), -(lat - 34.0875) * 110574.0)
+	return Vector2((lon - lon0) * 111320.0 * cos(deg_to_rad(lat0)), -(lat - lat0) * 110574.0)
 
 
 ## The ground's height at a point of the grid.
@@ -269,6 +286,9 @@ func _h(i: int, j: int) -> float:
 
 func _read_map() -> void:
 	map = JSON.parse_string(_unzip("map.json.gz").get_string_from_utf8())
+	if map.has("origin"):
+		lat0 = float(map["origin"][0])
+		lon0 = float(map["origin"][1])
 
 
 ## The road network: every road's line and heights, kind, width and lanes; which squares it runs through;
@@ -490,7 +510,7 @@ func _environment() -> void:
 	env.ambient_light_sky_contribution = 0.55  # the rest neutral, so the city isn't tinted blue by the sky
 	env.ambient_light_color = Color(0.8, 0.78, 0.74)
 	env.fog_enabled = true
-	env.fog_density = 0.00004  # a little haze over the basin
+	env.fog_density = haze  # a little haze over the basin
 	env.fog_light_color = Color(0.78, 0.82, 0.88)
 	env.fog_sky_affect = 0.3
 	sky_mat.sky_top_color = Color(0.32, 0.5, 0.78)
@@ -715,7 +735,7 @@ func _detail(k: int) -> void:
 	build.call("draw_added", bb, k, false)
 	root.add_child(bb.commit(bmat))
 	_furniture(root, k)
-	sq["banners"] = _square_banners(root, k, tile)
+	sq["banners"] = _square_banners(root, k, tile) if banners else 0
 	banner_count += int(sq["banners"])
 	add_child(root)
 	sq["detail"] = root
@@ -849,6 +869,9 @@ func _pierless(p: Vector2) -> bool:
 				var mid := a.distance_to(e) / 2.0
 				var reach := float(lm["span"]) / 2.0 + (154.0 if str(lm["kind"]) == "suspension" else 0.0)
 				_no_piers.append([a + u * maxf(mid - reach, 0.0), a + u * minf(mid + reach, mid * 2.0), float(lm.get("half", 12.0)) + 8.0])
+			for z: Array in lm.get("nopiers", []):
+				# A structure that stands on its own piers (Portland's bridges): [x0, z0, x1, z1, reach].
+				_no_piers.append([Vector2(float(z[0]), float(z[1])), Vector2(float(z[2]), float(z[3])), float(z[4])])
 			if str(lm["kind"]) == "arches":
 				var raw: Array = lm.get("path", [])
 				for k in range(0, raw.size() - 5, 3):
@@ -1173,7 +1196,7 @@ func _build_water() -> void:
 	mi.name = "Water"
 	add_child(mi)
 	# The landmarks, always drawn: they're what you look for from the hills.
-	landmarks = Landmarks.new()
+	landmarks = landmarks_script.new()
 	landmarks.s = self
 	var lt := Tri.new()
 	var lg := Tri.new()
@@ -1341,8 +1364,10 @@ func _furniture_meshes() -> void:
 	_lamp_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_lamp_mesh.surface_set_material(1, lamp_mat)
 	# A banner on a street light's bracket, toward the street: printed on both faces, so neither reads backwards.
-	banner_mat = _poster_material("banner_zora.png")
 	_banner_mesh = ArrayMesh.new()
+	if not banners:
+		return
+	banner_mat = _poster_material("banner_zora.png")
 	var bv := PackedVector3Array()
 	var bn := PackedVector3Array()
 	var buv := PackedVector2Array()
@@ -1424,7 +1449,7 @@ func _furniture(root: Node3D, k: int) -> void:
 	var trees: Array[Transform3D] = []
 	var palms: Array[Transform3D] = []
 	var lamps: Array[Transform3D] = []
-	var banners: Array[Transform3D] = []
+	var posters: Array[Transform3D] = []
 	for run in runs_in(k):
 		if kind_of(int(run[0])) not in ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "trunk"] or (r_flags[int(run[0])] & 3) != 0:
 			continue
@@ -1435,7 +1460,7 @@ func _furniture(root: Node3D, k: int) -> void:
 		var nor: PackedVector2Array = r["nor"]
 		var half := float(r["w"]) / 2.0
 		var roll := int(run[0]) * 2654435761
-		var palm_street := (roll >> 8) % 4 == 0 or kind in ["primary", "secondary"] and (roll >> 9) % 2 == 0
+		var palm_street := palm_streets and ((roll >> 8) % 4 == 0 or kind in ["primary", "secondary"] and (roll >> 9) % 2 == 0)
 		var main := kind in ["primary", "secondary", "trunk"]
 		var since_tree := 0.0
 		var since_lamp := 0.0
@@ -1475,11 +1500,12 @@ func _furniture(root: Node3D, k: int) -> void:
 					var q := p + nn * sgn * (half + 0.7)
 					var facing := atan2(-nn.x * sgn, -nn.y * sgn) + PI / 2.0
 					lamps.append(Transform3D(Basis(Vector3.UP, facing), Vector3(q.x, y, q.y)))
-					banners.append(lamps[lamps.size() - 1])
+					if banners:
+						posters.append(lamps[lamps.size() - 1])
 				d += 4.0
 			since_tree += seg
 			since_lamp += seg
-	for group in [[trees, _tree_mesh], [palms, _palm_mesh], [lamps, _lamp_mesh], [banners, _banner_mesh]]:
+	for group in [[trees, _tree_mesh], [palms, _palm_mesh], [lamps, _lamp_mesh], [posters, _banner_mesh]]:
 		var list: Array = group[0]
 		if list.is_empty():
 			continue
@@ -1528,7 +1554,7 @@ func _furniture(root: Node3D, k: int) -> void:
 
 ## A poster as a material (the image is read straight from the file, so nothing needs importing first).
 func _poster_material(file: String) -> StandardMaterial3D:
-	var img := Image.load_from_file(ProjectSettings.globalize_path(DIR + file))
+	var img := Image.load_from_file(ProjectSettings.globalize_path(data_dir + file))
 	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = ImageTexture.create_from_image(img)
@@ -1722,11 +1748,12 @@ func _build_labels() -> void:
 	_labels.name = "Labels"
 	add_child(_labels)
 	# Over City Hall, where the mayor works.
-	_label("Office of the Mayor · Mayor %s" % MAYOR, Vector2(3893.0, 3736.0), 160.0, 30, Color(1.0, 0.85, 0.5), 4000.0)
-	var sign_up: Label3D = _labels.get_child(_labels.get_child_count() - 1)
-	sign_up.pixel_size = 0.3
-	sign_up.visibility_range_begin = 0.0
-	sign_up.no_depth_test = true
+	if banners:
+		_label("Office of the Mayor · Mayor %s" % mayor, Vector2(3893.0, 3736.0), 160.0, 30, Color(1.0, 0.85, 0.5), 4000.0)
+		var sign_up: Label3D = _labels.get_child(_labels.get_child_count() - 1)
+		sign_up.pixel_size = 0.3
+		sign_up.visibility_range_begin = 0.0
+		sign_up.no_depth_test = true
 	for p in map["places"]:
 		var kind := str(p["k"])
 		if kind not in ["neighbourhood", "suburb", "quarter", "peak", "viewpoint", "attraction", "museum"]:
@@ -1848,6 +1875,12 @@ func drive_step(delta: float, throttle: float, steer: float) -> void:
 	if y > car.position.y + 1.6:
 		car_speed = 0.0  # a wall of earth or a kerb too high: stop
 		return
+	# Another car: you stop against it (backing away, or turning off it, is free).
+	var here := Vector2(car.position.x, car.position.z)
+	var room: float = traffic.call("room_at", p, heading, y)
+	if room < 0.0 and room < float(traffic.call("room_at", here, heading, car.position.y)) - 0.001:
+		car_speed = 0.0
+		return
 	car.position = Vector3(p.x, lerpf(car.position.y, y, minf(1.0, delta * 12.0)) if y < car.position.y - 0.5 else y, p.y)
 
 
@@ -1891,6 +1924,7 @@ func _dirs(r: Dictionary) -> Array:
 ## The traffic moves on, the trains run, and the lights change.
 func _traffic_step(delta: float) -> void:
 	_sig_t += delta
+	traffic.call("set_player", Vector2(car.position.x, car.position.z), car.position.y, mode == "drive")
 	traffic.call("step", delta)
 	metro.call("step", delta)
 	_show_signals()
@@ -1970,7 +2004,7 @@ func _say(text: String) -> void:
 
 ## The neighbourhood nearest a place.
 func neighbourhood(p: Vector2) -> String:
-	var best := "Los Angeles"
+	var best := city_name
 	var gap := INF
 	for q in map["places"]:
 		if str(q["k"]) not in ["neighbourhood", "suburb", "quarter"]:
@@ -1986,12 +2020,12 @@ func _update_hud() -> void:
 	var at := Vector2(car.position.x, car.position.z) if mode == "drive" else Vector2(rig.position.x, rig.position.z)
 	var y := car.position.y if mode == "drive" else ground(at.x, at.y)
 	var on_road := _road_name(at, y)
-	_hud_top.text = "LOS ANGELES, TODAY · Santa Monica to Long Beach · prototype\n%s · %d m (%d ft) above the sea%s\n%s" % [
+	_hud_top.text = title_line + "\n%s · %d m (%d ft) above the sea%s\n%s" % [
 		neighbourhood(at), roundi(y), roundi(y * 3.2808), (" · " + on_road) if on_road != "" else "",
 		("driving, %d mph" % roundi(absf(car_speed) * 2.237)) if mode == "drive" else "free camera"]
 	var works: String = build.status_line()
-	_hud_right.text = "City of Los Angeles · Mayor %s\n%s%s\n%d squares of 768 m · %d drawn in detail\n%s cars on the region's roads · %s driven around you · %d trains running\nMap data © OpenStreetMap contributors · heights USGS 3DEP" % [
-		MAYOR, build.date_text(), (" · " + works) if works != "" else "", nx * nz, _detailed.size(), _thousands(int(traffic.get("region_cars"))), _thousands(int(traffic.get("live"))), int(metro.get("running"))]
+	_hud_right.text = city_line + "\n%s%s\n%d squares of 768 m · %d drawn in detail\n%s cars on the region's roads · %s driven around you · %d trains running\nMap data © OpenStreetMap contributors · heights USGS 3DEP" % [
+		build.date_text(), (" · " + works) if works != "" else "", nx * nz, _detailed.size(), _thousands(int(traffic.get("region_cars"))), _thousands(int(traffic.get("live"))), int(metro.get("running"))]
 
 
 func _thousands(v: int) -> String:
@@ -2031,12 +2065,12 @@ func _view_to(at: Vector3, yaw: float, pitch: float, dist: float) -> void:
 
 ## Goes to one of the places on the number keys.
 func _go_to(q: int) -> void:
-	var pl: Array = PLACES[q]
+	var pl: Array = places[q]
 	var at := _xz(float(pl[1]), float(pl[2]))
 	if mode == "drive":
 		toggle_drive()
 	_view_to(Vector3(at.x, 0, at.y), float(pl[3]), float(pl[4]), float(pl[5]))
-	env.fog_density = 0.00004 * clampf(2500.0 / float(pl[5]), 0.06, 1.0)
+	env.fog_density = haze * clampf(2500.0 / float(pl[5]), 0.06, 1.0)
 	if _hud_msg != null:
 		_say(str(pl[0]))
 
@@ -2069,7 +2103,7 @@ func _process(delta: float) -> void:
 		_stream()
 		_update_hud()
 		# The basin's haze thins as you rise above it, so the whole region can be seen from high up.
-		env.fog_density = 0.00004 * clampf(2500.0 / maxf(float(rig.distance), 1.0), 0.06, 1.0)
+		env.fog_density = haze * clampf(2500.0 / maxf(float(rig.distance), 1.0), 0.06, 1.0)
 	if not _queue.is_empty():
 		_detail(_queue.pop_front())
 	else:
@@ -2105,11 +2139,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_O:
 			mode = "free"
 			_view_to(Vector3(x0 + nx * square / 2.0, 0, z0 + nz * square / 2.0 - 2500.0), 0.0, -62.0, 30000.0)
-			env.fog_density = 0.00004 * 0.06
+			env.fog_density = haze * 0.06
 		KEY_G:
 			var lines: Array[String] = []
-			for q in PLACES.size():
-				lines.append("%d %s" % [(q + 1) % 10, PLACES[q][0]])
+			for q in places.size():
+				lines.append("%d %s" % [(q + 1) % 10, places[q][0]])
 			_say("Go to: " + " · ".join(lines))
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
 			var kc := (event as InputEventKey).physical_keycode

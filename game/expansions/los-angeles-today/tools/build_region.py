@@ -1,4 +1,5 @@
-"""Builds the Los Angeles scenario's data for the whole region, from Santa Monica to Long Beach and from Hollywood to
+"""Builds a city scenario's data (Los Angeles; or the city named by CITY, see city.py) for the whole region: for Los
+Angeles, from Santa Monica to Long Beach and from Hollywood to
 Point Fermin (47 by 63 squares of 768 m). Run from anywhere:
 
     python3 build_region.py <sources folder> [stage]
@@ -24,13 +25,15 @@ from scipy import ndimage
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "."
 ONLY = sys.argv[2] if len(sys.argv) > 2 else ""
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import city  # Los Angeles, or the city named by CITY (see city.py)
+OUT = city.OUT
 CACHE = os.path.join(SRC, "cache")
 os.makedirs(CACHE, exist_ok=True)
-LON0, LAT0 = -118.285, 34.0875
-KX = 111320.0 * math.cos(math.radians(LAT0)); KZ = 110574.0
-SQ = 768.0; NX, NZ = 47, 63
-X0, Z0 = -20352.0, -5376.0
+LON0, LAT0 = city.LON0, city.LAT0
+KX = city.KX; KZ = city.KZ
+SQ = 768.0; NX, NZ = city.NX, city.NZ
+X0, Z0 = city.X0, city.Z0
 X1, Z1 = X0 + NX * SQ, Z0 + NZ * SQ
 CELL = 8.0
 PER = int(SQ / CELL)  # 96 cells a square
@@ -50,7 +53,7 @@ def load(name): return json.load(gzip.open(os.path.join(SRC, name)))
 # ---------------------------------------------------------------- the ground
 def make_dem():
     zoom = 15; n = 2 ** zoom
-    folder = os.path.join(SRC, "dem2")
+    folder = os.path.join(SRC, city.DEM)
     files = [f for f in os.listdir(folder) if f.endswith(".png")]
     xs = sorted({int(f.split("_")[1]) for f in files}); ys = sorted({int(f.split("_")[2][:-4]) for f in files})
     mos = np.zeros(((ys[-1] - ys[0] + 1) * 256, (xs[-1] - xs[0] + 1) * 256), np.float32)
@@ -111,7 +114,60 @@ def make_sea():
             if (m & near[j0:j1, i0:i1]).any():
                 sea[j0:j1, i0:i1] |= m
     return sea
-SEA = cached("sea", make_sea)
+# Or, for a city on rivers (Portland): the rivers mapped as water areas, drawn on the ground at the survey's own water
+# level (the survey gives a river's surface, falling downstream); lakes and reservoirs stay flat lakes.
+RIVER_NAMES = ("River", "Slough", "Channel")
+def is_river(a):
+    return a["k"] == "water" and (a.get("wt") in ("river", "canal", "oxbow", "stream") or any(w in a.get("n", "") for w in RIVER_NAMES))
+def make_rivers():
+    areas = load("r_areas.json.gz")
+    img = Image.new("L", (GX, GZ), 0); dr = ImageDraw.Draw(img)
+    for a in areas:
+        if not is_river(a) or len(a["p"]) < 3 or a.get("line"): continue
+        dr.polygon([((x - X0) / CELL, (z - Z0) / CELL) for x, z in a["p"]], fill=1)
+        for h in a.get("holes", []):
+            if len(h) >= 3: dr.polygon([((x - X0) / CELL, (z - Z0) / CELL) for x, z in h], fill=0)
+    water = np.asarray(img) == 1
+    # The big rivers (the Columbia, the Willamette) aren't in the extract as water at all: their outlines belong to
+    # relations far bigger than it. But the survey flattens a river's surface (it reads 4.0 m all the way across the
+    # Willamette downtown, the banks 10 m). So their water is found there: from each river's middle line, the flat
+    # ground within half a metre of the river's height at the nearest point of its line, joined to the line, within
+    # 2.5 km of it. Outlines that did come (water_edge) still stop the fill.
+    BIG = ("River", "Channel", "Harbor", "Slough")
+    line = np.zeros((GZ, GX), bool)
+    for a in areas:
+        if a["k"] != "river_line" or len(a["p"]) < 2 or not any(w in a.get("n", "") for w in BIG): continue
+        p = a["p"]
+        for (x0_, z0_), (x1_, z1_) in zip(p, p[1:]):
+            m = max(1, int(math.hypot(x1_ - x0_, z1_ - z0_) / 8.0))
+            for k in range(m + 1):
+                i = int((x0_ + (x1_ - x0_) * k / m - X0) / CELL); j = int((z0_ + (z1_ - z0_) * k / m - Z0) / CELL)
+                if 0 <= i < GX and 0 <= j < GZ: line[j, i] = True
+    if not line.any():
+        return water
+    wall = Image.new("L", (GX, GZ), 0); dw = ImageDraw.Draw(wall)
+    for a in areas:
+        if a["k"] == "water_edge" and len(a["p"]) >= 2:
+            dw.line([((x - X0) / CELL, (z - Z0) / CELL) for x, z in a["p"]], fill=1, width=2)
+    wall = np.asarray(wall) == 1
+    dist, (ji, ii) = ndimage.distance_transform_edt(~line, return_indices=True)
+    level = RAW[ji, ii]
+    gy, gxx = np.gradient(RAW, CELL)
+    flat = (np.abs(RAW - level) < 0.5) & (np.hypot(gy, gxx) < 0.03) & (dist * CELL < 2500.0) & ~wall
+    lab, n = ndimage.label(flat)
+    keep = np.zeros(n + 1, bool); keep[np.unique(lab[line & flat])] = True; keep[0] = False
+    big = keep[lab]
+    big = ndimage.binary_closing(big, iterations=2) & (np.abs(RAW - level) < 0.8)
+    say("river water found on the survey:", int(big.sum()), "cells; from areas:", int(water.sum()))
+    # Falls and rapids: the survey's water isn't flat there, so the river would break. A box per falls (city "fill":
+    # [x0, z0, x1, z1, below]) is water wherever it's lower than `below` and near the river's middle line.
+    for x0_, z0_, x1_, z1_, below in city.C.get("fill", []):
+        i0, i1 = int((x0_ - X0) / CELL), int((x1_ - X0) / CELL); j0, j1 = int((z0_ - Z0) / CELL), int((z1_ - Z0) / CELL)
+        box = np.zeros_like(big); box[j0:j1, i0:i1] = True
+        big |= box & (RAW < below) & (dist * CELL < 320.0)
+        say("falls filled:", int((box & big).sum()), "cells")
+    return water | big
+SEA = cached("sea", make_sea if city.WATER == "coastline" else make_rivers)
 say("sea cells", int(SEA.sum()), "of", SEA.size)
 
 
@@ -294,9 +350,13 @@ G = cached("graded", make_graded)
 G[G < -500] = -30.0
 # The shore: the survey's sea floor runs right up under the wharves and the beach's edge, so the land beside the sea
 # would dip below it in lumps. Land within two cells of the sea is kept at least 1.5 m above it.
-SHORE = ndimage.binary_dilation(SEA, iterations=2) & ~SEA
-G[SHORE] = np.maximum(G[SHORE], 1.5)
-G[SEA] = np.minimum(G[SEA], -0.4)
+if city.WATER == "coastline":
+    SHORE = ndimage.binary_dilation(SEA, iterations=2) & ~SEA
+    G[SHORE] = np.maximum(G[SHORE], 1.5)
+    G[SEA] = np.minimum(G[SEA], -0.4)
+else:
+    # A river's surface is the survey's own, a little below the banks it runs between.
+    G[SEA] = np.minimum(G[SEA], RAW[SEA]) - 0.3
 
 # ---------------------------------------------------------------- what covers the ground
 COVER = {"urban": 0, "park": 1, "scrub": 2, "wood": 3, "golf": 4, "parking": 5, "water": 6, "cemetery": 7, "campus": 8, "industrial": 9, "pitch": 10,
@@ -311,9 +371,7 @@ KIND = {"park": "park", "grass": "park", "recreation_ground": "park", "garden": 
 LAYER = ["campus", "industrial", "parking", "scrub", "wood", "park", "cemetery", "golf", "pitch", "sand", "tarmac"]
 AREAS = load("r_areas.json.gz")
 # The Portuguese Bend landslide: the ground that has been moving since 1956 (outline from the reserve's maps, simplified).
-SLIDE = [((lon - LON0) * KX, -(lat - LAT0) * KZ) for lon, lat in [(-118.3765, 33.7378), (-118.3740, 33.7445), (-118.3668, 33.7502),
-         (-118.3560, 33.7535), (-118.3455, 33.7540), (-118.3378, 33.7500), (-118.3345, 33.7420), (-118.3395, 33.7385), (-118.3490, 33.7372),
-         (-118.3580, 33.7350), (-118.3680, 33.7345)]]
+SLIDE = [((lon - LON0) * KX, -(lat - LAT0) * KZ) for lon, lat in city.SLIDE_LONLAT]
 def make_cover():
     img = Image.new("L", (GX, GZ), 0); dr = ImageDraw.Draw(img)
     def poly(p): return [((x - X0) / CELL, (z - Z0) / CELL) for x, z in p]
@@ -334,8 +392,9 @@ def make_cover():
     gy, gxx = np.gradient(RAW, CELL)
     steep = np.hypot(gy, gxx) > 0.22
     cover[(cover == 0) & steep] = COVER["scrub"]
-    s_img = Image.new("L", (GX, GZ), 0); ImageDraw.Draw(s_img).polygon(poly(SLIDE), fill=1)
-    cover[(np.asarray(s_img) == 1) & ~SEA] = COVER["slide"]
+    if SLIDE:
+        s_img = Image.new("L", (GX, GZ), 0); ImageDraw.Draw(s_img).polygon(poly(SLIDE), fill=1)
+        cover[(np.asarray(s_img) == 1) & ~SEA] = COVER["slide"]
     return cover
 cover = cached("cover", make_cover)
 cover[SEA] = COVER["sea"]
@@ -348,7 +407,7 @@ for w in AREAS:
     if p[:, 0].max() < X0 or p[:, 0].min() > X1 or p[:, 1].max() < Z0 or p[:, 1].min() > Z1: continue
     c = p.mean(axis=0)
     ci, cj = int(np.clip((c[0] - X0) / CELL, 0, GX - 1)), int(np.clip((c[1] - Z0) / CELL, 0, GZ - 1))
-    if SEA[cj, ci]: continue
+    if SEA[cj, ci] or (city.WATER == "rivers" and is_river(w)): continue
     lv = ground(p[:, 0], p[:, 1])
     level = float(np.percentile(lv, 10)) - 0.6
     waters.append({"n": w.get("n", ""), "p": [round(float(v), 1) for q in w["p"] for v in q], "y": round(level, 2),
@@ -405,10 +464,13 @@ HAS_PARTS, PARENT = cached("parents", make_parents)
 
 # ---------------------------------------------------------------- landmarks (see landmarks_region.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import landmarks_region as LMR
+import importlib.util
+_spec = importlib.util.spec_from_file_location("landmarks_city", city.LANDMARKS)
+LMR = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(LMR)
 ctx = dict(G=G, RAW=RAW, SEA=SEA, ground=ground, roads=roads, AREAS=AREAS, BXY=BXY, BOFF=BOFF, BC=BC, BX0=BX0, BX1=BX1, BZ0=BZ0, BZ1=BZ1,
            BNAME=BNAME, BPART=BPART, BATTR=BATTR, bpoly=bpoly, inside=inside, area=area, num=num, X0=X0, Z0=Z0, CELL=CELL, GX=GX, GZ=GZ,
-           B_h=B["h"], lonlat=lonlat, LON0=LON0, LAT0=LAT0, KX=KX, KZ=KZ, POINTS=load("r_points.json.gz"), SLIDE=SLIDE, cover=cover, COVER=COVER)
+           B_h=B["h"], lonlat=lonlat, LON0=LON0, LAT0=LAT0, KX=KX, KZ=KZ, POINTS=load("r_points.json.gz"), SLIDE=SLIDE, cover=cover, COVER=COVER,
+           RAILS=RAILS["rails"])
 LM = LMR.build(ctx)
 landmarks = LM["landmarks"]; drop_polys = LM["drop"]; RECOLOUR = LM["recolour"]; STYLE_AREAS = LM["styles"]; SKIP_NAMES = LM["skip"]
 say("landmarks", len(landmarks))
@@ -440,13 +502,15 @@ for i in sorted([i for i in lifted if not roads[i]["b"] and not roads[i]["t"] an
                  fill=float((y[k] + y[k + 1]) / 2), width=wpx)
 G[:] = np.asarray(_img, np.float32)
 del _img, _dh
-for lm in landmarks:
+for lm in (landmarks if not hasattr(LMR, "after_join") else []):
     if lm["kind"] in ("arches", "suspension", "cablestay"):
         line = LMR.deck_line(roads, np.array(lm["p"], np.float64).reshape(-1, 2), lm["lateral"], lm.get("span"))
         if line: lm.update(line)
         if lm["kind"] == "arches":
             lm["path"] = LMR.deck_path(roads, np.array(lm["p"], np.float64).reshape(-1, 2))
             lm["rises"] = LMR.arch_rises(lm, roads, AREAS, inside)
+if hasattr(LMR, "after_join"):  # a city's landmarks module that places its bridges itself, once the heights are settled
+    LMR.after_join(landmarks, roads, AREAS, inside, ctx)
 
 # ---------------------------------------------------------------- each building's shape and look
 NAMED_COL = {"white": (0.93, 0.93, 0.91), "gray": (0.55, 0.55, 0.55), "grey": (0.55, 0.55, 0.55), "black": (0.15, 0.15, 0.15), "red": (0.65, 0.2, 0.18),
@@ -512,6 +576,9 @@ for a in AREAS:
     for i in np.nonzero((BC[:, 0] >= pa[:, 0].min()) & (BC[:, 0] <= pa[:, 0].max()) & (BC[:, 1] >= pa[:, 1].min()) & (BC[:, 1] <= pa[:, 1].max()))[0]:
         if inside(BC[i], pa): PIER_BASE[i] = deck
 say("buildings on piers", int(np.isfinite(PIER_BASE).sum()))
+def kind_guess(kk, h, a):
+    """A house or a small building, whose walls take the city's own colours (painted siding in Portland)."""
+    return h < 15 and a < 1500
 def make_buildings():
     per_sq = collections.defaultdict(list)
     towers = []
@@ -551,8 +618,8 @@ def make_buildings():
             if rcol is None and st.get("roof"): rcol = st["roof"]
             if st.get("pitch") and rs == 0 and a < st.get("pitch_max", 3000) and h < 25 and not BPART[i]:
                 rs = 1; rh = min(4.0, 1.5 + math.sqrt(a) * 0.08)
-        if col is None: col = TOWER[seed % len(TOWER)] if h > 30 else PALETTE[seed % len(PALETTE)]
-        if rcol is None and rs == 1 and h < 15: rcol = TILE_ROOF if seed % 3 else SHINGLE
+        if col is None: col = TOWER[seed % len(TOWER)] if h > 30 else (city.WALLS[seed % len(city.WALLS)] if city.WALLS and kind_guess(kk, h, a) else PALETTE[seed % len(PALETTE)])
+        if rcol is None and rs == 1 and h < 15: rcol = (city.ROOFS[(seed >> 3) % len(city.ROOFS)] if city.ROOFS else (TILE_ROOF if seed % 3 else SHINGLE))
         col = LM["colour_fix"](i, nm, c, h, col)
         if kk in ("garage", "garages", "parking", "shed", "roof", "carport", "hut", "tank", "storage_tank", "silo", "service", "transformer_tower", "grandstand", "stadium"): kind = 0
         elif house: kind = 1
@@ -613,11 +680,15 @@ def bld_bytes(recs, ox, oz, rel):
 
 # The ground, everywhere, in decimetres, and what covers it. The sea is flat at 0.3 m below the datum, its depth
 # kept as its cover (14 shallow, 15, 16 deep) for its colour.
-Gs = G.copy(); Gs[SEA] = -0.3
+Gs = G.copy()
+if city.WATER == "coastline": Gs[SEA] = -0.3
 Gdm = np.round(Gs * 10).clip(-32768, 32767).astype("<i2")
 cv = cover.astype(np.uint8).copy()
 depth = -RAW
-cv[SEA] = np.where(depth[SEA] < 6, 14, np.where(depth[SEA] < 25, 15, 16)).astype(np.uint8)
+if city.WATER == "coastline":
+    cv[SEA] = np.where(depth[SEA] < 6, 14, np.where(depth[SEA] < 25, 15, 16)).astype(np.uint8)
+else:
+    cv[SEA] = 15  # a river's middle depth colour
 wgz("ground.bin.gz", struct.pack("<iiffffii", GX, GZ, X0, Z0, CELL, SQ, NX, NZ) + Gdm.tobytes() + cv.tobytes())
 # Each square's buildings and pools.
 for k in range(NX * NZ):
@@ -631,8 +702,9 @@ say("tiles written")
 wgz("towers.bin.gz", bld_bytes(TOWERS, 0, 0, False))
 
 # ---- the road network
-SLIDE_A = np.array(SLIDE); SL_BOX = (SLIDE_A[:, 0].min(), SLIDE_A[:, 0].max(), SLIDE_A[:, 1].min(), SLIDE_A[:, 1].max())
+SLIDE_A = np.array(SLIDE) if SLIDE else np.zeros((1, 2)); SL_BOX = (SLIDE_A[:, 0].min(), SLIDE_A[:, 0].max(), SLIDE_A[:, 1].min(), SLIDE_A[:, 1].max())
 def on_slide(p):
+    if not SLIDE: return False
     if p[:, 0].max() < SL_BOX[0] or p[:, 0].min() > SL_BOX[1] or p[:, 1].max() < SL_BOX[2] or p[:, 1].min() > SL_BOX[3]: return False
     return any(inside(q, SLIDE) for q in p[::3])
 names = [""]; name_ix = {"": 0}

@@ -11,7 +11,7 @@ Writes, beside it:
   r_areas.json.gz     land use, parks, water, pools, beaches, airport runways and aprons, piers, breakwaters
   r_points.json.gz    places, peaks, stations, subway entrances, cranes, named venues
 
-Coordinates are metres east (x) and south (z) of 34.0875 N, 118.285 W.
+Coordinates are metres east (x) and south (z) of the region's origin (city.py; Los Angeles: 34.0875 N, 118.285 W).
 """
 import gzip, json, math, sys, collections
 from array import array
@@ -19,9 +19,9 @@ import numpy as np
 import osmium
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else "LosAngeles.osm.pbf"
-W, E_, S, N = -118.5056, -118.1143, 33.6985, 34.1361
-LON0, LAT0 = -118.285, 34.0875
-KX = 111320.0 * math.cos(math.radians(LAT0)); KZ = 110574.0
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from city import W, E_, S, N, LON0, LAT0, KX, KZ  # Los Angeles, or the city named by CITY (city.py)
 def xz(lon, lat): return [round((lon - LON0) * KX, 1), round(-(lat - LAT0) * KZ, 1)]
 def inside(lon, lat, m=0.003): return W - m <= lon <= E_ + m and S - m <= lat <= N + m
 stats = collections.Counter()
@@ -29,13 +29,21 @@ stats = collections.Counter()
 # ---- pass 1: the Metro's route relations (which ways each line runs on, in order)
 routes = []
 route_ways = set()
+water_edge = {}  # way id -> the river's name: the ways that outline a big river's water
 for o in osmium.FileProcessor(SRC, osmium.osm.RELATION):
     t = o.tags
     if t.get("type") == "route" and t.get("route") in ("light_rail", "subway", "tram", "monorail", "funicular"):
         ways = [m.ref for m in o.members if m.type == "w" and m.role in ("", "forward", "backward")]
         routes.append({"n": t.get("name", ""), "ref": t.get("ref", ""), "route": t.get("route"), "colour": t.get("colour", ""), "ways": ways})
         route_ways.update(ways)
-print("routes", len(routes), flush=True)
+    # A big river's water is a relation whose outline runs far beyond the extract, so it can't be put together as an
+    # area here: keep the ways of its outline (and its islands'), as edges the build can fill between.
+    if t.get("type") == "multipolygon" and (t.get("natural") == "water" or t.get("waterway") == "riverbank") and (
+            t.get("water") in ("river", "canal", None) or t.get("waterway") == "riverbank"):
+        for m in o.members:
+            if m.type == "w" and m.role in ("outer", "inner", ""):
+                water_edge[m.ref] = t.get("name", "")
+print("routes", len(routes), "river outline ways", len(water_edge), flush=True)
 
 KEEP_HW = {"motorway","motorway_link","trunk","trunk_link","primary","primary_link","secondary","secondary_link","tertiary","tertiary_link",
            "residential","unclassified","living_street","service","pedestrian","footway","steps","path","track","cycleway"}
@@ -108,6 +116,10 @@ for o in osmium.FileProcessor(SRC).with_locations():
     g = [xz(*p) for p in pts]
     if in_route:
         route_geom[w.id] = g
+    if w.id in water_edge:
+        areas.append({"k": "water_edge", "p": g, "line": 1, "n": water_edge[w.id]}); stats["water_edge"] += 1
+    if t.get("waterway") == "river":  # a river's middle line: where to start filling its water from
+        areas.append({"k": "river_line", "p": g, "line": 1, "n": t.get("name", "")}); stats["river_line"] += 1
     hw = t.get("highway")
     if hw in KEEP_HW:
         if hw == "service" and t.get("service") in ("parking_aisle", "drive-through"): continue

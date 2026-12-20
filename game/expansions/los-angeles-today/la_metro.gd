@@ -109,7 +109,7 @@ func draw_square(bt, k: int) -> void:
 					bt.wall(s._v3(a + nn * sgn * 2.6, 0), s._v3(b + nn * sgn * 2.6, 0), ya + 0.9, ya - 1.2, s._v3(nn * sgn, 0), Color(0.7, 0.69, 0.66))
 				bt.quad(s._v3(a + nn * 2.6, ya - 1.2), s._v3(a - nn * 2.6, ya - 1.2), s._v3(b - nn * 2.6, yb - 1.2), s._v3(b + nn * 2.6, yb - 1.2), Color(0.5, 0.49, 0.47))
 				var gy: float = s.ground(a.x, a.y)
-				if i % 3 == 1 and ya - gy > 3.5:
+				if i % 3 == 1 and ya - gy > 3.5 and not s._pierless(a):  # (not under a bridge that stands on its own piers)
 					for q in 4:
 						var o := [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]
 						var p0: Vector2 = a + (d * o[q].x + nn * o[q].y) * 0.9

@@ -493,6 +493,8 @@ Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-sc
 - `data/world/` — world records (JSON): the region and its zones (`region.json`), the homestead and the Hale household
 - `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`), climate and weather (`weather.json`), the creek (`creek.json`)
 - `assets/`, `saves/`, `tests/`, `tools/`, `docs/`
+- `expansions/` — scenarios of their own, not part of the 1827 game: the Hill Valley Scenario (`larkin-hollow-1955/`), Los
+  Angeles today (`los-angeles-today/`) and Portland today (`portland-today/`, on Los Angeles' engine); each has a README
 
 ## Principle
 World state lives in data records, not in scenes. Godot presents the records.

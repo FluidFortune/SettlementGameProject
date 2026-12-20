@@ -86,6 +86,12 @@ var _mm: Array[MultiMesh] = []
 var _buf: Array[PackedFloat32Array] = []
 var mat: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
+## The car you drive, as the traffic sees it (set each frame while you drive): the roads it is on or across, each with
+## where it is along the road (as mapped) and how far left of the road's middle. A car in a lane it stands in stops
+## short of it, and your car can't be driven into theirs (owner, 19 Dec: "the Kettle literally drives THROUGH traffic").
+var _block := {}  # road -> Vector2(along, left of middle)
+const CAR_R := 1.05  # a car as two circles, 2.5 m apart: 4.6 m by 2.1 m
+const CAR_HALF := 1.25
 
 
 func setup() -> void:
@@ -457,6 +463,11 @@ func _step(i: int) -> void:
 	var a := ahead[i]
 	if a >= 0:
 		room = prog[a] - p - GAP
+	if _block.has(ri):
+		var b: Vector2 = _block[ri]
+		var you := b.x if way[i] > 0 else length - b.x
+		if you > p - 2.0 and absf(b.y - lat[i] * float(way[i])) < 2.6:
+			room = minf(room, you - p - 6.0)
 	var to_end := length - p
 	var side := 1 if way[i] > 0 else 0
 	if next_road[i] >= 0 and r_live[next_road[i]] == 0:
@@ -602,10 +613,87 @@ func _write(buf: PackedFloat32Array, o: int, i: int) -> void:
 	var a := ahead[i]
 	if a >= 0:
 		free = minf(free, prog[a] - prog[i] - GAP)
+	if _block.has(ri):
+		free = 0.0
 	buf[o + 12] = vel[i]
 	buf[o + 13] = now
 	buf[o + 14] = clampf(free, 0.0, vel[i] * 0.6)
 	buf[o + 15] = float(paint[i])
+
+
+## Where your car is (while you drive; `on` false when you don't), and how high: the roads it's on or across, for the cars on them.
+func set_player(p: Vector2, y: float, on: bool) -> void:
+	_block = near_roads(p, y) if on else {}
+
+
+## The roads at `p` (on or across, at about height `y`): road -> Vector2(where along it as mapped, how far left of its
+## middle).
+func near_roads(p: Vector2, y: float) -> Dictionary:
+	var found := {}
+	var key := Vector2i(floori(p.x / 32.0), floori(p.y / 32.0))
+	var best := {}
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for sg: Vector2i in s._segs_near(key + Vector2i(dx, dz)):
+				var ri := sg.x
+				if ri >= r_ready.size() or r_ready[ri] == 0:
+					continue
+				var pts: PackedVector2Array = _pts[ri]
+				var a := pts[sg.y]
+				var ab := pts[sg.y + 1] - a
+				var l2 := maxf(ab.length_squared(), 0.0001)
+				var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+				var q := a + ab * t
+				var d := p.distance_to(q)
+				if d > r_w[ri] / 2.0 + 3.0 or d >= float(best.get(ri, INF)):
+					continue
+				var ys: PackedFloat32Array = _ys[ri]
+				if absf(lerpf(ys[sg.y], ys[sg.y + 1], t) + r_lift[ri] - y) > 3.5:
+					continue  # a road over or under yours
+				best[ri] = d
+				var dir := ab / sqrt(l2)
+				var cum: PackedFloat32Array = _cum[ri]
+				found[ri] = Vector2(cum[sg.y] + t * sqrt(l2), (p - q).dot(Vector2(-dir.y, dir.x)))
+	return found
+
+
+## Where a car is now, from how far it has come (not the graphics card's carrying on): [x, z, along x, along z].
+func pose(i: int) -> Array:
+	var ri := road[i]
+	var pts: PackedVector2Array = _pts[ri]
+	var cum: PackedFloat32Array = _cum[ri]
+	var j := seg[i]
+	var at := prog[i] if way[i] > 0 else r_len[ri] - prog[i]
+	var t := clampf((at - cum[j]) / maxf(cum[j + 1] - cum[j], 0.001), 0.0, 1.0)
+	var f := (pts[j + 1] - pts[j]).normalized() * float(way[i])
+	return [pts[j].lerp(pts[j + 1], t) + Vector2(-f.y, f.x) * lat[i], f]
+
+
+## How much room your car would have at `p` facing `heading` (negative: it would be in another car), from the cars on
+## the roads it's on or across.
+func room_at(p: Vector2, heading: Vector2, y: float) -> float:
+	var least := INF
+	var roads := near_roads(p, y)
+	for ri: int in roads:
+		var b: Vector2 = roads[ri]
+		var nl := r_lanes.size()
+		for w in [1, -1]:
+			var per := r_lanes[ri * 2 + (1 if w > 0 else 0)] if ri * 2 + 1 < nl else 0
+			for l in per:
+				var i: int = head.get(lane_key(ri, w, l), -1)
+				var guard := 0
+				while i >= 0 and guard < 400:
+					guard += 1
+					var along := prog[i] if w > 0 else r_len[ri] - prog[i]
+					if absf(along - b.x) < 14.0:
+						var ps: Array = pose(i)
+						var c: Vector2 = ps[0]
+						var f: Vector2 = ps[1]
+						for u in [-CAR_HALF, CAR_HALF]:
+							for v in [-CAR_HALF, CAR_HALF]:
+								least = minf(least, (p + heading * u).distance_to(c + f * v) - CAR_R * 2.0)
+					i = behind[i]
+	return least
 
 
 ## Where a car is drawn just now (as the graphics card has it, give or take its carrying on).

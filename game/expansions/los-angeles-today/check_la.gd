@@ -233,6 +233,53 @@ func _run() -> void:
 				crossed += 1
 			c = b2
 	check(crossed * 200 < cars.live, "cars keep their distance in their lanes (%d too close, across %d lanes)" % [crossed, lanes_checked])
+	# Your car among them (owner, 19 Dec: "the Kettle literally drives THROUGH traffic"): set down in a lane of a busy
+	# street between two cars and driven ahead, it stops against the car in front, and the car behind stops short of it.
+	var pair := []
+	for key in cars.head:
+		var c: int = cars.head[key]
+		while c >= 0 and cars.behind[c] >= 0 and pair.is_empty():
+			var b2: int = cars.behind[c]
+			var r2: Dictionary = s.road(cars.road[c])
+			if cars.road[b2] == cars.road[c] and str(r2["k"]) in ["primary", "secondary", "tertiary"] and cars.prog[c] - cars.prog[b2] > 19.0 \
+					and cars.prog[b2] > 20.0 and cars.r_len[cars.road[c]] - cars.prog[c] > 40.0 \
+					and (cars.pose(c)[1] as Vector2).dot(cars.pose(b2)[1]) > 0.995 and (cars.pose(c)[0] as Vector2).distance_to(Vector2(2900, 4300)) < 350.0:
+				pair = [c, b2]
+			c = b2
+		if not pair.is_empty():
+			break
+	if pair.is_empty():
+		check(false, "found a street with room between two cars for yours")
+	else:
+		var lead: int = pair[0]
+		var rear: int = pair[1]
+		var pose0: Array = cars.pose(rear)
+		var f0: Vector2 = pose0[1]
+		var at0: Vector2 = pose0[0] + f0 * 9.5
+		s.car.position = Vector3(at0.x, s.surface(at0, 999.0), at0.y)
+		s.car.rotation.y = atan2(-f0.x, -f0.y)
+		s.car_speed = 0.0
+		s.mode = "drive"
+		var least := INF
+		var nearest := INF
+		var rear_v := INF
+		for k2 in 240:
+			s.drive_step(1.0 / 30.0, 1.0 if k2 > 120 else 0.0, 0.0)
+			s._traffic_step(1.0 / 30.0)
+			var here := Vector2(s.car.position.x, s.car.position.z)
+			var heading := Vector2(-sin(s.car.rotation.y), -cos(s.car.rotation.y))
+			var rm: float = cars.room_at(here, heading, s.car.position.y)
+			least = minf(least, rm)
+			if k2 > 120:
+				nearest = minf(nearest, rm)
+			if k2 == 118:
+				rear_v = cars.vel[rear] if cars.alive[rear] == 1 and cars.road[rear] == cars.road[lead] else 0.0
+		print("  your car among the traffic: least room %.2f m; the car behind, after four seconds, at %.1f m/s" % [least, rear_v])
+		check(least > -0.3 and nearest < 2.5, "driven up to the car in front, yours stops against it, never in it (least room %.2f m)" % least)
+		check(rear_v < 0.5, "standing in the lane, the car behind stops short of yours (%.1f m/s)" % rear_v)
+		s.mode = "free"
+		s.car_speed = 0.0
+		cars.set_player(Vector2.ZERO, 0.0, false)
 	# Every car is on its carriageway, within its side of the road. (Each is drawn where it was last worked out:
 	# work them all out first, so cars that have just come into the zone are drawn where they are.)
 	cars.step_all(0.0001)

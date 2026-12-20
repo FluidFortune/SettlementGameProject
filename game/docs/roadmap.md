@@ -223,6 +223,15 @@ Logitech MX Master 3S). Treat the MacBook Air as the baseline machine for perfor
 driving around them recorded from the game, screenshots, concept art of where each is heading, and the road ahead from
 the first house to the city.
 
+**Your car among the traffic (19 Dec):** in Hill Valley and Los Angeles your car stops against another instead of
+driving through it, the cars stop short of yours, and the demo tours brake for the cars ahead.
+
+**Portland, today (19 Dec):** a fourth scenario on the Los Angeles engine, Hillsboro to Gresham and Vancouver to Oregon
+City at real scale; the Willamette and the Columbia; thirteen bridges built as they are, at their real clearances; Union
+Station, the White Stag sign, Pioneer Courthouse Square, the aerial tram, Willamette Falls; and the Cascades beyond, with
+Hood, St. Helens, Adams, Jefferson and Rainier at their real size. Not on the website (owner's call). Next there: the
+lift and bascule spans opening, more landmarks.
+
 **Bridges mended in Los Angeles (19 Dec):** roads meet bridges at one height, with approach ramps of no more than 6%
 (5,548 places where ways met metres apart, now 41 small ones); the Vincent Thomas Bridge's model and road agree; the
 driving camera stays up with the car on high bridges; the Sixth Street Viaduct rebuilt (solid deck, ten pairs of arches,

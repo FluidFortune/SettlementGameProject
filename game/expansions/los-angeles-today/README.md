@@ -145,8 +145,9 @@ its shoulders.
   carried on viaducts. Nobody lives in or moves out of the buildings: the households and jobs are estimates, not people.
 - The landmarks can't be picked (they're drawn whole, not from the map's buildings); a building the map draws in parts
   (City Hall, the U.S. Bank Tower) is picked a part at a time, or all at once by dragging across it.
-- Cars don't change lanes, turn across each other's paths without looking, or have lights at night, and they don't see
-  your car (it passes through them); nobody walks.
+- Cars don't change lanes, turn across each other's paths without looking, or have lights at night; nobody walks.
+  (Since 19 Dec they stop short of your car in their lane, and your car stops against theirs instead of passing
+  through.)
   Cars aren't driven beyond about 3.6 km of where you're looking (they're counted there, not moved).
 - Flyovers in the big interchanges are as high as the map's ends of them make them, which is sometimes too low. Where
   ways meet they meet at one height, the approaches ramped at up to 6% (`tools/heights.py`); some lesser roads on hills

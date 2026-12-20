@@ -7,3 +7,6 @@ game/.godot/
 game/saves/*.json
 game/saves/states/
 game/export_presets.cfg
+
+# Python bytecode (the region tools)
+__pycache__/

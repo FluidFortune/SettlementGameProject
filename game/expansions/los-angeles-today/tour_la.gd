@@ -196,15 +196,33 @@ func _clip(n: int, c: Array) -> void:
 	var total := pts.size() - 1  # metres: the route is in 1 m steps
 	var first := -1
 	var last_frame := int(float(c[5]) * 30.0) + PREROLL
+	var cur: float = v[0]
 	for k in last_frame:
 		if k == PREROLL:
 			first = frame
 		var i := clampi(int(d), 0, total - 1)
 		var sp: float = lerpf(v[i], v[i + 1], d - float(i))
-		d = minf(d + sp / 30.0, float(total))
-		_place(pts, ys, d, sp)
+		# A car ahead on the route: brake for it and wait behind it, as you would (not drive through it).
+		var gap := _clear_ahead(pts, ys, d, 50.0)
+		cur = move_toward(cur, minf(sp, sqrt(2.0 * 4.5 * maxf(gap, 0.0))), (3.0 if sp > cur else 9.0) / 30.0)
+		d = minf(d + cur / 30.0, float(total))
+		_place(pts, ys, d, cur)
 		await _tick()
 	print("CLIP %d %s %d %d  (%d m of %s)" % [n, c[0], first, frame, int(d), c[4]])
+
+
+## How far along the route the car can go before it would be in another car (looking `reach` metres ahead, from just
+## ahead of it: a car stopped behind isn't in its way).
+func _clear_ahead(pts: PackedVector2Array, ys: PackedFloat32Array, d: float, reach: float) -> float:
+	var last := pts.size() - 2
+	var step := 3.0
+	while step <= reach:
+		var i := clampi(int(d + step), 0, last)
+		var f := (pts[i + 1] - pts[i]).normalized()
+		if float(s.traffic.room_at(pts[i], f, ys[i] + 0.2)) < 0.4:
+			return step - 1.0
+		step += 3.0
+	return INF
 
 
 ## Puts the car at a distance along the route, facing along it.

@@ -326,6 +326,19 @@ func _run() -> void:
 			if float(victim["v"]) < 0.05 and Vector2(stuck_car.position.x - park_at.x, stuck_car.position.z - park_at.y).length() < 12.0:
 				held = true
 		check(held and closest > 3.4, "a car stops behind the Kettle parked in its lane, and none drives through it (nearest came %.1f m)" % closest)
+		# And driven at the car it stopped, the Kettle stops against it rather than through it.
+		var park_yaw: float = s.kettle.rotation.y
+		var park_pos: Vector3 = s.kettle.position
+		s.kettle.rotation.y = stuck_car.rotation.y + PI
+		var least := INF
+		for k in 90:
+			s.drive_step(0.1, 1.0, 0.0)
+			s.traffic.step(0.1)
+			least = minf(least, s.traffic.room_at(Vector2(s.kettle.position.x, s.kettle.position.z), Vector2(-sin(s.kettle.rotation.y), -cos(s.kettle.rotation.y)), s.kettle.position.y))
+		s.kettle_speed = 0.0
+		s.kettle.rotation.y = park_yaw
+		s.kettle.position = park_pos
+		check(least > -0.3 and least < 3.0, "driven at a car, the Kettle stops against it, never in it (least room %.2f m)" % least)
 		# Driven towards a junction, the Kettle is something cars on the side roads wait for; parked, it isn't.
 		var stuck_on: Dictionary = s.traffic.edges[int(victim["e"])]
 		var junction: Vector2 = s.traffic.pos[int(stuck_on["to"])]
@@ -563,7 +576,10 @@ func _run() -> void:
 	s.state["t_min"] = (monday + 7) * 1440.0 + 10.0 * 60.0
 	s.mono.toggle()
 	check(not (s.mono._buttons[0] as Button).visible and s.mono._trains.size() == 1, "switched off again, the tools go; what's built stays")
-	# ---- the Kettle goes up the end piece, along the deck, and can't drive off the side
+	# ---- the Kettle goes up the end piece, along the deck, and can't drive off the side (the cars kept off the road
+	# meanwhile: these are about the road, and the Kettle now stops for a car in its way)
+	var traffic_cars: Array = s.traffic.cars
+	s.traffic.cars = []
 	s.kettle.position = Vector3(-845.0, s.ground(-845.0, 560.0) + 0.15, 560.0)
 	s.kettle.rotation = Vector3(0.0, -PI / 2.0, 0.0)  # heading east
 	s._set_mode("drive", false)
@@ -599,6 +615,7 @@ func _run() -> void:
 	for k in 300:
 		s.drive_step(1.0 / 30.0, 1.0, 0.0)
 	check(s.kettle.position.z < 540.0 and not s.kettle_up(), "on Main Street it passes under the freeway")
+	s.traffic.cars = traffic_cars
 	s.kettle_speed = 0.0
 	s._set_mode("free", false)
 	# ---- taking down, renovating, rebuilding, putting up (19 Dec)

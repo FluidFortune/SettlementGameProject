@@ -204,16 +204,33 @@ func _clip(n: int, c: Array) -> void:
 	var total := pts.size() - 1
 	var d := 0.0
 	var frames := int(float(c[3]) * 30.0) + PREROLL
+	var cur: float = v[0]
 	for k in frames:
 		if k == PREROLL:
 			print("CLIP %d %s %d" % [n, c[0], frame])
 		var i := clampi(int(d), 0, total - 1)
 		var sp: float = lerpf(v[i], v[i + 1], d - float(i))
-		d = minf(d + sp / 30.0, float(total))
-		_place(pts, ys, d, sp)
+		# A car ahead on the route: the Kettle brakes for it and waits behind it, as you would.
+		var gap := _clear_ahead(pts, ys, d, 45.0)
+		cur = move_toward(cur, minf(sp, sqrt(2.0 * 4.5 * maxf(gap, 0.0))), (3.0 if sp > cur else 9.0) / 30.0)
+		d = minf(d + cur / 30.0, float(total))
+		_place(pts, ys, d, cur)
 		await _tick()
 	print("CLIP %d %s END %d (%d of %d m)" % [n, c[0], frame, int(d), total])
 	s.kettle_speed = 0.0
+
+
+## How far along the route the Kettle can go before it would be in a car (looking `reach` metres ahead).
+func _clear_ahead(pts: PackedVector2Array, ys: PackedFloat32Array, d: float, reach: float) -> float:
+	var last := pts.size() - 2
+	var step := 3.0  # from just ahead: a car stopped behind the Kettle isn't in its way
+	while step <= reach:
+		var i := clampi(int(d + step), 0, last)
+		var f := (pts[i + 1] - pts[i]).normalized()
+		if s.traffic.room_at(pts[i], f, ys[i]) < 0.4:
+			return step - 1.0
+		step += 3.0
+	return INF
 
 
 func _place(pts: PackedVector2Array, ys: PackedFloat32Array, d: float, speed: float) -> void:

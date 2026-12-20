@@ -590,6 +590,25 @@ func step(delta: float) -> void:
 			_drive(row[i], row[i - 1] if i > 0 else {}, kettle, delta)
 
 
+## How much room the Kettle would have at `p` facing `heading`, `y` up (negative: it would be in a car). Each car is
+## taken as two circles along it, the Kettle too (owner, 19 Dec: "the Kettle literally drives THROUGH traffic").
+func room_at(p: Vector2, heading: Vector2, y: float) -> float:
+	var least := INF
+	for c in cars:
+		var node: Node3D = c["node"]
+		if node == null or absf(node.position.y - y) > 3.0:
+			continue
+		var at := Vector2(node.position.x, node.position.z)
+		if at.distance_squared_to(p) > 144.0:
+			continue
+		var f := Vector2(-sin(node.rotation.y), -cos(node.rotation.y))
+		var half := maxf(float(c["len"]) / 2.0 - 1.05, 0.2)
+		for u in [-1.5, 1.5]:
+			for v in [-half, half]:
+				least = minf(least, (p + heading * u).distance_to(at + f * v) - 2.1)
+	return least
+
+
 ## The cars on one stretch share a row; on a stretch with two lanes each way, each lane has its own.
 func _key(ei: int, lane: int) -> int:
 	return ei * 2 + (lane if int(edges[ei]["lanes"]) == 2 else 0)

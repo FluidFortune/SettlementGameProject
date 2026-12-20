@@ -1642,6 +1642,12 @@ func drive_step(dt: float, throttle: float, steer: float) -> void:
 	if y - on_ground < 2.0 and blocked.has(Vector2i(floori(probe.x / CELL), floori(probe.z / CELL))):
 		kettle_speed = 0.0
 		return
+	# A car: the Kettle stops against it (backing away, or turning off it, is free).
+	var f2 := Vector2(fwd.x, fwd.z)
+	var room := traffic.room_at(here, f2, y)
+	if room < 0.0 and room < traffic.room_at(Vector2(kettle.position.x, kettle.position.z), f2, kettle.position.y) - 0.001:
+		kettle_speed = 0.0
+		return
 	var run := Vector2(nxt.x - kettle.position.x, nxt.z - kettle.position.z).length()
 	if run > 0.001:
 		kettle.rotation.x = lerp_angle(kettle.rotation.x, atan2(y - kettle.position.y, run) * signf(kettle_speed), minf(1.0, dt * 8.0))

@@ -1614,6 +1614,45 @@ a bunch of white poles?"
 - The video's Sixth Street and Vincent Thomas Bridge clips were filmed again with the mended bridges; the bridge is back
   in the video.
 
+**Your car among the traffic (owner, 19 Dec): "Also the Kettle literally drives THROUGH traffic in the demo."** So it
+did, in Hill Valley and in Los Angeles: the cars stopped behind it, but nothing stopped it. Now, in both:
+- *Your car stops against another.* Each car is taken as two circles along its length (yours too); a move that would put
+  yours into one, or further into it, doesn't happen and you stop. Backing away or turning off it is free.
+- *The cars stop short of yours.* In Los Angeles (and Portland) the traffic is told each frame which roads your car is on
+  or across, where along each and how far from its middle; a car in a lane yours stands in brakes for it and waits,
+  front to front 6 m (Hill Valley's cars already did).
+- *The demo drives.* The highlight video's tours (`tour_la.gd`, `tour_larkin.gd`) drive the car along a route; they now
+  look ahead along it and brake for a car in the way and wait behind it, as you would, so the next recording won't
+  show it. Checks: driven up to the car in front, yours stops against it, never in it (Los Angeles and Hill Valley);
+  standing in a lane, the car behind stops short of yours.
+
+**Portland, today (owner, 19 Dec): "Can you do the same build-out for Portland, OR and its suburbs? Probably about the
+same footprint." "And attention to detail on the bridge and famous landmarks." "And Mt. Adams. Don't forget Mt.
+Adams."** A fourth scenario on the Los Angeles engine (`expansions/portland-today/`, its README has the detail):
+- *The same tools, another city.* `build_region.py` and `extract_region.py` read their region from a file (`city.py`;
+  Los Angeles by default, its data unchanged), Portland's in `portland-today/tools/region.json`; the scene is `la.gd`
+  with Portland's settings (no Zora banners, no palms, its places, clearer air).
+- *Rivers, not a coast.* The extract doesn't carry the Willamette's and the Columbia's water, so it's found on the survey,
+  which flattens a river's surface: from the river's middle line, the flat ground at its height. Falls filled by hand.
+- *Bridges at their real heights.* The map's bridge ways were laid between their own ends; where a bridge is cut into
+  several ways, one between two piers lay on the water (the Hawthorne's, the Marquam's and the Interstate's main spans
+  were at the waterline). Each named bridge is raised to its real clearance over its main span and joined to the
+  streets at 4–5%; double decks a storey apart (Fremont, Marquam); every other bridge over the water clears it by 8 m
+  (5 m for a path).
+- *Thirteen bridges, each as built,* along its own deck, its real spans set over the channel and its colours: the St.
+  Johns' Gothic towers and cathedral arches, the Fremont's arch and flags, the Broadway's red Rall bascule, the Steel's
+  double lift, the Burnside's Renaissance towers, the Morrison's control houses, the Hawthorne's green trusses and red
+  trim, the Marquam's double deck, the Ross Island's arched deck truss, Tilikum's white stays, the Sellwood's arches, the
+  Interstate's twins, the Oregon City arch. The scene's own piers aren't put under them.
+- *Landmarks:* Union Station's tower and signs, the White Stag sign, Pioneer Courthouse Square with its December tree,
+  the Chinatown Gateway, USS Blueback, the aerial tram running, Willamette Falls, Big Pink and the downtown towers in
+  their colours. Portlandia left out (its sculptor keeps its likeness).
+- *The mountains,* Hood, St. Helens, Adams, Jefferson and Rainier, from the survey's tiles at their real size and
+  bearing, drawn behind the region by a camera of their own (they're past where the scene draws), sunk by the Earth's
+  curve, hazed, in December snow. Real size means small: Hood stands about two degrees over the horizon from downtown,
+  as it does; no exaggeration.
+- Not on the website (the owner's call).
+
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to
 come into play." And: "This could also be where further exploration starts to occur and region building starts." So:
