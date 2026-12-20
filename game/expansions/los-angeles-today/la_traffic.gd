@@ -437,6 +437,9 @@ func _come_in(i: int) -> bool:
 	_join(i, int(pick[0]), int(pick[1]), l, 0.0)
 	vel[i] = vmax[i] * 0.5
 	last[i] = now
+	# Into its batch's buffer now: the batch may not be worked out again for up to 16 frames, and till then the slot
+	# would still hold the car that last had it.
+	_write(_buf[i % CHUNKS], floori(float(i) / CHUNKS) * 16, i)
 	stats["came"] = int(stats["came"]) + 1
 	return true
 

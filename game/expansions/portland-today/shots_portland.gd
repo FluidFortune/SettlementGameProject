@@ -42,7 +42,7 @@ const SHOTS := [
 	["33_the_aerial_tram", "@Portland Aerial Tram", 0, 20.0, -6.0, 520.0, 15.0],
 	["34_willamette_falls", "@Willamette Falls", 0, 200.0, -16.0, 330.0, 14.0],
 	["35_big_pink_and_downtown", -122.6780, 45.5210, 300.0, -10.0, 900.0, 15.0],
-	["36_hagg_lake_and_the_coast_range", -123.2150, 45.4780, 250.0, -12.0, 1400.0, 14.0],
+	["36_hagg_lake_and_the_coast_range", -123.2200, 45.4875, 270.0, -14.0, 3000.0, 14.0],
 	["37_forest_grove", -123.1110, 45.5200, 330.0, -16.0, 900.0, 14.0],
 	["38_vineyards_above_dundee_on_99w", -123.0150, 45.2850, 120.0, -14.0, 900.0, 14.0],
 	["39_mcminnville_third_street", -123.1980, 45.2100, 300.0, -18.0, 700.0, 14.0],

@@ -19,7 +19,7 @@ Writes ../data/:
   map.json.gz      landmarks, lakes, places, named areas, piers, runways
   metro.json.gz    rail lines, Metro lines in order, stations, entrances
 """
-import gzip, json, math, os, pickle, struct, sys, collections
+import gc, gzip, json, math, os, pickle, struct, sys, collections
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
@@ -27,7 +27,7 @@ from scipy import ndimage
 SRC = sys.argv[1] if len(sys.argv) > 1 else "."
 ONLY = sys.argv[2] if len(sys.argv) > 2 else ""
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import city  # Los Angeles, or the city named by CITY (see city.py)
+import city  # Los Angeles County, or the city named by CITY (see city.py)
 OUT = city.OUT
 CACHE = os.path.join(SRC, "cache")
 os.makedirs(CACHE, exist_ok=True)
@@ -60,7 +60,12 @@ def cached(name, make):
         return v
     with open(path, "wb") as f: pickle.dump(v, f, protocol=4)
     return v
-def say(*a): print(*a, flush=True)
+def say(*a):
+    if say.big:  # a county: what the build holds in memory as it goes (it has about 8 GB)
+        with open("/proc/self/statm") as f: m = f.read().split()
+        a = a + ("[%.1f GB held]" % ((int(m[1]) - int(m[2])) * os.sysconf("SC_PAGE_SIZE") / 1e9),)  # (not counting the grids on disk)
+    print(*a, flush=True)
+say.big = GX * GZ >= BIG
 def load(name): return json.load(gzip.open(os.path.join(SRC, name)))
 
 # ---------------------------------------------------------------- the ground
@@ -121,7 +126,10 @@ def ground(x, z, grid=None):
 # the sea is what's joined to the region's south-west corner, out in the Pacific, without crossing it.
 def make_sea():
     img = Image.new("L", (GX, GZ), 0); dr = ImageDraw.Draw(img)
-    for a in load("r_areas.json.gz"):
+    # A region cut to a county's line (Los Angeles County) loses the coastline past it, and the sea would run in through
+    # the gap; so a whole coastline cut from the wider extract by box (tools/coast.py), when there is one, is used.
+    coast = "r_coast.json.gz" if os.path.exists(os.path.join(SRC, "r_coast.json.gz")) else "r_areas.json.gz"
+    for a in load(coast):
         if a["k"] == "coastline" and len(a["p"]) >= 2:
             dr.line([((x - X0) / CELL, (z - Z0) / CELL) for x, z in a["p"]], fill=1, width=3)
     bar = np.asarray(img) == 1
@@ -430,7 +438,7 @@ else:
 
 # ---------------------------------------------------------------- what covers the ground
 COVER = {"urban": 0, "park": 1, "scrub": 2, "wood": 3, "golf": 4, "parking": 5, "water": 6, "cemetery": 7, "campus": 8, "industrial": 9, "pitch": 10,
-         "sand": 11, "tarmac": 12, "slide": 13, "sea": 14, "farm": 17, "vineyard": 18}  # (14 to 16: the sea, shallow to deep)
+         "sand": 11, "tarmac": 12, "slide": 13, "sea": 14, "farm": 17, "vineyard": 18, "desert": 19}  # (14 to 16: the sea, shallow to deep)
 KIND = {"park": "park", "grass": "park", "recreation_ground": "park", "garden": "park", "village_green": "park", "playground": "park", "meadow": "park",
         "nature_reserve": "scrub", "scrub": "scrub", "heath": "scrub", "grassland": "scrub", "bare_rock": "scrub", "cliff": "scrub", "wetland": "scrub",
         "wood": "wood", "forest": "wood", "orchard": "wood", "golf_course": "golf", "parking": "parking", "cemetery": "cemetery", "school": "campus",
@@ -479,6 +487,28 @@ def make_cover():
             near = dev[np.arange(j0, j1) // F][:, cols]
             band = cover[j0:j1]
             band[(band == 0) & ~near] = COVER[city.WILD]
+    if city.DESERT:
+        # The desert (Los Angeles County's Antelope Valley, the Mojave's edge): there the country's own ground, and the
+        # scrub the map marks, are desert; and so is unmapped ground by a road but away from buildings (the valley's
+        # roads run a mile apart across open desert). On a 128 m grid, like the above.
+        F = 16
+        im = Image.new("L", ((GX + F - 1) // F, (GZ + F - 1) // F), 0)
+        ImageDraw.Draw(im).polygon([(((lon - LON0) * KX - X0) / (CELL * F), (-(lat - LAT0) * KZ - Z0) / (CELL * F)) for lon, lat in city.DESERT], fill=1)
+        dz = np.asarray(im) == 1
+        built = np.zeros(dz.shape, bool)
+        bxy = np.load(os.path.join(SRC, "r_bld.npz"))["xy"].reshape(-1, 2)
+        bi = ((bxy[:, 0] - X0) / (CELL * F)).astype(np.int64); bj = ((bxy[:, 1] - Z0) / (CELL * F)).astype(np.int64)
+        ok = (bi >= 0) & (bi < built.shape[1]) & (bj >= 0) & (bj < built.shape[0]); built[bj[ok], bi[ok]] = True
+        built = ndimage.binary_dilation(built, iterations=1)
+        cols = np.arange(GX) // F
+        wild = COVER[city.WILD] if city.WILD else COVER["scrub"]
+        for j0 in range(0, GZ, 2048):
+            j1 = min(j0 + 2048, GZ)
+            rows = np.arange(j0, j1) // F
+            inside = dz[rows][:, cols]
+            near = built[rows][:, cols]
+            band = cover[j0:j1]
+            band[inside & ((band == wild) | (band == COVER["scrub"]) | ((band == 0) & ~near))] = COVER["desert"]
     for j0 in range(0, GZ, 2048):
         a0, a1 = max(j0 - 1, 0), min(j0 + 2049, GZ)  # a row either side, for the slope at the band's edges
         gy, gxx = np.gradient(np.asarray(RAW[a0:a1], np.float32), CELL)
@@ -499,6 +529,7 @@ for w in AREAS:
     p = np.array(w["p"])
     if p[:, 0].max() < X0 or p[:, 0].min() > X1 or p[:, 1].max() < Z0 or p[:, 1].min() > Z1: continue
     c = p.mean(axis=0)
+    if not any(city.kept(x, z) for x, z in p[::max(1, len(p) // 16)]): continue  # beyond the region's outline
     ci, cj = int(np.clip((c[0] - X0) / CELL, 0, GX - 1)), int(np.clip((c[1] - Z0) / CELL, 0, GZ - 1))
     if SEA[cj, ci] or (city.WATER == "rivers" and is_river(w)): continue
     lv = ground(p[:, 0], p[:, 1])
@@ -783,8 +814,9 @@ if GX * GZ >= BIG:
     cv = np.lib.format.open_memmap(os.path.join(CACHE, "out_c.npy"), "w+", np.uint8, (GZ, GX))
 else:
     Gdm = np.zeros((GZ, GX), "<i2"); cv = np.zeros((GZ, GX), np.uint8)
-for j0 in range(0, GZ, 2048):
-    j1 = min(j0 + 2048, GZ)
+BAND = 512 if GX * GZ >= BIG else 2048
+for j0 in range(0, GZ, BAND):
+    j1 = min(j0 + BAND, GZ)
     Gs = np.array(G[j0:j1], np.float32); sea = np.asarray(SEA[j0:j1])
     if city.WATER == "coastline": Gs[sea] = -0.3
     Gdm[j0:j1] = np.round(Gs * 10).clip(-32768, 32767).astype("<i2")
@@ -795,17 +827,42 @@ for j0 in range(0, GZ, 2048):
     else:
         c[sea] = 15  # a river's middle depth colour
     cv[j0:j1] = c
+# Lakes and reservoirs: the survey reads their surface, flattened, and its water would hide the lake drawn a little below
+# the shore (Silver Lake, Castaic, Hagg Lake were dry flats). So the ground within each, a cell in from its shore, is let
+# down half a metre below its water, and coloured as water (for the far ground).
+for w in waters:
+    pa = (np.array(w["p"], np.float64).reshape(-1, 2) - [X0, Z0]) / CELL
+    i0, j0 = max(int(pa[:, 0].min()) - 1, 0), max(int(pa[:, 1].min()) - 1, 0)
+    i1, j1 = min(int(pa[:, 0].max()) + 2, GX), min(int(pa[:, 1].max()) + 2, GZ)
+    if i1 - i0 < 3 or j1 - j0 < 3: continue
+    im = Image.new("L", (i1 - i0, j1 - j0), 0); d2 = ImageDraw.Draw(im)
+    d2.polygon([(x - i0, z - j0) for x, z in pa], fill=1)
+    for h in w["holes"]:
+        hp = (np.array(h, np.float64).reshape(-1, 2) - [X0, Z0]) / CELL
+        d2.polygon([(x - i0, z - j0) for x, z in hp], fill=0)
+    m = ndimage.binary_erosion(np.asarray(im) == 1, iterations=1) & ~np.asarray(SEA[j0:j1, i0:i1])  # (not the sea, or a river)
+    if not m.any(): continue
+    sub = np.array(Gdm[j0:j1, i0:i1]); sc = np.array(cv[j0:j1, i0:i1])
+    sub[m] = np.minimum(sub[m], int(round((w["y"] - 0.5) * 10)))
+    sc[m] = COVER["water"]
+    Gdm[j0:j1, i0:i1] = sub; cv[j0:j1, i0:i1] = sc
 import ground_tiles
 say("ground squares written:", ground_tiles.write(OUT, Gdm, cv, X0, Z0, CELL, SQ, NX, NZ, getattr(city, "HAS", None)))
 # Each square's buildings and pools.
 for k in range(NX * NZ):
     i, j = k % NX, k // NX
     ox, oz = X0 + i * SQ, Z0 + j * SQ
+    if city.HAS is not None and not city.HAS[j, i]:
+        stale = os.path.join(OUT, "tiles", "t%d.bin.gz" % k)
+        if os.path.exists(stale): os.remove(stale)
+        continue  # beyond the region's outline: no file (the scene takes it as empty)
     pools = POOLS.get(k, [])
     pb = struct.pack("<i", len(pools)) + b"".join(struct.pack("<if", len(p), y) + p.astype("<f4").tobytes() for p, y in pools)
     data = struct.pack("<4siff", b"LAT2", k, ox, oz) + bld_bytes(PER_SQ.get(k, []), ox, oz, True) + pb
     put_gz(os.path.join(OUT, "tiles", "t%d.bin.gz" % k), data)
 say("tiles written")
+del PER_SQ, POOLS  # (a county's buildings, square by square, are a few GB held: let them go before the network)
+gc.collect()
 wgz("towers.bin.gz", bld_bytes(TOWERS, 0, 0, False))
 
 # ---- the road network
@@ -873,15 +930,15 @@ for key, here in ends.items():
     signals.append((float(at[0]), float(at[1]), float(ax[0]), float(ax[1]), float(roads[here[0] >> 1]["w"]), sq))
 say("signals", len(signals))
 nr = len(roads)
-net = struct.pack("<4siiiiiii", b"LAN1", nr, len(P), len(C), len(run_flat) // 3, len(flat_ends), len(signals), NX * NZ)
-net += np.array(rkind, "<i4").tobytes() + np.array(rw, "<f4").tobytes() + np.array(rl, "<i4").tobytes() + np.array(ro, "<i4").tobytes()
-net += np.array(rf, "<i4").tobytes() + np.array(rn, "<i4").tobytes() + np.array(rref, "<i4").tobytes()
-net += np.array(poff, "<i4").tobytes() + np.array(coff, "<i4").tobytes()
-net += P.tobytes() + Y.tobytes() + C.tobytes()
-net += np.array(run_off, "<i4").tobytes() + np.array(run_flat, "<i4").tobytes()
-net += end_off.astype("<i4").tobytes() + np.array(flat_ends, "<i4").tobytes() + sig_of.astype("<i4").tobytes()
-net += np.array(signals, "<f4").reshape(-1, 6).tobytes()
+# (Its parts joined once, not added one to the next: a county's network is a few hundred MB.)
+net = [struct.pack("<4siiiiiii", b"LAN1", nr, len(P), len(C), len(run_flat) // 3, len(flat_ends), len(signals), NX * NZ)]
+for part in (np.array(rkind, "<i4"), np.array(rw, "<f4"), np.array(rl, "<i4"), np.array(ro, "<i4"), np.array(rf, "<i4"), np.array(rn, "<i4"),
+             np.array(rref, "<i4"), np.array(poff, "<i4"), np.array(coff, "<i4"), P, Y, C, np.array(run_off, "<i4"), np.array(run_flat, "<i4"),
+             end_off.astype("<i4"), np.array(flat_ends, "<i4"), sig_of.astype("<i4"), np.array(signals, "<f4").reshape(-1, 6)):
+    net.append(part.tobytes())
+net = b"".join(net)
 wgz("network.bin.gz", net)
+del net
 # Lane-kilometres of the roads cars drive on, by kind (so the scene can say how many cars the region holds at its density).
 lane_km = collections.Counter()
 for r in roads:
@@ -894,23 +951,27 @@ wgz("names.json.gz", json.dumps({"names": names, "kinds": KINDS, "lane_km": {k: 
 
 # ---- map: landmarks, lakes, places, named areas, piers and breakwaters, runways
 POINTS = ctx["POINTS"]
-places = [{"n": q["n"], "k": q["k"], "p": q["p"], "ele": q.get("ele", "")} for q in POINTS if q["k"] in ("neighbourhood", "suburb", "quarter", "city", "town", "village", "hamlet", "peak", "cape", "island", "viewpoint", "attraction", "museum")]
+# (Only what's inside the region's outline, for a region cut to a county's line: its labels, and its parks, piers and runways.)
+places = [{"n": q["n"], "k": q["k"], "p": q["p"], "ele": q.get("ele", "")} for q in POINTS if city.kept(q["p"][0], q["p"][1]) and q["k"] in ("neighbourhood", "suburb", "quarter", "city", "town", "village", "hamlet", "peak", "cape", "island", "viewpoint", "attraction", "museum")]
 named = []
 for a in AREAS:
     if a.get("n") and KIND.get(a["k"]) in ("park", "pitch", "golf", "campus", "scrub", "cemetery", "sand") and len(a["p"]) >= 3:
-        pa = np.array(a["p"]); named.append({"n": a["n"], "k": a["k"], "p": [round(float(pa[:, 0].mean()), 1), round(float(pa[:, 1].mean()), 1)], "a": round(area(pa))})
+        pa = np.array(a["p"])
+        if not city.kept(float(pa[:, 0].mean()), float(pa[:, 1].mean())): continue
+        named.append({"n": a["n"], "k": a["k"], "p": [round(float(pa[:, 0].mean()), 1), round(float(pa[:, 1].mean()), 1)], "a": round(area(pa))})
 piers = []
 for a in AREAS:
     if a["k"] not in ("pier", "breakwater", "groyne") or len(a["p"]) < 2: continue
     p = np.array(a["p"], np.float64)
     c = p.mean(axis=0)
-    if not (X0 <= c[0] < X1 and Z0 <= c[1] < Z1): continue
+    if not (X0 <= c[0] < X1 and Z0 <= c[1] < Z1) or not city.kept(c[0], c[1]): continue
     ci, cj = int((c[0] - X0) / CELL), int((c[1] - Z0) / CELL)
     wet = bool(SEA[min(cj, GZ - 1), min(ci, GX - 1)])
     piers.append({"k": a["k"], "line": a.get("line", 0), "p": [round(float(v), 1) for q in p for v in q], "w": num(a.get("w"), 0), "n": a.get("n", ""), "wet": wet,
                   "y": round(float(ground(p[:, 0], p[:, 1], G).max()), 2)})
 runways = [{"k": a["k"], "p": [round(float(v), 1) for q in a["p"] for v in q], "w": num(a.get("w"), 45.0 if a["k"] == "runway" else 23.0), "n": a.get("n", "")}
-           for a in AREAS if a["k"] in ("runway", "taxiway") and len(a["p"]) >= 2 and "holes" not in a and not a["p"][0] == a["p"][-1]]
+           for a in AREAS if a["k"] in ("runway", "taxiway") and len(a["p"]) >= 2 and "holes" not in a and not a["p"][0] == a["p"][-1]
+           and city.kept(a["p"][0][0], a["p"][0][1])]
 wgz("map.json.gz", json.dumps({"landmarks": landmarks, "origin": [LAT0, LON0], "squares": [NX, NZ], "square": SQ, "corner": [X0, Z0], "cell": CELL, "water": waters,
            "places": places, "named": named, "piers": piers, "runways": runways, "slide": [round(float(v), 1) for q in SLIDE for v in q],
            "credit": "Map data © OpenStreetMap contributors (ODbL). Heights: USGS 3DEP, via the AWS Terrain Tiles."}, separators=(",", ":")))
@@ -965,8 +1026,8 @@ for rt, chain in lines:
                   "y": [round(float(v), 2) for v in y], "u": [1 if u else 0 for u in under]})
 rails_out = [{"k": r["k"], "n": r["n"], "p": [round(float(v), 1) for q in r["p"] for v in q], "y": [round(float(v), 2) for v in r["y"]], "b": int(r["b"]), "t": int(r["t"])}
              for r in RAILS["rails"]]
-stations = [{"n": q["n"], "k": q["k"], "p": q["p"], "st": q.get("st", "")} for q in POINTS if q["k"] in ("station", "subway_entrance")]
-platforms = [{"n": a.get("n", ""), "p": [round(float(v), 1) for q in a["p"] for v in q]} for a in AREAS if a["k"] == "platform"]
+stations = [{"n": q["n"], "k": q["k"], "p": q["p"], "st": q.get("st", "")} for q in POINTS if q["k"] in ("station", "subway_entrance") and city.kept(q["p"][0], q["p"][1])]
+platforms = [{"n": a.get("n", ""), "p": [round(float(v), 1) for q in a["p"] for v in q]} for a in AREAS if a["k"] == "platform" and city.kept(a["p"][0][0], a["p"][0][1])]
 wgz("metro.json.gz", json.dumps({"rails": rails_out, "lines": metro, "stations": stations, "platforms": platforms}, separators=(",", ":")))
 total = 0
 for root, _, files in os.walk(OUT):

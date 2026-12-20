@@ -4,15 +4,15 @@ Asked for by the owner on 8 Dec 2026: "a scenario of modern day Los Angeles as a
 idea of what that would look like and also make sure freeways are actually to scale". It began as Hollywood to Downtown
 with the hills; on 9 Dec the owner asked for the rest: "Complete the map down to Long Beach and the ports of Los Angeles
 and Long Beach, the bridges at the ports, Palos Verdes, the Friendship Bell, the Sunken City, Venice Beach, Santa Monica,
-Marina Del Rey, LAX… Build it. Cut the data into tiles. Up the street numbers." Like the Hill Valley Scenario it is a
-scene of its own with its own save; the 1827 game never loads it.
+Marina Del Rey, LAX… Build it. Cut the data into tiles. Up the street numbers." On 20 Dec, the whole county: "Let's do
+the full thing." Like the Hill Valley Scenario it is a scene of its own with its own save; the 1827 game never loads it.
 
 ## Playing it
 In the Godot editor open `expansions/los-angeles-today/la.tscn` and press **Run Current Scene** (Cmd+R). It saves to
 `user://la_today.json` (F5, and on closing). Keys are listed on screen (H hides them):
 mouse as in the main game; W/A/S/D, Q/E, R/F the camera; **1–0** go to a place (**G** lists them: Hollywood, Downtown,
-the Santa Monica Pier, Venice and Marina del Rey, LAX, Inglewood, USC, Palos Verdes, San Pedro and the port, Long
-Beach); **O** the whole region from above; **V** drive a car (W/S go and brake, A/D steer, V again to get out);
+the Santa Monica Pier, Malibu and Point Dume, Inglewood, Long Beach, Pasadena and the Rose Bowl, Mount Wilson and the San
+Gabriels, Lancaster and the Antelope Valley, Avalon on Catalina); **O** the whole county from above (135 km up); **V** drive a car (W/S go and brake, A/D steer, V again to get out);
 **B** build (below); **P** pause the clock, **−/+** slower and faster (a minute a second up to a day a second), **T**
 three hours on; **L** labels.
 
@@ -47,39 +47,52 @@ drawn in detail (more downtown and in Hollywood) and one on every street light a
 of City Hall, facing Grand Park: "ALL FOR ONE AND ONE FOR ZORA", 70 m long.
 
 ## What's there
-- **47 by 63 squares of 768 m** (36 by 48 km): from Santa Monica and the Pacific Palisades' edge east to the river and
-  past Downtown, from Mount Lee south to Point Fermin and Long Beach. Hollywood and the hills, Griffith Park, Silver
-  Lake, Echo Park, Dodger Stadium, Downtown, Koreatown, West Hollywood, Beverly Hills, Mid-City, Culver City, Westwood
-  and UCLA, Santa Monica, Venice, Marina del Rey, LAX, Inglewood, South LA and USC, the South Bay, the Palos Verdes
-  peninsula, San Pedro, Wilmington, Terminal Island, Long Beach.
-- **The ground** from the USGS 3DEP survey on an 8 m grid: the sea to 525 m on Mount Lee, 449 m on San Pedro Hill. The
-  checks hold it to the heights the map records for 18 peaks (17 within 6.5 m; the worst, Ridgecrest Hill, 11.8 m).
+- **The whole of Los Angeles County** (20 Dec): 159 by 294 squares of 768 m (122 by 226 km), of which the 22,073 that
+  the county line touches (and one more round them) have ground, streets and buildings of their own: the Antelope
+  Valley (Lancaster, Palmdale), the Santa Clarita Valley, the San Gabriel Mountains to Mount Baldy, the San Fernando and
+  San Gabriel Valleys, Pasadena, the city from the Valley to San Pedro, Malibu and the Santa Monica Mountains, the beach
+  cities, Long Beach and the ports, the Gateway Cities, Pomona, and the islands of Santa Catalina and San Clemente.
+  Beyond the line (Ventura, Kern, San Bernardino and Orange Counties) the ground goes on coarsely, without streets or
+  buildings, to the edge of the region's rectangle. (Till 20 Dec the region was 47 by 63 squares, Santa Monica to Long
+  Beach and Hollywood to Point Fermin.)
+- **The ground** from the USGS 3DEP survey on an 8 m grid: the sea to 3,062 m on Mount San Antonio (Mount Baldy), on the
+  county line. The checks hold it to the heights the map records: 211 of its 238 peaks within 12 m, and Mount Baldy,
+  Baden-Powell, Islip, Wilson, Lukens, San Pedro Hill, Catalina's Mount Orizaba and San Clemente's Mount Thirst all
+  within 3.4 m. (Most of the rest are the map's own slips: Old Mount Emma at 1 m; Sunset Peak at 1,723 m, where the
+  survey has 1,765.)
+- **The country**: ground the map leaves blank, away from buildings and streets, is chaparral (the hills, the
+  mountains' slopes); in the Antelope Valley, the Mojave's edge, it's desert, and so is the open ground along the
+  valley's roads away from buildings. Woods are planted with trees.
 - **The sea** is everything on the sea's side of OpenStreetMap's coastline, which runs into the harbours along the
-  wharves; water mapped as an area that opens onto it at sea level (Marina del Rey's basins, the channels) is the sea
-  too. The land within two cells of it is kept at least 1.5 m above it (the survey's sea floor runs under the wharves).
+  wharves (taken by `tools/coast.py` from the whole Southern California extract: the county's own cut leaves out the
+  Orange County shore, and the sea ran in through the gap). Water mapped as an area that opens onto it at sea level (Marina del Rey's basins, the
+  channels) is the sea too. The land within two cells of it is kept at least 1.5 m above it (the survey's sea floor
+  runs under the wharves).
 - **Every street and freeway** from OpenStreetMap, at its real width: freeway lanes 3.66 m (12 ft) with a 2.4 m shoulder
   outside and a 0.6 m one by the barrier; streets 3.3 m a lane with parking along the kerb, sidewalks that stop at the
   kerb of the road they meet; lane lines, centre lines, centre turn lanes as mapped. Bridges carry their decks on piers,
   and clear what they cross: a bridge is raised where it passes over a road or a line on a lower layer (6.4 m a layer),
   easing back down at no more than 6%. The roads the map marks as being rebuilt (the Vincent Thomas Bridge's deck among
-  them) are drawn as they're being built. 201,634 roads.
-- **1.47 million buildings** on their real footprints; heights where the map has them, otherwise by size. Houses without
+  them) are drawn as they're being built. 471,012 roads.
+- **3.06 million buildings** on their real footprints; heights where the map has them, otherwise by size. Houses without
   a mapped roof get a hipped one, tile or shingle. USC and UCLA are brick and tile, LMU and the Palos Verdes hills white
   stucco and tile, the Getty travertine. Each building's walls say what it is (rows of windows, office glass,
   shopfronts on the main streets; `building.gdshader`), and some windows are lit at night. Buildings on piers stand on
   the deck.
-- **Pools** (17,000 of them), lakes and reservoirs, piers (the Santa Monica Pier's deck on its piles), breakwaters, the
+- **Pools**, lakes and reservoirs (3,004; each flat at a little below its shore, the ground under it let down below its
+  water: the survey reads a lake's surface, and till 20 Dec hid Silver Lake and Castaic under it), piers (the Santa Monica Pier's deck on its piles), breakwaters, the
   runways and taxiways at LAX with their markings, beaches, the landslide's broken ground.
 - **The Metro** (`la_metro.gd`): every rail line in the open, ballast and two rails at standard gauge, on viaducts where
   it's raised; platforms with canopies; M signs at the subway's entrances; the stations named. Trains run the A, B, C, D,
-  E and K lines (and the Waterfront Red Car, the Getty's tram, Angels Flight): 113 of them, light-rail trains of three
-  27 m cars, subway trains of six; up to 25 m/s, 25 s at each station. The A Line stops at 35 stations in the region.
+  E and K lines (and the Waterfront Red Car, the Getty's tram, Angels Flight): 143 of them, light-rail trains of three
+  27 m cars, subway trains of six; up to 25 m/s, 25 s at each station. The A Line stops at 50 stations, Long Beach to
+  Pomona.
   Subway trains run underground, unseen.
 - **Traffic** (`la_traffic.gd`): the roads are filled at a busy weekday afternoon's density, half as many again as the
-  first map's 100,000 cars came to (owner, 9 Dec: "Up the street numbers"): 1.36 million cars across the region's
+  first map's 100,000 cars came to (owner, 9 Dec: "Up the street numbers"): 3.6 million cars across the county's
   roads. Those within about 3.6 km of where you're looking are driven car by car (60,000 to 80,000 round Downtown,
   fewer at the beach); as you go, the roads ahead fill and those behind are let go. Each car keeps its lane and its
-  distance, waits at red lights (11,588 signalled junctions) and for room in the lane it's turning into. 18 to 26 ms
+  distance, waits at red lights (22,750 signalled junctions) and for room in the lane it's turning into. 20 to 26 ms
   a frame on the build server with 80,000 cars.
 - **Along the streets**: street trees (palms on many), street lights on the main streets, signals cycling red and green.
 
@@ -121,7 +134,8 @@ built to the real thing's dimensions (`la_landmarks.gd`, placed by `tools/landma
 
 ## How it's drawn: tiles
 The region is too big to draw or even hold at once, so the data is cut into the squares (`tools/build_region.py`):
-- `data/tiles/t<k>.bin.gz`: one file per square (2,961) with its buildings and pools, read when the square is wanted.
+- `data/tiles/t<k>.bin.gz`: one file per square inside the county line (22,073) with its buildings and pools, read when
+  the square is wanted. A square with no file has nothing built on it (past the line, or out at sea).
 - `data/ground.bin.gz` and `data/ground/g<k>.bin.gz`: the ground on its 8 m grid and what covers it (heights in
   decimetres), a file per square (loaded when a square is first wanted, let go when long unused), and a coarse grid of
   the whole region (every 12th point, 96 m) for the far ground and the labels. Cut by square on 20 Dec so a region can
@@ -129,13 +143,21 @@ The region is too big to draw or even hold at once, so the data is cut into the 
   whole). Opening is a little quicker for it: 6 s where it was 7.5 (Portland, on the build machine).
 - `data/network.bin.gz`: every road's line and heights, kind, width, lanes, which squares it runs through, where road
   ends meet, the signals. Kept flat in the scene; a road is made into a record only when something needs it.
-- `data/towers.bin.gz`: the buildings over 40 m (965), always drawn.
+- `data/towers.bin.gz`: the buildings over 40 m (1,134), always drawn.
 - `data/map.json.gz`, `data/metro.json.gz`, `data/names.json.gz`: landmarks, lakes, places, piers, runways; rail.
 
 Within about 2.3 km of where you're looking (more as you rise), each square is drawn in detail: its ground, roads,
 buildings, pools, rails, trees, lights, signals and banners. Beyond, the ground is drawn coarsely (96 m) in blocks of
 4 by 4 squares, each leaving out the squares drawn in detail; the freeways and the towers are drawn everywhere. The
-haze thins as you rise, so the whole region can be seen from high up.
+far ground's blocks are made within 42 km of where you're looking (further the higher you are), nearest first, a few
+milliseconds' worth each frame, and let go beyond; so the county's 2,964 blocks aren't all made when it opens (it opens
+in about 9.5 s on the build machine). The haze thins as you rise, so the whole county can be seen from high up.
+
+**Building the county** (`tools/county.json`, the default region): Geofabrik's Southern California extract, cut to
+boxes round the county with whole ways kept (`tools/cut.py`: `lacounty.osm.pbf`, 372 MB); its outline
+(`tools/county_outline.py`); `extract_region.py` on the cut; `coast.py` for the whole coastline; then `build_region.py`
+(about 35 minutes, and 6 GB held at most, on the build machine: the grids are kept on disk). The terrain tiles: 27,798
+of them at zoom 15.
 
 ## To scale: what was measured
 The map draws each of a freeway's two carriageways as its own line. Where the 101 is four lanes each way, the two lines

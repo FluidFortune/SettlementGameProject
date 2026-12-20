@@ -236,3 +236,10 @@ lift and bascule spans opening, more landmarks.
 (5,548 places where ways met metres apart, now 41 small ones); the Vincent Thomas Bridge's model and road agree; the
 driving camera stays up with the car on high bridges; the Sixth Street Viaduct rebuilt (solid deck, ten pairs of arches,
 Y-bents, lights), and every bridge's piers made bents.
+
+**Los Angeles County (20 Dec):** the Los Angeles scenario is now the whole county: the Antelope Valley to Long Beach,
+Malibu to Pomona, Mount Baldy, Catalina and San Clemente (159 by 294 squares; 22,073 inside the county line in detail,
+3.06 million buildings, 3.6 million cars). The ground is held by square, the far ground made nearest first as you go,
+the desert and the chaparral in their own colours. Portland goes south-west to Forest Grove, Hagg Lake and McMinnville,
+with Douglas firs, fields and vineyards. Later (owner, open): a bridge to Catalina, tunnels to the Antelope Valley.
+Next there: the mountains past the county line, Joshua trees.

@@ -1,8 +1,10 @@
 extends Node3D
 ## Los Angeles, today: a third playable scenario, apart from the 1827 game and the Hill Valley Scenario.
-## The real region from Santa Monica to Long Beach and from Hollywood down to Point Fermin: the Hollywood
-## Hills, Downtown, the Westside, the beach cities, LAX, Inglewood, the Palos Verdes peninsula, San Pedro
-## and the twin ports. 47 by 63 squares of 768 m (36 by 48 km).
+## The whole of Los Angeles County: the Antelope Valley and the Santa Clarita Valley, the San Gabriel Mountains,
+## the San Fernando and San Gabriel Valleys, the city, Malibu and the beach cities, Long Beach and the ports, and the
+## islands of Santa Catalina and San Clemente. 159 by 294 squares of 768 m (122 by 226 km); the 22,073 squares
+## inside the county line are drawn in detail, the ground beyond it (Ventura, Kern, San Bernardino and Orange
+## Counties) coarsely.
 ##
 ## Everything is built from public map data by tools/build_region.py (the result is in data/): the ground
 ## from the USGS 3DEP survey, and the streets, freeways, rail lines, water and buildings from OpenStreetMap
@@ -44,7 +46,8 @@ const WALKS := ["primary", "secondary", "tertiary", "residential", "unclassified
 const COVER_COL := [Color(0.56, 0.56, 0.49), Color(0.38, 0.54, 0.28), Color(0.45, 0.46, 0.32), Color(0.3, 0.42, 0.25), Color(0.38, 0.6, 0.3),
 	Color(0.42, 0.42, 0.43), Color(0.3, 0.42, 0.48), Color(0.4, 0.55, 0.32), Color(0.62, 0.61, 0.56), Color(0.55, 0.53, 0.5), Color(0.35, 0.57, 0.29),
 	Color(0.86, 0.8, 0.64), Color(0.33, 0.33, 0.34), Color(0.56, 0.5, 0.4), Color(0.21, 0.43, 0.52), Color(0.18, 0.39, 0.5), Color(0.16, 0.36, 0.48),
-	Color(0.44, 0.52, 0.32), Color(0.5, 0.45, 0.34)]  # 17 fields (a winter's grass and wheat), 18 vineyards (rows of bare vines)
+	Color(0.44, 0.52, 0.32), Color(0.5, 0.45, 0.34), Color(0.68, 0.62, 0.47)]  # 17 fields (a winter's grass and wheat), 18 vineyards
+	# (rows of bare vines), 19 desert (the Antelope Valley: pale sand and creosote)
 const SEA := 14  # cover 14 to 16: the sea, shallow to deep
 const SPEED := {"motorway": 29.0, "trunk": 22.0, "motorway_link": 16.0, "trunk_link": 14.0, "primary": 14.0, "primary_link": 11.0,
 	"secondary": 13.0, "secondary_link": 10.0, "tertiary": 11.0, "tertiary_link": 9.0, "residential": 8.5, "unclassified": 8.5}
@@ -53,10 +56,10 @@ const CAR_COLORS := [Color(0.9, 0.9, 0.9), Color(0.1, 0.1, 0.12), Color(0.55, 0.
 const HELP := "Mouse: scroll zoom · right-drag orbit · wheel-press pan · thumb wheel turn\nW/A/S/D move · Q/E turn · R/F tilt · O the whole region · 1–0 go to a place (G lists them)\nB build: click a building, or drag across an area · P pause · −/+ slower, faster · T three hours on\nV drive a car (W/S go and brake, A/D steer; V again to get out) · L labels · H hide these · F5 save"
 ## Places to go to, on the number keys: [name, longitude, latitude, yaw, pitch, distance].
 const PLACES := [["Hollywood", -118.3389, 34.1017, 200.0, -24.0, 900.0], ["Downtown", -118.2525, 34.049, 200.0, -26.0, 1100.0],
-	["Santa Monica Pier", -118.4973, 34.0092, 120.0, -22.0, 700.0], ["Venice and Marina del Rey", -118.468, 33.982, 150.0, -30.0, 1300.0],
-	["LAX", -118.4024, 33.9435, 180.0, -30.0, 1600.0], ["Inglewood: SoFi, the Forum, Intuit Dome", -118.3375, 33.9545, 160.0, -28.0, 1100.0],
-	["USC and Exposition Park", -118.2851, 34.0205, 200.0, -26.0, 800.0], ["Palos Verdes: Point Vicente and Portuguese Bend", -118.39, 33.745, 300.0, -22.0, 1800.0],
-	["San Pedro and the Port of Los Angeles", -118.2725, 33.7495, 160.0, -22.0, 1500.0], ["Long Beach: the Queen Mary and downtown", -118.19, 33.7625, 330.0, -24.0, 1400.0]]
+	["Santa Monica Pier", -118.4973, 34.0092, 120.0, -22.0, 700.0], ["Malibu: Point Dume and Zuma Beach", -118.8065, 34.0011, 300.0, -20.0, 2200.0],
+	["Inglewood: SoFi, the Forum, Intuit Dome", -118.3375, 33.9545, 160.0, -28.0, 1100.0], ["Long Beach: the Queen Mary and downtown", -118.19, 33.7625, 330.0, -24.0, 1400.0],
+	["Pasadena and the Rose Bowl", -118.1676, 34.1613, 20.0, -22.0, 2200.0], ["Mount Wilson and the San Gabriels", -118.0647, 34.2257, 340.0, -18.0, 3500.0],
+	["Lancaster, Palmdale and the Antelope Valley", -118.137, 34.66, 20.0, -20.0, 4500.0], ["Avalon, on Santa Catalina Island", -118.3267, 33.3428, 220.0, -20.0, 1500.0]]
 
 var save_path := SAVE_PATH
 ## What makes this scene Los Angeles. Another city on the same engine (Portland: portland.gd) extends this script and
@@ -64,10 +67,10 @@ var save_path := SAVE_PATH
 var data_dir := DIR
 var mayor := MAYOR  # "" for a city without one in the scenario
 var places: Array = PLACES
-var title_line := "LOS ANGELES, TODAY · Santa Monica to Long Beach · prototype"
+var title_line := "LOS ANGELES, TODAY · the whole county · prototype"
 var city_line := "City of Los Angeles · Mayor %s" % MAYOR
 var city_name := "Los Angeles"
-var welcome := "Welcome to Los Angeles. — Mayor %s\nSanta Monica to Long Beach, Hollywood to Point Fermin. Keys 1–0 go to places. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey." % MAYOR
+var welcome := "Welcome to Los Angeles. — Mayor %s\nThe whole county: the Antelope Valley to Long Beach, Malibu to Pomona, and Catalina. Keys 1–0 go to places. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey." % MAYOR
 var start_car := Vector2(-118.3389, 34.1017)  # where the car is parked in a new game (longitude, latitude)
 var banners := true  # Mayor Zora's banners and the Office of the Mayor
 var landmarks_script: Script = Landmarks  # what draws the landmarks (Portland's own extends it)
@@ -228,9 +231,10 @@ func _ready() -> void:
 	add_child(rig)
 	rig.world_min = Vector2(x0, z0)
 	rig.world_max = Vector2(x0 + nx * square, z0 + nz * square)
-	rig.max_distance = 30000.0
+	# High enough to see the whole region (O): for the county, 135 km up.
+	rig.max_distance = maxf(30000.0, _whole_view())
 	rig.ground = _rig_ground
-	(rig.get_child(0) as Camera3D).far = 70000.0
+	(rig.get_child(0) as Camera3D).far = maxf(70000.0, rig.max_distance * 2.2)
 	(rig.get_child(0) as Camera3D).near = 0.3
 	_build_car()
 	_lap("_build_car()")
@@ -346,7 +350,7 @@ func _h(i: int, j: int) -> float:
 	var sj := mini(int(j * _per_inv), nz - 1)
 	var t := _gtile(si + sj * nx)
 	if t.is_empty():
-		return -0.3
+		return ground_far(x0 + i * cell, z0 + j * cell)  # beyond the region's outline: the coarse grid
 	return t.decode_s16(((j - sj * _per) * (_per + 1) + (i - si * _per)) * 2) * 0.1
 
 
@@ -372,7 +376,7 @@ func cover_ij(i: int, j: int) -> int:
 	var sj := mini(int(j * _per_inv), nz - 1)
 	var t := _gtile(si + sj * nx)
 	if t.is_empty():
-		return SEA
+		return _cc(roundi(i / float(cstep)), roundi(j / float(cstep)))
 	return t[(_per + 1) * (_per + 1) * 2 + (j - sj * _per) * (_per + 1) + (i - si * _per)]
 
 
@@ -525,7 +529,16 @@ func _read_bld(b: PackedByteArray, at: int, corner: Vector2, rel: bool) -> Dicti
 
 ## A square's own file: its buildings and its pools.
 func _read_tile(k: int) -> Dictionary:
-	var b := _unzip("tiles/t%d.bin.gz" % k)
+	var b: PackedByteArray
+	if FileAccess.file_exists(data_dir + "tiles/t%d.bin.gz" % k):
+		b = _unzip("tiles/t%d.bin.gz" % k)
+	else:
+		# A square beyond the region's outline (past the county line, out at sea): nothing built on it.
+		b = PackedByteArray()
+		b.resize(28)
+		b.encode_s32(4, k)
+		b.encode_float(8, x0 + (k % nx) * square)
+		b.encode_float(12, z0 + floori(float(k) / nx) * square)
 	var corner := Vector2(b.decode_float(8), b.decode_float(12))
 	var d := _read_bld(b, 16, corner, true)
 	var at := int(d["end"])
@@ -560,7 +573,7 @@ func ground(x: float, z: float) -> float:
 	var sj := mini(int(j * _per_inv), nz - 1)
 	var t := _gtile(si + sj * nx)
 	if t.is_empty():
-		return -0.3
+		return ground_far(x, z)
 	var k := ((j - sj * per) * (per + 1) + (i - si * per)) * 2
 	var g2 := (per + 1) * 2
 	return lerpf(lerpf(t.decode_s16(k), t.decode_s16(k + 2), tx), lerpf(t.decode_s16(k + g2), t.decode_s16(k + g2 + 2), tx), tz) * 0.1
@@ -805,18 +818,25 @@ func _far_reach() -> float:
 	return FAR_GROUND + float(rig.distance) * 1.5 if rig != null else FAR_GROUND
 
 
-## The far ground's blocks come and go with where you're looking: made within reach, let go well beyond it.
+## The far ground's blocks come and go with where you're looking: made within reach (nearest first, a few each frame:
+## _far_todo), let go well beyond it.
 func _far_blocks_step() -> void:
 	var focus := _focus()
 	var reach := _far_reach()
+	_far_todo.clear()
 	for blk in _blocks:
 		var d := focus.distance_to(blk["centre"])
 		if blk["mi"] == null and d < reach:
 			blk["dirty"] = true
+			_far_todo.append([d, blk])
 		elif blk["mi"] != null and d > reach + 8000.0:
 			(blk["mi"] as Node).queue_free()
 			blk["mi"] = null
 			blk["dirty"] = false
+	_far_todo.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+
+
+var _far_todo: Array = []  # [distance, block]: far blocks to make, nearest first
 
 
 func _rebuild_block(blk: Dictionary) -> void:
@@ -858,6 +878,8 @@ func _stream(all_now := false) -> void:
 	for j in range(maxi(cj - span, 0), mini(cj + span + 1, nz)):
 		for i in range(maxi(ci - span, 0), mini(ci + span + 1, nx)):
 			var k := i + j * nx
+			if g_has[k] != 1:
+				continue  # beyond the region's outline (the county line): the far ground covers it
 			var sq: Dictionary = squares[k]
 			var d := focus.distance_to(sq["centre"])
 			if d < reach and sq["detail"] == null and not _queue.has(k):
@@ -2241,18 +2263,29 @@ func _say(text: String) -> void:
 	_msg_t = 8.0
 
 
-## The neighbourhood nearest a place.
+## Where a place is: the nearest neighbourhood, in a city; out of one, the nearest town, then the nearest peak or
+## island (a county is mostly country: the mountains, the desert, the islands).
 func neighbourhood(p: Vector2) -> String:
-	var best := city_name
-	var gap := INF
+	var best := {}
+	var gap := {}
 	for q in map["places"]:
-		if str(q["k"]) not in ["neighbourhood", "suburb", "quarter"]:
+		var k := str(q["k"])
+		var g := "n" if k in ["neighbourhood", "suburb", "quarter"] else ("t" if k in ["city", "town", "village", "hamlet"] else ("c" if k in ["peak", "island", "cape"] else ""))
+		if g == "":
 			continue
 		var d := p.distance_to(Vector2(float(q["p"][0]), float(q["p"][1])))
-		if d < gap:
-			gap = d
-			best = str(q["n"])
-	return best
+		if d < float(gap.get(g, INF)):
+			gap[g] = d
+			best[g] = str(q["n"])
+	if float(gap.get("n", INF)) < 3000.0:
+		return best["n"]
+	if float(gap.get("t", INF)) < 8000.0:
+		return best["t"]
+	if float(gap.get("n", INF)) < 6000.0:
+		return best["n"]
+	if float(gap.get("c", INF)) < 12000.0:
+		return "near " + str(best["c"]) if float(gap["c"]) > 600.0 else str(best["c"])
+	return city_name
 
 
 func _update_hud() -> void:
@@ -2300,6 +2333,12 @@ func _view_to(at: Vector3, yaw: float, pitch: float, dist: float) -> void:
 	rig.pitch_deg = pitch
 	rig.distance = dist
 	rig._apply()
+	_far_blocks_step()  # the far ground round where you've gone, nearest first
+
+
+## How far up the whole region is seen from (O).
+func _whole_view() -> float:
+	return maxf(nx, nz) * square * 0.6
 
 
 ## Goes to one of the places on the number keys.
@@ -2343,14 +2382,21 @@ func _process(delta: float) -> void:
 		_update_hud()
 		# The basin's haze thins as you rise above it, so the whole region can be seen from high up.
 		env.fog_density = haze * clampf(2500.0 / maxf(float(rig.distance), 1.0), 0.06, 1.0)
+		# The camera's near plane goes out as it rises (so the depth buffer holds the far ground without flicker).
+		(rig.get_child(0) as Camera3D).near = clampf(float(rig.distance) * 0.001, 0.3, 60.0)
 		_far_blocks_step()
 	if not _queue.is_empty():
 		_detail(_queue.pop_front())
 	else:
-		for blk in _blocks:
-			if bool(blk["dirty"]):
+		var t0 := Time.get_ticks_usec()
+		for blk in _blocks:  # a block over squares just drawn in detail or let go: its holes
+			if bool(blk["dirty"]) and blk["mi"] != null:
 				_rebuild_block(blk)
 				break
+		while not _far_todo.is_empty() and Time.get_ticks_usec() - t0 < 5000:
+			var blk: Dictionary = _far_todo.pop_front()[1]
+			if bool(blk["dirty"]):
+				_rebuild_block(blk)
 	if _msg_t > 0.0:
 		_msg_t -= delta
 		if _msg_t <= 0.0:
@@ -2378,7 +2424,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_hud_keys.visible = not _hud_keys.visible
 		KEY_O:
 			mode = "free"
-			_view_to(Vector3(x0 + nx * square / 2.0, 0, z0 + nz * square / 2.0 - 2500.0), 0.0, -62.0, 30000.0)
+			_view_to(Vector3(x0 + nx * square / 2.0, 0, z0 + nz * square / 2.0 - 2500.0), 0.0, -62.0, maxf(30000.0, _whole_view()))
 			env.fog_density = haze * 0.06
 		KEY_G:
 			var lines: Array[String] = []

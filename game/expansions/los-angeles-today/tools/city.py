@@ -1,7 +1,7 @@
 """Which city the region tools build (19 Dec 2026, when Portland joined Los Angeles).
 
-extract_region.py and build_region.py were written for Los Angeles. They read their region from here: Los Angeles by
-default, or the city whose region file is named in the CITY environment variable, e.g.
+extract_region.py and build_region.py were written for Los Angeles. They read their region from here: Los Angeles County
+by default (county.json), or the city whose region file is named in the CITY environment variable, e.g.
 
     CITY=../../portland-today/tools/region.json python3 build_region.py <sources folder>
 
@@ -20,7 +20,8 @@ A region file (JSON) gives:
               clay tile, the rest shingle)
   walls       optional: [[r, g, b], ...], low buildings' walls where the map gives none (Los Angeles: stucco and stone)
   wild        optional: what covers unmapped ground away from buildings and streets ("farm" in Portland's country,
-              "scrub" in Los Angeles County's hills and desert); without it, unmapped ground is the city's
+              "scrub" in Los Angeles County's hills); without it, unmapped ground is the city's
+  desert      optional: [[lon, lat], ...]: where that ground, and mapped scrub, is desert (the Antelope Valley)
   outline     optional: a file of the region's outline (JSON {"rings": [[[lon, lat], ...], ...]}, Los Angeles County's):
               only the squares it touches (and outline_margin more round them, default 1) are kept
   fill        optional: [[x0, z0, x1, z1, below], ...]: boxes over falls and rapids, water wherever lower than `below` (m)
@@ -31,20 +32,13 @@ import math
 import os
 
 _here = os.path.dirname(os.path.abspath(__file__))
-LA = {
-    "name": "Los Angeles", "bbox": [-118.5056, -118.1143, 33.6985, 34.1361], "origin": [-118.285, 34.0875],
-    "squares": [47, 63], "corner": [-20352.0, -5376.0], "out": os.path.join(_here, "..", "data"), "dem": "dem2", "water": "coastline",
-    "landmarks": os.path.join(_here, "landmarks_region.py"),
-    "slide": [[-118.3765, 33.7378], [-118.3740, 33.7445], [-118.3668, 33.7502], [-118.3560, 33.7535], [-118.3455, 33.7540],
-              [-118.3378, 33.7500], [-118.3345, 33.7420], [-118.3395, 33.7385], [-118.3490, 33.7372], [-118.3580, 33.7350],
-              [-118.3680, 33.7345]],
-}
+# Los Angeles is the whole county (20 Dec 2026): county.json. (Till then the region was Santa Monica to Long Beach:
+# bbox [-118.5056, -118.1143, 33.6985, 34.1361], 47 by 63 squares from corner [-20352, -5376], terrain tiles in "dem2".)
+LA = os.path.join(_here, "county.json")
 
 
 def load():
-    path = os.environ.get("CITY", "")
-    if not path:
-        return dict(LA)
+    path = os.environ.get("CITY", "") or LA
     with open(path) as f:
         c = json.load(f)
     base = os.path.dirname(os.path.abspath(path))
@@ -71,6 +65,7 @@ SLIDE_LONLAT = C.get("slide", [])
 ROOFS = [tuple(c) for c in C.get("roofs", [])]
 WILD = C.get("wild")  # cover for unmapped ground away from buildings and streets ("farm", "scrub"), or none (all city)
 WALLS = [tuple(c) for c in C.get("walls", [])]
+DESERT = C.get("desert", [])  # [[lon, lat], ...]: where the country's own ground is desert (the Antelope Valley)
 
 
 def _has():

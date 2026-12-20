@@ -25,7 +25,7 @@ const SHOTS := [
 	["16_the_hollywood_sign_on_mount_lee", -3379, -5152, 10, -10, 330, 15.0],
 	["17_silver_lake_reservoir", 2100, -1350, 30, -32, 800, 15.0],
 	["18_the_four_level_interchange", 3520, 2950, 200, -45, 420, 14.0],
-	["19_the_whole_region", -2304, 16300, 0, -62, 30000, 14.0],
+	["19_the_whole_county", -1536, 28220, 0, -62, 135475, 14.0],
 	["21_broadway_theatres", 2949, 4625, -34, -7, 70, 15.0],
 	["22_broadway_at_night", 2949, 4625, -34, -7, 70, 20.0],
 	["23_original_tommys", 778, 1985, 30, -20, 45, 16.0],
@@ -80,6 +80,17 @@ const SHOTS := [
 	["77_the_vincent_thomas_bridge_close", "@Vincent Thomas Bridge", 0, 160, -10, 650, 16.0],
 	["78_the_vincent_thomas_bridge_from_above", "#-118.2717,33.7497", 0, 200, -24, 520, 16.0],
 	["79_the_long_beach_gateway_from_above", "@Long Beach International Gateway", 0, 200, -24, 600, 16.0],
+	["80_lancaster_and_the_antelope_valley", "#-118.137,34.66", 0, 20, -20, 4500, 15.5],
+	["81_palmdale_and_the_14", "#-118.105,34.565", 0, 340, -22, 3000, 15.5],
+	["82_malibu_point_dume_and_zuma", "#-118.8065,34.0011", 0, 300, -20, 2200, 16.0],
+	["83_the_san_gabriels_from_mount_wilson", "#-118.0647,34.2257", 0, 340, -18, 3500, 15.0],
+	["84_pasadena_and_the_rose_bowl", "#-118.1676,34.1613", 0, 20, -22, 2200, 15.5],
+	["85_avalon_on_catalina", "#-118.3267,33.3428", 0, 220, -20, 1500, 15.5],
+	["86_santa_clarita_and_the_5", "#-118.54,34.39", 0, 330, -22, 4000, 15.5],
+	["87_mount_baldy", "#-117.6463,34.2891", 0, 300, -16, 6000, 15.0],
+	["88_san_clemente_island", "#-118.52,32.92", 0, 320, -18, 14000, 15.0],
+	["89_the_valley_from_mulholland", "#-118.47,34.17", 0, 0, -12, 6000, 16.0],
+	["90_castaic_lake", "#-118.6,34.53", 0, 330, -22, 3500, 15.0],
 ]
 
 func _initialize() -> void:

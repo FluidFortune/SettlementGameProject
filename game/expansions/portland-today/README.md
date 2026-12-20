@@ -34,7 +34,9 @@ extends `la.gd`); only what makes it Portland is here.
   no palm-lined streets; no Mayor Zora banners (Los Angeles only).
 - *The country.* Woods are planted with Douglas firs where they're drawn in detail (about one every 16 m, some gaps, each
   its own height), fields are a winter's green, vineyards (the Dundee Hills, along 99W) the brown of bare vines, and
-  ground the map leaves blank away from any building or street is field, not city.
+  ground the map leaves blank away from any building or street is field, not city. Lakes and reservoirs (Hagg Lake among
+  them) lie a little below their shores, the ground under them let down below the water (the survey reads a lake's
+  surface: till 20 Dec it hid them).
 
 ## The bridges (`tools/landmarks_portland.py`, `pdx_landmarks.gd`)
 The map's bridge roads were laid straight between their own ends; where a bridge is cut into several ways, a way

@@ -1636,6 +1636,24 @@ times; 250 MB if the back country's ground is coarser). What stands in the way i
   woods planted with Douglas firs, fields and vineyards (the Dundee Hills) in their own colours, and ground the map leaves
   blank away from buildings and streets drawn as field rather than city (`wild` in region.json; Los Angeles County's will
   be chaparral).
+- *The county itself (done, 20 Dec):* 159 by 294 squares (122 by 226 km); the 22,073 the county line touches have
+  ground, streets and buildings of their own (3.06 million buildings, 471,012 roads, 3.6 million cars at the busy
+  afternoon's density), the rest of the rectangle (other counties, the open sea) only coarse ground. 406 MB of data;
+  opens in about 9.5 s. Catalina and San Clemente are in it. The hills and mountains are chaparral where the map leaves
+  them blank; the Antelope Valley desert (a `desert` outline in county.json), its open ground along the roads too. The
+  far ground comes in nearest first, a few milliseconds a frame, so a jump (keys 1–0) fills the horizon from the middle
+  out; O shows the whole county from 135 km up. Places on the keys now reach Malibu, Pasadena, Mount Wilson, the
+  Antelope Valley and Avalon (LAX, USC, Venice, Palos Verdes and San Pedro came off them; all are still there).
+  The HUD names a town, or the nearest peak or island, where there's no neighbourhood near. Checks changed with it:
+  peaks (211 of 238 within 12 m; the map's own heights have slips) and the great summits within 3.4 m; the 101's
+  carriageways overlap at 5 of 29 places, the new ones through Woodland Hills and Calabasas, where the map draws them
+  closer than 12 ft lanes and full shoulders allow.
+- *Lakes found under the ground (fixed, 20 Dec):* the survey reads a reservoir's surface, flattened, and the lake was
+  drawn a little below its shore: Silver Lake, Castaic and Hagg Lake were dry flats. Now the ground under a lake is let
+  down below its water (not under the sea or a river). In Los Angeles and Portland both.
+- *Not yet:* the mountains past the county (San Bernardino's, the Santa Anas) aren't drawn: east of Mount Baldy the
+  ground stops at the region's edge (Portland has a far ring for its volcanoes; the county could have one). Joshua
+  trees in the desert.
 - *Later, open (owner):* a bridge to Catalina; tunnels to the Antelope Valley; "a few future design decisions that would
   potentially improve traffic flow".
 
