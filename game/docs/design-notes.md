@@ -1653,7 +1653,8 @@ times; 250 MB if the back country's ground is coarser). What stands in the way i
   down below its water (not under the sea or a river). In Los Angeles and Portland both.
 - *Not yet:* the mountains past the county (San Bernardino's, the Santa Anas) aren't drawn: east of Mount Baldy the
   ground stops at the region's edge (Portland has a far ring for its volcanoes; the county could have one). Joshua
-  trees in the desert.
+  trees in the desert. The county's network file is 97.7 MB, just under GitHub's 100 MB a file: it should be cut in two
+  before the county's roads grow.
 - *Later, open (owner):* a bridge to Catalina; tunnels to the Antelope Valley; "a few future design decisions that would
   potentially improve traffic flow".
 
