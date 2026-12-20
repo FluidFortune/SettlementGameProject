@@ -110,9 +110,10 @@ def main():
                 'broadway_banners', 'sixth_street_viaduct', 'the_110_into_downtown', 'vincent_thomas_bridge', 'palos_verdes_drive',
                 'pacific_coast_highway', 'ocean_avenue_santa_monica']
     # A clip filmed again in a later recording replaces the earlier one (la3: the Sixth Street Viaduct and the Vincent
-    # Thomas Bridge again, 19 Dec, after the bridges were mended).
+    # Thomas Bridge again, 19 Dec, after the bridges were mended; la4: the Vincent Thomas Bridge once more, its towers
+    # set on the road's line).
     latest = {}
-    for src in ('la', 'la2', 'la3'):
+    for src in ('la', 'la2', 'la3', 'la4'):
         if os.path.exists(f'{WORK}/{src}.log'):
             for c in clips(f'{WORK}/{src}.log'):
                 latest[c[0]] = (src, c)

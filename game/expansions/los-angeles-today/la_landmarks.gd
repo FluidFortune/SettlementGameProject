@@ -965,7 +965,7 @@ func _suspension(t, lm: Dictionary) -> float:
 	var mid := length / 2.0
 	var span := float(lm["span"])
 	var tower := float(lm["tower"])
-	var half := 9.5
+	var half := float(lm.get("half", 9.5))  # from the map: the main span's carriageways and their width
 	var green := Color(0.33, 0.52, 0.44)
 	var towers := [mid - span / 2.0, mid + span / 2.0]
 	for d: float in towers:
@@ -1016,7 +1016,7 @@ func _cablestay(t, lm: Dictionary) -> float:
 	var mid := length / 2.0
 	var span := float(lm["span"])
 	var tower := float(lm["tower"])
-	var half := 15.0
+	var half := float(lm.get("half", 15.0))  # from the map: the main span's carriageways and their width
 	var white := Color(0.94, 0.94, 0.92)
 	for d: float in [mid - span / 2.0, mid + span / 2.0]:
 		var at := a + u * d

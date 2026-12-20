@@ -833,7 +833,7 @@ func _pillar(bt: Tri, c: Vector2, u: Vector2, v: Vector2, hu: float, hv: float, 
 	bt.quad(_v3(k[0], bottom), _v3(k[1], bottom), _v3(k[2], bottom), _v3(k[3], bottom), col.darkened(0.25))
 
 
-var _no_piers: Array = []  # [from, to, reach]: stretches of bridge that bring their own piers (the Sixth Street Viaduct's bents)
+var _no_piers: Array = []  # [from, to, reach]: stretches of bridge with no piers of the scene's own (the viaduct's bents, the hung spans)
 var _no_piers_made := false
 
 
@@ -841,6 +841,14 @@ func _pierless(p: Vector2) -> bool:
 	if not _no_piers_made:
 		_no_piers_made = true
 		for lm in map.get("landmarks", []):
+			if str(lm["kind"]) in ["suspension", "cablestay"]:
+				# A suspension bridge hangs from its cables between its anchorages; a cable-stayed one between its towers.
+				var a := Vector2(float(lm["from"][0]), float(lm["from"][1]))
+				var e := Vector2(float(lm["to"][0]), float(lm["to"][1]))
+				var u := (e - a).normalized()
+				var mid := a.distance_to(e) / 2.0
+				var reach := float(lm["span"]) / 2.0 + (154.0 if str(lm["kind"]) == "suspension" else 0.0)
+				_no_piers.append([a + u * maxf(mid - reach, 0.0), a + u * minf(mid + reach, mid * 2.0), float(lm.get("half", 12.0)) + 8.0])
 			if str(lm["kind"]) == "arches":
 				var raw: Array = lm.get("path", [])
 				for k in range(0, raw.size() - 5, 3):

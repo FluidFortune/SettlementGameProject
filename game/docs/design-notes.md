@@ -1597,6 +1597,13 @@ a bunch of white poles?"
 - *The Vincent Thomas Bridge.* Its deck was raised to its real height only where the bridge's outline said, and the
   outline ran off to one side of the road, so the car drove under the model. Now a bridge's line comes from its own
   ways, and its deck profile from the main deck; the model and the road agree.
+- *Its towers beside the road (owner, same evening): "the screens of the Vincent Thomas that you showed me look like the
+  bridge is to the right and the deck is to the left."* So they were: the model was laid on a straight line from one
+  end of the bridge to the other, and the approaches bend away, so over the main span the line ran beside the road and
+  the towers stood off to one side. A harbour bridge's model is now laid on its main span's own line, through the
+  middle of its two carriageways and along them, its deck as wide as they are (the Vincent Thomas's towers either side
+  of the road, the Long Beach Gateway's pylons outside its two decks), and the spans that hang from cables (the
+  Vincent Thomas between its anchorages, the Gateway between its towers) stand on no piers.
 - *The camera.* While driving, the camera settled toward the ground under it, so on a high bridge it sank under the
   deck and showed the piers. It now settles at the car's height while driving.
 - *The Sixth Street Viaduct* is rebuilt along the map's road as it bends: a solid deck 30 m wide with edge beams and

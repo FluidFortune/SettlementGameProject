@@ -442,7 +442,7 @@ G[:] = np.asarray(_img, np.float32)
 del _img, _dh
 for lm in landmarks:
     if lm["kind"] in ("arches", "suspension", "cablestay"):
-        line = LMR.deck_line(roads, np.array(lm["p"], np.float64).reshape(-1, 2), lm["lateral"])
+        line = LMR.deck_line(roads, np.array(lm["p"], np.float64).reshape(-1, 2), lm["lateral"], lm.get("span"))
         if line: lm.update(line)
         if lm["kind"] == "arches":
             lm["path"] = LMR.deck_path(roads, np.array(lm["p"], np.float64).reshape(-1, 2))

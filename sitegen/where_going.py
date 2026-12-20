@@ -138,7 +138,7 @@ def body():
           'readouts at the top are the game\'s. In Los Angeles the car passes through the traffic, as it does in play: the city\'s '
           'cars don\'t yet see yours. To film on a slow machine, Los Angeles drew fewer squares in full detail and '
           'two shadow splits instead of four. The Sixth Street Viaduct and the Vincent Thomas Bridge were filmed again on 19 '
-          'December after their bridges were mended. Title cards are added between the clips; nothing is painted on the game\'s '
+          'December after their bridges were mended (the bridge\'s towers now stand either side of the road). Title cards are added between the clips; nothing is painted on the game\'s '
           'frames. <a href="video/highlights.mp4">Open the video on its own</a>.</figcaption></figure>')
     b += '</section>'
     # Hill Valley.

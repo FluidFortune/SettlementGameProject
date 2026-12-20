@@ -216,7 +216,7 @@ def build(ctx):
             # The survey's ground has no bridge in it: the deck is laid at its real height, level over the main span
             # and falling away at `grade` toward both ends, on every bridge way along the bridge's line (the approaches
             # are viaducts too). Where the approaches meet the roads on the ground is evened out afterwards (heights.py).
-            c0, ua, va = corridor(poly, roads)
+            c0, ua, va = main_axis(roads, poly, span, lateral)
             for r in roads:
                 if not r["b"] or r["k"] in ("footway", "path", "steps", "track"): continue
                 p = r["p"].astype(np.float64)
@@ -225,7 +225,7 @@ def build(ctx):
                 if not near.any(): continue
                 hump = peak - grade * np.maximum(0.0, np.abs(t) - span / 2.0)
                 r["y"] = np.where(near, np.maximum(r["y"], hump), r["y"]).astype(np.float32)
-        return b, deck_line(roads, poly, lateral)
+        return b, deck_line(roads, poly, lateral, span)
     for kind, name, outline, peak, grade, span, lateral, extra in (
             ("arches", "Sixth Street Viaduct", "6th Street Viaduct", None, 0.05, None, 16.0, {"pairs": 10}),
             ("suspension", "Vincent Thomas Bridge", "Vincent Thomas Bridge", 59.0, 0.05, 457.0, 24.0, {"span": 457.0, "tower": 111.0}),  # 56 m (185 ft) clear
@@ -444,9 +444,31 @@ def _inside(pt, poly):
     return c
 
 
-def deck_line(roads, poly, lateral):
+def main_axis(roads, poly, span, lateral):
+    """A main span's middle and line: the bridge ways' points within half a span of the corridor's middle (and within
+    `lateral` of its line), their own middle and direction. Falls back to the corridor."""
+    c0, ua, va = corridor(poly, roads)
+    pts = []
+    for r in roads:
+        if not r["b"] or r["k"] in ("footway", "path", "steps", "track", "service"): continue
+        p = r["p"].astype(np.float64)
+        if p[:, 0].max() < c0[0] - span or p[:, 0].min() > c0[0] + span or p[:, 1].max() < c0[1] - span or p[:, 1].min() > c0[1] + span: continue
+        t = (p - c0) @ ua; sd = (p - c0) @ va
+        pts.extend(p[(np.abs(t) < span / 2.0) & (np.abs(sd) < lateral)])
+    if len(pts) < 6: return c0, ua, va
+    pts = np.array(pts)
+    c1 = pts.mean(axis=0)
+    _, _, vt = np.linalg.svd(pts - c1)
+    u1 = vt[0] if vt[0] @ ua >= 0 else -vt[0]
+    return c1, u1, np.array([-u1[1], u1[0]])
+
+
+def deck_line(roads, poly, lateral, span=None):
     """The deck along a bridge, from the bridge ways near its line: its two ends, its height every 10 m (the main deck,
-    the highest way there, so a ramp alongside doesn't drag it down) and its width."""
+    the highest way there, so a ramp alongside doesn't drag it down) and its width. For a bridge with a main span (the
+    harbour bridges), the line is the main span's own: through the middle of its carriageways and along them, with the
+    span's middle halfway between the two ends (where the towers are measured from), and "half" its deck's half-width.
+    Their approaches bend away, so a line through the whole bridge would miss the span by tens of metres."""
     c0, ua, va = corridor(poly, roads)
     pts = []
     for r in roads:
@@ -458,20 +480,38 @@ def deck_line(roads, poly, lateral):
         pt = (poly2 - c0) @ ua
         ok = (np.abs(sd) < lateral) & (t >= pt.min() - 5) & (t <= pt.max() + 5)
         for k in np.nonzero(ok)[0]:
-            pts.append((t[k], sd[k], float(r["y"][k])))
+            pts.append((p[k, 0], p[k, 1], float(r["y"][k]), float(r["w"])))
     if len(pts) < 2: return None
     pts = np.array(pts)
-    t0, t1 = pts[:, 0].min(), pts[:, 0].max()
+    xy = pts[:, :2]
+    half = None
+    if span is not None:
+        c0, ua, va = main_axis(roads, poly, span, lateral)
+        sd_all = (xy - c0) @ va; t_all = (xy - c0) @ ua
+        main = (np.abs(t_all) < span / 2.0) & (np.abs(sd_all) < lateral)
+        if main.any():
+            half = float(np.ptp(sd_all[main])) / 2.0 + float(pts[main, 3].max()) / 2.0 + 0.5
+        keep = np.abs(sd_all) < max(lateral, (half or 0.0) + 6.0)
+        pts = pts[keep]; xy = pts[:, :2]
+    t = (xy - c0) @ ua; sd = (xy - c0) @ va
+    if span is not None:
+        reach = float(max(-t.min(), t.max()))
+        t0, t1 = -reach, reach  # the main span's middle halfway along
+        mid = 0.0
+    else:
+        t0, t1 = float(t.min()), float(t.max())
+        mid = float(np.median(sd))
     bins = np.arange(t0, t1 + 10.0, 10.0)
     prof = []
     for x in bins:
-        m = np.abs(pts[:, 0] - x) <= 6.0
+        m = np.abs(t - x) <= 6.0
         if m.any(): prof.append([round(float(x - t0), 1), round(float(pts[m, 2].max()), 2)])
-    mid = float(np.median(pts[:, 1]))
     a = c0 + ua * t0 + va * mid; e = c0 + ua * t1 + va * mid
-    width = float(np.ptp(pts[:, 1])) + 8.0
+    width = float(np.ptp(sd)) + 8.0
     r1 = lambda v: round(float(v), 1)
-    return {"from": [r1(a[0]), r1(a[1])], "to": [r1(e[0]), r1(e[1])], "prof": prof, "width": round(width, 1)}
+    out = {"from": [r1(a[0]), r1(a[1])], "to": [r1(e[0]), r1(e[1])], "prof": prof, "width": round(width, 1)}
+    if half is not None: out["half"] = round(half, 1)
+    return out
 
 
 def arch_rises(lm, roads, AREAS, inside):
