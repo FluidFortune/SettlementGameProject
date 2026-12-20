@@ -2,7 +2,9 @@
 
 Asked for by the owner on 19 Dec 2026: "Can you do the same build-out for Portland, OR and its suburbs? Probably about the
 same footprint." And: "attention to detail on the bridge and famous landmarks." And: "And Mt. Adams. Don't forget Mt.
-Adams." Like Los Angeles it is a scene of its own with its own save; the 1827 game never loads it. It isn't on the
+Adams." And on 20 Dec: "expand out more as well... more to the Southwest to include out to McMinnville down 99W... Cornelius
+and Forest Grove and the SR 47 corridor connecting Forest Grove toward McMinnville and Hagg Lake Recreational Area just to
+add some foresty shit." Like Los Angeles it is a scene of its own with its own save; the 1827 game never loads it. It isn't on the
 website (owner's call to make).
 
 ## Playing it
@@ -10,13 +12,16 @@ In the Godot editor open `expansions/portland-today/portland.tscn` and press **R
 `user://portland_today.json`. Everything works as in Los Angeles (see its README): the keys, driving (V), the clock, the
 building tools (B). **1–0** go to: downtown and the waterfront; the Willamette's bridges from the Eastside; the St. Johns
 Bridge and Cathedral Park; the Fremont Bridge and the Pearl; OHSU, the aerial tram and South Waterfront; Washington Park
-and Pittock Mansion; the Lloyd District; PDX and the Columbia; Vancouver and the Interstate Bridge; Oregon City and
-Willamette Falls.
+and Pittock Mansion; Forest Grove and Hagg Lake; McMinnville, at the end of 99W; Vancouver and the Interstate Bridge;
+Oregon City and Willamette Falls.
 
 ## The region
-Hillsboro to Gresham and Troutdale, Vancouver to Oregon City: 62 by 51 squares of 768 m (47.6 by 39.2 km, about the Los
-Angeles region's size), 166,000 streets and paths, 690,000 buildings, the MAX, the streetcar and the railways, 770,000
-cars at a weekday's density. From OpenStreetMap (BBBike's Portland extract) and the USGS 3DEP survey, built by the Los
+Forest Grove, Hagg Lake and McMinnville to Gresham and Troutdale, Vancouver to Oregon City: 96 by 77 squares of 768 m
+(73.7 by 59.1 km, 4,360 km²; until 20 Dec it ended at Hillsboro and Lake Oswego, 62 by 51), with Cornelius, Gaston and
+Yamhill along SR 47, Sherwood, Newberg, Dundee and Lafayette along 99W, and the Coast Range's foothills round Hagg Lake.
+214,000 streets and paths, 853,000 buildings, the MAX, the streetcar and the railways, 1.1 million cars at a weekday's
+density. From OpenStreetMap (Geofabrik's Oregon and Washington extracts, cut to the region) and the USGS 3DEP survey,
+built by the Los
 Angeles scenario's tools with this city's settings (`tools/region.json`; `CITY=.../region.json python3
 ../los-angeles-today/tools/build_region.py <sources>`). It runs on the Los Angeles scenario's engine (`portland.gd`
 extends `la.gd`); only what makes it Portland is here.
@@ -27,6 +32,9 @@ extends `la.gd`); only what makes it Portland is here.
   filled by hand (`fill` in region.json).
 - *The look.* Pitched roofs in asphalt shingle, painted-siding walls on houses (Los Angeles keeps its tile and stucco);
   no palm-lined streets; no Mayor Zora banners (Los Angeles only).
+- *The country.* Woods are planted with Douglas firs where they're drawn in detail (about one every 16 m, some gaps, each
+  its own height), fields are a winter's green, vineyards (the Dundee Hills, along 99W) the brown of bare vines, and
+  ground the map leaves blank away from any building or street is field, not city.
 
 ## The bridges (`tools/landmarks_portland.py`, `pdx_landmarks.gd`)
 The map's bridge roads were laid straight between their own ends; where a bridge is cut into several ways, a way

@@ -1055,7 +1055,7 @@ func _lot_problem(lot: PackedVector2Array, targets: Array, rebuild := false) -> 
 	for q in lot:
 		if q.x < s.x0 or q.y < s.z0 or q.x > s.x0 + s.nx * s.square or q.y > s.z0 + s.nz * s.square:
 			return "That's off the map."
-		if s.cover_at(q.x, q.y) >= s.SEA:
+		if s.is_water(s.cover_at(q.x, q.y)):
 			return "That's in the sea."
 	for key: String in targets:
 		if (state["edits"] as Dictionary).get(key, {}).has("busy"):

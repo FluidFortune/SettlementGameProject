@@ -5,6 +5,7 @@
 
 Writes, beside it:
   r_roads.json.gz     streets, freeways, paths (with lanes, layers, bridges, tunnels)
+  r_roads_construction.json.gz  roads mapped as being rebuilt (drawn as built)
   r_rails.json.gz     rail lines, and the ways of each Metro line in order (from its route relation)
   r_bld.npz           every building and building part: outlines and what the tags say of their shape
   r_bld_names.json.gz the buildings' names
@@ -52,9 +53,10 @@ BTAGS = (("height","h"),("building:levels","v"),("name","n"),("building","k"),("
 AREA_KINDS = {"park","golf_course","stadium","pitch","cemetery","grass","wood","scrub","forest","grassland","recreation_ground","nature_reserve","parking",
               "school","university","college","hospital","commercial","retail","industrial","residential","railway","heath","theatre","beach","sand","marina",
               "port","military","farmland","orchard","garden","playground","sports_centre","track","bare_rock","cliff","wetland","brownfield","construction",
-              "quarry","landfill","meadow","village_green","zoo","theme_park","aerodrome"}
+              "quarry","landfill","meadow","village_green","zoo","theme_park","aerodrome","vineyard","farmyard"}
 
 roads, rails, areas, points = [], [], [], []
+construction = []
 route_geom = {}
 # Buildings, compactly.
 bxy = array("f"); boff = array("i", [0])
@@ -121,6 +123,13 @@ for o in osmium.FileProcessor(SRC).with_locations():
     if t.get("waterway") == "river":  # a river's middle line: where to start filling its water from
         areas.append({"k": "river_line", "p": g, "line": 1, "n": t.get("name", "")}); stats["river_line"] += 1
     hw = t.get("highway")
+    if hw == "construction" and t.get("construction") in KEEP_HW and t.get("construction") not in ("footway", "path", "track", "cycleway", "steps", "service"):
+        # A road mapped as being rebuilt (the Vincent Thomas Bridge's deck, 2026): kept apart, drawn as built.
+        r = {"k": t.get("construction"), "p": g, "cx": 1}
+        for key, short in (("name","n"),("ref","r"),("lanes","l"),("oneway","o"),("bridge","b"),("tunnel","t"),("layer","y"),("surface","sf")):
+            v = t.get(key)
+            if v: r[short] = v
+        construction.append(r); stats["construction"] += 1; continue
     if hw in KEEP_HW:
         if hw == "service" and t.get("service") in ("parking_aisle", "drive-through"): continue
         if hw in ("footway", "path", "track", "cycleway") and not t.get("name"): stats["skip_path"] += 1; continue
@@ -207,6 +216,8 @@ routes = [r for r in routes if r["geom"]]
 def dump(name, obj):
     with gzip.open(name, "wt", compresslevel=6) as f: json.dump(obj, f, separators=(",", ":"))
 dump("r_roads.json.gz", roads)
+if construction:
+    dump("r_roads_construction.json.gz", construction)
 dump("r_rails.json.gz", {"rails": rails, "routes": routes})
 dump("r_areas.json.gz", areas)
 dump("r_points.json.gz", points)

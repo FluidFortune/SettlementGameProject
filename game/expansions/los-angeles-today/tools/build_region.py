@@ -41,11 +41,23 @@ PER = int(SQ / CELL)  # 96 cells a square
 GX, GZ = NX * PER + 1, NZ * PER + 1
 
 def lonlat(x, z): return LON0 + x / KX, LAT0 - z / KZ
+BIG = 120_000_000  # grid points: a region bigger than this keeps its grids on disk (a county), not all held at once
 def cached(name, make):
     path = os.path.join(CACHE, name + ".pkl")
-    if os.path.exists(path) and ONLY != name:
-        with open(path, "rb") as f: return pickle.load(f)
+    npy = os.path.join(CACHE, name + ".npy")
+    if ONLY != name:
+        if os.path.exists(npy) and not os.path.exists(path):
+            return np.load(npy, mmap_mode="r+")
+        if os.path.exists(path):
+            with open(path, "rb") as f: return pickle.load(f)
     v = make()
+    if isinstance(v, np.ndarray) and v.size >= BIG:
+        if not isinstance(v, np.memmap):
+            np.save(npy, v); v = np.load(npy, mmap_mode="r+")
+        else:
+            v.flush()
+        if os.path.exists(path): os.remove(path)
+        return v
     with open(path, "wb") as f: pickle.dump(v, f, protocol=4)
     return v
 def say(*a): print(*a, flush=True)
@@ -53,26 +65,45 @@ def load(name): return json.load(gzip.open(os.path.join(SRC, name)))
 
 # ---------------------------------------------------------------- the ground
 def make_dem():
+    """The survey's heights at every point of the 8 m grid, bilinear between its pixels. Done a band of rows at a time,
+    each from only the tiles it needs (a county's tiles held at once would want 8 GB)."""
     zoom = 15; n = 2 ** zoom
     folder = os.path.join(SRC, city.DEM)
     files = [f for f in os.listdir(folder) if f.endswith(".png")]
-    xs = sorted({int(f.split("_")[1]) for f in files}); ys = sorted({int(f.split("_")[2][:-4]) for f in files})
-    mos = np.zeros(((ys[-1] - ys[0] + 1) * 256, (xs[-1] - xs[0] + 1) * 256), np.float32)
-    for f in files:
-        tx, ty = int(f.split("_")[1]), int(f.split("_")[2][:-4])
-        a = np.asarray(Image.open(os.path.join(folder, f)).convert("RGB"), np.float32)
-        mos[(ty - ys[0]) * 256:(ty - ys[0] + 1) * 256, (tx - xs[0]) * 256:(tx - xs[0] + 1) * 256] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
-    out = np.zeros((GZ, GX), np.float32)
+    have = {(int(f.split("_")[1]), int(f.split("_")[2][:-4])) for f in files}
+    xs = sorted({t[0] for t in have}); ys = sorted({t[1] for t in have})
+    TX0, TX1, TY0, TY1 = xs[0], xs[-1], ys[0], ys[-1]
+    W_, H_ = (TX1 - TX0 + 1) * 256, (TY1 - TY0 + 1) * 256  # the whole mosaic's size (never made)
+    tile_cache = {}
+    def tile(tx, ty):
+        if (tx, ty) not in tile_cache:
+            if (tx, ty) in have:
+                a = np.asarray(Image.open(os.path.join(folder, "%d_%d_%d.png" % (zoom, tx, ty))).convert("RGB"), np.float32)
+                tile_cache[(tx, ty)] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+            else:
+                tile_cache[(tx, ty)] = np.zeros((256, 256), np.float32)  # as the whole mosaic had it: no tile, nought
+        return tile_cache[(tx, ty)]
+    out = np.zeros((GZ, GX), np.float32) if GX * GZ < BIG else np.lib.format.open_memmap(os.path.join(CACHE, "dem.npy"), "w+", np.float32, (GZ, GX))
     gxs = X0 + np.arange(GX) * CELL
     for j0 in range(0, GZ, 400):
         gzs = Z0 + np.arange(j0, min(j0 + 400, GZ)) * CELL
         LX, LZ = np.meshgrid(gxs, gzs)
         lo, la = lonlat(LX, LZ)
-        px = (lo + 180) / 360 * n * 256 - xs[0] * 256 - 0.5
-        py = (1 - np.arcsinh(np.tan(np.radians(la))) / np.pi) / 2 * n * 256 - ys[0] * 256 - 0.5
+        px = (lo + 180) / 360 * n * 256 - TX0 * 256 - 0.5
+        py = (1 - np.arcsinh(np.tan(np.radians(la))) / np.pi) / 2 * n * 256 - TY0 * 256 - 0.5
         i0 = np.floor(px).astype(np.int64); k0 = np.floor(py).astype(np.int64); fx = px - i0; fy = py - k0
-        g = lambda k, i: mos[np.clip(k, 0, mos.shape[0] - 1), np.clip(i, 0, mos.shape[1] - 1)]
+        # this band's piece of the mosaic: the tiles under it, and the next ones for the bilinear's far neighbours
+        ci0, ci1 = max(int(i0.min()), 0) // 256, min(int(i0.max()) + 1, W_ - 1) // 256
+        ck0, ck1 = max(int(k0.min()), 0) // 256, min(int(k0.max()) + 1, H_ - 1) // 256
+        mos = np.zeros(((ck1 - ck0 + 1) * 256, (ci1 - ci0 + 1) * 256), np.float32)
+        for ty in range(ck0, ck1 + 1):
+            for tx in range(ci0, ci1 + 1):
+                mos[(ty - ck0) * 256:(ty - ck0 + 1) * 256, (tx - ci0) * 256:(tx - ci0 + 1) * 256] = tile(TX0 + tx, TY0 + ty)
+        def g(k, i):
+            return mos[np.clip(k, 0, H_ - 1) - ck0 * 256, np.clip(i, 0, W_ - 1) - ci0 * 256]
         out[j0:j0 + len(gzs)] = g(k0, i0) * (1 - fx) * (1 - fy) + g(k0, i0 + 1) * fx * (1 - fy) + g(k0 + 1, i0) * (1 - fx) * fy + g(k0 + 1, i0 + 1) * fx * fy
+        for key in [k for k in tile_cache if k[1] - TY0 < ck0]:
+            del tile_cache[key]  # rows of tiles behind this band won't be wanted again
     return out
 RAW = cached("dem", make_dem)
 RAW[RAW < -500] = -30.0  # a few survey tiles have no data: all of them out at sea
@@ -221,6 +252,7 @@ def make_roads():
         xs_ = [q[0] for q in r["p"]]; zs_ = [q[1] for q in r["p"]]
         if max(xs_) < X0 - 30 or min(xs_) > X1 + 30 or max(zs_) < Z0 - 30 or min(zs_) > Z1 + 30: continue
         if r["k"] not in KINDS: continue
+        if city.HAS is not None and not any(city.kept(q[0], q[1]) for q in r["p"]): continue  # beyond the outline
         roads.append(r)
     say("roads in the region", len(roads))
     # Junctions: sidewalks and lines stop at the kerb of the road met.
@@ -266,6 +298,7 @@ def make_rails():
     for r in src["rails"]:
         xs_ = [q[0] for q in r["p"]]; zs_ = [q[1] for q in r["p"]]
         if max(xs_) < X0 - 30 or min(xs_) > X1 + 30 or max(zs_) < Z0 - 30 or min(zs_) > Z1 + 30: continue
+        if city.HAS is not None and not any(city.kept(q[0], q[1]) for q in r["p"]): continue
         if r.get("sv") in ("yard", "siding", "spur") and r["k"] == "rail" and not r.get("n"): continue
         a = np.array(densify(r["p"], 10.0), np.float64)
         y = ground(a[:, 0], a[:, 1])
@@ -336,7 +369,43 @@ if "bridges_done" not in roads[0]:
 # Graded flat across under every road at ground level, at the road's height (lesser roads first, so the greater win).
 ORDER = {k: i for i, k in enumerate(["footway", "path", "track", "steps", "service", "living_street", "pedestrian", "residential", "unclassified",
          "tertiary_link", "tertiary", "secondary_link", "secondary", "primary_link", "primary", "trunk_link", "trunk", "motorway_link", "motorway"])}
+def draw_roads_banded(target, sel, label):
+    """For a region too big to draw whole (a county): draw roads' lines into `target` (a float32 grid on disk) a band of
+    rows at a time, each band only the segments that reach it, in the same order as drawn whole."""
+    BAND = 1024
+    nb = (GZ + BAND - 1) // BAND
+    per_band = [[] for _ in range(nb)]
+    for order_i, i in enumerate(sel):
+        r = roads[i]; p = r["p"]; y = r["y"]
+        wpx = max(1, int(round((r["w"] + 2.0) / CELL)))
+        for k in range(len(p) - 1):
+            za, zb = (p[k][1] - Z0) / CELL, (p[k + 1][1] - Z0) / CELL
+            lo, hi = min(za, zb) - wpx - 2, max(za, zb) + wpx + 2
+            for b in range(max(int(lo // BAND), 0), min(int(hi // BAND), nb - 1) + 1):
+                per_band[b].append((order_i, k, i, wpx))
+    M = 32  # each band drawn with this many rows more either side, so a line isn't drawn differently at a band's edge
+    for b in range(nb):
+        j0, j1 = b * BAND, min((b + 1) * BAND, GZ)
+        e0, e1 = max(j0 - M, 0), min(j1 + M, GZ)
+        img = Image.fromarray(np.array(target[e0:e1], np.float32), mode="F"); dh = ImageDraw.Draw(img)
+        segs = sorted(set(per_band[b]) | set(per_band[b - 1] if b > 0 and per_band[b - 1] is not None else []) |
+                      set(per_band[b + 1] if b + 1 < nb else []), key=lambda t: (t[0], t[1]))
+        for _, k, i, wpx in segs:
+            r = roads[i]; p = r["p"]; y = r["y"]
+            dh.line([((p[k][0] - X0) / CELL, (p[k][1] - Z0) / CELL - e0), ((p[k + 1][0] - X0) / CELL, (p[k + 1][1] - Z0) / CELL - e0)],
+                    fill=float((y[k] + y[k + 1]) / 2), width=wpx)
+        target[j0:j1] = np.asarray(img, np.float32)[j0 - e0:j0 - e0 + (j1 - j0)]
+        if b > 0: per_band[b - 1] = None
+    say(label, nb, "bands")
+
 def make_graded():
+    if GX * GZ >= BIG:
+        out = np.lib.format.open_memmap(os.path.join(CACHE, "graded.npy"), "w+", np.float32, (GZ, GX))
+        for j0 in range(0, GZ, 2048): out[j0:j0 + 2048] = RAW[j0:j0 + 2048]
+        sel = [i for i in sorted(range(len(roads)), key=lambda i: ORDER.get(roads[i]["k"], 0))
+               if not (roads[i]["b"] or roads[i]["t"] or roads[i]["k"] in ("footway", "path", "track", "steps"))]
+        draw_roads_banded(out, sel, "ground graded under the roads in")
+        return out
     hgt = Image.fromarray(RAW.copy(), mode="F")
     dh = ImageDraw.Draw(hgt)
     for r in sorted(roads, key=lambda r: ORDER.get(r["k"], 0)):
@@ -361,15 +430,16 @@ else:
 
 # ---------------------------------------------------------------- what covers the ground
 COVER = {"urban": 0, "park": 1, "scrub": 2, "wood": 3, "golf": 4, "parking": 5, "water": 6, "cemetery": 7, "campus": 8, "industrial": 9, "pitch": 10,
-         "sand": 11, "tarmac": 12, "slide": 13, "sea": 14}
+         "sand": 11, "tarmac": 12, "slide": 13, "sea": 14, "farm": 17, "vineyard": 18}  # (14 to 16: the sea, shallow to deep)
 KIND = {"park": "park", "grass": "park", "recreation_ground": "park", "garden": "park", "village_green": "park", "playground": "park", "meadow": "park",
         "nature_reserve": "scrub", "scrub": "scrub", "heath": "scrub", "grassland": "scrub", "bare_rock": "scrub", "cliff": "scrub", "wetland": "scrub",
         "wood": "wood", "forest": "wood", "orchard": "wood", "golf_course": "golf", "parking": "parking", "cemetery": "cemetery", "school": "campus",
         "university": "campus", "college": "campus", "hospital": "campus", "industrial": "industrial", "railway": "industrial", "port": "industrial",
         "brownfield": "industrial", "construction": "industrial", "landfill": "industrial", "quarry": "industrial", "military": "industrial",
         "pitch": "pitch", "stadium": "pitch", "track": "pitch", "sports_centre": "pitch", "beach": "sand", "sand": "sand",
-        "apron": "tarmac", "runway": "tarmac", "taxiway": "tarmac", "helipad": "tarmac"}
-LAYER = ["campus", "industrial", "parking", "scrub", "wood", "park", "cemetery", "golf", "pitch", "sand", "tarmac"]
+        "apron": "tarmac", "runway": "tarmac", "taxiway": "tarmac", "helipad": "tarmac", "farmland": "farm", "farmyard": "farm",
+        "vineyard": "vineyard"}
+LAYER = ["farm", "vineyard", "campus", "industrial", "parking", "scrub", "wood", "park", "cemetery", "golf", "pitch", "sand", "tarmac"]
 AREAS = load("r_areas.json.gz")
 # The Portuguese Bend landslide: the ground that has been moving since 1956 (outline from the reserve's maps, simplified).
 SLIDE = [((lon - LON0) * KX, -(lat - LAT0) * KZ) for lon, lat in city.SLIDE_LONLAT]
@@ -390,9 +460,31 @@ def make_cover():
             wd = num(a.get("w"), 45.0 if a["k"] == "runway" else 23.0)
             dr.line(poly(a["p"]), fill=COVER["tarmac"], width=max(1, int(round(wd / CELL))))
     cover = np.asarray(img).copy()
-    gy, gxx = np.gradient(RAW, CELL)
-    steep = np.hypot(gy, gxx) > 0.22
-    cover[(cover == 0) & steep] = COVER["scrub"]
+    if city.WILD:
+        # Ground the map doesn't cover, away from any building or street, is the country's own (Portland's fields,
+        # Los Angeles County's chaparral and desert), not the city's: anything more than about 130 m from both.
+        F = 16  # on a 128 m grid
+        dev = np.zeros(((GZ + F - 1) // F, (GX + F - 1) // F), bool)
+        bxy = np.load(os.path.join(SRC, "r_bld.npz"))["xy"].reshape(-1, 2)
+        bi = ((bxy[:, 0] - X0) / (CELL * F)).astype(np.int64); bj = ((bxy[:, 1] - Z0) / (CELL * F)).astype(np.int64)
+        ok = (bi >= 0) & (bi < dev.shape[1]) & (bj >= 0) & (bj < dev.shape[0]); dev[bj[ok], bi[ok]] = True
+        for r in roads:
+            if r["k"] in ("footway", "path", "track", "steps", "motorway", "motorway_link", "trunk"): continue
+            q = r["p"]; qi = ((q[:, 0] - X0) / (CELL * F)).astype(np.int64); qj = ((q[:, 1] - Z0) / (CELL * F)).astype(np.int64)
+            ok = (qi >= 0) & (qi < dev.shape[1]) & (qj >= 0) & (qj < dev.shape[0]); dev[qj[ok], qi[ok]] = True
+        dev = ndimage.binary_dilation(dev, iterations=1)
+        cols = np.arange(GX) // F
+        for j0 in range(0, GZ, 2048):
+            j1 = min(j0 + 2048, GZ)
+            near = dev[np.arange(j0, j1) // F][:, cols]
+            band = cover[j0:j1]
+            band[(band == 0) & ~near] = COVER[city.WILD]
+    for j0 in range(0, GZ, 2048):
+        a0, a1 = max(j0 - 1, 0), min(j0 + 2049, GZ)  # a row either side, for the slope at the band's edges
+        gy, gxx = np.gradient(np.asarray(RAW[a0:a1], np.float32), CELL)
+        steep = (np.hypot(gy, gxx) > 0.22)[j0 - a0:j0 - a0 + min(2048, GZ - j0)]
+        band = cover[j0:j0 + 2048]
+        band[(band == 0) & steep] = COVER["scrub"]
     if SLIDE:
         s_img = Image.new("L", (GX, GZ), 0); ImageDraw.Draw(s_img).polygon(poly(SLIDE), fill=1)
         cover[(np.asarray(s_img) == 1) & ~SEA] = COVER["slide"]
@@ -493,16 +585,20 @@ lifted = sorted(set(lifted) | set(eased))
 say("ways lifted to meet:", len(lifted), "; largest step left", round(worst, 2), "; after:", HJ.report(roads))
 r_lifted, r_worst = HJ.join(RAILS["rails"], grade=0.04, skip=())
 say("rail ways lifted:", len(r_lifted), "; largest step left", round(r_worst, 2))
-_img = Image.fromarray(G, mode="F"); _dh = ImageDraw.Draw(_img)
-for i in sorted([i for i in lifted if not roads[i]["b"] and not roads[i]["t"] and roads[i]["k"] not in ("footway", "path", "track", "steps")],
-                key=lambda i: ORDER.get(roads[i]["k"], 0)):
-    r = roads[i]; p = r["p"]; y = r["y"]
-    wpx = max(1, int(round((r["w"] + 2.0) / CELL)))
-    for k in range(len(p) - 1):
-        _dh.line([((p[k][0] - X0) / CELL, (p[k][1] - Z0) / CELL), ((p[k + 1][0] - X0) / CELL, (p[k + 1][1] - Z0) / CELL)],
-                 fill=float((y[k] + y[k + 1]) / 2), width=wpx)
-G[:] = np.asarray(_img, np.float32)
-del _img, _dh
+_regrade = sorted([i for i in lifted if not roads[i]["b"] and not roads[i]["t"] and roads[i]["k"] not in ("footway", "path", "track", "steps")],
+                  key=lambda i: ORDER.get(roads[i]["k"], 0))
+if GX * GZ >= BIG:
+    draw_roads_banded(G, _regrade, "ground regraded under lifted roads in")
+else:
+    _img = Image.fromarray(G, mode="F"); _dh = ImageDraw.Draw(_img)
+    for i in _regrade:
+        r = roads[i]; p = r["p"]; y = r["y"]
+        wpx = max(1, int(round((r["w"] + 2.0) / CELL)))
+        for k in range(len(p) - 1):
+            _dh.line([((p[k][0] - X0) / CELL, (p[k][1] - Z0) / CELL), ((p[k + 1][0] - X0) / CELL, (p[k + 1][1] - Z0) / CELL)],
+                     fill=float((y[k] + y[k + 1]) / 2), width=wpx)
+    G[:] = np.asarray(_img, np.float32)
+    del _img, _dh
 for lm in (landmarks if not hasattr(LMR, "after_join") else []):
     if lm["kind"] in ("arches", "suspension", "cablestay"):
         line = LMR.deck_line(roads, np.array(lm["p"], np.float64).reshape(-1, 2), lm["lateral"], lm.get("span"))
@@ -587,6 +683,7 @@ def make_buildings():
         if HAS_PARTS[i]: continue
         c = BC[i]
         if not (X0 <= c[0] < X1 and Z0 <= c[1] < Z1): continue
+        if not city.kept(c[0], c[1]): continue  # beyond the region's outline (a county's line)
         nm = BNAME[i]
         if nm in SKIP_NAMES: continue
         if DROPPED[i]: continue
@@ -681,15 +778,23 @@ def bld_bytes(recs, ox, oz, rel):
 
 # The ground, everywhere, in decimetres, and what covers it. The sea is flat at 0.3 m below the datum, its depth
 # kept as its cover (14 shallow, 15, 16 deep) for its colour.
-Gs = G.copy()
-if city.WATER == "coastline": Gs[SEA] = -0.3
-Gdm = np.round(Gs * 10).clip(-32768, 32767).astype("<i2")
-cv = cover.astype(np.uint8).copy()
-depth = -RAW
-if city.WATER == "coastline":
-    cv[SEA] = np.where(depth[SEA] < 6, 14, np.where(depth[SEA] < 25, 15, 16)).astype(np.uint8)
+if GX * GZ >= BIG:
+    Gdm = np.lib.format.open_memmap(os.path.join(CACHE, "out_h.npy"), "w+", "<i2", (GZ, GX))
+    cv = np.lib.format.open_memmap(os.path.join(CACHE, "out_c.npy"), "w+", np.uint8, (GZ, GX))
 else:
-    cv[SEA] = 15  # a river's middle depth colour
+    Gdm = np.zeros((GZ, GX), "<i2"); cv = np.zeros((GZ, GX), np.uint8)
+for j0 in range(0, GZ, 2048):
+    j1 = min(j0 + 2048, GZ)
+    Gs = np.array(G[j0:j1], np.float32); sea = np.asarray(SEA[j0:j1])
+    if city.WATER == "coastline": Gs[sea] = -0.3
+    Gdm[j0:j1] = np.round(Gs * 10).clip(-32768, 32767).astype("<i2")
+    c = np.array(cover[j0:j1], np.uint8)
+    depth = -np.asarray(RAW[j0:j1])
+    if city.WATER == "coastline":
+        c[sea] = np.where(depth[sea] < 6, 14, np.where(depth[sea] < 25, 15, 16)).astype(np.uint8)
+    else:
+        c[sea] = 15  # a river's middle depth colour
+    cv[j0:j1] = c
 import ground_tiles
 say("ground squares written:", ground_tiles.write(OUT, Gdm, cv, X0, Z0, CELL, SQ, NX, NZ, getattr(city, "HAS", None)))
 # Each square's buildings and pools.

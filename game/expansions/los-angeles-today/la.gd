@@ -27,6 +27,7 @@ const Metro = preload("res://expansions/los-angeles-today/la_metro.gd")
 const Build = preload("res://expansions/los-angeles-today/la_build.gd")
 const BLOCK := 4  # far away, the ground is drawn in blocks of 4 by 4 squares
 const COARSE := 12  # every 12th point of the 8 m grid (96 m)
+const FAR_GROUND := 42000.0  # the far ground is made this far round where you're looking (and further, the higher you are)
 ## The city's mayor in this scenario (the owner, 8 Dec: "You should make Zora the Mayor of Los Angeles"). A character
 ## of the game's, not the city's real mayor.
 const MAYOR := "Zora"
@@ -42,7 +43,8 @@ const ROAD_COL := {"motorway": Color(0.36, 0.36, 0.37), "motorway_link": Color(0
 const WALKS := ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "trunk"]
 const COVER_COL := [Color(0.56, 0.56, 0.49), Color(0.38, 0.54, 0.28), Color(0.45, 0.46, 0.32), Color(0.3, 0.42, 0.25), Color(0.38, 0.6, 0.3),
 	Color(0.42, 0.42, 0.43), Color(0.3, 0.42, 0.48), Color(0.4, 0.55, 0.32), Color(0.62, 0.61, 0.56), Color(0.55, 0.53, 0.5), Color(0.35, 0.57, 0.29),
-	Color(0.86, 0.8, 0.64), Color(0.33, 0.33, 0.34), Color(0.56, 0.5, 0.4), Color(0.21, 0.43, 0.52), Color(0.18, 0.39, 0.5), Color(0.16, 0.36, 0.48)]
+	Color(0.86, 0.8, 0.64), Color(0.33, 0.33, 0.34), Color(0.56, 0.5, 0.4), Color(0.21, 0.43, 0.52), Color(0.18, 0.39, 0.5), Color(0.16, 0.36, 0.48),
+	Color(0.44, 0.52, 0.32), Color(0.5, 0.45, 0.34)]  # 17 fields (a winter's grass and wheat), 18 vineyards (rows of bare vines)
 const SEA := 14  # cover 14 to 16: the sea, shallow to deep
 const SPEED := {"motorway": 29.0, "trunk": 22.0, "motorway_link": 16.0, "trunk_link": 14.0, "primary": 14.0, "primary_link": 11.0,
 	"secondary": 13.0, "secondary_link": 10.0, "tertiary": 11.0, "tertiary_link": 9.0, "residential": 8.5, "unclassified": 8.5}
@@ -149,6 +151,8 @@ var _signals: Array = []  # [{p, axis, w, sq}]: where three or more streets meet
 var _sig_sq := {}  # square -> [signal index]
 var _sig_t := 0.0
 var _tree_mesh: ArrayMesh
+var _forest_mesh: ArrayMesh  # the trees of a wood: broadleaf (Los Angeles' oaks), or firs (conifers, Portland)
+var conifers := false
 var _palm_mesh: ArrayMesh
 var _lamp_mesh: ArrayMesh
 var _banner_mesh: ArrayMesh  # a pole banner: Mayor Zora's poster, printed both sides
@@ -344,6 +348,11 @@ func _h(i: int, j: int) -> float:
 	if t.is_empty():
 		return -0.3
 	return t.decode_s16(((j - sj * _per) * (_per + 1) + (i - si * _per)) * 2) * 0.1
+
+
+## Whether a cover is the sea, or a river (14 to 16; fields and vineyards come after, 17 and 18).
+static func is_water(cv: int) -> bool:
+	return cv >= SEA and cv <= SEA + 2
 
 
 ## The coarse grid's height and cover (every cstep-th point of the 8 m grid).
@@ -644,7 +653,7 @@ func _ground_col(i: int, j: int) -> Color:
 ## The colour of the ground at grid point i, j: covered by `cv`, rising `east` and `south` to the next points.
 func _col_of(cv: int, i: int, j: int, _h0: float, east: float, south: float) -> Color:
 	var c: Color = COVER_COL[cv]
-	if cv >= SEA:
+	if is_water(cv):
 		var w := float(((i * 73856093) ^ (j * 19349663)) & 1023) / 1023.0
 		var o := c * (0.97 + w * 0.06)
 		o.a = 1.0
@@ -665,7 +674,7 @@ func _coarse_col(ci: int, cj: int) -> Color:
 	var i := ci * cstep
 	var j := cj * cstep
 	var n := float(((i * 73856093) ^ (j * 19349663)) & 1023) / 1023.0
-	if cv >= SEA:
+	if is_water(cv):
 		var o := c * (0.97 + n * 0.06)
 		o.a = 1.0
 		return o
@@ -780,15 +789,34 @@ func _coarse_ground() -> void:
 	var per := int(square / cell)
 	var bx := ceili(float(nx) / BLOCK)
 	var bz := ceili(float(nz) / BLOCK)
+	var focus := _focus()
 	for bj in bz:
 		for bi in bx:
-			var mi := MeshInstance3D.new()
-			mi.name = "Ground_%d_%d" % [bi, bj]
-			mi.material_override = mat
-			add_child(mi)
-			var blk := {"mi": mi, "i0": bi * BLOCK * per, "j0": bj * BLOCK * per, "dirty": true}
+			var blk := {"mi": null, "i0": bi * BLOCK * per, "j0": bj * BLOCK * per, "dirty": false,
+				"centre": Vector2(x0 + (bi + 0.5) * BLOCK * square, z0 + (bj + 0.5) * BLOCK * square)}
 			_blocks.append(blk)
-			_rebuild_block(blk)
+			if focus.distance_to(blk["centre"]) < _far_reach():
+				_rebuild_block(blk)
+
+
+## How far off the far ground is drawn: beyond the fog at street level; all of it from high enough (a county's blocks
+## aren't all made at once).
+func _far_reach() -> float:
+	return FAR_GROUND + float(rig.distance) * 1.5 if rig != null else FAR_GROUND
+
+
+## The far ground's blocks come and go with where you're looking: made within reach, let go well beyond it.
+func _far_blocks_step() -> void:
+	var focus := _focus()
+	var reach := _far_reach()
+	for blk in _blocks:
+		var d := focus.distance_to(blk["centre"])
+		if blk["mi"] == null and d < reach:
+			blk["dirty"] = true
+		elif blk["mi"] != null and d > reach + 8000.0:
+			(blk["mi"] as Node).queue_free()
+			blk["mi"] = null
+			blk["dirty"] = false
 
 
 func _rebuild_block(blk: Dictionary) -> void:
@@ -802,6 +830,12 @@ func _rebuild_block(blk: Dictionary) -> void:
 		for i in range(bi, mini(bi + BLOCK, nx)):
 			if squares[i + j * nx]["detail"] != null:
 				skip[i + j * nx] = true
+	if blk["mi"] == null:
+		var mi := MeshInstance3D.new()
+		mi.name = "Ground_%d_%d" % [bi, bj]
+		mi.material_override = mat
+		add_child(mi)
+		blk["mi"] = mi
 	(blk["mi"] as MeshInstance3D).mesh = _ground_mesh(i0, j0, BLOCK * per, COARSE, false, skip)
 	blk["dirty"] = false
 
@@ -850,6 +884,8 @@ var _detailed := {}  # squares drawn in detail
 func _focus() -> Vector2:
 	if car != null and car.visible and mode == "drive":
 		return Vector2(car.position.x, car.position.z)
+	if rig == null:
+		return _xz(start_car.x, start_car.y)  # (before the camera is made: where you start)
 	return Vector2(rig.position.x, rig.position.z)
 
 
@@ -861,7 +897,7 @@ func _let_go(k: int) -> void:
 	banner_count -= int(sq["banners"])
 	sq["banners"] = 0
 	_detailed.erase(k)
-	_block_of(k)["dirty"] = true
+	_block_of(k)["dirty"] = _block_of(k)["mi"] != null
 
 
 func _detail(k: int) -> void:
@@ -892,7 +928,7 @@ func _detail(k: int) -> void:
 	sq["detail"] = root
 	sq["tile"] = tile
 	_detailed[k] = true
-	_block_of(k)["dirty"] = true
+	_block_of(k)["dirty"] = _block_of(k)["mi"] != null
 
 
 func _draw_pools(bt: Tri, tile: Dictionary) -> void:
@@ -1494,6 +1530,16 @@ func _furniture_meshes() -> void:
 	_prism(t, Vector3.ZERO, 0.18, 3.0, 6, Color(0.36, 0.27, 0.2))
 	_blob(t, Vector3(0, 4.6, 0), 2.6, 2.2, Color(0.27, 0.42, 0.22))
 	_tree_mesh = _to_mesh(t, mat)
+	var f := Tri.new()
+	if conifers:
+		# A Douglas fir: a tall trunk, its crown in four tiers narrowing to the top (scaled 0.7 to 1.4 each).
+		_prism(f, Vector3.ZERO, 0.3, 6.0, 5, Color(0.33, 0.25, 0.19))
+		for q in 4:
+			_cone(f, Vector3(0, 4.0 + q * 4.2, 0), 3.4 - q * 0.65, 6.5, 7, Color(0.13, 0.27, 0.17).lightened(q * 0.03))
+	else:
+		_prism(f, Vector3.ZERO, 0.22, 3.5, 5, Color(0.36, 0.27, 0.2))
+		_blob(f, Vector3(0, 5.2, 0), 3.4, 2.6, Color(0.25, 0.36, 0.2))
+	_forest_mesh = _to_mesh(f, mat)
 	var p := Tri.new()
 	_prism(p, Vector3.ZERO, 0.2, 14.0, 6, Color(0.5, 0.42, 0.33))
 	for k in 8:
@@ -1565,6 +1611,21 @@ func _prism(t: Tri, at: Vector3, r: float, h: float, sides: int, col: Color) -> 
 		t.wall(p0, p1, at.y + h, at.y, Vector3(cos((a0 + a1) / 2.0), 0, sin((a0 + a1) / 2.0)), col)
 
 
+## A cone from a ring of radius r at `at` up to a point h above it.
+func _cone(t: Tri, at: Vector3, r: float, h: float, sides: int, col: Color) -> void:
+	var top := at + Vector3(0, h, 0)
+	for k in sides:
+		var a0 := TAU * k / sides
+		var a1 := TAU * (k + 1) / sides
+		var p0 := at + Vector3(cos(a0), 0, sin(a0)) * r
+		var p1 := at + Vector3(cos(a1), 0, sin(a1)) * r
+		var out := Vector3(cos((a0 + a1) / 2.0), r / h, sin((a0 + a1) / 2.0)).normalized()
+		t.v.append_array([p0, p1, top])
+		for z in 3:
+			t.n.append(out)
+			t.c.append(col)
+
+
 ## A rounded crown: a double cone of eight sides.
 func _blob(t: Tri, at: Vector3, r: float, h: float, col: Color) -> void:
 	for k in 8:
@@ -1596,6 +1657,32 @@ func _box3(t: Tri, c: Vector3, size: Vector3, col: Color) -> void:
 
 
 ## The trees, street lights and signals of one square.
+## The trees of a square's woods: where the ground is wood (forest, woodland, orchard), one about every 16 m by 16 m
+## (some gaps), set off their grid a little, each its own height and turn.
+func _woods(k: int) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var t := _gtile(k)
+	if t.is_empty():
+		return out
+	var p1 := _per + 1
+	var i0 := (k % nx) * _per
+	var j0 := floori(float(k) / nx) * _per
+	for lj in range(1, _per, 2):
+		for li in range(1, _per, 2):
+			var q := lj * p1 + li
+			if t[p1 * p1 * 2 + q] != 3:
+				continue
+			var roll := ((i0 + li) * 73856093) ^ ((j0 + lj) * 19349663)
+			if roll & 7 < 2:
+				continue  # a gap
+			var x := x0 + (i0 + li) * cell + float((roll >> 4) & 15) - 7.5
+			var z := z0 + (j0 + lj) * cell + float((roll >> 8) & 15) - 7.5
+			var sc := 0.7 + float((roll >> 12) & 15) / 15.0 * 0.7
+			var b := Basis(Vector3.UP, float((roll >> 16) & 255) / 255.0 * TAU).scaled(Vector3(sc, sc, sc))
+			out.append(Transform3D(b, Vector3(x, ground(x, z) - 0.3, z)))
+	return out
+
+
 func _furniture(root: Node3D, k: int) -> void:
 	var trees: Array[Transform3D] = []
 	var palms: Array[Transform3D] = []
@@ -1656,7 +1743,8 @@ func _furniture(root: Node3D, k: int) -> void:
 				d += 4.0
 			since_tree += seg
 			since_lamp += seg
-	for group in [[trees, _tree_mesh], [palms, _palm_mesh], [lamps, _lamp_mesh], [posters, _banner_mesh]]:
+	var woods := _woods(k)
+	for group in [[trees, _tree_mesh], [palms, _palm_mesh], [lamps, _lamp_mesh], [posters, _banner_mesh], [woods, _forest_mesh]]:
 		var list: Array = group[0]
 		if list.is_empty():
 			continue
@@ -2255,6 +2343,7 @@ func _process(delta: float) -> void:
 		_update_hud()
 		# The basin's haze thins as you rise above it, so the whole region can be seen from high up.
 		env.fog_density = haze * clampf(2500.0 / maxf(float(rig.distance), 1.0), 0.06, 1.0)
+		_far_blocks_step()
 	if not _queue.is_empty():
 		_detail(_queue.pop_front())
 	else:

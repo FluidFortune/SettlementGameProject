@@ -1623,10 +1623,19 @@ times; 250 MB if the back country's ground is coarser). What stands in the way i
   for the county). Now each square's ground is its own file, loaded when wanted, and a coarse grid (96 m) draws the far
   ground and places the labels. A region needn't be a rectangle: a square may have no ground (the sea between the
   mainland and Catalina).
-- *Next: the region tools by block,* so the build doesn't hold the county's grids at once either (the build machine has
-  7 GB); and the road network loaded in pieces if it proves too big held whole.
-- *The data.* The county needs OpenStreetMap's Southern California extract and Portland's the Oregon one; the build
-  machine can't reach where they're published, the owner's computer can (waiting on the owner's OK to pass them across).
+- *The region tools for a county (done):* the survey's heights are made a band of rows at a time from only the tiles
+  each needs (the county's tiles held at once would want 8 GB); a region past 120 million grid points keeps its grids on
+  disk and grades the ground under its roads a band at a time (drawn with a margin so the bands join exactly: Los
+  Angeles' ground comes out the same to the centimetre). A region can have an outline (Los Angeles County's, from
+  OpenStreetMap): only the squares it touches, and one more round them, keep ground, roads and buildings.
+- *The far ground by where you are:* its blocks are made within 42 km of where you're looking (further the higher you
+  are) and let go beyond, so a county's 3,000 blocks aren't all made when it opens.
+- *The data* came by way of the owner's computer (its VM reaches Geofabrik, the build machine doesn't; owner's OK,
+  20 Dec): Southern California, Oregon and Washington, cut to each region.
+- *Portland's south-west (done, 20 Dec):* to Forest Grove, Hagg Lake and McMinnville (96 by 77 squares). For the country:
+  woods planted with Douglas firs, fields and vineyards (the Dundee Hills) in their own colours, and ground the map leaves
+  blank away from buildings and streets drawn as field rather than city (`wild` in region.json; Los Angeles County's will
+  be chaparral).
 - *Later, open (owner):* a bridge to Catalina; tunnels to the Antelope Valley; "a few future design decisions that would
   potentially improve traffic flow".
 

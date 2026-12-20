@@ -14,11 +14,12 @@ func _init() -> void:
 	mayor = ""
 	banners = false
 	palm_streets = false
+	conifers = true
 	landmarks_script = preload("res://expansions/portland-today/pdx_landmarks.gd")
 	city_name = "Portland"
-	title_line = "PORTLAND, TODAY · Hillsboro to Gresham, Vancouver to Oregon City · prototype"
+	title_line = "PORTLAND, TODAY · Forest Grove and McMinnville to Gresham, Vancouver to Oregon City · prototype"
 	city_line = "City of Portland, Oregon"
-	welcome = "Welcome to Portland.\nHillsboro to Troutdale, Vancouver to Oregon City. Keys 1–0 go to places. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey."
+	welcome = "Welcome to Portland.\nForest Grove and McMinnville to Troutdale, Vancouver to Oregon City. Keys 1–0 go to places. Map data © OpenStreetMap contributors; heights from the USGS 3DEP survey."
 	haze = 0.000022  # clearer than the Los Angeles basin's: the mountains show
 	start_car = Vector2(-122.6789, 45.5183)  # SW Broadway, beside Pioneer Courthouse Square
 	places = [
@@ -28,8 +29,8 @@ func _init() -> void:
 		["The Fremont Bridge and the Pearl", -122.6835, 45.5385, 200.0, -20.0, 900.0],
 		["OHSU, the aerial tram and South Waterfront", -122.6720, 45.4990, 300.0, -22.0, 900.0],
 		["Washington Park and Pittock Mansion", -122.7160, 45.5200, 240.0, -26.0, 1100.0],
-		["The Lloyd District: Moda Center and the Convention Center", -122.6640, 45.5300, 250.0, -24.0, 900.0],
-		["PDX and the Columbia", -122.5970, 45.5880, 20.0, -24.0, 2200.0],
+		["Forest Grove and Hagg Lake", -123.2050, 45.4800, 200.0, -18.0, 2600.0],
+		["McMinnville, at the end of 99W", -123.1980, 45.2100, 330.0, -22.0, 1300.0],
 		["Vancouver and the Interstate Bridge", -122.6740, 45.6150, 180.0, -20.0, 1200.0],
 		["Oregon City and Willamette Falls", -122.6180, 45.3525, 330.0, -22.0, 1000.0],
 	]

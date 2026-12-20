@@ -34,9 +34,10 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	print("  opened in %d ms: %d roads, %d towers, %d squares" % [Time.get_ticks_msec() - t0, s.nr, int(s.towers["count"]), s.squares.size()])
-	check(s.built_ok and s.squares.size() == 62 * 51, "the region opens: 62 by 51 squares of 768 m, Hillsboro to Gresham, Vancouver to Oregon City")
+	check(s.built_ok and s.squares.size() == 96 * 77, "the region opens: 96 by 77 squares of 768 m, Forest Grove and McMinnville to Gresham, Vancouver to Oregon City")
 	check(s.nr > 120000 and int(s.towers["count"]) > 150, "with its streets (%d) and its towers (%d over 40 m)" % [s.nr, int(s.towers["count"])])
-	check(DirAccess.get_files_at(s.data_dir + "tiles").size() == 62 * 51, "each square's buildings in their own file")
+	check(DirAccess.get_files_at(s.data_dir + "tiles").size() == 96 * 77 and DirAccess.get_files_at(s.data_dir + "ground").size() == 96 * 77,
+		"each square's buildings and ground in their own files")
 	check(s.mayor == "" and not s.banners and s.banner_count == 0 and not s.palm_streets, "it's Portland: no Mayor Zora banners, no palm-lined streets")
 	check(s.places.size() == 10, "keys 1–0 go to ten places")
 	# ---- the hills, against heights the map records
@@ -64,7 +65,7 @@ func _run() -> void:
 		var at: Vector2 = s._xz(float(q[0]), float(q[1]))
 		var i := clampi(int((at.x - s.x0) / s.cell), 0, s.gx - 1)
 		var j := clampi(int((at.y - s.z0) / s.cell), 0, s.gz - 1)
-		if s.cover_ij(i, j) >= s.SEA:
+		if s.is_water(s.cover_ij(i, j)):
 			wet += 1
 			levels.append(float(s.ground(at.x, at.y)))
 		else:
