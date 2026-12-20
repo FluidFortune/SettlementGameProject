@@ -107,6 +107,17 @@ func _run() -> void:
 									bd = g
 									bestp = s.all_pts[q]
 					print("  nearest ", c[4], " ", bestp, " ", int(bd), " m away")
+			var steep := 0.0
+			var at_k := 0
+			for k in range(1, ys.size()):
+				var g := absf(ys[k] - ys[k - 1]) / maxf(pts[k].distance_to(pts[k - 1]), 0.3)
+				if g > steep:
+					steep = g
+					at_k = k
+			if OS.get_cmdline_user_args().has("trace") and str(c[0]) == "sixth_street_viaduct":
+				for k in range(0, pts.size(), 20):
+					print("  at ", k, " ", pts[k], " ", ys[k])
+			print(c[0], " steepest ", snappedf(steep * 100.0, 0.1), "% at ", at_k, " m: ", pts[at_k], " ", ys[maxi(at_k - 2, 0)], " -> ", ys[mini(at_k + 2, ys.size() - 1)])
 			print(c[0], " route ", pts.size(), " m (want ", int(want), ") ", names)
 		quit()
 		return
@@ -154,13 +165,13 @@ func _clip(n: int, c: Array) -> void:
 		s._hud_msg.text = ""
 		for k in PREROLL:
 			await _tick()
-		var first := frame
-		var frames := int(float(c[5]) * 30.0)
-		for k in frames:
-			s.rig.yaw_deg = float(c[3]) + 9.0 * float(k) / frames
+		var view_first := frame
+		var view_frames := int(float(c[5]) * 30.0)
+		for k in view_frames:
+			s.rig.yaw_deg = float(c[3]) + 9.0 * float(k) / view_frames
 			s.rig._apply()
 			await _tick()
-		print("CLIP %d %s %d %d" % [n, c[0], first, frame])
+		print("CLIP %d %s %d %d" % [n, c[0], view_first, frame])
 		return
 	var route := _route(at, float(c[3]), str(c[4]), float(c[6]) * (float(c[5]) + PREROLL / 30.0) + 60.0)
 	var pts: PackedVector2Array = route[0]

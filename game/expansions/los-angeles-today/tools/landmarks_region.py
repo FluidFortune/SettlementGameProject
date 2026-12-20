@@ -208,62 +208,35 @@ def build(ctx):
     if ec: landmarks.append({"kind": "clock", "n": "Eastern Columbia Building", "p": [], "c": [r1(v) for v in np.array(ec["p"]).mean(axis=0)], "drop": False, "h": 57.8})
 
     # ---- bridges: the deck is the map's roads; the structure is built here along it.
-    def bridge_line(outline_name, peak=None, grade=0.05, span=None):
+    def bridge_line(outline_name, peak=None, grade=0.05, span=None, lateral=40.0):
         b = find(outline_name)
         if b is None: return None, None
         poly = np.array(b["p"])
-        if peak is not None and span is not None:
-            # Along the bridge's line through its middle: level over the main span, falling away at `grade` toward
-            # both ends, over every bridge way in its corridor (the approaches are viaducts too).
-            c0 = poly.mean(axis=0)
-            _, _, vt = np.linalg.svd(poly - c0); ua = vt[0]; va = np.array([-ua[1], ua[0]])
-            for r in roads:
-                if not r["b"] or r["k"] in ("footway", "steps", "track"): continue
-                p = r["p"].astype(np.float64)
-                t = (p - c0) @ ua; sd = (p - c0) @ va
-                near = (np.abs(sd) < 150) & (np.abs(t) < 2200)
-                if not near.any(): continue
-                hump = peak - grade * np.maximum(0.0, np.abs(t) - span / 2.0)
-                r["y"] = np.where(near, np.maximum(r["y"], hump), r["y"]).astype(np.float32)
-        elif peak is not None:
-            # The survey's ground has no bridge in it: a high bridge's deck is laid here at its real height, rising
-            # from its ends at no more than `grade` to `peak` (its clearance over the channel plus the deck).
+        if peak is not None:
+            # The survey's ground has no bridge in it: the deck is laid at its real height, level over the main span
+            # and falling away at `grade` toward both ends, on every bridge way along the bridge's line (the approaches
+            # are viaducts too). Where the approaches meet the roads on the ground is evened out afterwards (heights.py).
+            c0, ua, va = corridor(poly, roads)
             for r in roads:
                 if not r["b"] or r["k"] in ("footway", "path", "steps", "track"): continue
                 p = r["p"].astype(np.float64)
-                if np.mean([inside(q, poly) for q in p[::2]]) < 0.2: continue
-                sa = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]); L = sa[-1]
-                y0, y1 = float(r["y"][0]), float(r["y"][-1])
-                hump = np.minimum(peak, np.minimum(y0 + grade * sa, y1 + grade * (L - sa)))
-                k = np.ones(5) / 5.0
-                hump = np.convolve(np.pad(hump, 2, mode="edge"), k, mode="valid")
-                r["y"] = np.maximum(r["y"], hump).astype(np.float32)
-        pts = []
-        for r in roads:
-            if not r["b"] or r["k"] in ("footway", "path", "steps", "track"): continue
-            p = r["p"]
-            if p[:, 0].max() < poly[:, 0].min() - 5 or p[:, 0].min() > poly[:, 0].max() + 5 or p[:, 1].max() < poly[:, 1].min() - 5 or p[:, 1].min() > poly[:, 1].max() + 5: continue
-            for q, y in zip(p, r["y"]):
-                if inside(q, poly): pts.append((float(q[0]), float(q[1]), float(y)))
-        if len(pts) < 2: return b, None
-        pts = np.array(pts)
-        # The two points furthest apart are its ends; the deck's height along it from the roads' own heights.
-        c = pts[:, :2].mean(axis=0)
-        u, s, vt = np.linalg.svd(pts[:, :2] - c)
-        axis = vt[0]
-        t = (pts[:, :2] - c) @ axis
-        a = pts[np.argmin(t)]; e = pts[np.argmax(t)]
-        order = np.argsort(t)
-        prof = [[round(float(t[k] - t.min()), 1), round(float(pts[k, 2]), 2)] for k in order[::max(1, len(order) // 60)]]
-        width = float(np.ptp((pts[:, :2] - c) @ np.array([-axis[1], axis[0]]))) + 8.0
-        return b, {"from": [r1(a[0]), r1(a[1])], "to": [r1(e[0]), r1(e[1])], "prof": prof, "width": round(width, 1)}
-    for kind, name, outline, peak, extra in (("arches", "Sixth Street Viaduct", "6th Street Viaduct", None, {"pairs": 10}),
-            ("suspension", "Vincent Thomas Bridge", "Vincent Thomas Bridge", 59.0, {"span": 457.0, "tower": 111.0}),  # 56 m (185 ft) clear
-            ("cablestay", "Long Beach International Gateway", "Long Beach International Gateway", 66.0, {"span": 305.0, "tower": 157.0})):  # 62 m (205 ft) clear
-        b, line = bridge_line(outline, peak, 0.05 if kind == "suspension" else 0.055, extra["span"] if kind == "cablestay" else None)
+                t = (p - c0) @ ua; sd = (p - c0) @ va
+                near = (np.abs(sd) < lateral) & (np.abs(t) < 2200)
+                if not near.any(): continue
+                hump = peak - grade * np.maximum(0.0, np.abs(t) - span / 2.0)
+                r["y"] = np.where(near, np.maximum(r["y"], hump), r["y"]).astype(np.float32)
+        return b, deck_line(roads, poly, lateral)
+    for kind, name, outline, peak, grade, span, lateral, extra in (
+            ("arches", "Sixth Street Viaduct", "6th Street Viaduct", None, 0.05, None, 16.0, {"pairs": 10}),
+            ("suspension", "Vincent Thomas Bridge", "Vincent Thomas Bridge", 59.0, 0.05, 457.0, 24.0, {"span": 457.0, "tower": 111.0}),  # 56 m (185 ft) clear
+            ("cablestay", "Long Beach International Gateway", "Long Beach International Gateway", 66.0, 0.055, 305.0, 150.0, {"span": 305.0, "tower": 157.0})):  # 62 m (205 ft) clear
+        b, line = bridge_line(outline, peak, grade, span, lateral)
         if line is None:
             print("  no bridge deck:", name); continue
-        add(kind, name, b, kind == "suspension", **line, **extra)
+        lm = add(kind, name, b, kind == "suspension", lateral=lateral, **line, **extra)
+        if kind == "arches":
+            lm["path"] = deck_path(roads, np.array(b["p"], np.float64))
+            lm["rises"] = arch_rises(lm, roads, AREAS, inside)
 
     # ---- the harbour and the coast
     qm = find("The Queen Mary"); add("liner", "The Queen Mary", qm, True)
@@ -441,3 +414,124 @@ def build(ctx):
         return col
     return {"landmarks": landmarks, "drop": drop, "recolour": recolour, "styles": styles, "skip": {"Greek Theatre"},
             "height_fix": height_fix, "colour_fix": colour_fix}
+
+
+def corridor(poly, roads=None):
+    """A bridge's line: its middle, the direction along it, and across it. From the bridge ways inside its outline where
+    there are enough of them (an outline can take in its ramps and run off to one side), else from the outline."""
+    poly = np.asarray(poly, np.float64).reshape(-1, 2)
+    pts = []
+    if roads is not None:
+        x0, z0 = poly.min(axis=0); x1, z1 = poly.max(axis=0)
+        for r in roads:
+            if not r["b"] or r["k"] in ("footway", "path", "steps", "track", "service"): continue
+            p = r["p"].astype(np.float64)
+            if p[:, 0].max() < x0 or p[:, 0].min() > x1 or p[:, 1].max() < z0 or p[:, 1].min() > z1: continue
+            for q in p:
+                if x0 <= q[0] <= x1 and z0 <= q[1] <= z1 and _inside(q, poly): pts.append(q)
+    src = np.array(pts) if len(pts) >= 10 else poly
+    c0 = src.mean(axis=0)
+    _, _, vt = np.linalg.svd(src - c0)
+    ua = vt[0]
+    return c0, ua, np.array([-ua[1], ua[0]])
+
+
+def _inside(pt, poly):
+    x, z = pt; c = False; n = len(poly)
+    for i in range(n):
+        x1, z1 = poly[i]; x2, z2 = poly[(i + 1) % n]
+        if (z1 > z) != (z2 > z) and x < (x2 - x1) * (z - z1) / (z2 - z1) + x1: c = not c
+    return c
+
+
+def deck_line(roads, poly, lateral):
+    """The deck along a bridge, from the bridge ways near its line: its two ends, its height every 10 m (the main deck,
+    the highest way there, so a ramp alongside doesn't drag it down) and its width."""
+    c0, ua, va = corridor(poly, roads)
+    pts = []
+    for r in roads:
+        if not r["b"] or r["k"] in ("footway", "path", "steps", "track"): continue
+        p = r["p"].astype(np.float64)
+        if p[:, 0].max() < c0[0] - 2500 or p[:, 0].min() > c0[0] + 2500 or p[:, 1].max() < c0[1] - 2500 or p[:, 1].min() > c0[1] + 2500: continue
+        t = (p - c0) @ ua; sd = (p - c0) @ va
+        poly2 = np.asarray(poly, np.float64).reshape(-1, 2)
+        pt = (poly2 - c0) @ ua
+        ok = (np.abs(sd) < lateral) & (t >= pt.min() - 5) & (t <= pt.max() + 5)
+        for k in np.nonzero(ok)[0]:
+            pts.append((t[k], sd[k], float(r["y"][k])))
+    if len(pts) < 2: return None
+    pts = np.array(pts)
+    t0, t1 = pts[:, 0].min(), pts[:, 0].max()
+    bins = np.arange(t0, t1 + 10.0, 10.0)
+    prof = []
+    for x in bins:
+        m = np.abs(pts[:, 0] - x) <= 6.0
+        if m.any(): prof.append([round(float(x - t0), 1), round(float(pts[m, 2].max()), 2)])
+    mid = float(np.median(pts[:, 1]))
+    a = c0 + ua * t0 + va * mid; e = c0 + ua * t1 + va * mid
+    width = float(np.ptp(pts[:, 1])) + 8.0
+    r1 = lambda v: round(float(v), 1)
+    return {"from": [r1(a[0]), r1(a[1])], "to": [r1(e[0]), r1(e[1])], "prof": prof, "width": round(width, 1)}
+
+
+def arch_rises(lm, roads, AREAS, inside):
+    """The Sixth Street Viaduct's arches, pair by pair along its path: 18.3 m (60 ft) for the two pairs nearest the Los
+    Angeles River, 12.2 m (40 ft) for the pair by the 101 at Boyle Heights, 9.1 m (30 ft) for the rest (City of Los
+    Angeles, HNTB). The pairs are spread as la_landmarks.gd spreads them: over the middle 76% of the path."""
+    raw = lm.get("path", [])
+    if len(raw) < 12: return []
+    P = np.array(raw, np.float64).reshape(-1, 3)[:, :2]
+    cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))]); L = float(cum[-1])
+    def at(d): return np.array([np.interp(d, cum, P[:, 0]), np.interp(d, cum, P[:, 1])])
+    n = int(lm.get("pairs", 10)); start = L * 0.12; span = L * 0.76 / n
+    centres = [start + (k + 0.5) * span for k in range(n)]
+    river = None
+    for ar in AREAS:
+        if ar.get("n") == "Los Angeles River" and ar["k"] == "water" and len(ar["p"]) >= 3:
+            poly = np.array(ar["p"], np.float64)
+            wet = [d for d in np.arange(0.0, L, 5.0) if inside(at(d), poly)]
+            if wet: river = float(np.mean(wet))
+    # The 101 is past the map's end of the viaduct, at Boyle Heights: the east end.
+    fwy = centres[-1] if P[-1, 0] > P[0, 0] else centres[0]
+    rises = [9.1] * n
+    if river is not None:
+        for k in sorted(range(n), key=lambda k: abs(centres[k] - river))[:2]: rises[k] = 18.3
+    k = min(range(n), key=lambda k: abs(centres[k] - fwy))
+    if rises[k] < 18.0: rises[k] = 12.2
+    print("  viaduct:", round(L), "m; the river at", None if river is None else round(river), "m;", rises)
+    return rises
+
+
+def deck_path(roads, poly):
+    """A bridge that is one way down its middle (the Sixth Street Viaduct), followed as it bends: its centre line and
+    height every 5 m, as [x, z, y, x, z, y, ...]. The longest bridge way in its outline, and on from each end along the
+    bridge ways that join it there (the map cuts the viaduct into a few), while they stay mostly in the outline."""
+    poly = np.asarray(poly, np.float64).reshape(-1, 2)
+    x0, z0 = poly.min(axis=0) - 20; x1, z1 = poly.max(axis=0) + 20
+    ways = []
+    for r in roads:
+        if not r["b"] or r["k"] in ("footway", "path", "steps", "track", "service"): continue
+        p = r["p"].astype(np.float64)
+        if p[:, 0].max() < x0 or p[:, 0].min() > x1 or p[:, 1].max() < z0 or p[:, 1].min() > z1: continue
+        if np.mean([_inside(q, poly) for q in p]) < 0.3: continue
+        ways.append(np.column_stack([p, r["y"].astype(np.float64)]))
+    if not ways: return []
+    def length(w): return float(np.hypot(*np.diff(w[:, :2], axis=0).T).sum())
+    ways.sort(key=length, reverse=True)
+    chain = ways.pop(0)
+    grew = True
+    while grew and ways:
+        grew = False
+        for i, w in enumerate(ways):
+            if np.hypot(*(w[0, :2] - chain[-1, :2])) < 1.0: chain = np.vstack([chain, w[1:]])
+            elif np.hypot(*(w[-1, :2] - chain[-1, :2])) < 1.0: chain = np.vstack([chain, w[::-1][1:]])
+            elif np.hypot(*(w[-1, :2] - chain[0, :2])) < 1.0: chain = np.vstack([w[:-1], chain])
+            elif np.hypot(*(w[0, :2] - chain[0, :2])) < 1.0: chain = np.vstack([w[::-1][:-1], chain])
+            else: continue
+            ways.pop(i); grew = True
+            break
+    s_ = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(chain[:, :2], axis=0).T))])
+    out = []
+    for d in np.arange(0.0, s_[-1] + 0.01, 5.0):
+        out += [round(float(np.interp(d, s_, chain[:, 0])), 1), round(float(np.interp(d, s_, chain[:, 1])), 1), round(float(np.interp(d, s_, chain[:, 2])), 2)]
+    return out

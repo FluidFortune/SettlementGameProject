@@ -168,18 +168,18 @@ func _set_hour(h: float) -> void:
 func _clip(n: int, c: Array) -> void:
 	_set_hour(float(c[5]))
 	if str(c[1]) == "@view":
-		var v: Array = c[2]
+		var view: Array = c[2]
 		s._set_mode("free", false)
 		s.rig.chase = null
-		var x := float(v[0])
-		var z := float(v[1])
+		var x := float(view[0])
+		var z := float(view[1])
 		s.rig.position = Vector3(x, s.ground(x, z), z)
-		s.rig.pitch_deg = float(v[3])
-		s.rig.distance = float(v[4])
+		s.rig.pitch_deg = float(view[3])
+		s.rig.distance = float(view[4])
 		s._hud_msg.text = ""
-		var frames := int(float(c[3]) * 30.0)
-		for k in PREROLL + frames:
-			s.rig.yaw_deg = float(v[2]) + 14.0 * float(maxi(k - PREROLL, 0)) / frames
+		var view_frames := int(float(c[3]) * 30.0)
+		for k in PREROLL + view_frames:
+			s.rig.yaw_deg = float(view[2]) + 14.0 * float(maxi(k - PREROLL, 0)) / view_frames
 			s.rig._apply()
 			if k == PREROLL:
 				print("CLIP %d %s %d" % [n, c[0], frame])
@@ -274,12 +274,12 @@ func _path(a: int, b: int) -> Array:
 				low = q
 		var cur: Array = open[low]
 		open.remove_at(low)
-		var node := int(cur[1])
-		if node == b:
+		var at := int(cur[1])
+		if at == b:
 			break
-		if float(cur[0]) > float(best.get(node, INF)):
+		if float(cur[0]) > float(best.get(at, INF)):
 			continue
-		for ei: int in t.outs[node]:
+		for ei: int in t.outs[at]:
 			var e: Dictionary = t.edges[ei]
 			if not bool(e.get("ok", true)):
 				continue

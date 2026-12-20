@@ -1580,6 +1580,33 @@ a 3 minute highlight video of driving around the scenarios." So the two scenario
   region of zones, an era layer, roads and zones in Los Angeles, building on the hills, the long game). The owner can
   redirect it.
 
+**Bridges mended in Los Angeles (owner, 19 Dec):** "Yeah fix the bridge bugs I saw some in the video where there was a
+sudden gain in elevation and no gradient." And: "if there's any way to make 6th Street Viaduct more....robust and not like
+a bunch of white poles?"
+- *Why roads leapt.* The survey's ground has no bridges in it, so each bridge's deck was laid between its ends and raised
+  to clear what it crosses (6.4 m a layer) or to its real height (the harbour bridges); the roads leading onto it stayed
+  on the ground. 5,548 places where ways meet were more than 0.8 m apart, most by about 6 m, the worst by 25 m: East 6th
+  Street leapt 18 m onto the viaduct.
+- *The fix, in the data* (`tools/heights.py`, run by `build_region.py`): every place ways meet is made one height, the
+  highest there, and the lift is carried back along the approaches at no more than 6% (4% for rail), across junctions,
+  until it runs out; the ground under a lifted road is graded up to it, as an embankment. A bridge deck raised for only
+  part of its length, and a freeway on the ground where the survey dips (a culvert, a channel), is eased the same way so
+  it ramps instead of stepping. Only raising, never lowering; hills keep their own slopes. Nothing drivable is left under
+  the sea (the survey's harbour floor runs under some wharves). After: 41 places more than 0.8 m apart (none on the
+  routes driven), every route in the video at 10% or less where 18 m and 25 m steps were.
+- *The Vincent Thomas Bridge.* Its deck was raised to its real height only where the bridge's outline said, and the
+  outline ran off to one side of the road, so the car drove under the model. Now a bridge's line comes from its own
+  ways, and its deck profile from the main deck; the model and the road agree.
+- *The camera.* While driving, the camera settled toward the ground under it, so on a high bridge it sank under the
+  deck and showed the piers. It now settles at the car's height while driving.
+- *The Sixth Street Viaduct* is rebuilt along the map's road as it bends: a solid deck 30 m wide with edge beams and
+  parapets, ten pairs of white arches 3 m wide canted 9 degrees outward (9.1 m tall, 18.3 m for the two pairs by the
+  river, 12.2 m by the 101 at Boyle Heights, as built), crossed cables from each arch to the deck, Y-shaped bents whose
+  arms rise to the deck's edges, and lights along its edges and under its arches. The scene's own thin piers are left
+  out along it. Every other bridge's piers are now bents: a cap beam across under the deck on concrete columns.
+- The video's Sixth Street and Vincent Thomas Bridge clips were filmed again with the mended bridges; the bridge is back
+  in the video.
+
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to
 come into play." And: "This could also be where further exploration starts to occur and region building starts." So:

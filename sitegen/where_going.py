@@ -36,8 +36,8 @@ LA_SHOTS = [
      'From the hills above Los Feliz towards downtown: the region at real scale, from the map and the survey.'),
     ('la_hollywood_boulevard.jpg', 'Los Angeles: driving along Hollywood Boulevard',
      'At the wheel on Hollywood Boulevard, in the traffic.'),
-    ('la_sixth_street_viaduct.jpg', 'Los Angeles: driving along East 6th Street in the Arts District towards the viaduct',
-     'East 6th Street through the Arts District, the Sixth Street Viaduct\'s arches ahead.'),
+    ('la_sixth_street_viaduct.jpg', 'Los Angeles: driving onto the Sixth Street Viaduct, its white arches ahead',
+     'Onto the Sixth Street Viaduct, its arches ahead (rebuilt 19 Dec: a solid deck, ten pairs of arches, Y-shaped bents).'),
     ('la_building_in_koreatown.jpg', 'Los Angeles: crews building in Koreatown, a tower going up under a crane',
      'The new building tools (19 Dec): crews at work in Koreatown, a tower going up.'),
 ]
@@ -137,7 +137,8 @@ def body():
           'the traffic, the trains, the signals and the light are the game\'s own, running as they do in play, and the '
           'readouts at the top are the game\'s. In Los Angeles the car passes through the traffic, as it does in play: the city\'s '
           'cars don\'t yet see yours. To film on a slow machine, Los Angeles drew fewer squares in full detail and '
-          'two shadow splits instead of four. Title cards are added between the clips; nothing is painted on the game\'s '
+          'two shadow splits instead of four. The Sixth Street Viaduct and the Vincent Thomas Bridge were filmed again on 19 '
+          'December after their bridges were mended. Title cards are added between the clips; nothing is painted on the game\'s '
           'frames. <a href="video/highlights.mp4">Open the video on its own</a>.</figcaption></figure>')
     b += '</section>'
     # Hill Valley.

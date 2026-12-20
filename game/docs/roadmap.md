@@ -222,3 +222,8 @@ Logitech MX Master 3S). Treat the MacBook Air as the baseline machine for perfor
 **Where we're going (19 Dec):** both scenarios go on the website, on a page of their own: a three-minute highlight of
 driving around them recorded from the game, screenshots, concept art of where each is heading, and the road ahead from
 the first house to the city.
+
+**Bridges mended in Los Angeles (19 Dec):** roads meet bridges at one height, with approach ramps of no more than 6%
+(5,548 places where ways met metres apart, now 41 small ones); the Vincent Thomas Bridge's model and road agree; the
+driving camera stays up with the car on high bridges; the Sixth Street Viaduct rebuilt (solid deck, ten pairs of arches,
+Y-bents, lights), and every bridge's piers made bents.

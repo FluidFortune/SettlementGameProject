@@ -24,13 +24,13 @@ W, H = 1280, 720
 SERIF = '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf'
 SANS_B = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 SANS = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
-TRIM_HEAD = 0.0  # seconds off the start of each drive, if the whole runs over three minutes
+TRIM_HEAD = 0.5  # seconds off the start of each drive, to bring the whole to about three minutes
 # Where a clip's camera went through a street tree's canopy (the frame filled with green; found by looking at every frame),
 # the clip starts after the last time it does: (frame to start at) for these recordings of 19 Dec.
 START_AT = {'hollywood_boulevard': 348, 'wilshire_koreatown': 1399}
-# Left out: on the Vincent Thomas Bridge the bridge's model stands above the map's road, so the car drives under its deck;
-# on the coast highway the camera runs through the median's trees and, at the end, into the ground at the map's edge.
-DROP = {'vincent_thomas_bridge', 'pacific_coast_highway'}
+# Left out: on the coast highway the camera runs through the median's trees and, at the end, into the ground at the map's
+# edge. (The Vincent Thomas Bridge was left out of the first cut: its model stood above the map's road. Mended, 19 Dec.)
+DROP = {'pacific_coast_highway'}
 
 
 def card(path, eyebrow, title, sub):
@@ -87,7 +87,7 @@ def main():
     cards = [
         ('c0', 'Settlement · Where we\'re going', 'Two places\ndown the road', 'Hill Valley, 1955  ·  Los Angeles, today\nDriven in the game, December 2026', 4.0),
         ('c1', 'Scenario · prototype', 'Hill Valley, 1955', 'A town of the fifties: the square, Main Street,\nCedar Heights, the freeway and the monorail', 2.6),
-        ('c2', 'Scenario · prototype', 'Los Angeles, today', 'The whole region at real scale, from Griffith Park\nto downtown and the coast', 2.6),
+        ('c2', 'Scenario · prototype', 'Los Angeles, today', 'The whole region at real scale, from Griffith Park\nto the harbour and the coast', 2.6),
         ('c3', 'Where we\'re going', 'From a house by a creek\nto a town, and a city.', 'settlementproject.fluidfortune.com\nA FluidFortune Game Labs project', 4.0),
     ]
     made = {}
@@ -107,12 +107,16 @@ def main():
     hv.sort(key=lambda sc: order.index(sc[1][0]) if sc[1][0] in order else 99)
     # Los Angeles came in two recordings too (the 101 and the coast highway were filmed afterwards).
     la_order = ['griffith_park_to_downtown', 'hollywood_boulevard', 'the_101_through_hollywood', 'sunset_strip', 'wilshire_koreatown',
-                'broadway_banners', 'sixth_street_viaduct', 'the_110_into_downtown', 'palos_verdes_drive', 'pacific_coast_highway',
-                'ocean_avenue_santa_monica']
-    la = [('la', c) for c in clips(f'{WORK}/la.log')]
-    if os.path.exists(f'{WORK}/la2.log'):
-        la += [('la2', c) for c in clips(f'{WORK}/la2.log')]
-    la = [sc for sc in la if sc[1][0] not in DROP]
+                'broadway_banners', 'sixth_street_viaduct', 'the_110_into_downtown', 'vincent_thomas_bridge', 'palos_verdes_drive',
+                'pacific_coast_highway', 'ocean_avenue_santa_monica']
+    # A clip filmed again in a later recording replaces the earlier one (la3: the Sixth Street Viaduct and the Vincent
+    # Thomas Bridge again, 19 Dec, after the bridges were mended).
+    latest = {}
+    for src in ('la', 'la2', 'la3'):
+        if os.path.exists(f'{WORK}/{src}.log'):
+            for c in clips(f'{WORK}/{src}.log'):
+                latest[c[0]] = (src, c)
+    la = [sc for sc in latest.values() if sc[1][0] not in DROP]
     la.sort(key=lambda sc: la_order.index(sc[1][0]) if sc[1][0] in la_order else 99)
     for part in (hv, la):
         if part is la:
@@ -147,7 +151,7 @@ def main():
     run(['ffmpeg', '-v', 'error', '-y'] + inputs + ['-filter_complex', ';'.join(filt), '-map', f'[{last}]',
          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '29', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out])
     print(out, os.path.getsize(out) // 1024, 'KB')
-    at = next((float(a.split('=')[1]) for a in sys.argv if a.startswith('--poster=')), 50.0)
+    at = next((float(a.split('=')[1]) for a in sys.argv if a.startswith('--poster=')), 150.0)
     run(['ffmpeg', '-v', 'error', '-y', '-ss', str(at), '-i', out, '-frames:v', '1', '-q:v', '3', f'{SITE}/video/highlights-poster.jpg'])
 
 

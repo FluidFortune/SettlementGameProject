@@ -74,6 +74,10 @@ const SHOTS := [
 	["66_long_beach_and_the_aquarium", "@Aquarium of the Pacific", 0, 210, -18, 700, 15.5],
 	["67_randys_donuts", "@Randy's Donuts", 0, 200, -12, 90, 15.0],
 	["68_angels_gate_lighthouse", "@Angels Gate Lighthouse", 0, 300, -8, 140, 15.5],
+	["74_the_sixth_street_viaduct_close", "@Sixth Street Viaduct", 0, 200, -9, 190, 16.4],
+	["75_the_ribbon_of_light", "@Sixth Street Viaduct", 0, 200, -9, 190, 18.4],
+	["76_under_the_viaduct", "@Sixth Street Viaduct", 0, 290, -4, 70, 16.0],
+	["77_the_vincent_thomas_bridge_close", "@Vincent Thomas Bridge", 0, 160, -10, 650, 16.0],
 ]
 
 func _initialize() -> void:

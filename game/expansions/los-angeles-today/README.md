@@ -148,7 +148,9 @@ its shoulders.
 - Cars don't change lanes, turn across each other's paths without looking, or have lights at night, and they don't see
   your car (it passes through them); nobody walks.
   Cars aren't driven beyond about 3.6 km of where you're looking (they're counted there, not moved).
-- Flyovers in the big interchanges are as high as the map's ends of them make them, which is sometimes too low.
+- Flyovers in the big interchanges are as high as the map's ends of them make them, which is sometimes too low. Where
+  ways meet they meet at one height, the approaches ramped at up to 6% (`tools/heights.py`); some lesser roads on hills
+  still have steps where the survey does.
 - The landmarks are simplified massing, recognisable by their shapes, not detailed models.
 - A square takes about 85 ms to draw in detail, so moving far (the number keys) brings the city in over a second or two.
 - The map's peaks: Ridgecrest Hill is 11.8 m lower in the survey than the map records.
@@ -166,6 +168,6 @@ its shoulders.
 | `shots_la.gd` | renders (Xvfb + OpenGL) to `user://shots/la_*.png` |
 | `tour_la.gd` | the drive for the highlight video: Godot's movie maker, the car steered along streets by name; prints each clip's frames |
 | `data/` | made by `tools/build_region.py` from the sources it names (the OpenStreetMap extract and the terrain tiles, not committed) |
-| `tools/` | `extract_region.py` and `extract_construction.py` (from the .pbf), `build_region.py` with `landmarks_region.py` (everything else), `make_banners.py`; `extract.py`, `extract_rel.py`, `build_data.py` built the first, smaller map |
+| `tools/` | `extract_region.py` and `extract_construction.py` (from the .pbf), `build_region.py` with `landmarks_region.py` and `heights.py` (everything else), `make_banners.py`; `extract.py`, `extract_rel.py`, `build_data.py` built the first, smaller map |
 
 Map data © OpenStreetMap contributors, under the Open Database Licence. Heights: USGS 3DEP, via the AWS Terrain Tiles.

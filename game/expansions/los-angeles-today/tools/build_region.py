@@ -413,6 +413,41 @@ LM = LMR.build(ctx)
 landmarks = LM["landmarks"]; drop_polys = LM["drop"]; RECOLOUR = LM["recolour"]; STYLE_AREAS = LM["styles"]; SKIP_NAMES = LM["skip"]
 say("landmarks", len(landmarks))
 
+# ---------------------------------------------------------------- where ways meet, one height (heights.py, 19 Dec)
+# Bridges were laid between their ends and raised to clear what they cross or to their real height; the roads leading
+# onto them stayed on the ground, so a drive could leap metres from one point to the next. Every place ways meet is made
+# one height and the lift carried back along the approaches at no more than 6% (4% for rail); the ground under a lifted
+# road is graded up to it. And nothing drivable is under the sea (the survey's harbour floor runs under the wharves).
+import heights as HJ
+for r in roads:
+    if not r["t"] and float(r["y"].min()) < 0.5:
+        r["y"] = np.maximum(r["y"], 0.5).astype(np.float32)
+say("steps where ways meet, before:", HJ.report(roads))
+eased = HJ.ease(roads, 0.06, kinds=("motorway", "motorway_link", "trunk", "trunk_link"))
+say("bridge decks and freeways eased where they stepped:", len(eased))
+lifted, worst = HJ.join(roads, grade=0.06)
+lifted = sorted(set(lifted) | set(eased))
+say("ways lifted to meet:", len(lifted), "; largest step left", round(worst, 2), "; after:", HJ.report(roads))
+r_lifted, r_worst = HJ.join(RAILS["rails"], grade=0.04, skip=())
+say("rail ways lifted:", len(r_lifted), "; largest step left", round(r_worst, 2))
+_img = Image.fromarray(G, mode="F"); _dh = ImageDraw.Draw(_img)
+for i in sorted([i for i in lifted if not roads[i]["b"] and not roads[i]["t"] and roads[i]["k"] not in ("footway", "path", "track", "steps")],
+                key=lambda i: ORDER.get(roads[i]["k"], 0)):
+    r = roads[i]; p = r["p"]; y = r["y"]
+    wpx = max(1, int(round((r["w"] + 2.0) / CELL)))
+    for k in range(len(p) - 1):
+        _dh.line([((p[k][0] - X0) / CELL, (p[k][1] - Z0) / CELL), ((p[k + 1][0] - X0) / CELL, (p[k + 1][1] - Z0) / CELL)],
+                 fill=float((y[k] + y[k + 1]) / 2), width=wpx)
+G[:] = np.asarray(_img, np.float32)
+del _img, _dh
+for lm in landmarks:
+    if lm["kind"] in ("arches", "suspension", "cablestay"):
+        line = LMR.deck_line(roads, np.array(lm["p"], np.float64).reshape(-1, 2), lm["lateral"])
+        if line: lm.update(line)
+        if lm["kind"] == "arches":
+            lm["path"] = LMR.deck_path(roads, np.array(lm["p"], np.float64).reshape(-1, 2))
+            lm["rises"] = LMR.arch_rises(lm, roads, AREAS, inside)
+
 # ---------------------------------------------------------------- each building's shape and look
 NAMED_COL = {"white": (0.93, 0.93, 0.91), "gray": (0.55, 0.55, 0.55), "grey": (0.55, 0.55, 0.55), "black": (0.15, 0.15, 0.15), "red": (0.65, 0.2, 0.18),
     "brown": (0.5, 0.36, 0.26), "beige": (0.85, 0.8, 0.68), "yellow": (0.88, 0.8, 0.4), "blue": (0.3, 0.45, 0.65), "green": (0.35, 0.55, 0.35),
@@ -548,8 +583,17 @@ for a in AREAS:
 
 # ---------------------------------------------------------------- write
 os.makedirs(os.path.join(OUT, "tiles"), exist_ok=True)
-def wgz(name, data):
-    with gzip.open(os.path.join(OUT, name), "wb", compresslevel=9) as f: f.write(data)
+def put_gz(path, data):
+    """Writes a gzipped file only if its contents changed, with no timestamp inside, so a rebuild that changes nothing in
+    a square leaves its file exactly as it was."""
+    if isinstance(data, str): data = data.encode()
+    if os.path.exists(path):
+        try:
+            if gzip.decompress(open(path, "rb").read()) == data: return False
+        except OSError: pass
+    with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=9, mtime=0) as f: f.write(data)
+    return True
+def wgz(name, data): put_gz(os.path.join(OUT, name), data)
 
 def bld_bytes(recs, ox, oz, rel):
     """Buildings: count, vertex count, then per building 11 int32 (first vertex, vertex count, base cm, height cm, colour,
@@ -582,7 +626,7 @@ for k in range(NX * NZ):
     pools = POOLS.get(k, [])
     pb = struct.pack("<i", len(pools)) + b"".join(struct.pack("<if", len(p), y) + p.astype("<f4").tobytes() for p, y in pools)
     data = struct.pack("<4siff", b"LAT2", k, ox, oz) + bld_bytes(PER_SQ.get(k, []), ox, oz, True) + pb
-    with gzip.open(os.path.join(OUT, "tiles", "t%d.bin.gz" % k), "wb", compresslevel=9) as f: f.write(data)
+    put_gz(os.path.join(OUT, "tiles", "t%d.bin.gz" % k), data)
 say("tiles written")
 wgz("towers.bin.gz", bld_bytes(TOWERS, 0, 0, False))
 
@@ -667,7 +711,7 @@ for r in roads:
     total = max(r["l"], 1)
     lanes = min(total, 8) if one else 2 * min(max(total >> 1, 1), 8)
     lane_km[r["k"]] += float(np.hypot(*np.diff(r["p"].astype(np.float64), axis=0).T).sum()) / 1000.0 * lanes
-json.dump({"names": names, "kinds": KINDS, "lane_km": {k: round(v, 1) for k, v in lane_km.items()}}, gzip.open(os.path.join(OUT, "names.json.gz"), "wt"), separators=(",", ":"))
+wgz("names.json.gz", json.dumps({"names": names, "kinds": KINDS, "lane_km": {k: round(v, 1) for k, v in lane_km.items()}}, separators=(",", ":")))
 
 # ---- map: landmarks, lakes, places, named areas, piers and breakwaters, runways
 POINTS = ctx["POINTS"]
@@ -688,10 +732,9 @@ for a in AREAS:
                   "y": round(float(ground(p[:, 0], p[:, 1], G).max()), 2)})
 runways = [{"k": a["k"], "p": [round(float(v), 1) for q in a["p"] for v in q], "w": num(a.get("w"), 45.0 if a["k"] == "runway" else 23.0), "n": a.get("n", "")}
            for a in AREAS if a["k"] in ("runway", "taxiway") and len(a["p"]) >= 2 and "holes" not in a and not a["p"][0] == a["p"][-1]]
-json.dump({"landmarks": landmarks, "origin": [LAT0, LON0], "squares": [NX, NZ], "square": SQ, "corner": [X0, Z0], "cell": CELL, "water": waters,
+wgz("map.json.gz", json.dumps({"landmarks": landmarks, "origin": [LAT0, LON0], "squares": [NX, NZ], "square": SQ, "corner": [X0, Z0], "cell": CELL, "water": waters,
            "places": places, "named": named, "piers": piers, "runways": runways, "slide": [round(float(v), 1) for q in SLIDE for v in q],
-           "credit": "Map data © OpenStreetMap contributors (ODbL). Heights: USGS 3DEP, via the AWS Terrain Tiles."},
-          gzip.open(os.path.join(OUT, "map.json.gz"), "wt", compresslevel=9), separators=(",", ":"))
+           "credit": "Map data © OpenStreetMap contributors (ODbL). Heights: USGS 3DEP, via the AWS Terrain Tiles."}, separators=(",", ":")))
 
 # ---- rail: every line (for drawing), and the Metro lines in order (for trains), with stations and entrances
 by_ends = {}
@@ -745,8 +788,7 @@ rails_out = [{"k": r["k"], "n": r["n"], "p": [round(float(v), 1) for q in r["p"]
              for r in RAILS["rails"]]
 stations = [{"n": q["n"], "k": q["k"], "p": q["p"], "st": q.get("st", "")} for q in POINTS if q["k"] in ("station", "subway_entrance")]
 platforms = [{"n": a.get("n", ""), "p": [round(float(v), 1) for q in a["p"] for v in q]} for a in AREAS if a["k"] == "platform"]
-json.dump({"rails": rails_out, "lines": metro, "stations": stations, "platforms": platforms},
-          gzip.open(os.path.join(OUT, "metro.json.gz"), "wt", compresslevel=9), separators=(",", ":"))
+wgz("metro.json.gz", json.dumps({"rails": rails_out, "lines": metro, "stations": stations, "platforms": platforms}, separators=(",", ":")))
 total = 0
 for root, _, files in os.walk(OUT):
     for f in files:

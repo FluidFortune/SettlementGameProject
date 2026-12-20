@@ -841,40 +841,116 @@ func _wilshire_grand(t, poly: PackedVector2Array, lm: Dictionary) -> float:
 	return top
 
 
-## The Sixth Street Viaduct (2022): ten pairs of white arches leaning out from the deck's edges, hung with
-## cables, from the Boyle Heights end across the river and the rail yards to the Arts District.
+## The Sixth Street Viaduct (2022), the "Ribbon of Light": a concrete deck 30 m wide, ten pairs of white concrete arches
+## 3 m wide and canted 9 degrees outward (9.1 m tall, 18.3 m beside the river, 12.2 m by the 101; the heights come with the
+## map), a net of crossed cables from each arch down to the deck's edge, and Y-shaped bents whose arms rise through the
+## deck's edges into the arches. Lights under the arches and along the deck's edges light them at night. It follows the
+## map's road over the bridge as it bends ("path": its centre line and height every 5 m); the scene's own bridge piers
+## are left out along it (la.gd's _pierless).
 func _arches(t, lm: Dictionary) -> float:
-	var a := Vector2(float(lm["from"][0]), float(lm["from"][1]))
-	var e := Vector2(float(lm["to"][0]), float(lm["to"][1]))
-	var prof: Array = lm["prof"]
-	var u := (e - a).normalized()
-	var nn := Vector2(-u.y, u.x)
-	var length := a.distance_to(e)
-	var half := maxf(float(lm["width"]) / 2.0, 12.0)
+	var raw: Array = lm.get("path", [])
+	if raw.size() < 12:
+		return 0.0
+	var pts := PackedVector3Array()
+	for k in range(0, raw.size() - 2, 3):
+		pts.append(Vector3(float(raw[k]), float(raw[k + 2]), float(raw[k + 1])))
+	var cum := PackedFloat32Array([0.0])
+	for k in range(1, pts.size()):
+		cum.append(cum[k - 1] + Vector2(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z).length())
+	var length := cum[cum.size() - 1]
+	var half := 15.0  # 100 ft: the roadway, bike lanes and sidewalks
 	var pairs := int(lm.get("pairs", 10))
-	var white := Color(0.93, 0.93, 0.9)
-	var top := 0.0
+	var rises: Array = lm.get("rises", [])
+	var white := Color(0.95, 0.95, 0.93)
+	var deck_col := Color(0.78, 0.77, 0.74)
+	var under := Color(0.58, 0.57, 0.55)
+	var cable := Color(0.32, 0.33, 0.35)
+	var light := Color(0.85, 0.9, 1.0)
+	var cant := tan(deg_to_rad(9.0))
 	var start := length * 0.12
 	var span := (length * 0.76) / pairs
+	var top := 0.0
+	# The deck: one slab under the map's road, with an edge beam and parapet each side, the whole length.
+	var d := 0.0
+	while d < length - 0.5:
+		var d1 := minf(d + 6.0, length)
+		var m := (d + d1) / 2.0
+		var at := _path_at(pts, cum, m)
+		var c := Vector2(at.x, at.z)
+		var u := _path_dir(pts, cum, m)
+		var nn := Vector2(-u.y, u.x)
+		var hu := (d1 - d) / 2.0 + 0.15
+		_box(t, c, u, hu, half - 0.6, at.y - 2.2, at.y - 0.3, under)
+		for side: float in [-1.0, 1.0]:
+			_box(t, c + nn * side * (half - 0.3), u, hu, 0.55, at.y - 2.6, at.y + 1.05, white)
+			_box(glow, c + nn * side * (half + 0.27), u, hu, 0.02, at.y - 1.9, at.y - 1.6, light)
+		d = d1
+	# The bents: under each end of each arch, a column that forks into two arms up to the deck's edges.
+	for k in pairs + 1:
+		var dk := start + k * span
+		var at := _path_at(pts, cum, dk)
+		var c := Vector2(at.x, at.z)
+		var u := _path_dir(pts, cum, dk)
+		var nn := Vector2(-u.y, u.x)
+		var gy: float = s.ground(c.x, c.y)
+		var fork := maxf(gy + 2.5, at.y - 8.0)
+		if fork - gy > 0.5:
+			_box(t, c, u, 1.4, 2.2, gy - 0.6, fork + 0.6, deck_col)
+		for side: float in [-1.0, 1.0]:
+			_beam(t, _v(c, fork), _v(c + nn * side * (half - 0.4), at.y - 0.6), 1.25, deck_col)
+	# The approaches, before the first arch and after the last: plain columns with a cap.
+	for part: Vector2 in [Vector2(0.0, start), Vector2(start + pairs * span, length)]:
+		var dd := part.x + 24.0
+		while dd < part.y - 12.0:
+			var at := _path_at(pts, cum, dd)
+			var c := Vector2(at.x, at.z)
+			var u := _path_dir(pts, cum, dd)
+			var gy: float = s.ground(c.x, c.y)
+			if at.y - gy > 3.5:
+				_box(t, c, u, 1.2, 2.0, gy - 0.6, at.y - 3.4, deck_col)
+				_box(t, c, u, 1.0, half * 0.85, at.y - 3.4, at.y - 2.2, deck_col)
+			dd += 30.0
+	# The arches, each pair leaning away from the road, and the crossed cables that hang the deck from them.
 	for k in pairs:
 		var s0 := start + k * span
-		var rise := 14.0 + 16.0 * sin(PI * (k + 0.5) / pairs)
+		var rise: float = float(rises[k]) if k < rises.size() else 9.1
 		for side: float in [-1.0, 1.0]:
-			var prev := Vector3.ZERO
-			for j in 13:
-				var f := j / 12.0
-				var d := s0 + f * span * 0.94
+			var arc: Array[Vector3] = []
+			var feet: Array[Vector3] = []
+			for j in 17:
+				var f := j / 16.0
+				var dd := s0 + f * span
+				var at := _path_at(pts, cum, dd)
+				var u := _path_dir(pts, cum, dd)
+				var nn := Vector2(-u.y, u.x)
 				var h := rise * 4.0 * f * (1.0 - f)
-				var p := a + u * d + nn * side * (half + 0.6 + h * 0.22)
-				var cur := _v(p, _deck_y(prof, d) + h)
-				if j > 0:
-					_beam(t, prev, cur, 0.55 + 0.25 * (1.0 - absf(f - 0.5) * 2.0), white)
-				if j % 2 == 1 and j < 12:
-					var deck := a + u * d + nn * side * (half - 0.5)
-					_beam(t, cur, _v(deck, _deck_y(prof, d)), 0.05, Color(0.3, 0.3, 0.32))
-				prev = cur
-				top = maxf(top, cur.y)
+				arc.append(_v(Vector2(at.x, at.z) + nn * side * (half - 0.4 + h * cant), at.y + 0.6 + h))
+				feet.append(_v(Vector2(at.x, at.z) + nn * side * (half - 0.4), at.y + 0.9))
+			for j in 16:
+				var f := (j + 0.5) / 16.0
+				var r := 1.55 - 0.45 * (1.0 - absf(f - 0.5) * 2.0)  # 3 m wide at the springs, a little slimmer at the crown
+				_beam(t, arc[j], arc[j + 1], r, white)
+				_beam(glow, arc[j] + Vector3(0, -r - 0.04, 0), arc[j + 1] + Vector3(0, -r - 0.04, 0), 0.12, light)
+				top = maxf(top, arc[j].y + r)
+			for j in range(2, 15, 2):
+				for lean: int in [-2, 2]:
+					_beam(t, arc[j], feet[clampi(j + lean, 0, 16)], 0.06, cable)
 	return top
+
+
+## A point along a path of [x, y, z] points with their distances along it: where it is, d metres along.
+func _path_at(pts: PackedVector3Array, cum: PackedFloat32Array, d: float) -> Vector3:
+	var k := clampi(cum.bsearch(d) - 1, 0, pts.size() - 2)
+	var f := clampf((d - cum[k]) / maxf(cum[k + 1] - cum[k], 0.01), 0.0, 1.0)
+	return pts[k].lerp(pts[k + 1], f)
+
+
+## Which way a path runs on the plan, d metres along (over 10 m, so a short kink doesn't twist what's built on it).
+func _path_dir(pts: PackedVector3Array, cum: PackedFloat32Array, d: float) -> Vector2:
+	var a := _path_at(pts, cum, d - 5.0)
+	var b := _path_at(pts, cum, d + 5.0)
+	var v := Vector2(b.x - a.x, b.z - a.z)
+	return v.normalized() if v.length() > 0.01 else Vector2.RIGHT
 
 
 ## The Vincent Thomas Bridge (1963): a suspension bridge, painted green, its 457 m main span 56 m over the

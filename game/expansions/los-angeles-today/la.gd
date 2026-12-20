@@ -194,7 +194,7 @@ func _ready() -> void:
 	rig.world_min = Vector2(x0, z0)
 	rig.world_max = Vector2(x0 + nx * square, z0 + nz * square)
 	rig.max_distance = 30000.0
-	rig.ground = ground
+	rig.ground = _rig_ground
 	(rig.get_child(0) as Camera3D).far = 70000.0
 	(rig.get_child(0) as Camera3D).near = 0.3
 	_build_car()
@@ -809,6 +809,51 @@ class Tri:
 		return mi
 
 
+## What the camera settles on: the ground, or while driving the car's own height, so on a bridge or a high freeway it stays
+## up with the car instead of sinking toward the ground under the deck (19 Dec: the camera went under the Sixth Street
+## Viaduct).
+func _rig_ground(x: float, z: float) -> float:
+	if mode == "drive" and car != null:
+		return car.position.y
+	return ground(x, z)
+
+
+const PIER_COL := Color(0.5, 0.49, 0.47)
+
+
+## A block standing on the plan: centre c, half-sizes hu along u and hv along v, from top down to bottom; its four sides
+## and its underside.
+func _pillar(bt: Tri, c: Vector2, u: Vector2, v: Vector2, hu: float, hv: float, top: float, bottom: float, col: Color) -> void:
+	var o := [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]
+	for q in 4:
+		var p0: Vector2 = c + u * hu * o[q].x + v * hv * o[q].y
+		var p1: Vector2 = c + u * hu * o[(q + 1) % 4].x + v * hv * o[(q + 1) % 4].y
+		bt.wall(_v3(p0, 0), _v3(p1, 0), top, bottom, _v3((p0 + p1) / 2.0 - c, 0).normalized(), col)
+	var k := [c + u * hu + v * hv, c - u * hu + v * hv, c - u * hu - v * hv, c + u * hu - v * hv]
+	bt.quad(_v3(k[0], bottom), _v3(k[1], bottom), _v3(k[2], bottom), _v3(k[3], bottom), col.darkened(0.25))
+
+
+var _no_piers: Array = []  # [from, to, reach]: stretches of bridge that bring their own piers (the Sixth Street Viaduct's bents)
+var _no_piers_made := false
+
+
+func _pierless(p: Vector2) -> bool:
+	if not _no_piers_made:
+		_no_piers_made = true
+		for lm in map.get("landmarks", []):
+			if str(lm["kind"]) == "arches":
+				var raw: Array = lm.get("path", [])
+				for k in range(0, raw.size() - 5, 3):
+					_no_piers.append([Vector2(float(raw[k]), float(raw[k + 1])), Vector2(float(raw[k + 3]), float(raw[k + 4])), 25.0])
+	for z in _no_piers:
+		var a: Vector2 = z[0]
+		var ab: Vector2 = z[1] - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1.0), 0.0, 1.0)
+		if p.distance_to(a + ab * t) < float(z[2]):
+			return true
+	return false
+
+
 func _v3(p: Vector2, y: float) -> Vector3:
 	return Vector3(p.x, y, p.y)
 
@@ -864,15 +909,14 @@ func _draw_roads(bt: Tri, k: int) -> void:
 					bt.quad(_v3(ea, ya + 0.9), _v3(eb, yb + 0.9), _v3(eb, yb), _v3(ea, ya), Color(0.72, 0.71, 0.68))
 				bt.quad(_v3(a + na * half, ya - 1.4), _v3(a - na * half, ya - 1.4), _v3(b - nb * half, yb - 1.4), _v3(b + nb * half, yb - 1.4), Color(0.45, 0.44, 0.42))
 				var gy := ground(a.x, a.y)
-				if i % 4 == 2 and ya - gy > 4.0:
+				if i % 4 == 2 and ya - gy > 4.0 and not _pierless(a):
+					# A bent: a cap beam across under the deck on concrete columns (one under a narrow deck).
 					var dir := (b - a).normalized()
-					for c in [a + na * half * 0.5, a - na * half * 0.5]:
-						var cc: Vector2 = c
-						for q in 4:
-							var o := [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]
-							var p0: Vector2 = cc + (dir * o[q].x + na * o[q].y) * 0.8
-							var p1: Vector2 = cc + (dir * o[(q + 1) % 4].x + na * o[(q + 1) % 4].y) * 0.8
-							bt.wall(_v3(p0, 0), _v3(p1, 0), ya - 1.4, gy - 0.5, _v3((p0 + p1) / 2.0 - cc, 0).normalized(), Color(0.66, 0.65, 0.62))
+					var cap := ya - 2.8
+					var cols: Array = [a] if half < 5.0 else [a + na * half * 0.55, a - na * half * 0.55]
+					for c in cols:
+						_pillar(bt, c, dir, na, 1.1, 1.1, cap, gy - 0.5, PIER_COL)
+					_pillar(bt, a, dir, na, 0.9, maxf(half * 0.92, 1.3), ya - 1.4, cap, PIER_COL)
 			elif not walks:
 				# A verge down the sides, so a road on a slope doesn't float.
 				for sgn: float in [-1.0, 1.0]:
