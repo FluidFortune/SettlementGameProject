@@ -1614,6 +1614,22 @@ a bunch of white poles?"
 - The video's Sixth Street and Vincent Thomas Bridge clips were filmed again with the mended bridges; the bridge is back
   in the video.
 
+**Toward a whole county (owner, 20 Dec): "What would a full county view of Los Angeles take up space-wise?" ... "Let's
+do the full thing."** And for Portland: "expand out more as well... to the Southwest to include out to McMinnville down
+99W... Cornelius and Forest Grove and the SR 47 corridor... and Hagg Lake Recreational Area just to add some foresty
+shit." Estimated at about 350 MB for the county (buildings 3.3 million, about twice today's region's; the ground eight
+times; 250 MB if the back country's ground is coarser). What stands in the way isn't the disk but holding it:
+- *The ground by square (done).* The scene held the whole region's ground at once (82 MB for today's Los Angeles; 1.3 GB
+  for the county). Now each square's ground is its own file, loaded when wanted, and a coarse grid (96 m) draws the far
+  ground and places the labels. A region needn't be a rectangle: a square may have no ground (the sea between the
+  mainland and Catalina).
+- *Next: the region tools by block,* so the build doesn't hold the county's grids at once either (the build machine has
+  7 GB); and the road network loaded in pieces if it proves too big held whole.
+- *The data.* The county needs OpenStreetMap's Southern California extract and Portland's the Oregon one; the build
+  machine can't reach where they're published, the owner's computer can (waiting on the owner's OK to pass them across).
+- *Later, open (owner):* a bridge to Catalina; tunnels to the Antelope Valley; "a few future design decisions that would
+  potentially improve traffic flow".
+
 **Your car among the traffic (owner, 19 Dec): "Also the Kettle literally drives THROUGH traffic in the demo."** So it
 did, in Hill Valley and in Los Angeles: the cars stopped behind it, but nothing stopped it. Now, in both:
 - *Your car stops against another.* Each car is taken as two circles along its length (yours too); a move that would put

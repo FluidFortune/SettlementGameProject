@@ -80,8 +80,22 @@ var gz := 0
 var x0 := 0.0
 var z0 := 0.0
 var cell := 8.0
-var hdm := PackedByteArray()  # the ground's heights, decimetres (int16), the 8 m grid row by row
-var cover := PackedByteArray()
+# The ground is kept by square (ground/g<k>.bin.gz, loaded when first wanted and let go when long unused), with a coarse
+# grid of the whole region (every 12th point) for the far ground: so a region can be as big as a county.
+var cstep := 12
+var cgx := 0
+var cgz := 0
+var c_hdm := PackedByteArray()  # the coarse grid's heights, decimetres (int16)
+var c_cover := PackedByteArray()
+var g_has := PackedByteArray()  # 1 where a square has ground of its own (a region needn't be a rectangle)
+var _gt := {}  # square -> PackedByteArray: (per+1)^2 heights (int16 dm), then (per+1)^2 cover bytes
+var _gt_used := {}  # square -> when it was last wanted (frames), to let the least used go
+var _gt_tick := 0
+var _gt_last_k := -1
+var _gt_last := PackedByteArray()
+var _per := 96  # grid points along a square's side
+var _per_inv := 1.0 / 96.0
+const GT_KEEP := 3000  # squares of ground held at once (about 28 KB each)
 var nx := 47
 var nz := 63
 var square := 768.0
@@ -261,17 +275,58 @@ func _unzip(file: String) -> PackedByteArray:
 
 func _read_ground() -> void:
 	var b := _unzip("ground.bin.gz")
-	gx = b.decode_s32(0)
-	gz = b.decode_s32(4)
-	x0 = b.decode_float(8)
-	z0 = b.decode_float(12)
-	cell = b.decode_float(16)
-	square = b.decode_float(20)
-	nx = b.decode_s32(24)
-	nz = b.decode_s32(28)
-	var n := gx * gz
-	hdm = b.slice(32, 32 + n * 2)
-	cover = b.slice(32 + n * 2, 32 + n * 3)
+	if b.slice(0, 4).get_string_from_ascii() != "GRD2":
+		push_error("ground.bin.gz is in the old whole-region form: run tools/ground_tiles.py on the data")
+		return
+	gx = b.decode_s32(4)
+	gz = b.decode_s32(8)
+	x0 = b.decode_float(12)
+	z0 = b.decode_float(16)
+	cell = b.decode_float(20)
+	square = b.decode_float(24)
+	nx = b.decode_s32(28)
+	nz = b.decode_s32(32)
+	cstep = b.decode_s32(36)
+	cgx = b.decode_s32(40)
+	cgz = b.decode_s32(44)
+	var o := 48
+	g_has = b.slice(o, o + nx * nz)
+	o += nx * nz
+	c_hdm = b.slice(o, o + cgx * cgz * 2)
+	o += cgx * cgz * 2
+	c_cover = b.slice(o, o + cgx * cgz)
+	_per = int(round(square / cell))
+	_per_inv = 1.0 / _per
+
+
+## A square's ground (loaded the first time it's wanted; empty where the region has none).
+func _gtile(k: int) -> PackedByteArray:
+	if k == _gt_last_k:
+		return _gt_last
+	_gt_tick += 1
+	var t: PackedByteArray
+	if _gt.has(k):
+		t = _gt[k]
+	else:
+		t = PackedByteArray()
+		if k >= 0 and k < g_has.size() and g_has[k] == 1:
+			t = _unzip("ground/g%d.bin.gz" % k)
+		_gt[k] = t
+		if _gt.size() > GT_KEEP:
+			_gt_forget()
+	_gt_used[k] = _gt_tick
+	_gt_last_k = k
+	_gt_last = t
+	return t
+
+
+func _gt_forget() -> void:
+	var ks := _gt_used.keys()
+	ks.sort_custom(func(a, b): return int(_gt_used[a]) < int(_gt_used[b]))
+	for q in range(0, int(ks.size() / 4.0)):
+		_gt.erase(ks[q])
+		_gt_used.erase(ks[q])
+	_gt_last_k = -1
 
 
 ## Longitude and latitude to the map's metres (east and south of its origin; Los Angeles: 34.0875 N, 118.285 W).
@@ -281,7 +336,35 @@ func _xz(lon: float, lat: float) -> Vector2:
 
 ## The ground's height at a point of the grid.
 func _h(i: int, j: int) -> float:
-	return hdm.decode_s16((clampi(j, 0, gz - 1) * gx + clampi(i, 0, gx - 1)) * 2) * 0.1
+	i = clampi(i, 0, gx - 1)
+	j = clampi(j, 0, gz - 1)
+	var si := mini(int(i * _per_inv), nx - 1)
+	var sj := mini(int(j * _per_inv), nz - 1)
+	var t := _gtile(si + sj * nx)
+	if t.is_empty():
+		return -0.3
+	return t.decode_s16(((j - sj * _per) * (_per + 1) + (i - si * _per)) * 2) * 0.1
+
+
+## The coarse grid's height and cover (every cstep-th point of the 8 m grid).
+func _ch(ci: int, cj: int) -> float:
+	return c_hdm.decode_s16((clampi(cj, 0, cgz - 1) * cgx + clampi(ci, 0, cgx - 1)) * 2) * 0.1
+
+
+func _cc(ci: int, cj: int) -> int:
+	return c_cover[clampi(cj, 0, cgz - 1) * cgx + clampi(ci, 0, cgx - 1)]
+
+
+## What covers a grid point.
+func cover_ij(i: int, j: int) -> int:
+	i = clampi(i, 0, gx - 1)
+	j = clampi(j, 0, gz - 1)
+	var si := mini(int(i * _per_inv), nx - 1)
+	var sj := mini(int(j * _per_inv), nz - 1)
+	var t := _gtile(si + sj * nx)
+	if t.is_empty():
+		return SEA
+	return t[(_per + 1) * (_per + 1) * 2 + (j - sj * _per) * (_per + 1) + (i - si * _per)]
 
 
 func _read_map() -> void:
@@ -463,15 +546,28 @@ func ground(x: float, z: float) -> float:
 	var j := int(fz)
 	var tx := fx - i
 	var tz := fz - j
-	var k := (j * gx + i) * 2
-	var g2 := gx * 2
-	return lerpf(lerpf(hdm.decode_s16(k), hdm.decode_s16(k + 2), tx), lerpf(hdm.decode_s16(k + g2), hdm.decode_s16(k + g2 + 2), tx), tz) * 0.1
+	var per := _per
+	var si := mini(int(i * _per_inv), nx - 1)
+	var sj := mini(int(j * _per_inv), nz - 1)
+	var t := _gtile(si + sj * nx)
+	if t.is_empty():
+		return -0.3
+	var k := ((j - sj * per) * (per + 1) + (i - si * per)) * 2
+	var g2 := (per + 1) * 2
+	return lerpf(lerpf(t.decode_s16(k), t.decode_s16(k + 2), tx), lerpf(t.decode_s16(k + g2), t.decode_s16(k + g2 + 2), tx), tz) * 0.1
+
+
+## The ground's height from the coarse grid (96 m): for what needs it everywhere at once and only roughly (labels).
+func ground_far(x: float, z: float) -> float:
+	var fx := clampf((x - x0) / (cell * cstep), 0.0, cgx - 1.001)
+	var fz := clampf((z - z0) / (cell * cstep), 0.0, cgz - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	return lerpf(lerpf(_ch(i, j), _ch(i + 1, j), fx - i), lerpf(_ch(i, j + 1), _ch(i + 1, j + 1), fx - i), fz - j)
 
 
 func cover_at(x: float, z: float) -> int:
-	var i := clampi(roundi((x - x0) / cell), 0, gx - 1)
-	var j := clampi(roundi((z - z0) / cell), 0, gz - 1)
-	return cover[j * gx + i]
+	return cover_ij(roundi((x - x0) / cell), roundi((z - z0) / cell))
 
 
 ## The top of what can be driven on at a place, for something now at height y: a road or a bridge
@@ -541,21 +637,45 @@ func _update_sun() -> void:
 
 ## The colour of the ground at a grid point: what covers it, shaded a little by how steep it is.
 func _ground_col(i: int, j: int) -> Color:
-	var cv := cover[j * gx + i]
+	var h := _h(i, j)
+	return _col_of(cover_ij(i, j), i, j, h, _h(i + 1, j) - h, _h(i, j + 1) - h)
+
+
+## The colour of the ground at grid point i, j: covered by `cv`, rising `east` and `south` to the next points.
+func _col_of(cv: int, i: int, j: int, _h0: float, east: float, south: float) -> Color:
 	var c: Color = COVER_COL[cv]
 	if cv >= SEA:
 		var w := float(((i * 73856093) ^ (j * 19349663)) & 1023) / 1023.0
 		var o := c * (0.97 + w * 0.06)
 		o.a = 1.0
 		return o
-	var h := _h(i, j)
-	var east := _h(i + 1, j) - h
-	var south := _h(i, j + 1) - h
 	var shade := clampf(1.0 - (east * 0.5 - south * 0.3) / cell, 0.75, 1.15)
 	var n := float(((i * 73856093) ^ (j * 19349663)) & 1023) / 1023.0  # a little speckle, so a field isn't one flat colour
 	var out := c * (shade - 0.02 + n * 0.04)
 	if cv == 13:
 		out = out.lerp(Color(0.42, 0.37, 0.3), float(((i * 31) ^ (j * 17)) % 7) / 14.0)  # the slide: broken, slumped ground
+	out.a = 1.0
+	return out
+
+
+## The far ground's colour at a coarse grid point (as _ground_col, its slope from the coarse neighbours).
+func _coarse_col(ci: int, cj: int) -> Color:
+	var cv := _cc(ci, cj)
+	var c: Color = COVER_COL[cv]
+	var i := ci * cstep
+	var j := cj * cstep
+	var n := float(((i * 73856093) ^ (j * 19349663)) & 1023) / 1023.0
+	if cv >= SEA:
+		var o := c * (0.97 + n * 0.06)
+		o.a = 1.0
+		return o
+	var h := _ch(ci, cj)
+	var east := (_ch(ci + 1, cj) - h) / cstep
+	var south := (_ch(ci, cj + 1) - h) / cstep
+	var shade := clampf(1.0 - (east * 0.5 - south * 0.3) / cell, 0.75, 1.15)
+	var out := c * (shade - 0.02 + n * 0.04)
+	if cv == 13:
+		out = out.lerp(Color(0.42, 0.37, 0.3), float(((i * 31) ^ (j * 17)) % 7) / 14.0)
 	out.a = 1.0
 	return out
 
@@ -569,10 +689,41 @@ func _ground_mesh(i0: int, j0: int, count: int, step: int, skirt: bool, skip := 
 	var idx := PackedInt32Array()
 	var side := int(count / float(step)) + 1
 	var drop := 0.25 if step == 1 else 0.9
+	var coarse := step == cstep and i0 % cstep == 0 and j0 % cstep == 0  # the far ground: from the coarse grid alone
+	var own := step == 1 and count == _per and i0 % _per == 0 and j0 % _per == 0
+	var p1 := _per + 1
+	var t := PackedByteArray()
+	if own:
+		t = _gtile(int(i0 / float(_per)) + int(j0 / float(_per)) * nx).duplicate()
+		own = not t.is_empty()
 	for jj in side:
 		for ii in side:
 			var i := mini(i0 + ii * step, gx - 1)
 			var j := mini(j0 + jj * step, gz - 1)
+			if coarse:
+				var ci := int(i0 / float(cstep)) + ii
+				var cj := int(j0 / float(cstep)) + jj
+				var ch := _ch(ci, cj)
+				verts.append(Vector3(x0 + i * cell, ch - drop, z0 + j * cell))
+				var cdx := (_ch(ci + 1, cj) - _ch(ci - 1, cj)) / cstep
+				var cdz := (_ch(ci, cj + 1) - _ch(ci, cj - 1)) / cstep
+				norms.append(Vector3(-cdx, 2.0 * cell, -cdz).normalized())
+				cols.append(_coarse_col(ci, cj))
+				continue
+			if own:
+				# A square's own ground: read straight from its file, the next square's only at its far edges.
+				var li := ii
+				var lj := jj
+				var q := lj * p1 + li
+				var oh := t.decode_s16(q * 2) * 0.1
+				var hl := t.decode_s16((q - 1) * 2) * 0.1 if li > 0 else _h(i - 1, j)
+				var hr := t.decode_s16((q + 1) * 2) * 0.1 if li < _per else _h(i + 1, j)
+				var hu := t.decode_s16((q - p1) * 2) * 0.1 if lj > 0 else _h(i, j - 1)
+				var hd := t.decode_s16((q + p1) * 2) * 0.1 if lj < _per else _h(i, j + 1)
+				verts.append(Vector3(x0 + i * cell, oh - drop, z0 + j * cell))
+				norms.append(Vector3(-(hr - hl), 2.0 * cell, -(hd - hu)).normalized())
+				cols.append(_col_of(t[p1 * p1 * 2 + q], i, j, oh, hr - oh, hd - oh))
+				continue
 			var h := _h(i, j)
 			verts.append(Vector3(x0 + i * cell, h - drop, z0 + j * cell))
 			var hx := _h(i + 1, j) - _h(i - 1, j)
@@ -1796,7 +1947,7 @@ func _label(text: String, at: Vector2, up: float, size: int, col: Color, reach: 
 		lb.visibility_range_begin = 700.0  # a district's name is for seeing it from afar, not for standing in
 	else:
 		lb.visibility_range_begin = 90.0  # and a place's, for finding it, not for filling the screen beside it
-	lb.position = Vector3(at.x, ground(at.x, at.y) + up, at.y)
+	lb.position = Vector3(at.x, ground_far(at.x, at.y) + up, at.y)  # (the coarse ground: a label floats over it anyway)
 	_labels.add_child(lb)
 
 

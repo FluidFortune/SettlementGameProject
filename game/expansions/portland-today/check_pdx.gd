@@ -64,7 +64,7 @@ func _run() -> void:
 		var at: Vector2 = s._xz(float(q[0]), float(q[1]))
 		var i := clampi(int((at.x - s.x0) / s.cell), 0, s.gx - 1)
 		var j := clampi(int((at.y - s.z0) / s.cell), 0, s.gz - 1)
-		if s.cover[j * s.gx + i] >= s.SEA:
+		if s.cover_ij(i, j) >= s.SEA:
 			wet += 1
 			levels.append(float(s.ground(at.x, at.y)))
 		else:

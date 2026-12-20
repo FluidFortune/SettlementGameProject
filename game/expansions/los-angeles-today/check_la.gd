@@ -64,7 +64,7 @@ func _run() -> void:
 	var bay: Vector2 = s._xz(-118.53 + 0.04, 33.96)
 	var bi := clampi(roundi((bay.x - s.x0) / s.cell), 0, s.gx - 1)
 	var bj := clampi(roundi((bay.y - s.z0) / s.cell), 0, s.gz - 1)
-	check(s.cover[bj * s.gx + bi] >= s.SEA and absf(float(s.ground(bay.x, bay.y)) + 0.3) < 0.05, "Santa Monica Bay is the sea, flat at the shore's datum")
+	check(s.cover_ij(bi, bj) >= s.SEA and absf(float(s.ground(bay.x, bay.y)) + 0.3) < 0.05, "Santa Monica Bay is the sea, flat at the shore's datum")
 	# Dodger Stadium sits down in Chavez Ravine: its field is below the ridges round it.
 	var field := Vector2.ZERO
 	for a in s.map["named"]:

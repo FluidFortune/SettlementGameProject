@@ -12,7 +12,8 @@ Writes ../data/:
   network.bin.gz   every road: its line, heights, kind, width, lanes, name; which squares it runs through; where its ends
                    meet others; the signals
   names.json.gz    the roads' names and numbers
-  ground.bin.gz    the ground everywhere on an 8 m grid (decimetres), and what covers it
+  ground.bin.gz    the ground on an 8 m grid (decimetres) and what covers it: coarse here, and a file per square in
+                   ground/ (ground_tiles.py)
   towers.bin.gz    buildings over 40 m (always drawn)
   tiles/t<k>.bin.gz one per square: its buildings and its pools
   map.json.gz      landmarks, lakes, places, named areas, piers, runways
@@ -689,7 +690,8 @@ if city.WATER == "coastline":
     cv[SEA] = np.where(depth[SEA] < 6, 14, np.where(depth[SEA] < 25, 15, 16)).astype(np.uint8)
 else:
     cv[SEA] = 15  # a river's middle depth colour
-wgz("ground.bin.gz", struct.pack("<iiffffii", GX, GZ, X0, Z0, CELL, SQ, NX, NZ) + Gdm.tobytes() + cv.tobytes())
+import ground_tiles
+say("ground squares written:", ground_tiles.write(OUT, Gdm, cv, X0, Z0, CELL, SQ, NX, NZ, getattr(city, "HAS", None)))
 # Each square's buildings and pools.
 for k in range(NX * NZ):
     i, j = k % NX, k // NX

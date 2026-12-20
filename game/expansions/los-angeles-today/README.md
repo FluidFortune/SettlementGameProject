@@ -122,7 +122,11 @@ built to the real thing's dimensions (`la_landmarks.gd`, placed by `tools/landma
 ## How it's drawn: tiles
 The region is too big to draw or even hold at once, so the data is cut into the squares (`tools/build_region.py`):
 - `data/tiles/t<k>.bin.gz`: one file per square (2,961) with its buildings and pools, read when the square is wanted.
-- `data/ground.bin.gz`: the ground on its 8 m grid and what covers it (heights in decimetres).
+- `data/ground.bin.gz` and `data/ground/g<k>.bin.gz`: the ground on its 8 m grid and what covers it (heights in
+  decimetres), a file per square (loaded when a square is first wanted, let go when long unused), and a coarse grid of
+  the whole region (every 12th point, 96 m) for the far ground and the labels. Cut by square on 20 Dec so a region can
+  grow to a county without the whole ground held at once (`tools/ground_tiles.py`; it also converts a region written
+  whole). Opening is a little quicker for it: 6 s where it was 7.5 (Portland, on the build machine).
 - `data/network.bin.gz`: every road's line and heights, kind, width, lanes, which squares it runs through, where road
   ends meet, the signals. Kept flat in the scene; a road is made into a record only when something needs it.
 - `data/towers.bin.gz`: the buildings over 40 m (965), always drawn.
