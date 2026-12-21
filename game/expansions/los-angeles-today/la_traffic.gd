@@ -17,7 +17,7 @@ extends RefCounted
 
 const CHUNKS := 16
 const CAP := 160000  # cars that can be driven at once
-const ZONE := 3600.0  # roads in squares this close to where you're looking are driven
+var ZONE := 3600.0  # roads in squares this close to where you're looking are driven (a scene may set it lower)
 const MOVE := 500.0  # the zone is moved when you've gone this far from its middle
 const NEAR := 2700.0  # cars nearer the camera than this are worked out every time their turn comes
 const FAR_EVERY := 5  # those further, every fifth time

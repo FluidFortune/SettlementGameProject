@@ -1658,6 +1658,18 @@ times; 250 MB if the back country's ground is coarser). What stands in the way i
 - *Later, open (owner):* a bridge to Catalina; tunnels to the Antelope Valley; "a few future design decisions that would
   potentially improve traffic flow".
 
+**Kettle Driver (owner, 20 Dec): "Separate game, let's just call it 'Kettle Driver' where the entire game is literally
+just driving around the maps."** Two editions, Los Angeles and Portland, free on itch.io, "as a presentation of the
+build-out of a simulation game, name TBA, involving city building. This city was generated as a demo and we're inviting
+people to drive around it"; "as a web-based game". The owner's calls: the older, smaller maps, not the county or the
+expanded region ("For the two demos do the older city only maps"); "just regular Los Angeles" (no Mayor Zora); the car
+is "driver's choice"; built on Aries for now, its own repository later. Done 20 Dec, in
+`Aries/Settlement/KettleDriver` (outside this repo): the engine copied from here (`tools/sync_engine.py` there), a title
+over the city, six cars, driving from the start, the number keys putting the car at a place, a pause menu, credits with
+the licences. Builds for the web (single-threaded, within itch's limits: the largest file 108 MB) and for Windows, macOS
+and Linux. Here, for it: la.gd takes `traffic_cap` and `traffic_zone` (a browser drives up to 40,000 cars within 1.9 km,
+not 160,000 within 3.6), and la_traffic.gd's ZONE is a variable.
+
 **Your car among the traffic (owner, 19 Dec): "Also the Kettle literally drives THROUGH traffic in the demo."** So it
 did, in Hill Valley and in Los Angeles: the cars stopped behind it, but nothing stopped it. Now, in both:
 - *Your car stops against another.* Each car is taken as two circles along its length (yours too); a move that would put

@@ -76,6 +76,8 @@ var banners := true  # Mayor Zora's banners and the Office of the Mayor
 var landmarks_script: Script = Landmarks  # what draws the landmarks (Portland's own extends it)
 var haze := 0.00004  # the fog's density at street level (it thins as you rise); Portland's air is clearer than the basin's
 var palm_streets := true  # palms along some streets (Los Angeles); Portland's are all broadleaf and fir
+var traffic_cap := 0  # car slots, if not la_traffic.gd's own (Kettle Driver's web build drives fewer)
+var traffic_zone := 0.0  # how far round you the cars are driven, if not la_traffic.gd's own
 var lon0 := -118.285  # the map's origin (from map.json's "origin")
 var lat0 := 34.0875
 var built_ok := false
@@ -246,6 +248,10 @@ func _ready() -> void:
 	build.call("setup")
 	traffic = Traffic.new()
 	traffic.set("s", self)
+	if traffic_cap > 0:
+		traffic.set("n", traffic_cap)
+	if traffic_zone > 0.0:
+		traffic.set("ZONE", traffic_zone)
 	traffic.call("setup")
 	_lap("traffic")
 	var loaded := _load()
