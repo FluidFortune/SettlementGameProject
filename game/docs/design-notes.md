@@ -1670,6 +1670,14 @@ the licences. Builds for the web (single-threaded, within itch's limits: the lar
 and Linux. Here, for it: la.gd takes `traffic_cap` and `traffic_zone` (a browser drives up to 40,000 cars within 1.9 km,
 not 160,000 within 3.6), and la_traffic.gd's ZONE is a variable.
 
+**Kettle Driver's detective game (owner, 21 Dec):** forty cases a city, "based on actual Los Angeles and Portland lore.
+Unsolved crimes. Making it to the airport at rush hour. The Black Dahlia obviously. Discovering hidden gems"; out of the
+car on foot; puzzles and clues as obstacles; real cases of any era, with "suspects, and leave it to the player to give a
+guess solve to". Done 21 Dec as Kettle Driver 0.2.0 (in `Aries/Settlement/KettleDriver`; nothing in this repo changed for
+it): the game never names a culprit in an unsolved case, and cases about recent killings name no suspects. Next there
+(owner): walkable landmarks (the Grotto, the Rose and Japanese gardens), boarding the trains, and a look at better
+rendering.
+
 **Your car among the traffic (owner, 19 Dec): "Also the Kettle literally drives THROUGH traffic in the demo."** So it
 did, in Hill Valley and in Los Angeles: the cars stopped behind it, but nothing stopped it. Now, in both:
 - *Your car stops against another.* Each car is taken as two circles along its length (yours too); a move that would put
