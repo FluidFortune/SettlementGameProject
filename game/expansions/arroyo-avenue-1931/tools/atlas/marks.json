@@ -1,0 +1,112 @@
+{
+ "Arroyo_01_Barranca_Grand.jpg": {
+  "B": {
+   "historic": [
+    1411.5,
+    515.5
+   ],
+   "modern": [
+    1346.5,
+    548.5
+   ],
+   "ground": [
+    38037.3,
+    1739.2
+   ]
+  },
+  "A": {
+   "historic": [
+    294.5,
+    549.5
+   ],
+   "modern": [
+    483.5,
+    534.5
+   ],
+   "ground": [
+    37220.4,
+    1725.9
+   ]
+  }
+ },
+ "Arroyo_02_Holt_Covina_Hills.jpg": {
+  "B": {
+   "historic": [
+    1776.5,
+    153.5
+   ],
+   "modern": [
+    1660.5,
+    294.5
+   ],
+   "ground": [
+    39743.0,
+    1480.6
+   ]
+  },
+  "A": {
+   "historic": [
+    658.5,
+    732.5
+   ],
+   "modern": [
+    743.5,
+    688.5
+   ],
+   "ground": [
+    38755.9,
+    1904.8
+   ]
+  }
+ },
+ "Arroyo_03_Shouse_Chapman.jpg": {},
+ "Arroyo_04_East_Tract_Continuation.jpg": {},
+ "Arroyo_05_Kellogg_Hill.jpg": {},
+ "Arroyo_06_San_Dimas_Avenue.jpg": {},
+ "Arroyo_07_West_Pomona.jpg": {
+  "A": {
+   "historic": [
+    1430.5,
+    860.5
+   ],
+   "modern": [
+    1329.5,
+    833.5
+   ],
+   "ground": [
+    45098.8,
+    2900.6
+   ]
+  }
+ },
+ "Arroyo_08_Bellevue_Union.jpg": {
+  "B": {
+   "historic": [
+    1904.5,
+    867.5
+   ],
+   "modern": [
+    1697.5,
+    917.5
+   ],
+   "ground": [
+    46257.6,
+    2859.2
+   ]
+  },
+  "A": {
+   "historic": [
+    1104.5,
+    972.5
+   ],
+   "modern": [
+    1104.5,
+    961.5
+   ],
+   "ground": [
+    45854.7,
+    2889.1
+   ]
+  }
+ }
+}

@@ -1,0 +1,371 @@
+{
+ "made": "2026-12-22",
+ "from": "lacounty.osm.pbf (Geofabrik's Southern California extract cut to boxes round Los Angeles County, whole ways and relations kept)",
+ "buildings_by_year_built": {
+  "note": "building ways, by their first corner; start_date (the county's: the assessor's year built); standing today",
+  "extract": {
+   "buildings": 3636644,
+   "dated": 2784729
+  },
+  "county": {
+   "buildings": 3013184,
+   "dated": 2783933,
+   "share_dated": 0.9239,
+   "by_1900": 10708,
+   "by_1920": 183054,
+   "by_1931": 595725,
+   "by_1940": 809697,
+   "by_1947": 1092181,
+   "by_1955": 1793110,
+   "by_1970": 2273166
+  },
+  "arroyo_frame": {
+   "buildings": 117476,
+   "dated": 110325,
+   "share_dated": 0.9391,
+   "by_1900": 769,
+   "by_1920": 4962,
+   "by_1931": 9506,
+   "by_1940": 11425,
+   "by_1947": 15506,
+   "by_1955": 45400,
+   "by_1970": 78262
+  }
+ },
+ "railways_mapped_as_gone": {
+  "note": "ways tagged abandoned, disused, razed or dismantled, in the extract's box",
+  "km_by_kind": {
+   "disused:?": 197.5,
+   "abandoned:rail": 114.1,
+   "abandoned:?": 100.3,
+   "disused:rail": 33.5,
+   "abandoned:tram": 7.6,
+   "razed:?": 5.5,
+   "disused:disused": 2.2,
+   "razed:rail": 1.5,
+   "disused:abandoned": 1.4,
+   "abandoned:funicular": 0.8,
+   "abandoned:platform": 0.3,
+   "abandoned:stub": 0.1,
+   "abandoned:station": 0.1,
+   "disused:funicular": 0.0
+  },
+  "km_total": 464.9,
+  "km_by_name": [
+   [
+    "",
+    344.6
+   ],
+   [
+    "Union Pacific Railroad",
+    41.6
+   ],
+   [
+    "West Santa Ana Branch",
+    17.5
+   ],
+   [
+    "Mount Lowe Railway",
+    8.4
+   ],
+   [
+    "Fullerton Industrial Lead",
+    7.7
+   ],
+   [
+    "Santa Paula Branch",
+    5.5
+   ],
+   [
+    "Alcoa Spur",
+    4.8
+   ],
+   [
+    "Former Alhambra Subdivision (pre-2017)",
+    4.0
+   ],
+   [
+    "California",
+    2.9
+   ],
+   [
+    "Harbor Subdivision",
+    2.8
+   ],
+   [
+    "Venta Spur",
+    2.4
+   ],
+   [
+    "Tustin Branch",
+    1.8
+   ],
+   [
+    "Aluminum Spur",
+    1.8
+   ],
+   [
+    "BNSF Railway",
+    1.7
+   ],
+   [
+    "LA Times Lead",
+    1.5
+   ],
+   [
+    "PeopleMover",
+    1.4
+   ],
+   [
+    "Valley Subdivision",
+    1.3
+   ],
+   [
+    "Tustin Hangar Spur",
+    1.2
+   ],
+   [
+    "Westway Lead",
+    1.2
+   ],
+   [
+    "Santa Ana Industrial Lead",
+    1.1
+   ],
+   [
+    "One Man & Mule Railway",
+    1.1
+   ],
+   [
+    "Metro G Line Busway",
+    0.9
+   ],
+   [
+    "El Segundo Branch",
+    0.7
+   ],
+   [
+    "Lake Elsinore Branch",
+    0.6
+   ],
+   [
+    "Coca-Cola Lead",
+    0.6
+   ]
+  ]
+ },
+ "roads": {
+  "note": "in the extract (its box and the route relations that pass through it)",
+  "ways": 1008425,
+  "tagged": {
+   "old_ref": 25682,
+   "name:etymology:wikidata": 21587,
+   "old_name": 2787,
+   "start_date": 94,
+   "historic": 50,
+   "opening_date": 83
+  },
+  "old_route_numbers": [
+   {
+    "ref": "US 99",
+    "ways": 4332,
+    "streets": [
+     "Foothill Boulevard",
+     "Golden State Freeway",
+     "Route 86",
+     "San Fernando Road"
+    ]
+   },
+   {
+    "ref": "US 66",
+    "ways": 3031,
+    "streets": [
+     "Foothill Boulevard",
+     "Santa Monica Boulevard",
+     "National Old Trails Highway",
+     "East Foothill Boulevard"
+    ]
+   },
+   {
+    "ref": "US 6",
+    "ways": 2790,
+    "streets": [
+     "South Figueroa Street",
+     "Golden State Freeway",
+     "Antelope Valley Freeway",
+     "Harbor Freeway"
+    ]
+   },
+   {
+    "ref": "US 101",
+    "ways": 1645,
+    "streets": [
+     "Ventura Boulevard",
+     "Whittier Boulevard",
+     "West Sunset Boulevard",
+     "Hollister Avenue"
+    ]
+   },
+   {
+    "ref": "SR 7",
+    "ways": 1195,
+    "streets": [
+     "Sepulveda Boulevard",
+     "Hawthorne Boulevard",
+     "South Sepulveda Boulevard",
+     "Seaside Freeway"
+    ]
+   },
+   {
+    "ref": "US 70",
+    "ways": 1166,
+    "streets": [
+     "Garvey Avenue",
+     "Valley Boulevard",
+     "Holt Boulevard",
+     "West Garvey Avenue"
+    ]
+   },
+   {
+    "ref": "US 91",
+    "ways": 1136,
+    "streets": [
+     "Artesia Boulevard",
+     "Pacific Coast Highway",
+     "East Lincoln Avenue",
+     "Lakewood Boulevard"
+    ]
+   },
+   {
+    "ref": "SR 11",
+    "ways": 937,
+    "streets": [
+     "South Figueroa Street",
+     "Harbor Freeway",
+     "Colorado Boulevard",
+     "John S. Gibson Boulevard"
+    ]
+   },
+   {
+    "ref": "SR 118",
+    "ways": 788,
+    "streets": [
+     "Sepulveda Boulevard",
+     "Devonshire Street",
+     "Foothill Boulevard",
+     "South Brand Boulevard"
+    ]
+   },
+   {
+    "ref": "SR 42 (old SR 10)",
+    "ways": 734,
+    "streets": [
+     "Firestone Boulevard",
+     "West Manchester Avenue",
+     "West Manchester Boulevard",
+     "East Manchester Avenue"
+    ]
+   },
+   {
+    "ref": "SR 26 (old SR 6)",
+    "ways": 673,
+    "streets": [
+     "West Olympic Boulevard",
+     "East Olympic Boulevard",
+     "Olympic Boulevard",
+     "Telegraph Road"
+    ]
+   },
+   {
+    "ref": "SR 35",
+    "ways": 666,
+    "streets": [
+     "Pioneer Boulevard",
+     "Workman Mill Road",
+     "Norwalk Boulevard",
+     "Los Alamitos Boulevard"
+    ]
+   },
+   {
+    "ref": "US 60",
+    "ways": 656,
+    "streets": [
+     "Garvey Avenue",
+     "West Garvey Avenue",
+     "Indio Boulevard",
+     "6th Street"
+    ]
+   },
+   {
+    "ref": "SR 15",
+    "ways": 612,
+    "streets": [
+     "Atlantic Avenue",
+     "South Atlantic Boulevard",
+     "Atlantic Boulevard",
+     "North Atlantic Boulevard"
+    ]
+   },
+   {
+    "ref": "SR 134",
+    "ways": 590,
+    "streets": [
+     "Moorpark Street",
+     "West Alameda Avenue",
+     "Colorado Boulevard",
+     "San Fernando Road"
+    ]
+   },
+   {
+    "ref": "CA 66",
+    "ways": 583,
+    "streets": [
+     "Foothill Boulevard",
+     "West Foothill Boulevard",
+     "East Foothill Boulevard",
+     "Historic State Route 66"
+    ]
+   },
+   {
+    "ref": "SR 14",
+    "ways": 578,
+    "streets": [
+     "Artesia Boulevard",
+     "East Artesia Boulevard",
+     "Orangethorpe Avenue",
+     "West Orangethorpe Avenue"
+    ]
+   },
+   {
+    "ref": "I 10 BUS",
+    "ways": 548,
+    "streets": [
+     "Valley Boulevard",
+     "Holt Boulevard",
+     "West Valley Boulevard",
+     ""
+    ]
+   },
+   {
+    "ref": "SR 18",
+    "ways": 508,
+    "streets": [
+     "East Lincoln Avenue",
+     "Lakewood Boulevard",
+     "Santa Ana Canyon Road",
+     "West Lincoln Avenue"
+    ]
+   },
+   {
+    "ref": "SR 72 (old US 101)",
+    "ways": 489,
+    "streets": [
+     "Whittier Boulevard",
+     "West Whittier Boulevard",
+     "North Harbor Boulevard",
+     "Harbor Boulevard"
+    ]
+   }
+  ]
+ }
+}

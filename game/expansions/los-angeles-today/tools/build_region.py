@@ -438,7 +438,9 @@ else:
 
 # ---------------------------------------------------------------- what covers the ground
 COVER = {"urban": 0, "park": 1, "scrub": 2, "wood": 3, "golf": 4, "parking": 5, "water": 6, "cemetery": 7, "campus": 8, "industrial": 9, "pitch": 10,
-         "sand": 11, "tarmac": 12, "slide": 13, "sea": 14, "farm": 17, "vineyard": 18, "desert": 19}  # (14 to 16: the sea, shallow to deep)
+         "sand": 11, "tarmac": 12, "slide": 13, "sea": 14, "farm": 17, "vineyard": 18, "desert": 19, "grove": 20, "earth": 21}  # (14 to 16: the sea, shallow to deep;
+         # 20: a planted grove, its trees in rows, and 21: bare earth (a yard, a roadside), for a region drawn as it was when
+         # the valleys were citrus: see city "groves")
 KIND = {"park": "park", "grass": "park", "recreation_ground": "park", "garden": "park", "village_green": "park", "playground": "park", "meadow": "park",
         "nature_reserve": "scrub", "scrub": "scrub", "heath": "scrub", "grassland": "scrub", "bare_rock": "scrub", "cliff": "scrub", "wetland": "scrub",
         "wood": "wood", "forest": "wood", "orchard": "wood", "golf_course": "golf", "parking": "parking", "cemetery": "cemetery", "school": "campus",
@@ -446,8 +448,8 @@ KIND = {"park": "park", "grass": "park", "recreation_ground": "park", "garden": 
         "brownfield": "industrial", "construction": "industrial", "landfill": "industrial", "quarry": "industrial", "military": "industrial",
         "pitch": "pitch", "stadium": "pitch", "track": "pitch", "sports_centre": "pitch", "beach": "sand", "sand": "sand",
         "apron": "tarmac", "runway": "tarmac", "taxiway": "tarmac", "helipad": "tarmac", "farmland": "farm", "farmyard": "farm",
-        "vineyard": "vineyard"}
-LAYER = ["farm", "vineyard", "campus", "industrial", "parking", "scrub", "wood", "park", "cemetery", "golf", "pitch", "sand", "tarmac"]
+        "vineyard": "vineyard", "grove": "grove"}
+LAYER = ["grove", "farm", "vineyard", "campus", "industrial", "parking", "scrub", "wood", "park", "cemetery", "golf", "pitch", "sand", "tarmac"]
 AREAS = load("r_areas.json.gz")
 # The Portuguese Bend landslide: the ground that has been moving since 1956 (outline from the reserve's maps, simplified).
 SLIDE = [((lon - LON0) * KX, -(lat - LAT0) * KZ) for lon, lat in city.SLIDE_LONLAT]
@@ -468,6 +470,42 @@ def make_cover():
             wd = num(a.get("w"), 45.0 if a["k"] == "runway" else 23.0)
             dr.line(poly(a["p"]), fill=COVER["tarmac"], width=max(1, int(round(wd / CELL))))
     cover = np.asarray(img).copy()
+    if city.GROVES:
+        # A valley of groves (the Arroyo Avenue corridor as it might have stood in 1931): a rule, not a survey. Ground the
+        # map leaves bare, outside the yard round a building, is a grove where the land lies flat enough to plant, in lots
+        # of ten acres, some of them open field by lot; and the country's own (scrub) on the hills. "Flat" is judged over
+        # about 70 m, so today's terraced hillsides still read as hills.
+        g = city.GROVES
+        lay = ndimage.uniform_filter(np.asarray(RAW, np.float32), int(g.get("over", 72.0) / CELL) | 1)
+        gy, gxx = np.gradient(lay, CELL)
+        flat = np.hypot(gy, gxx) < float(g.get("slope", 0.10))
+        del lay, gy, gxx
+        yard = np.zeros((GZ, GX), bool)
+        bxy = np.load(os.path.join(SRC, "r_bld.npz"))["xy"].reshape(-1, 2)
+        bi = np.round((bxy[:, 0] - X0) / CELL).astype(np.int64); bj = np.round((bxy[:, 1] - Z0) / CELL).astype(np.int64)
+        ok = (bi >= 0) & (bi < GX) & (bj >= 0) & (bj < GZ); yard[bj[ok], bi[ok]] = True
+        yard = ndimage.binary_dilation(yard, iterations=max(1, int(round(float(g.get("yard", 30.0)) / CELL))))
+        lot = float(g.get("lot", 201.168))  # 660 ft: a ten-acre lot's side
+        lx = np.floor((X0 + np.arange(GX) * CELL) / lot).astype(np.int64); lz = np.floor((Z0 + np.arange(GZ) * CELL) / lot).astype(np.int64)
+        roll = ((lx[None, :] * 73856093) ^ (lz[:, None] * 19349663)) % 1000
+        field = roll >= int(1000 * float(g.get("planted", 0.8)))
+        bare = (cover == 0) & ~yard
+        earth = COVER[g.get("bare", "urban")]  # what a yard and a roadside are: the city's ground, or bare earth
+        cover[(cover == 0) & yard] = earth
+        cover[bare & flat & ~field] = COVER["grove"]
+        cover[bare & flat & field] = COVER[g.get("fallow", "farm")]
+        cover[bare & ~flat] = COVER[city.WILD or "scrub"]
+        # The trees stand back from the roads: a strip of bare ground each side.
+        strip = Image.new("L", (GX, GZ), 0); ds = ImageDraw.Draw(strip)
+        for r in roads:
+            if r["k"] in ("footway", "path", "steps"): continue
+            ds.line([((x - X0) / CELL + 0.5, (z - Z0) / CELL + 0.5) for x, z in r["p"]], fill=1,  # (a pixel's middle is its grid point)
+                    width=max(3, int(math.ceil((r["w"] + float(g.get("verge", 9.0))) / CELL))))
+        strip = np.asarray(strip) == 1
+        cover[strip & ((cover == COVER["grove"]) | (bare & flat & field))] = earth
+        del strip
+        say("groves: planted", int((cover == COVER["grove"]).sum()), "cells; left open", int((bare & flat & field).sum()), "; hills", int((bare & ~flat).sum()),
+            "; yards and roadsides", int((cover == earth).sum()))
     if city.WILD:
         # Ground the map doesn't cover, away from any building or street, is the country's own (Portland's fields,
         # Los Angeles County's chaparral and desert), not the city's: anything more than about 130 m from both.

@@ -166,6 +166,15 @@ boxes round the county with whole ways kept (`tools/cut.py`: `lacounty.osm.pbf`,
 (about 35 minutes, and 6 GB held at most, on the build machine: the grids are kept on disk). The terrain tiles: 27,798
 of them at zoom 15.
 
+### The engine in another year (22 Dec)
+
+`../arroyo-avenue-1931/` runs a corridor of the county as it might have stood about 1931 on this engine, to see what
+another year needs. What it added here is all switches, off for Los Angeles and Portland: `extract_region.py` keeps each
+building's year built (`yr`, from `start_date`; the county's are the assessor's); `build_region.py` has a `groves` rule
+(`city.py`) and two ground covers, 20 a planted grove and 21 bare earth; `la.gd` draws a grove's trees on every point of
+the 8 m grid (`_groves`, where `groves` is set) and has `sidewalks`, `street_lamps`, `signals_on`, `traffic_density` and
+`day0_unix`.
+
 ## To scale: what was measured
 The map draws each of a freeway's two carriageways as its own line. Where the 101 is four lanes each way, the two lines
 are 17 to 18 m apart; four lanes at 12 ft with their shoulders is 17.6 m. Drawn that way, the carriageways meet with a

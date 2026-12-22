@@ -140,7 +140,8 @@ func working_hours() -> bool:
 
 
 func date_text() -> String:
-	var d := Time.get_date_dict_from_unix_time(START_UNIX + day() * 86400)
+	var day0: int = START_UNIX if int(s.get("day0_unix")) == 0 else int(s.get("day0_unix"))  # (a scenario set in another year: its own)
+	var d := Time.get_date_dict_from_unix_time(day0 + day() * 86400)
 	var wd: String = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][weekday()]
 	var mo: String = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][int(d["month"]) - 1]
 	var h := hour()

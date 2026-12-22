@@ -136,7 +136,7 @@ func setup() -> void:
 	var total := 0.0
 	for kind in s.lane_km:
 		total += float(DENSITY.get(kind, 0.0)) * float(s.lane_km[kind])
-	region_cars = int(total)
+	region_cars = int(total * float(s.traffic_density))
 	_build_meshes()
 
 
@@ -231,7 +231,7 @@ func _populate(ri: int) -> void:
 	var length := r_len[ri]
 	for w: int in s._dirs(r):
 		for l in lanes(r, w):
-			var want := float(DENSITY[str(r["k"])]) * length / 1000.0
+			var want := float(DENSITY[str(r["k"])]) * float(s.traffic_density) * length / 1000.0
 			var room := int(length / (GAP + 1.5))
 			var k := mini(int(want) + (1 if _rng.randf() < want - int(want) else 0), room)
 			if k <= 0:

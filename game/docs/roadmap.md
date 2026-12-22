@@ -243,3 +243,10 @@ Malibu to Pomona, Mount Baldy, Catalina and San Clemente (159 by 294 squares; 22
 the desert and the chaparral in their own colours. Portland goes south-west to Forest Grove, Hagg Lake and McMinnville,
 with Douglas firs, fields and vineyards. Later (owner, open): a bridge to Catalina, tunnels to the Antelope Valley.
 Next there: the mountains past the county line, Joshua trees.
+
+**Another year on the same ground (22 Dec, a test):** `expansions/arroyo-avenue-1931/`: the Arroyo Avenue corridor, West
+Covina to Pomona, as it might have stood about 1931, made from the County Surveyor's sheets of 1929-30 (the owner's
+atlas) and today's map: the freeway gone, Arroyo Avenue on its line, the old road over the hills, only buildings dated
+1931 or before, groves by rule. On the Los Angeles engine and origin, so 1931 and today share a camera. A test, not a
+scenario. Open (owner): take it further from the USGS sheets of 1928; a 1940 Los Angeles; or the idea brought into the
+1827 game's roads. See design-notes.

@@ -46,8 +46,9 @@ const WALKS := ["primary", "secondary", "tertiary", "residential", "unclassified
 const COVER_COL := [Color(0.56, 0.56, 0.49), Color(0.38, 0.54, 0.28), Color(0.45, 0.46, 0.32), Color(0.3, 0.42, 0.25), Color(0.38, 0.6, 0.3),
 	Color(0.42, 0.42, 0.43), Color(0.3, 0.42, 0.48), Color(0.4, 0.55, 0.32), Color(0.62, 0.61, 0.56), Color(0.55, 0.53, 0.5), Color(0.35, 0.57, 0.29),
 	Color(0.86, 0.8, 0.64), Color(0.33, 0.33, 0.34), Color(0.56, 0.5, 0.4), Color(0.21, 0.43, 0.52), Color(0.18, 0.39, 0.5), Color(0.16, 0.36, 0.48),
-	Color(0.44, 0.52, 0.32), Color(0.5, 0.45, 0.34), Color(0.68, 0.62, 0.47)]  # 17 fields (a winter's grass and wheat), 18 vineyards
-	# (rows of bare vines), 19 desert (the Antelope Valley: pale sand and creosote)
+	Color(0.44, 0.52, 0.32), Color(0.5, 0.45, 0.34), Color(0.68, 0.62, 0.47), Color(0.36, 0.38, 0.24), Color(0.5, 0.44, 0.34)]  # 17 fields (a winter's grass and wheat),
+	# 18 vineyards (rows of bare vines), 19 desert (the Antelope Valley: pale sand and creosote), 20 a planted grove (tilled ground;
+	# its trees stand in rows on it: _groves), 21 bare earth (a farmyard, a roadside)
 const SEA := 14  # cover 14 to 16: the sea, shallow to deep
 const SPEED := {"motorway": 29.0, "trunk": 22.0, "motorway_link": 16.0, "trunk_link": 14.0, "primary": 14.0, "primary_link": 11.0,
 	"secondary": 13.0, "secondary_link": 10.0, "tertiary": 11.0, "tertiary_link": 9.0, "residential": 8.5, "unclassified": 8.5}
@@ -78,6 +79,12 @@ var haze := 0.00004  # the fog's density at street level (it thins as you rise);
 var palm_streets := true  # palms along some streets (Los Angeles); Portland's are all broadleaf and fir
 var traffic_cap := 0  # car slots, if not la_traffic.gd's own (Kettle Driver's web build drives fewer)
 var traffic_zone := 0.0  # how far round you the cars are driven, if not la_traffic.gd's own
+var traffic_density := 1.0  # the roads' share of a busy weekday today's cars (a country road of 1931 carries a few)
+var sidewalks := true  # kerbs and sidewalks along the streets (a region of country roads has none)
+var street_lamps := true  # lights along the main streets
+var signals_on := true  # traffic signals where main streets meet
+var day0_unix := 0  # the scenario's day 0 (Unix time), if not la_build.gd's own: a Monday, for a scenario set in another year
+var groves := false  # the region has planted groves (ground cover 20), their trees to be set out in rows
 var lon0 := -118.285  # the map's origin (from map.json's "origin")
 var lat0 := 34.0875
 var built_ok := false
@@ -157,6 +164,7 @@ var _sig_sq := {}  # square -> [signal index]
 var _sig_t := 0.0
 var _tree_mesh: ArrayMesh
 var _forest_mesh: ArrayMesh  # the trees of a wood: broadleaf (Los Angeles' oaks), or firs (conifers, Portland)
+var _grove_mesh: ArrayMesh  # a planted grove's tree
 var conifers := false
 var _palm_mesh: ArrayMesh
 var _lamp_mesh: ArrayMesh
@@ -1121,7 +1129,7 @@ func _draw_roads(bt: Tri, k: int) -> void:
 		var col: Color = ROAD_COL.get(kind, ROAD_COL["residential"])
 		var bridge := bool(r["b"])
 		var fwy := kind in ["motorway", "motorway_link", "trunk", "trunk_link"]
-		var walks := kind in WALKS and not bridge
+		var walks := sidewalks and kind in WALKS and not bridge
 		for i in range(int(run[1]), int(run[2])):
 			var a := pts[i]
 			var b := pts[i + 1]
@@ -1570,6 +1578,24 @@ func _furniture_meshes() -> void:
 		_prism(f, Vector3.ZERO, 0.22, 3.5, 5, Color(0.36, 0.27, 0.2))
 		_blob(f, Vector3(0, 5.2, 0), 3.4, 2.6, Color(0.25, 0.36, 0.2))
 	_forest_mesh = _to_mesh(f, mat)
+	# A grove's tree: an orange tree, low, round and dark, its crown nearly to the ground (twelve triangles: a grove is
+	# thousands of them).
+	var gt := Tri.new()
+	var leaf := Color(0.15, 0.31, 0.13)
+	for q in 6:
+		var a0 := TAU * q / 6.0
+		var a1 := TAU * (q + 1) / 6.0
+		var p0 := Vector3(cos(a0) * 2.5, 1.6, sin(a0) * 2.5)
+		var p1 := Vector3(cos(a1) * 2.5, 1.6, sin(a1) * 2.5)
+		var out := Vector3(cos((a0 + a1) / 2.0), 0.6, sin((a0 + a1) / 2.0)).normalized()
+		gt.v.append_array([p0, p1, Vector3(0, 4.3, 0), p1, p0, Vector3(0, 0.5, 0)])
+		for z in 3:
+			gt.n.append(out)
+			gt.c.append(leaf)
+		for z in 3:
+			gt.n.append(Vector3(out.x, -0.5, out.z).normalized())
+			gt.c.append(leaf.darkened(0.25))
+	_grove_mesh = _to_mesh(gt, mat)
 	var p := Tri.new()
 	_prism(p, Vector3.ZERO, 0.2, 14.0, 6, Color(0.5, 0.42, 0.33))
 	for k in 8:
@@ -1713,6 +1739,32 @@ func _woods(k: int) -> Array[Transform3D]:
 	return out
 
 
+## The trees of a square's groves: where the ground is planted grove (cover 20), one on every point of the 8 m grid, in
+## straight rows both ways, each a little different in size. (Only a region drawn as it once was has any: the Arroyo
+## Avenue corridor, 1931.)
+func _groves(k: int) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	if not groves:
+		return out
+	var t := _gtile(k)
+	if t.is_empty():
+		return out
+	var p1 := _per + 1
+	var base := p1 * p1 * 2
+	var i0 := (k % nx) * _per
+	var j0 := floori(float(k) / nx) * _per
+	for lj in _per:
+		for li in _per:
+			if t[base + lj * p1 + li] != 20:
+				continue
+			var roll := ((i0 + li) * 73856093) ^ ((j0 + lj) * 19349663)
+			var x := x0 + (i0 + li) * cell
+			var z := z0 + (j0 + lj) * cell
+			var sc := 0.85 + float((roll >> 12) & 15) / 15.0 * 0.3
+			out.append(Transform3D(Basis(Vector3.UP, float((roll >> 16) & 255) / 255.0 * TAU).scaled(Vector3(sc, sc, sc)), Vector3(x, ground(x, z) - 0.2, z)))
+	return out
+
+
 func _furniture(root: Node3D, k: int) -> void:
 	var trees: Array[Transform3D] = []
 	var palms: Array[Transform3D] = []
@@ -1762,7 +1814,7 @@ func _furniture(root: Node3D, k: int) -> void:
 							palms.append(tf)
 						else:
 							trees.append(tf)
-				if main and since_lamp + d >= 34.0:
+				if main and street_lamps and since_lamp + d >= 34.0:
 					since_lamp = -d
 					var sgn := 1.0 if (i % 2 == 0) else -1.0
 					var q := p + nn * sgn * (half + 0.7)
@@ -1774,7 +1826,7 @@ func _furniture(root: Node3D, k: int) -> void:
 			since_tree += seg
 			since_lamp += seg
 	var woods := _woods(k)
-	for group in [[trees, _tree_mesh], [palms, _palm_mesh], [lamps, _lamp_mesh], [posters, _banner_mesh], [woods, _forest_mesh]]:
+	for group in [[trees, _tree_mesh], [palms, _palm_mesh], [lamps, _lamp_mesh], [posters, _banner_mesh], [woods, _forest_mesh], [_groves(k), _grove_mesh]]:
 		var list: Array = group[0]
 		if list.is_empty():
 			continue
@@ -1790,7 +1842,7 @@ func _furniture(root: Node3D, k: int) -> void:
 	# Signals: a mast at two corners of each junction, a head facing each way through.
 	var housing := Tri.new()
 	var lamps_by: Array = [Tri.new(), Tri.new(), Tri.new(), Tri.new()]
-	for si: int in _sig_sq.get(k, []):
+	for si: int in (_sig_sq.get(k, []) if signals_on else []):
 		var sg: Dictionary = _signals[si]
 		var at: Vector2 = sg["p"]
 		var axis: Vector2 = sg["axis"]

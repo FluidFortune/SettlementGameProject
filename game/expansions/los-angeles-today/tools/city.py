@@ -22,6 +22,12 @@ A region file (JSON) gives:
   wild        optional: what covers unmapped ground away from buildings and streets ("farm" in Portland's country,
               "scrub" in Los Angeles County's hills); without it, unmapped ground is the city's
   desert      optional: [[lon, lat], ...]: where that ground, and mapped scrub, is desert (the Antelope Valley)
+  groves      optional: {"slope": 0.10, "yard": 30, "lot": 201.168, "planted": 0.8, "over": 72, "verge": 9, "fallow": "scrub",
+              "bare": "earth"}: ground the map leaves bare, outside the yards round buildings (`yard` metres), is planted grove
+              where it lies flatter than `slope` (judged over `over` metres), in lots `lot` metres square of which
+              `planted` are grove and the rest left open (`fallow`: "farm" if not given); steeper ground is `wild`; the
+              trees stand `verge` metres back from the roads; yards and roadsides are `bare` (the city's ground if not
+              given). A rule for a region drawn as it once was (the Arroyo Avenue corridor, 1931), not a survey of anything
   outline     optional: a file of the region's outline (JSON {"rings": [[[lon, lat], ...], ...]}, Los Angeles County's):
               only the squares it touches (and outline_margin more round them, default 1) are kept
   fill        optional: [[x0, z0, x1, z1, below], ...]: boxes over falls and rapids, water wherever lower than `below` (m)
@@ -66,6 +72,7 @@ ROOFS = [tuple(c) for c in C.get("roofs", [])]
 WILD = C.get("wild")  # cover for unmapped ground away from buildings and streets ("farm", "scrub"), or none (all city)
 WALLS = [tuple(c) for c in C.get("walls", [])]
 DESERT = C.get("desert", [])  # [[lon, lat], ...]: where the country's own ground is desert (the Antelope Valley)
+GROVES = C.get("groves")  # a rule for a valley of groves (see build_region.py make_cover), or none
 
 
 def _has():

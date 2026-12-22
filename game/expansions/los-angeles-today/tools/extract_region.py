@@ -7,14 +7,15 @@ Writes, beside it:
   r_roads.json.gz     streets, freeways, paths (with lanes, layers, bridges, tunnels)
   r_roads_construction.json.gz  roads mapped as being rebuilt (drawn as built)
   r_rails.json.gz     rail lines, and the ways of each Metro line in order (from its route relation)
-  r_bld.npz           every building and building part: outlines and what the tags say of their shape
+  r_bld.npz           every building and building part: outlines, what the tags say of their shape, and the year built
+                      (yr, from start_date; 0 where the map gives none)
   r_bld_names.json.gz the buildings' names
   r_areas.json.gz     land use, parks, water, pools, beaches, airport runways and aprons, piers, breakwaters
   r_points.json.gz    places, peaks, stations, subway entrances, cranes, named venues
 
 Coordinates are metres east (x) and south (z) of the region's origin (city.py; Los Angeles: 34.0875 N, 118.285 W).
 """
-import gzip, json, math, sys, collections
+import gzip, json, math, re, sys, collections
 from array import array
 import numpy as np
 import osmium
@@ -61,17 +62,25 @@ route_geom = {}
 # Buildings, compactly.
 bxy = array("f"); boff = array("i", [0])
 bnum = {k: array("f") for k in ("h", "v", "mh", "mv", "rh", "rl")}
+byear = array("h")  # the year each was built (start_date), or 0: Los Angeles County's come from the assessor's roll
 bstr = {k: [] for k in ("rs", "c", "rc", "mat", "k")}
 bpart = array("b"); bname = []
 
+YEAR = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 def num(v):
     if not v: return float("nan")
     try: return float(str(v).split(";")[0].replace(",", ".").split()[0].rstrip("m'"))
     except ValueError: return float("nan")
 
+def year(v):
+    """The year in a start_date ("1927", "1927-05-01", "~1888", "before 1924"), or 0."""
+    m = YEAR.search(v or "")
+    return int(m.group(1)) if m and 1700 <= int(m.group(1)) <= 2100 else 0
+
 def add_building(g, t, part):
     for q in g: bxy.append(q[0]); bxy.append(q[1])
     boff.append(len(bxy) // 2)
+    byear.append(year(t.get("start_date")))
     for k, short in (("height", "h"), ("building:levels", "v"), ("min_height", "mh"), ("building:min_level", "mv"), ("roof:height", "rh"), ("roof:levels", "rl")):
         bnum[short].append(num(t.get(k)))
     for k, short in (("roof:shape", "rs"), ("building:colour", "c"), ("roof:colour", "rc"), ("building:material", "mat")):
@@ -223,5 +232,5 @@ dump("r_areas.json.gz", areas)
 dump("r_points.json.gz", points)
 dump("r_bld_names.json.gz", {"names": bname, "rs": bstr["rs"], "c": bstr["c"], "rc": bstr["rc"], "mat": bstr["mat"], "k": bstr["k"]})
 np.savez_compressed("r_bld.npz", xy=np.frombuffer(bxy, np.float32), off=np.frombuffer(boff, np.int32), part=np.frombuffer(bpart, np.int8),
-                    **{k: np.frombuffer(v, np.float32) for k, v in bnum.items()})
+                    yr=np.frombuffer(byear, np.int16), **{k: np.frombuffer(v, np.float32) for k, v in bnum.items()})
 print("buildings", len(boff) - 1, "roads", len(roads), "rails", len(rails), "areas", len(areas), "points", len(points), "routes", len(routes))

@@ -1690,6 +1690,71 @@ it): the game never names a culprit in an unsolved case, and cases about recent 
 (owner): walkable landmarks (the Grotto, the Rose and Japanese gardens), boarding the trains, and a look at better
 rendering.
 
+**The same ground in another year: Arroyo Avenue, 1931 (owner, 22 Dec).** The owner made an atlas of eight sheets, each
+setting a piece of the County Surveyor's map of Arroyo Avenue (C.S. B-426, surveyed 1929-30, with later revisions) above
+today's map of the same ground, Barranca Street in West Covina to Union Avenue in Pomona: "an interesting example of a
+historical map and how it stacks against a modern one. Applicable to how things change over time and routes evolve over
+the span of about 100 years." Then: "Try a small test of the 1931 corridor. I'd be curious to do a Los Angeles in 1940ish
+with the old routes in place, but I don't know if enough map data would be visible. But more to the point I think that a
+discussion of this probably belongs in some of our other design documentation." This is that discussion; the test is
+`expansions/arroyo-avenue-1931/` (its README has the detail), and the sheets and their overlaps are filed on Aries in
+`Settlement/reference/arroyo-avenue-atlas/`.
+
+- *What the sheets show when today's roads are laid over them* (the overlaps: each historic panel placed on the ground,
+  today's roads drawn on it). Three generations of one route, each still readable in the next. The old road, Holt Avenue
+  and the Pomona and Covina Road, winding over the hills: still streets, as East Holt Avenue and Covina Hills Road. The
+  1929-30 road, Arroyo Avenue, straight across the tracts: the San Bernardino Freeway sits on its centre line (the atlas's
+  own marks at Barranca and at Oregon Avenue, now Grand, fall 1.4 and 3.0 m from the middle of the freeway). And the
+  freeway. The printed distances still measure true to one part in a hundred against today's map. The line was not
+  settled in 1931: the sheets carry three alignments east of Kellogg Hill, each marked abandoned for the next, and the
+  State's suit for its own is dated July 1932; the Chino Valley Freeway runs along that last one into Pomona.
+- *The lesson for the game* is the one Thinking Forward section 67 argues ("historical geography beneath the modern
+  landscape"), shown on real ground: a route outlives its road. The line is the durable thing; the surface on it is
+  replaced (wagon road, county road, state highway, freeway), and what is bypassed is not erased but demoted, to a
+  residential street with the old name or a new one. A game that keeps a route's line, its successive surfaces and its
+  names as separate records can show a century of this; one that keeps "a road" cannot. The valley trail of 1826 is
+  recorded that way already (who cut it, its traffic, its mending); what it lacks is the idea that a later road may take
+  its line and leave it a lane. Also: surveys propose and abandon. A staked line that nothing drives on is a thing in the
+  world for years, and three were drawn here before one was built.
+- *The test.* The corridor (23 by 14 squares, 17.7 by 10.8 km) on the Los Angeles engine and on Los Angeles County's own
+  origin, so 1931 and today are seen from the same spot. The freeway is gone. Arroyo Avenue is on the freeway's middle
+  line, open from Barranca to Oregon and a graded track beyond, as sheet 1 writes it ("proposed"). The roads the sheets
+  draw are today's streets on the same lines under the sheets' names. The first survey's line east of the San Dimas
+  Avenue junction is laid out from its printed bearing and curve; it meets the freeway 42 m from where today's map stops
+  calling the freeway "US 99 Hist". Buildings: only those the map dates to 1931 or before (9,521 of 117,476). By rule,
+  and said so: every other street (kept if buildings of the time stand along it), and the land (flat ground planted
+  in ten-acre lots, hills left). It opens in under two seconds; the data is 5 MB.
+- *What it needed from the engine* (all switches, off for the other scenarios): each building's year kept through the
+  build; two ground covers (a planted grove with its trees in rows, bare earth); no sidewalks, lamps or signals; a
+  traffic density; a calendar that can start in another year. Nothing structural. That is the finding: another year is
+  a different set of sources fed to the same build, not a different engine.
+- *A Los Angeles of about 1940: is enough visible?* Measured over the county (`tools/dates/`). Buildings: yes. 92% of the
+  county's 3.01 million carry a year built (the assessor's, by way of OpenStreetMap's 2016-17 import): 595,725 standing
+  buildings date from 1931 or before, 809,697 from 1940 or before, 1,092,181 from 1947 or before. Streets: only by
+  inference (94 of a million road segments carry a date), but the buildings date them, as in the test. The old routes:
+  better than expected. 25,682 road segments in the county's box are tagged with the route number they once carried
+  (US 99 4,332, US 66 3,031, US 6 2,790, US 101 1,645, US 70 1,166, US 60 656), so the pre-freeway highways can be put
+  back on their streets from the map alone. Not visible: everything pulled down since (the map knows only survivors:
+  Bunker Hill, Chavez Ravine and the strips the freeways took would be holes), and the red and yellow cars (465 km of
+  abandoned and disused railway is mapped, three quarters of it unnamed; pieces of the Pacific Electric are among it,
+  the West Santa Ana Branch and the Mount Lowe Railway, but nothing like the system, and 7.6 km in all is tagged tramway).
+  Those need maps of the time. The USGS mapped the county at 1:24,000 from the 1920s to the early 1950s, and those
+  sheets are in the public domain; they show roads, railways and buildings. So: a recognisable 1940 by rule, with holes
+  where the city was demolished, and a real one only by reading old maps into it, sheet by sheet, as was done here for
+  eight.
+- *L.A. Noire's map as a start?* (Owner: "provides a close-to-accurate world map of 1947ish Los Angeles, but not exact.
+  Their world map would be an interesting place to start. But licensing could be an issue.") It is Rockstar's own work
+  (about eight square miles, drawn with some licence), so not ours to build on. What it was drawn from is open to
+  anyone: by the Huntington's own account, WPA land-use maps of the mid-1930s in its collection, USGS topography, and
+  aerial photographs from UCLA's Spence collection. Those are the place to start. (Not legal advice.) And on Kettle
+  Driver's cases sitting "in the L.A. Noire crime genre": a genre is free to work in; their title, characters and
+  cases written for the game are not, and ours use none of them.
+- *What it gets wrong, knowingly.* Survivors only; today's ground, freeway cuts and all; today's cars and yellow centre
+  line; the groves and the lesser streets are a rule's guess, not a record; sheets 5 and 6 could not be placed well
+  enough to draw over, so Kellogg Hill rests on the freeway's line without that check.
+- *Open (owner):* whether to take this further, and which way: the corridor made right from the USGS sheets of 1928; a
+  1940 Los Angeles by rule; or the idea folded into the 1827 game's own roads (a later road taking an old line).
+
 **Your car among the traffic (owner, 19 Dec): "Also the Kettle literally drives THROUGH traffic in the demo."** So it
 did, in Hill Valley and in Los Angeles: the cars stopped behind it, but nothing stopped it. Now, in both:
 - *Your car stops against another.* Each car is taken as two circles along its length (yours too); a move that would put
