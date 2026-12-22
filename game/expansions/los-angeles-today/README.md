@@ -153,6 +153,13 @@ far ground's blocks are made within 42 km of where you're looking (further the h
 milliseconds' worth each frame, and let go beyond; so the county's 2,964 blocks aren't all made when it opens (it opens
 in about 9.5 s on the build machine). The haze thins as you rise, so the whole county can be seen from high up.
 
+**The benchmark** (`la_bench.gd`): **F9** in the scene, or `godot --path game -s res://tools/bench_city.gd -- city=la`
+(or `pdx`), in a window. Three views (the whole region from above; street level downtown; moving through the city at
+90 km/h), each settled and then measured for 10 s with the frame rate uncapped. It reports frames a second and the
+slowest 1%, the cars the region models against the cars driven round you, the processor's time for a traffic step, the
+squares drawn in full, draw calls, triangles and memory; the report is shown, copied to the clipboard and saved to
+`user://bench_<time>.txt`.
+
 **Building the county** (`tools/county.json`, the default region): Geofabrik's Southern California extract, cut to
 boxes round the county with whole ways kept (`tools/cut.py`: `lacounty.osm.pbf`, 372 MB); its outline
 (`tools/county_outline.py`); `extract_region.py` on the cut; `coast.py` for the whole coastline; then `build_region.py`

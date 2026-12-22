@@ -1670,6 +1670,18 @@ the licences. Builds for the web (single-threaded, within itch's limits: the lar
 and Linux. Here, for it: la.gd takes `traffic_cap` and `traffic_zone` (a browser drives up to 40,000 cars within 1.9 km,
 not 160,000 within 3.6), and la_traffic.gd's ZONE is a variable.
 
+**A benchmark, and the engine beyond Settlement (owner and Peter, 21 Dec):** Peter: the engine is "a reusable,
+geographically accurate urban simulation platform that can support multiple independent games"; he'd have a new game
+made "without modifying the core engine", and wants benchmarks that "distinguish the total modeled vehicle population
+from the number of vehicles actively simulated at any given moment, and establish performance on your lower-powered
+hardware". Owner: "Let's start with the bench mark. I'll decide on the exact game later." Done 21 Dec:
+`expansions/los-angeles-today/la_bench.gd` (F9 in Los Angeles or Portland; `tools/bench_city.gd` runs it and quits):
+three views, 10 s each, frame rate uncapped; reports fps, the slowest 1%, cars MODELLED against cars DRIVEN, the
+processor's time for a traffic step, squares in full, draw calls, triangles, memory; shown, saved, copied. The build
+server has no graphics card, so its numbers say nothing: the owner's MacBook Air is where it's to be run. Next, on his
+word: the engine as a package both games use unchanged; a Settlement save opened in Kettle Driver; then a second game
+(not chosen).
+
 **Kettle Driver's detective game (owner, 21 Dec):** forty cases a city, "based on actual Los Angeles and Portland lore.
 Unsolved crimes. Making it to the airport at rush hour. The Black Dahlia obviously. Discovering hidden gems"; out of the
 car on foot; puzzles and clues as obstacles; real cases of any era, with "suspects, and leave it to the player to give a

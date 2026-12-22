@@ -181,6 +181,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	var opened_from := Time.get_ticks_msec()
 	_t0 = Time.get_ticks_msec()
 	_rng.seed = 2026
 	mat = StandardMaterial3D.new()
@@ -264,6 +265,7 @@ func _ready() -> void:
 	_lap("stream")
 	built_ok = true
 	_say(welcome)
+	set_meta("opened_ms", Time.get_ticks_msec() - opened_from)
 
 
 var _t0 := 0
@@ -2440,6 +2442,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
 			var kc := (event as InputEventKey).physical_keycode
 			_go_to(9 if kc == KEY_0 else int(kc - KEY_1))
+		KEY_F9:
+			if get_node_or_null("Bench") == null:  # the benchmark (la_bench.gd): about 45 s, the report shown and saved
+				var bench: Node = load("res://expansions/los-angeles-today/la_bench.gd").start(self)
+				bench.name = "Bench"
 		KEY_F5:
 			if save():
 				_say("Saved.")
