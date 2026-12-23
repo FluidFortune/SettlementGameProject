@@ -1858,6 +1858,46 @@ Adams."** A fourth scenario on the Los Angeles engine (`expansions/portland-toda
   as it does; no exaggeration.
 - Not on the website (the owner's call).
 
+**The region, and traits that emerge as time passes (owner, 22 Dec) — thinking; frames the 1828 land.** Back on the
+main game after three weeks of scenarios: "Now the Los Angeles County map gives you a good idea of how far a development
+could be built out. What I am thinking about is settlement traits that emerge as time passes. In Los Angeles County,
+you have dams and aqueducts. That water comes from somewhere. Rainfall. Natural lakes. Rivers. For my own experience I
+know Morris Dam and San Gabriel Dam are holders of water for flood control and possible drinking/bathing/agricultural
+water. Same for Castaic, Pyramid, and others. The ruins of San Francisquito Dam show another water source that resulted
+in a tremendous wall of water and a catastrophic flood of the Santa Clara River. This is where Settlement could become
+a very involved game for people really wanting to expand the horizons of city development. Because those water sources,
+those valleys and canyons that become reservoirs, those flood channels that were once creeks and streams and even
+rivers….they exist in 1824. And they serve multiple purposes. Gold mining in the Sierra in 1848-180 [so typed] brought
+large populations to California and made San Francisco and Sacramento into large cities while Los Angeles
+simultaneously grew to their south. That is why the regional element of the game is so important."
+What it adds to what is already decided (28 Nov: a region of zones, one clock, water as a regional network and early,
+region and climate as a choice; and his water volume, sections 13 and 14):
+- *The sites are there from the start.* What becomes a reservoir is a canyon in 1824; what becomes a flood channel is a
+  creek or a wash. So a piece of the region should record what its ground offers before anyone comes (a narrows that
+  could be dammed, a flat that floods, a spring, a pass, timber, gravel with gold in it), found by exploring.
+- *One site, several purposes, over time.* The same canyon is water to drink, then a mill race, a ditch's intake, a
+  reservoir for flood control and for supply, and a danger to whoever lives below it. Each use is somebody's decision
+  and the land keeps the record (the volume's gap: the creek has no identity apart from how it looks today). The dam in
+  San Francisquito Canyon, which failed in March 1928, is the trait with a price.
+- *Traits emerge; they are not picked.* A place is a mill town, a ditch company's town, a town under a dam, because of
+  what was built on which site and what happened after. (The volume's rule holds: large changes come from many small
+  decisions; no "Drain Lake" button.)
+- *Several places at once, and far things reach you.* Gold in the mountains fills a port and a river town two hundred
+  miles off, and another town grows to their south in the same years. That wants the other zones running on their
+  summaries on the one clock, and people, goods and news moving between them.
+- *What built-out looks like, from our own county map* (`expansions/los-angeles-today/data/map.json.gz`): 341 named
+  waters, among them 56 reservoirs, 46 debris basins and 24 spreading grounds, with Castaic Lake, Pyramid Lake, Morris
+  and San Gabriel reservoirs drawn in their canyons. Every one stands on ground that was a canyon, a wash or a flat in
+  1824. (The St. Francis dam's ruins are not in the map.)
+Proposed, not decided (put to the owner the same night): the 1828 adjacent land is where the region first shows, the
+valley's place in its watershed with the sites that are there, not only more pasture; the Hales' valley, a made-up
+place with snow and maple sugar, gets an invented region with sites of its own, in a frame that real ground (Los
+Angeles County as it stood in 1824, say) could fill later. Open: invented or real ground; which traits; whether far
+events are history given or worked out.
+The same night, on the main game's sun (it rises on bearing 210, stands straight overhead at noon and sets on bearing
+30; found while mending Los Angeles's): **"Yeah leave the sun alone."** It stays, and so does Larkin Hollow's. Only the
+Los Angeles engine's was turned.
+
 **The adjacent land, from about 1828 (owner, 3 Dec) — next.** The summer pasture is built (step 53). "I'm thinking maybe
 1828 as it becomes clear that the uplands will not support long-term hay needs, that is where the adjacent land starts to
 come into play." And: "This could also be where further exploration starts to occur and region building starts." So:

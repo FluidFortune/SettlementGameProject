@@ -174,6 +174,15 @@ in 1828 the 1827 valley makes 14.9 t against 17.2, the high ground being the her
 give hay, not both.
 Next: the adjacent land from about 1828 (pasture first, farmland later; where exploration and region building start).
 
+## The region, and traits that emerge (owner, 22 Dec) — thinking, not started
+The main game stands at step 53 (3 Dec); the three weeks since went to the scenarios. Back on it, the owner: the
+county map shows how far a development can be built out; settlements should take on traits as time passes; the
+water sources, the canyons that become reservoirs and the creeks that become flood channels "exist in 1824" and "serve
+multiple purposes"; gold in the Sierra grew San Francisco and Sacramento while Los Angeles grew to their south, "why
+the regional element of the game is so important". Proposed for the 1828 land (not decided): the region first shows
+there, the valley's place in its watershed with its sites, in an invented region whose frame real ground could fill
+later. See design-notes, Considering. Also decided: the main game's sun is left as it is.
+
 ## Or a role: Jonas Reed's store (owner, 3 Dec) — step 52
 "Taking over and playing from Reed's perspective is an option. Or another future merchant's role (someone who hasn't
 entered the game yet...)." When the household dies, Jonas Reed is one of the choices once his post stands: the player
