@@ -244,6 +244,13 @@ the desert and the chaparral in their own colours. Portland goes south-west to F
 with Douglas firs, fields and vineyards. Later (owner, open): a bridge to Catalina, tunnels to the Antelope Valley.
 Next there: the mountains past the county line, Joshua trees.
 
+**Another engine for the mission game? (22 Dec, a look test, open):** the owner has Unreal on his MacBook Pro and
+thinks the Los Angeles mission game might look better there. Nothing ported. Downtown is written out of Kettle Driver
+as glTF with a script to load it in Unreal (`KettleDriver/tools/unreal/`; not run in Unreal, there is none here), and
+Kettle Driver has a Forward+ build with a "high" picture to set beside it. Waiting on his look. Mended on the way, in
+the engine: the sun stood in the north; one outline in fourteen was wound backwards and got no sun; cars speckled in
+Forward+. Larkin Hollow's sun has the same slip, not changed. See design-notes.
+
 **Another year on the same ground (22 Dec, a test):** `expansions/arroyo-avenue-1931/`: the Arroyo Avenue corridor, West
 Covina to Pomona, as it might have stood about 1931, made from the County Surveyor's sheets of 1929-30 (the owner's
 atlas) and today's map: the freeway gone, Arroyo Avenue on its line, the old road over the hills, only buildings dated

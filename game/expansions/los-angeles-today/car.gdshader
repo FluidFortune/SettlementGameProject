@@ -24,7 +24,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 body = PAINTS[int(clamp(paint, 0.0, 9.0))];
+	// (Rounded, not cut down: between a triangle's corners a paint of 5 can arrive as 4.9999995, and cut down that is
+	// paint 4. In the Forward+ renderer cars came out speckled with the next colour down: red with blue, 22 Dec.)
+	vec3 body = PAINTS[int(clamp(round(paint), 0.0, 9.0))];
 	ALBEDO = mix(body, vec3(0.12, 0.15, 0.18), glass);
 	ROUGHNESS = mix(0.45, 0.15, glass);
 	METALLIC = 0.3;

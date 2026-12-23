@@ -661,7 +661,10 @@ func _environment() -> void:
 func _update_sun() -> void:
 	var up := sin(PI * (hour - 6.8) / 10.4)  # December: the sun up from about a quarter to seven to five
 	var day := clampf(up * 3.0, 0.0, 1.0)
-	sun.rotation_degrees = Vector3(-maxf(up, 0.02) * 34.0, 180.0 - (hour - 12.0) * 15.0, 0.0)
+	# Light travels along the light's -Z, and yaw 0 looks north: so at noon the sun stands due south and its light runs north,
+	# in the morning it is in the south-east, in the afternoon the south-west. (Until 22 Dec this read 180 - ..., which put
+	# the sun in the north and had it rise in the west.)
+	sun.rotation_degrees = Vector3(-maxf(up, 0.02) * 34.0, -(hour - 12.0) * 15.0, 0.0)
 	sun.light_energy = day * 1.2
 	sun.light_color = Color(1.0, 0.75, 0.55).lerp(Color(1, 0.97, 0.92), clampf(up * 2.0, 0.0, 1.0))
 	sun.visible = day > 0.01
@@ -1302,7 +1305,13 @@ func _draw_one(bt: Tri, meta: PackedInt32Array, verts: PackedVector2Array, n: in
 		area += poly[q].cross(poly[(q + 1) % cnt])
 		mid += poly[q]
 	mid /= cnt
-	var turn := 1.0 if area > 0.0 else -1.0
+	# Every outline is taken the same way round. Walls and roofs are wound by the outline's order, and a face wound
+	# backwards is one the renderer takes for a back: it turns its normal about, so the building got no sun on any side,
+	# and with shade worked out from the picture (SSAO, in Kettle Driver's high picture) stood black. One outline in
+	# fourteen in Downtown came the other way round (22 Dec).
+	if area < 0.0:
+		poly.reverse()
+	var turn := 1.0
 	var top := base + top_h
 	var eaves := top - rise
 	var bottom := base + low if low > 0.0 else base - 0.6
@@ -1325,8 +1334,8 @@ func _draw_one(bt: Tri, meta: PackedInt32Array, verts: PackedVector2Array, n: in
 		for t in range(0, tris.size(), 3):
 			bt.add([_v3(poly[tris[t]], eaves), _v3(poly[tris[t + 1]], eaves), _v3(poly[tris[t + 2]], eaves)], Vector3.UP, roof, [none, none, none], 0.0)
 		if low > 0.0:
-			for t in range(0, tris.size(), 3):
-				bt.add([_v3(poly[tris[t]], bottom), _v3(poly[tris[t + 1]], bottom), _v3(poly[tris[t + 2]], bottom)], Vector3.DOWN, col.darkened(0.3), [none, none, none], 0.0)
+			for t in range(0, tris.size(), 3):  # (the underside: wound the other way, to face down)
+				bt.add([_v3(poly[tris[t]], bottom), _v3(poly[tris[t + 2]], bottom), _v3(poly[tris[t + 1]], bottom)], Vector3.DOWN, col.darkened(0.3), [none, none, none], 0.0)
 	else:
 		# A pyramid (hipped and gabled roofs too, near enough), or a dome: rings drawn in toward the middle.
 		var rings := 1 if shape == 1 else 6

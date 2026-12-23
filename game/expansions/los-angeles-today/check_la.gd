@@ -39,6 +39,7 @@ func _run() -> void:
 	print("  opened in %d ms: %d roads, %d towers, %d squares" % [Time.get_ticks_msec() - t0, s.nr, int(s.towers["count"]), s.squares.size()])
 	check(s.built_ok and s.squares.size() == 159 * 294, "the region opens: 159 by 294 squares of 768 m, the whole of Los Angeles County")
 	check(s.nr > 150000 and int(s.towers["count"]) > 500, "with its streets (%d) and its towers (%d over 40 m)" % [s.nr, int(s.towers["count"])])
+	_sun_and_winding(s)
 	var tiles := DirAccess.get_files_at(s.DIR + "tiles").size()
 	var inside: int = s.g_has.count(1)
 	check(tiles == inside and DirAccess.get_files_at(s.DIR + "ground").size() == inside and inside > 20000,
@@ -444,6 +445,36 @@ func _run() -> void:
 
 
 ## Building: take down, renovate, rebuild, build on open ground, a park; crews, working hours; the squares redrawn.
+## Two things that were wrong until 22 Dec and showed in no check: the sun stood in the north, and buildings whose
+## outline came the other way round were drawn inside out (no sun on them; black under SSAO).
+func _sun_and_winding(s: Node3D) -> void:
+	var was: float = s.hour
+	var bearings := []
+	for h: float in [8.0, 12.0, 15.0]:
+		s.hour = h
+		s._update_sun()
+		var to_sun: Vector3 = s.sun.global_transform.basis.z  # (a light shines along its -Z)
+		bearings.append(fposmod(rad_to_deg(atan2(to_sun.x, -to_sun.z)), 360.0))  # 0 north (-z), 90 east (+x)
+	s.hour = was
+	s._update_sun()
+	check(absf(bearings[1] - 180.0) < 1.0 and bearings[0] > 100.0 and bearings[0] < 140.0 and bearings[2] > 210.0 and bearings[2] < 240.0,
+		"the sun is in the south-east in the morning, due south at noon, south-west at three (bearings %d, %d, %d)" % [int(bearings[0]), int(bearings[1]), int(bearings[2])])
+	var backs := 0
+	var faces := 0
+	for order in 2:
+		var ring := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(20, 12), Vector2(8, 12), Vector2(8, 30), Vector2(0, 30)])
+		if order == 1:
+			ring.reverse()
+		var bt = s.new_tri()
+		s._draw_one(bt, PackedInt32Array([0, ring.size(), 1000, 2400, 0xC8C0B0, 0, 0, 0, 0, -1, 4]), ring, 0)
+		for t in range(0, bt.v.size(), 3):
+			faces += 1
+			# A front, to the renderer, is wound clockwise seen from the side its normal faces.
+			if (bt.v[t + 1] - bt.v[t]).cross(bt.v[t + 2] - bt.v[t]).dot(bt.n[t]) >= 0.0:
+				backs += 1
+	check(faces == 32 and backs == 0, "a building is drawn facing out whichever way round its outline comes (%d faces, %d inside out)" % [faces, backs])
+
+
 func _building(s: Node3D) -> Dictionary:
 	var b = s.build
 	b.set_speed(0)

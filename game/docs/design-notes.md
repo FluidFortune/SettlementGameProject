@@ -1755,6 +1755,70 @@ discussion of this probably belongs in some of our other design documentation." 
 - *Open (owner):* whether to take this further, and which way: the corridor made right from the USGS sheets of 1928; a
   1940 Los Angeles by rule; or the idea folded into the 1827 game's own roads (a later road taking an old line).
 
+**Another engine for the Los Angeles mission game? The Unreal look test (owner, 22 Dec).** "I have downloaded Unreal
+Engine on my MacBook Pro ... I'm thinking that Los Angeles mission game....better rendering on the MacBook pro in
+Unreal." Asked whether to start with a look test before anything is ported, he said yes. So nothing is ported, and
+nothing is decided. Two things were made, both in Kettle Driver (the game is not on the website, and neither is this).
+
+*The kit* (`KettleDriver/tools/unreal/`; the files on Aries in `KettleDriver/unreal/`). `export_district.gd` runs the
+game and writes out a district as the game draws it: the ground's heights and colours, each square's streets, every
+building as the tile holds it, the trees' and lamps' places read back from their MultiMeshes, the landmarks, and beyond
+the district the far ground, far towers and freeways. `build_glb.py` turns that into three glTF files. The district
+is Downtown: 6 squares by 5 round Bunker Hill, 4.6 km by 3.8 km, 6,752 buildings, 338 towers, the eight landmarks,
+14,892 street trees, 5,982 palms, 1,663 street lamps; 627 far towers; 2.7 million triangles, 157 MB (63 MB zipped).
+How the look is carried, with nothing an importer may not understand:
+- The game colours by vertex; importers differ on vertex colours. Every flat colour is a cell of one small texture.
+- The game draws windows in a shader, from metres along the wall and metres above its foot. Here they are baked: a
+  texture a kind of building in each of its colours, to the shader's own measurements, with roughness and metal as the
+  game has them (walls 0.88; glass 0.25 and 0.2) and the lit windows as a faint glow that an engine's own exposure
+  brings up at dusk.
+- Same shapes, same colours, same shine: so what differs on screen is the engine's light. The wall shade the game fakes
+  by the way a wall faces is left out.
+- Buildings are meshes by 96 m block and each tower its own, the ground solid blocks of 384 m: an engine that works out
+  bounce light per mesh (Lumen) wants pieces, with insides.
+`kit/import_downtown.py` is run inside Unreal (Tools, Execute Python Script): a new level, the three files loaded with
+the importer's own defaults, collision from the meshes so a car drives on them, the start where the game parks the car
+(West 5th Street), three cameras where the game's own pictures are taken from, the sun where the game has it at three.
+**It has not been run in Unreal: there is none here.** What was checked: the files pass the Khronos validator with no
+errors and open and render in Blender (a path tracer: streets, windows, trees, the river and the viaduct all there);
+walls face out on 62,323 of 62,325; the script's calls that do the work (the importer's, the level's, the actors',
+collision, Nanite, the view) were each looked up in Epic's Python reference for 5.8, and its own logic runs start to
+finish against a stand-in for Unreal's module. Each step can fail alone and the notes say what to do by
+hand. Not in the kit: traffic, people, trains, missions, sound.
+
+*The high picture* (Kettle Driver 0.3.2): the other half of a fair comparison is Godot at its best, and the game drew
+with Godot's plainer renderer (Compatibility: it is what runs in a browser). A build exported with the feature
+`high_picture` draws with Forward+ (`rendering_method.high_picture` in project.godot; the same game, the same data),
+and its Picture setting has a third step, **high**: shade where things meet (SSAO), a little light passed between
+neighbouring surfaces (SSIL), reflections (SSR), a bloom round what glows, softer shadow edges. The city keeps its
+even daylight. Godot's own bounce light (SDFGI), the nearest thing it has to Unreal's Lumen, was tried and is **not
+in the menu**: it takes the engine's strong blue sky as the only light in a shadow (navy streets, black palms), and
+with the sky paled and the bounce turned up the city went bright and cyan. Five trials by stills on a software
+renderer did not find the balance; it wants an afternoon with a real screen (`-- bounce` adds it to the menu).
+Tested here on a software renderer only (lavapipe: seconds a frame), so the pictures are right and the frame rate on
+the Pro is unknown. The benchmark in that build runs high, then enhanced, then standard.
+
+*Found on the way, and mended in the engine (la.gd, car.gdshader), so Settlement's Los Angeles, Portland and Arroyo
+Avenue have them too:*
+- **The sun was in the north.** `_update_sun` turned the light 180 degrees too far: at noon it stood due north, it rose
+  in the west-north-west and at three in the afternoon shone from the north-east. Now south at noon, south-west at
+  three (bearing 226, 20 degrees up: Los Angeles in December). Every picture taken before 22 Dec has its shadows
+  falling the wrong way, the 1931 pairs among them. **Larkin Hollow's sun has the same slip** (`200 - (h - 12) * 15`):
+  left as it is until the owner says, since its look was settled by playing it.
+- **One outline in fourteen was wound backwards** (499 of 7,090 in Downtown). Walls and roofs are wound by the
+  outline's order, a face wound backwards is a back to the renderer, and it turns a back's normal about: those
+  buildings got no sun on any side. Nobody saw it in the even daylight; with SSAO they stood black. `_draw_one` now
+  takes every outline the same way round.
+- **Cars speckled with the next paint down** in Forward+ (red with blue): the paint number reaches the pixel as
+  4.9999995 and was cut down, not rounded.
+
+*What a move would mean, as far as can be said before he has looked.* The data and the tools carry over whole: the
+city is files, and this kit is the proof. The game does not: Kettle Driver is GDScript, and its traffic, trains, cases
+and menus would be written again. The browser edition stays in Godot whatever happens (Unreal has no browser build to
+speak of). So the question the look test answers is only the first one: is the picture better enough, on that
+machine, to be worth a second engine. Open: his look; the Pro's chip and memory (asked, not yet given: Nanite wants an
+M2 or later, so the script leaves it as imported).
+
 **Your car among the traffic (owner, 19 Dec): "Also the Kettle literally drives THROUGH traffic in the demo."** So it
 did, in Hill Valley and in Los Angeles: the cars stopped behind it, but nothing stopped it. Now, in both:
 - *Your car stops against another.* Each car is taken as two circles along its length (yours too); a move that would put
