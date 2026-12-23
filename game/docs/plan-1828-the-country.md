@@ -52,24 +52,27 @@ I take four things from it.
           the creek's head: hills, deeper snow (6 km)
                         |
                    the narrows
-                the beaver meadow
         +----------+----------+----------+
+        |          |  beaver  |          |
+        |          |  meadow  |  spring  |
         |          |  ditch   |          |
-        |          |  head    |  spring  |
+        |          |  head    |          |
         +----------+----------+----------+
         |          |   THE    |   high   |
         |          |  VALLEY  |  ground  |
         +----------+----------+----------+
         |          |  mill    |          |
         |          |  seat    |          |
+        |          |  meadows |          |
+        |          |  below   |          |
         +----------+----------+----------+
-                the meadows below
                         |
             the river: Haldane, the river towns
 ```
 
 The road comes up from the river and goes on past the valley, over the height of land. North is at the top; the
-creek runs down the middle, north to south.
+creek runs down the middle, north to south. The beaver meadow and the meadows below lie in the zones next to the
+valley, where there is ground to stand on and grass to cut; the narrows is further up, in the sketch.
 
 ## 4. The sites
 
@@ -78,10 +81,10 @@ so a site is true to the land it sits on.
 
 | Site | In 1828 it is | What it could become |
 |---|---|---|
-| **The beaver meadow** (upstream) | A pond behind a beaver dam, wet meadow round it. It holds back the creek's floods and keeps water in it in a dry August. | Pelts for Reed, and the dam gone. A hay meadow once drained. The valley's first lesson in "upstream". |
-| **The narrows** (further up) | Rock on both sides and the creek between. | Where a dam would stand: a mill pond first, a reservoir generations on. In 1828, a place people know. |
-| **The mill seat** (downstream) | A stretch where the creek falls fast: about 3 m in 300 m. | A saw and grist mill. Water enough in spring and autumn and not in August, which is why mills have ponds. |
-| **The meadows below** (downstream) | Thirty acres or so of flats that flood most springs and grow a ton of hay to the acre. | The hay of 1828. Pasture. In time the farmland (your second zone). A flood plain for good. |
+| **The beaver meadow** (the next zone upstream) | A pond behind a beaver dam, wet meadow round it. It holds back the creek's floods and keeps water in it in a dry August. | Pelts for Reed, and the dam gone. A hay meadow once drained. The valley's first lesson in "upstream". |
+| **The narrows** (further up, beyond the nine) | Rock on both sides and the creek between. | Where a dam would stand: a mill pond first, a reservoir generations on. In 1828, a place people know. |
+| **The mill seat** (the next zone downstream) | A stretch where the creek falls fast: about 3 m in 300 m. | A saw and grist mill. Water enough in spring and autumn and not in August, which is why mills have ponds. |
+| **The meadows below** (the same zone, lower down) | Thirty acres or so of flats that flood most springs and grow a ton of hay to the acre. | The hay of 1828. Pasture. In time the farmland (your second zone). A flood plain for good. |
 | **The spring** (east hillside) | Clean water that doesn't fail. | A walk for good water when the creek is foul. Piped to the village one day. |
 | **The ditch head** (above the lots) | The point on the creek high enough to water the lots by its own fall. | The ditch of 1826's talk gets a place to start, and a list of whose land it could reach. |
 | **The ledge, the sugar bush, the pine stand** | Stone, maples, tall pine. | Building stone, sugar in March, boards. Not water, and here to show sites aren't only water. |
