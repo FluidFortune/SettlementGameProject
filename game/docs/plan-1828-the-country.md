@@ -1,0 +1,168 @@
+# The country round the valley: a plan for 1828
+
+**A plan for the owner to read (22 Dec 2026). Nothing in it is built.** Each part is his to take, change or set
+aside. It is how I read what he said that night about the region and traits that emerge (design-notes, Considering).
+
+## 1. What you said, and how I read it
+
+"Those water sources, those valleys and canyons that become reservoirs, those flood channels that were once creeks and
+streams and even rivers... they exist in 1824. And they serve multiple purposes." And: settlements take on traits as
+time passes; and gold in the Sierra grew San Francisco and Sacramento while Los Angeles grew to their south, "why the
+regional element of the game is so important".
+
+I take four things from it.
+
+1. **The sites are there before the people.** A reservoir is a canyon first. So the land should hold its sites from
+   the first day of the game, whether or not anyone has seen them.
+2. **A site is used more than once, and each use is a decision.** Water to drink, then a mill race, then a ditch's
+   intake, then a reservoir, and all the while a danger to whoever lives below. The land keeps the record of each.
+3. **Traits are what the record adds up to.** Nobody picks "mill town". A place is one because of what was built
+   where, and what happened after.
+4. **No place grows alone.** What happens two hundred miles away changes who comes up your road and what flour costs.
+
+## 2. What the game already has to stand on
+
+- **One zone in a region built for more.** The valley is 768 m square. Every record has carried its zone and its
+  place in the region since 28 November.
+- **The creek already has a watershed, as a number.** `creek.json` gives it 32 km² of hills upstream that turn rain
+  and snowmelt into flow. The zone is 0.6 km². Nobody in the game has ever seen those hills.
+- **The world outside is already talked about, and is nowhere.** Settlers come "up the valley from downstream", from
+  "the river towns", "the river farms below", "the county seat", "a mill town in the east". Reed's wagons come up
+  from Haldane. Emigrants on the trail are "bound west". Trappers pass with packhorses.
+- **The ditch has been talked of since October 1826** and has no place to start from.
+- **Step 53 measured the reason for 1828.** With the herd on the high ground the 1827 valley makes 14.9 t of hay in
+  1828, against 17.2 t without. The uplands can feed the herd or give hay, not both.
+- **Your water volume, section 14,** lists what the world should keep so that water can have a history: the
+  original ground and stream, the watershed's bounds, wetlands, rights, diversions and storage, who used what. On the
+  site's own table most of it reads "not yet" or "partly".
+- **Your beavers (29 Nov),** as the notes have them: a beaver dam upstream as early natural flood control; trap them
+  for pelts and lose the dam, or leave them; and a dam can fail in a big storm, a worse flood all at once. That is
+  the dam story at the size of 1828.
+
+## 3. The country (invented, to fit what the game already says)
+
+- **Nine zones**: the valley and the eight round it, 2.3 km square (your three by three). The eight are land only:
+  ground, creek, woods, grass. Nobody lives there, and nothing there is worked out hour by hour.
+- **Beyond them, a sketch**: the creek from its head, about 6 km north (the 32 km²), to the river it joins in the
+  south; the line of the watershed; the road's two ends. Lines and places, not ground.
+- **Places, in the game's own words**: Haldane and the river towns downstream on the river (I'd put Haldane a day
+  off by loaded wagon), the county seat, "the east". Each is a record with a distance and, later, a few numbers.
+
+```
+          the creek's head: hills, deeper snow (6 km)
+                        |
+                   the narrows
+                the beaver meadow
+        +----------+----------+----------+
+        |          |  ditch   |          |
+        |          |  head    |  spring  |
+        +----------+----------+----------+
+        |          |   THE    |   high   |
+        |          |  VALLEY  |  ground  |
+        +----------+----------+----------+
+        |          |  mill    |          |
+        |          |  seat    |          |
+        +----------+----------+----------+
+                the meadows below
+                        |
+            the river: Haldane, the river towns
+```
+
+The road comes up from the river and goes on past the valley, over the height of land. North is at the top; the
+creek runs down the middle, north to south.
+
+## 4. The sites
+
+Eight to start. Each one's numbers come from the same ground the game already works floods and building sites from,
+so a site is true to the land it sits on.
+
+| Site | In 1828 it is | What it could become |
+|---|---|---|
+| **The beaver meadow** (upstream) | A pond behind a beaver dam, wet meadow round it. It holds back the creek's floods and keeps water in it in a dry August. | Pelts for Reed, and the dam gone. A hay meadow once drained. The valley's first lesson in "upstream". |
+| **The narrows** (further up) | Rock on both sides and the creek between. | Where a dam would stand: a mill pond first, a reservoir generations on. In 1828, a place people know. |
+| **The mill seat** (downstream) | A stretch where the creek falls fast: about 3 m in 300 m. | A saw and grist mill. Water enough in spring and autumn and not in August, which is why mills have ponds. |
+| **The meadows below** (downstream) | Thirty acres or so of flats that flood most springs and grow a ton of hay to the acre. | The hay of 1828. Pasture. In time the farmland (your second zone). A flood plain for good. |
+| **The spring** (east hillside) | Clean water that doesn't fail. | A walk for good water when the creek is foul. Piped to the village one day. |
+| **The ditch head** (above the lots) | The point on the creek high enough to water the lots by its own fall. | The ditch of 1826's talk gets a place to start, and a list of whose land it could reach. |
+| **The ledge, the sugar bush, the pine stand** | Stone, maples, tall pine. | Building stone, sugar in March, boards. Not water, and here to show sites aren't only water. |
+
+**What is known of a site has three levels:** heard of (talk at Reed's, a trapper, a newcomer), seen (somebody from
+the valley has stood there), measured (Ira Dunning came with a chain and compass). A site heard of is a rumour with a
+direction; only a measured one has figures.
+
+## 5. How they are found
+
+- **By the way.** Minding the herd on the high ground, hunting, mowing at the edges. The nearer sites first. In a
+  game already running, from the day the step lands: yours stands at 25 May 1827, the herd just gone up.
+- **By report.** Travellers and newcomers, at Reed's.
+- **On purpose.** Send someone to look over the country: a day, and the work that day doesn't do.
+- Nothing is found for you, and nothing is on the map that no one has seen or heard of.
+
+## 6. What can be done with them in 1828
+
+Small things, and real ones. Each leaves a dated line on the site, as a building's history does now.
+
+- **Mow or pasture the meadows below.** This is the hay answer. Whose they are is your first political question
+  (29 Nov): common, shares, or first to stake.
+- **Trap the beavers or leave them.** Trapped: money this year, and the creek rises faster in every storm after.
+  Left: the pond stays, and one great storm in some year takes the dam and the flood comes all at once.
+- **Keep the mill seat and the spring for the town, or let them be claimed.**
+- **Nothing bigger.** No dam, no mill, no ditch, no ploughed field in this plan: their sites, and the first
+  decisions about them.
+
+## 7. Traits
+
+A page, **The valley so far**, that reads the record and says what the place has become, each line with its date and
+its reason. It can start from what is already kept (agreements, the ledger, floods, building histories, founding
+households): a valley founded on a creek in 1824; ways to the water kept open since the first agreement of 1825; a
+hay valley, most of its coin from hay since 1826; a place on a through road. The sites add theirs: beaver meadow
+kept, or trapped out in 1828.
+
+Traits are not chosen and give no bonus. They are the history, said plainly. Later they can matter: who comes, and
+what they expect to find.
+
+## 8. Far things: a first cut only
+
+The places become records that the rules already lean on. Reed's order and his prices come from Haldane. Arrivals
+come from where they say they come from. The road's traffic has two ends.
+
+**Not in this plan:** other places running on the clock, and history from outside. For a valley like this one that
+history would be the canal of 1825 and cheap western flour, the mills hiring, land fever for the West, and in 1849
+the gold. Whether it is given or worked out is a question for later, and yours.
+
+## 9. The steps
+
+Each about the size of steps 48 to 53, in this order unless you change it.
+
+- **54. The country.** The region record (nine zones and the sketch). The land drawn beyond the valley's edge,
+  plainly: ground and woods. A map in the side panel. Nothing to do out there yet.
+- **55. Sites, and finding them.** The eight sites in the land; the three levels of knowing; found by the way, by
+  report and on purpose.
+- **56. The meadows below.** Hay and pasture off the home zone, and whose they are.
+- **57. The beaver meadow.** The creek gets a store upstream. Trap or leave.
+- **58. The valley so far.** Traits. (It needs nothing new, so it could come first.)
+
+## 10. What it must not break
+
+- **The valley plays exactly as now until a site is used,** and a saved game plays on from where it was.
+- **Only the home zone is worked out hour by hour.** The frame time on the MacBook Air is measured before and after
+  the land beyond is drawn.
+- **Tests for each step, and the long unattended run** after each change to the simulation.
+
+## 11. Real ground, later
+
+The same record (ground, streams with an identity of their own, sites, places, ways) is what real ground would fill.
+For Los Angeles County as it stood in 1824, the canyons where Morris and San Gabriel dams stand are narrows; the
+washes are streams whose first course is kept; the pueblo and the mission at San Gabriel are places. Not built now.
+The county map shows the far end: 56 named reservoirs, 46 debris basins and 24 spreading grounds, none of which
+existed in 1824.
+
+## 12. For you to decide
+
+1. **An invented country on these lines, or real ground from the start?**
+2. **The meadows below: common, shares, or first to stake?** Or is that put to the families, with the player's voice
+   among them?
+3. **The beavers: in?**
+4. **Order: traits first?**
+
+Still yours from before: who minds the herd. And two names are wanted: the river's, and the county's.

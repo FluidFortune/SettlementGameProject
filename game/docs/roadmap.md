@@ -182,6 +182,8 @@ multiple purposes"; gold in the Sierra grew San Francisco and Sacramento while L
 the regional element of the game is so important". Proposed for the 1828 land (not decided): the region first shows
 there, the valley's place in its watershed with its sites, in an invented region whose frame real ground could fill
 later. See design-notes, Considering. Also decided: the main game's sun is left as it is.
+**The plan, for the owner to read: `docs/plan-1828-the-country.md`** (steps 54 to 58 as proposed: the country, sites
+and finding them, the meadows below, the beaver meadow, traits). Not started; four decisions are his.
 
 ## Or a role: Jonas Reed's store (owner, 3 Dec) — step 52
 "Taking over and playing from Reed's perspective is an option. Or another future merchant's role (someone who hasn't

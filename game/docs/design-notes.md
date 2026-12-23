@@ -1889,6 +1889,8 @@ region and climate as a choice; and his water volume, sections 13 and 14):
   waters, among them 56 reservoirs, 46 debris basins and 24 spreading grounds, with Castaic Lake, Pyramid Lake, Morris
   and San Gabriel reservoirs drawn in their canyons. Every one stands on ground that was a canyon, a wash or a flat in
   1824. (The St. Francis dam's ruins are not in the map.)
+**The plan he asked to see ("Yeah let's see how you interpreted that"): `docs/plan-1828-the-country.md`**, written
+the same night; nothing in it is built, and it ends with four things for him to decide.
 Proposed, not decided (put to the owner the same night): the 1828 adjacent land is where the region first shows, the
 valley's place in its watershed with the sites that are there, not only more pasture; the Hales' valley, a made-up
 place with snow and maple sugar, gets an invented region with sites of its own, in a frame that real ground (Los
