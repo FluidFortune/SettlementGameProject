@@ -543,6 +543,15 @@ static func _amount_text(sim, good: String, amount: float) -> String:
 	return "%s %s" % [str(amount), good]
 
 
+## Of the hours a family owes the household, those a hand of theirs was taken on to work.
+static func _hand_hours(sim, debtor: String) -> float:
+	var t := 0.0
+	for d in open_debts(sim, debtor):
+		if str(d["debtor"]) == debtor and str(d["creditor"]) == HALES and str(d["good"]) == "hours" and str(d.get("hand", "")) != "":
+			t += owed(d)
+	return t
+
+
 ## Plans a neighbour's work for the Hales on days when they owe hours
 ## (after water, firewood and food; before their own building).
 static func plan_neighbor_help(sim, n: Dictionary, add: Callable) -> void:
@@ -572,6 +581,11 @@ static func plan_neighbor_help(sim, n: Dictionary, add: Callable) -> void:
 		site = {"x": sp.x + 2.2, "z": sp.z}
 		extra = {"skill": kind, "prefer_skill": kind}
 	var what: String = str({"build": "building", "make_hay": "haying", "chop_firewood": "cutting firewood", "smoke_meat": "smoking meat"}.get(kind, ""))
+	# Hours a hand was taken on to work (step 55: openings.gd) are that hand's own to work, nobody else's of the family.
+	if owe - _hand_hours(sim, str(n["id"])) < 0.05:
+		for d in open_debts(sim, str(n["id"])):
+			if str(d["creditor"]) == HALES and str(d["good"]) == "hours" and str(d.get("hand", "")) != "":
+				extra["only"] = str(d["hand"])
 	var planned := 0.0
 	for i in 2:
 		if planned >= owe:

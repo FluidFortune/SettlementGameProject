@@ -100,8 +100,9 @@ static func arrangement_lines(sim) -> Array:
 
 # --- A hand for the season ------------------------------------------------------------------
 # A family with hands to spare and a thin larder; a household with work waiting and food or coin to pay for it.
-# The work is real: the hours are owed and worked off as any hours owed to the household are (exchange.gd), on the
-# building that is waiting, the hay, or the firewood. The pay is real: food or coin for each hour worked, each week.
+# The work is real: the hours are owed and worked off as any hours owed to the household are (exchange.gd), by the
+# hand himself, on the building that is waiting, the hay, or the firewood. The pay is real: food or coin for each
+# hour worked, each week.
 
 ## What the household has waiting for hands: {} when nothing is.
 static func work_waiting(sim) -> Dictionary:
@@ -234,7 +235,7 @@ static func _hand_ask(sim, info: Dictionary) -> Dictionary:
 			"detail": "%s of food an hour. They are short enough to take it, and the %s won't forget it." % [sim.tok("kg", kg * 0.5), fam]})
 	options.append({"id": "decline", "label": "We'll manage ourselves", "detail": "%s looks for work elsewhere." % first})
 	return {"from": str(n["id"]), "title": "A hand for the season: %s" % who, "text": text, "options": options,
-		"who": who, "his": his, "hours_week": hw, "weeks": weeks, "kg_hour": kg, "cents_hour": float(info["cents_hour"])}
+		"who": who, "who_id": str(info.get("who_id", "")), "his": his, "hours_week": hw, "weeks": weeks, "kg_hour": kg, "cents_hour": float(info["cents_hour"])}
 
 
 static func _hand_answer(sim, req: Dictionary, option_id: String) -> Dictionary:
@@ -253,7 +254,7 @@ static func _hand_answer(sim, req: Dictionary, option_id: String) -> Dictionary:
 	var rate := float(req["kg_hour"]) if option_id == "keep" else (float(req["cents_hour"]) if option_id == "coin" else float(req["kg_hour"]) * 0.5)
 	var t: int = X.today(sim)
 	var d: Dictionary = sim.Director.rec(sim)
-	var a := {"id": "arr_%03d" % (int(d.get("arranged", 0)) + 1), "kind": "hand", "opening": "hired_hand", "with": str(n["id"]), "who": who,
+	var a := {"id": "arr_%03d" % (int(d.get("arranged", 0)) + 1), "kind": "hand", "opening": "hired_hand", "with": str(n["id"]), "who": who, "who_id": str(req.get("who_id", "")),
 		"since": sim.clock.date_text(), "since_day": t, "weeks": int(req["weeks"]), "week": 0, "next_day": t,
 		"hours_a_week": float(req["hours_week"]), "pay": option_id, "rate": rate, "his": str(req.get("his", "his")), "debts": [], "paid_hours": 0.0, "paid_total": 0.0}
 	d["arranged"] = int(d.get("arranged", 0)) + 1
@@ -298,6 +299,7 @@ static func _hand_day(sim, a: Dictionary, t: int) -> bool:
 	var debt: Dictionary = X.add_debt(sim, str(a["with"]), HALES, "hours", float(a["hours_a_week"]), 7 * left + 30,
 		"Hired for the season by the %s" % sim.household.plural())
 	debt["quiet"] = true  # worked off week by week: no line in the journal each time a week's hours are done
+	debt["hand"] = str(a.get("who_id", ""))  # and his to work, nobody else's of the family (exchange.gd, plan_neighbor_help)
 	(a["debts"] as Array).append(str(debt["id"]))
 	a["week"] = int(a["week"]) + 1
 	a["next_day"] = t + 7

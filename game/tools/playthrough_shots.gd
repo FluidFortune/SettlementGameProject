@@ -13,6 +13,7 @@ extends SceneTree
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Clock = preload("res://scripts/simulation/clock.gd")
 const WorldData = preload("res://scripts/persistence/world_data.gd")
+const Units = preload("res://scripts/ui/units.gd")
 
 var main: Node3D
 var sim: Simulation
@@ -42,6 +43,9 @@ func _run() -> void:
 	await _frames(2)
 	if OS.get_cmdline_user_args().has("sofar"):
 		await _run_sofar()
+		return
+	if OS.get_cmdline_user_args().has("director"):
+		await _run_director()
 		return
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
@@ -4169,3 +4173,140 @@ func _run_sofar() -> void:
 		for l in sec["lines"]:
 			print("  [", l["date"], "] ", l["text"])
 	quit()
+
+
+## Steps 55 and 56: the director. `-- director [from=pasture_1827.json] [prefix=director] [pick=coin] [days=24]`
+## plays a saved game on until the director puts a path to the household (anything else asked in those days gets its
+## last answer, usually "no"), takes the picked answer as a player would click it, plays on `days` more, and shows the
+## journal, the Game section and the mark on The valley so far.
+## With `link=<address> model=<name>` the experimental link is on for the run (the settings file is left alone). The
+## address is to be a stand-in for Ollama (tools/ollama_stand_in.py): not a model, its words canned, and the pictures
+## are to be captioned so.
+func _run_director() -> void:
+	var from := _arg_value("from", "pasture_1827.json")
+	var prefix := _arg_value("prefix", "director")
+	var pick := _arg_value("pick", "coin")
+	var days_on := _arg_value("days", "24").to_int()
+	var address := _arg_value("link", "")
+	var model := _arg_value("model", "stand-in:plain")
+	if not sim.load_game("user://" + from):
+		push_error("no save " + from)
+		quit(1)
+		return
+	await _frames(10)
+	var k := 0
+	while main._hud._announce.visible and k < 12:
+		main._hud._close_announce()
+		k += 1
+	sim.set_speed(0)
+	var hud = main._hud
+	var link = main._link
+	if address != "":
+		link.address = address
+		link.model = model
+		link.enabled = true
+		hud._link_address.text = address
+		hud._link_model.text = model
+		link.status = link._idle_text()
+		link.status_changed.emit()
+	print("from ", from, ": ", sim.clock.date_text(), " · link ", "on (%s at %s)" % [model, address] if address != "" else "off")
+	hud.set_panel_collapsed(false, false)
+	_only_section("")
+	var home: Vector3 = main.homestead_position
+	_look(home + Vector3(-10, 0, 20), 150.0, -40.0, 200.0)
+	# Play on until the director's question is in front of the household.
+	var req: Dictionary = {}
+	var d := 0
+	while d < 14 and req.is_empty():
+		for h in 24:
+			sim.step_hour()
+			if address != "":
+				await process_frame  # a frame an hour: the link's question can go and its answer come
+				await create_timer(0.03).timeout
+		for r in sim.requests.duplicate():
+			if str(r["status"]) != "pending":
+				continue
+			if str(r["kind"]) == "opening":
+				req = r
+			else:
+				hud._answer_request(str(r["id"]), str((r["options"] as Array)[-1]["id"]))
+		d += 1
+	if req.is_empty():
+		print("the director put nothing to the household in ", d, " days")
+		quit(1)
+		return
+	await _settle()
+	await _frames(14)
+	print(sim.clock.date_text(), ": ", req["title"], "\n  said: ", req.get("said", "(nothing: the game's own words only)"), "\n  ", Units.render(str(req["text"])))
+	print("  the look: ", sim.Director.lines(sim, 1))
+	await _shot("%s_1_the_question" % prefix)
+	hud._answer_request(str(req["id"]), pick)
+	await _frames(6)
+	for i in days_on:
+		for h in 24:
+			sim.step_hour()
+		for r in sim.requests.duplicate():
+			if str(r["status"]) == "pending":
+				hud._answer_request(str(r["id"]), str((r["options"] as Array)[-1]["id"]))
+		await process_frame
+	# On to the next hour in which the journal has a line about the opening (a party at the table, a week's wages):
+	# the journal shows the newest first.
+	var word := "table" if str(req.get("opening", "")) == "travellers_table" else "helped the"
+	var hit := [false]
+	var on_log := func(t: String): if t.contains(word): hit[0] = true
+	sim.logged.connect(on_log)
+	var hh := 0
+	while not hit[0] and hh < 24 * 12 and pick not in ["no", "decline"]:
+		sim.step_hour()
+		hh += 1
+		for r in sim.requests.duplicate():
+			if str(r["status"]) == "pending":
+				hud._answer_request(str(r["id"]), str((r["options"] as Array)[-1]["id"]))
+	sim.logged.disconnect(on_log)
+	await _settle()
+	await _frames(10)
+	_only_section("Journal")
+	await _frames(12)
+	await _shot("%s_2_the_journal" % prefix)
+	_only_section("Game")
+	await _frames(12)
+	# Down the section to the director's part, as the wheel would bring it.
+	hud._pane_scroll.scroll_vertical += int(hud._director_label.get_global_rect().position.y - hud._pane_scroll.get_global_rect().position.y) - 34
+	await _frames(8)
+	if address != "":
+		await _shot("%s_3_the_director" % prefix)
+		# Further down, to the link's own part.
+		hud._pane_scroll.scroll_vertical += int(hud._link_address.get_global_rect().position.y - hud._pane_scroll.get_global_rect().position.y) - 96
+		await _frames(8)
+	if address != "":
+		link.find_models()
+		var t0 := Time.get_ticks_msec()
+		while str(link.status).begins_with("Asking") and Time.get_ticks_msec() - t0 < 6000:
+			await process_frame
+		print("  ", link.status)
+		link.try_now()
+		t0 = Time.get_ticks_msec()
+		while (link.trial as Dictionary).is_empty() and not str(link.status).begins_with("No answer") and not str(link.status).begins_with("Nothing is open") and Time.get_ticks_msec() - t0 < 8000:
+			await process_frame
+		print("  ", link.status)
+		print("  it would put it: ", (link.trial as Dictionary).get("words", ""))
+		await _frames(12)
+		hud._pane_scroll.scroll_vertical = int(hud._pane_scroll.get_v_scroll_bar().max_value)
+		await _frames(8)
+	await _shot("%s_3_the_game_section" % prefix)
+	_only_section("")
+	hud.open_valley()
+	await _frames(14)
+	var marks: Array = sim.Director.marks(sim)
+	if not marks.is_empty():
+		# Down to the kind the mark is under: the page's own scroll, as the wheel would move it.
+		var bar: VScrollBar = hud._valley_scroll.get_v_scroll_bar()
+		hud._valley_scroll.scroll_vertical = int(clampf(float(_arg_value("scroll", "0")), 0.0, maxf(bar.max_value - bar.page, 0.0)))
+		await _frames(8)
+	await _shot("%s_4_the_valley_so_far" % prefix)
+	hud.open_valley(false)
+	print("  marks: ", marks.map(func(m): return "%s: %s" % [str(m["date"]), str(m["text"])]))
+	for l in sim.Director.Openings.arrangement_lines(sim):
+		print("  bound to: ", Units.render(str(l)))
+	quit()
+

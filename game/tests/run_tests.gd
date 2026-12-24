@@ -89,6 +89,7 @@ func _initialize() -> void:
 	test_summer_pasture()
 	test_valley_so_far()
 	test_director()
+	test_new_world_is_new()
 	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
@@ -4534,6 +4535,13 @@ func test_director() -> void:
 	var worked1: float = O._hand_worked(sim, a1)
 	check(worked1 > 0.0 and is_equal_approx(float(a1["paid_hours"]), worked1) and is_equal_approx(float(a1["paid_total"]), worked1 * 2.0),
 		"a week on: %d hours worked, and paid for at 2 kg of food an hour (%.0f kg)" % [roundi(worked1), float(a1["paid_total"])])
+	var eben: Dictionary = {}
+	for wm in wh["members"]:
+		if str(wm["name"]) == "Eben Whitcomb":
+			eben = wm
+	check((eben.get("history", []) as Array).filter(func(h): return str(h.get("event", "")).begins_with("Worked for the Hales")).size() >= 3
+		and not (wh["members"] as Array).any(func(wm): return str(wm["name"]) != "Eben Whitcomb" and (wm.get("history", []) as Array).any(func(h): return str(h.get("event", "")).begins_with("Worked for the Hales"))),
+		"and it was Eben who worked them, nobody else of the family")
 	check(int(a1["week"]) == 2 and float(wh["stock"]["food"]) > fam_food0 - sim.Exchange.use_per_day(sim, wid, "food") * 7.5 + float(a1["paid_total"]) - 1.0, "the food is in the Whitcombs' larder, and the second week's hours are owed")
 	_step_days(sim, 8)
 	check(D.arrangements(sim).is_empty(), "after the second week the season is over")
@@ -4674,6 +4682,38 @@ func test_director() -> void:
 	check(tt.size() == 1 and int(tt[0]["cents"]) == 0, "a party fed there pays nothing")
 	res = O.answer(sim, req, "no")
 	check(str(res.get("way", "")) == "kept" and str(res.get("mark", "")) == "", "and a household that keeps its door a farmhouse door: kept to themselves, no mark")
+
+
+## Found 24 Dec, when the same unattended run came out two ways: a new world kept three things from the game played
+## before it (the game on disk is loaded at start, then the new world is made over it).
+func test_new_world_is_new() -> void:
+	print("A new world after a game was loaded is the same world as a fresh one")
+	var fresh := Simulation.new()
+	root.add_child(fresh)
+	fresh.set_speed(0)
+	fresh.new_world()
+	var played := _township_sim()
+	var d: Dictionary = JSON.parse_string(JSON.stringify(played.to_dict()))
+	d["water_conc"] = 0.02
+	d["tended_on"] = "30 November 1826"
+	d["butchered_on"] = "22 November 1826"
+	var after := Simulation.new()
+	root.add_child(after)
+	after.set_speed(0)
+	after.from_dict(d)
+	check(after.clock.year == 1826 and is_equal_approx(after.water_conc, 0.02) and not after.neighbors.is_empty(), "a game of December 1826 loaded: neighbors, fouled water and all")
+	after.new_world()
+	var a := JSON.stringify(strip_time(fresh.to_dict()))
+	var b := JSON.stringify(strip_time(after.to_dict()))
+	check(a == b, "a new world made over it is the fresh one, record for record")
+	check(is_zero_approx(after.water_conc) and after.tended_on == "" and after.butchered_on == "" and after.director.is_empty() and after.chronicle.is_empty() and after.dealings.is_empty(),
+		"clean water, no day the animals were last tended, no pig butchered, no director's record, no chronicle, no count of dealings")
+	for i in 24 * 20:
+		fresh.step_hour()
+		after.step_hour()
+	check(JSON.stringify(strip_time(fresh.to_dict())) == JSON.stringify(strip_time(after.to_dict())), "and twenty days on the two have played the same")
+	fresh.queue_free()
+	after.queue_free()
 
 
 ## The lines of one kind of trait on the page, as "date|text".

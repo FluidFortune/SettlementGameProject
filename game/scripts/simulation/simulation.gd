@@ -337,6 +337,11 @@ func new_world() -> void:
 	dealings = {}
 	director = {}
 	chronicle = []
+	# Three that a new world kept from the game played before it (found 24 Dec, when the same unattended run came out
+	# two ways): how foul the water was, and the days the animals were last tended and a pig last butchered.
+	water_conc = 0.0
+	tended_on = ""
+	butchered_on = ""
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)

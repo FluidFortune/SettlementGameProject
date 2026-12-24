@@ -121,7 +121,7 @@ func _run() -> void:
 	# The test of the link: which models are there.
 	link.find_models()
 	await _wait(func(): return not str(link.status).begins_with("Asking"), 6.0)
-	check((link.models as Array).size() == 4 and (link.models as Array).has("stand-in:4b"), "Find models: %s" % str(link.status))
+	check((link.models as Array).size() == 5 and (link.models as Array).has("stand-in:4b"), "Find models: %s" % str(link.status))
 
 	# What is sent.
 	var body: Dictionary = link.body_for([{"id": "alpha", "title": "Stand-in alpha", "why": "a reason"}, {"id": "beta", "title": "Stand-in beta", "why": "another"}])

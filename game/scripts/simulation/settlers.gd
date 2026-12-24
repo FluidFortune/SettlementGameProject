@@ -628,6 +628,8 @@ static func _plan_day(sim, n: Dictionary) -> void:
 				continue
 			if int(next_hour[m["id"]]) + ceili(hours) > WORK_END:
 				continue
+			if extra.has("only") and str(m["id"]) != str(extra["only"]):
+				continue  # work that is one person's to do: the hand a household took on for the season (step 55)
 			if extra.has("prefer_skill"):
 				var sk := str(extra["prefer_skill"])
 				if pick.is_empty() or Household.skill(m, sk) > Household.skill(pick, sk):

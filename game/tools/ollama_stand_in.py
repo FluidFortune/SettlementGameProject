@@ -5,7 +5,9 @@ It answers the two calls the game makes (docs.ollama.com): GET /api/tags, and PO
 and a JSON schema in "format". It checks that each question is put the way Ollama wants it, keeps what it was sent
 (--log), and answers by the name of the model asked for:
 
-    stand-in:4b        the last of the paths offered (so it differs from the rules' first when there are two)
+    stand-in:4b        the last of the paths offered (so it differs from the rules' first when there are two),
+                       its words with markup and a line break in them, for the game to make plain
+    stand-in:plain     the same, in plain words (for the screenshots)
     stand-in:slow      the same, three seconds late
     stand-in:wrong     a path that wasn't offered
     stand-in:garbled   not JSON at all
@@ -18,7 +20,7 @@ It is not a model and says nothing about how a real one behaves: the first real 
 import argparse, json, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-MODELS = ['stand-in:4b', 'stand-in:slow', 'stand-in:wrong', 'stand-in:garbled']
+MODELS = ['stand-in:4b', 'stand-in:plain', 'stand-in:slow', 'stand-in:wrong', 'stand-in:garbled']
 ARGS = None
 
 
@@ -88,6 +90,8 @@ class Handler(BaseHTTPRequestHandler):
                  'words': 'Abel, a word [b]with[/b] you.\nThere is a matter that will not keep till spring.'}
         if model == 'stand-in:wrong':
             reply['pick'] = 'a_path_nobody_offered'
+        if model == 'stand-in:plain':
+            reply['words'] = 'A word with you, if you have a minute. There is a matter here that will not keep till spring.'
         content = 'I cannot say.' if model == 'stand-in:garbled' else json.dumps(reply)
         self.send(200, {'model': model, 'created_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                         'message': {'role': 'assistant', 'content': content}, 'done': True, 'done_reason': 'stop'})
