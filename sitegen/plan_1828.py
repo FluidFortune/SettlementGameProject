@@ -229,7 +229,7 @@ def slug(t):
 
 Q = lambda words, question: f'<a href="{TREE}#{slug(question)}">{words}</a>'
 STANDS = (f'<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-          f'<p>Against this plan, as of step 54 (24 December 2026), the latest build, and the owner\'s answers of 24 December. Of the plan, the page of traits is built. This is what the rest would start from, what is agreed, and what is waiting.</p><ul>'
+          f'<p>Against this plan, as of step 56 (24 December 2026), the latest build, and the owner\'s answers of 24 December. Of the plan, the page of traits is built. This is what the rest would start from, what is agreed, and what is waiting.</p><ul>'
           f'<li><span class="badge done">In the game</span> One valley, 768 m square, in a region record made to hold more: every record carries its zone and its place in the region ({L(10)}, {L(16)}).</li>'
           f'<li><span class="badge done">In the game</span> The creek\'s watershed as a number: 32 km² of hills that turn rain and snowmelt into its flow, its floods and its low water ({L(11)}). It is on no map.</li>'
           f'<li><span class="badge done">In the game</span> The reason for 1828: with the herd on the summer pasture, the valley of 1827 makes 14.9 tons of wild hay in 1828 against 17.2 without it ({L(53)}).</li>'
@@ -240,7 +240,7 @@ STANDS = (f'<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">
           f'<li><span class="badge done">Agreed</span> {Q("The meadows below are for the families to decide", "The meadows below: who decides whose they are?")}, unless the Hales have turned out authoritarian (owner, 24 December).</li>'
           f'<li><span class="badge done">Agreed</span> <a href="../decisions/the-summer-pasture.html#who-minds-the-herd">Clark Beddows eventually takes over the herd</a> (owner, 24 December). Until then the families take turns, as they do today ({L(53)}).</li>'
           f'<li><span class="badge todo">Later</span> {Q("The beavers", "The beavers: in for 1828?")}: "wait a little longer" (owner, 24 December).</li>'
-          f'<li><span class="badge todo">Not built</span> The land beyond the valley\'s edge, the sites and the finding of them, and the meadows below. Decided the same day: <a href="../decisions/memory-paths-and-a-director.html">more paths for the family, and a director</a>. Which comes first is the owner\'s to say.</li>'
+          f'<li><span class="badge todo">Not built</span> The land beyond the valley\'s edge, the sites and the finding of them, and the meadows below. Built in between, from the owner\'s messages of the same day: <a href="../decisions/memory-paths-and-a-director.html">a director, and the first two paths for the family</a> ({L(55)}, {L(56)}).</li>'
           f'<li><span class="badge next">Open</span> {Q("How the game tells that the Hales have turned out authoritarian", "How does the game tell that the Hales have turned out authoritarian?")}: a test is built and put to the owner ({L(54)}); '
           f'<a href="../decisions/the-summer-pasture.html#when-does-clark-take-over-and-on-what-terms">when Clark takes over, and on what terms</a>. And names are wanted for the river and the county.</li>'
           '</ul></aside>')

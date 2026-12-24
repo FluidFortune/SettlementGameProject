@@ -103,6 +103,26 @@ usual, half again), paid from the till on the 1st. He keeps his own table from t
 month more for himself and the animals, topped up from its food and flour whenever it runs within a week of that. If
 Jonas dies, the store closes with him and the valley asks again.
 
+**The director (step 55).** Once a game week the director looks for a path to put to the household: it gathers the
+openings whose rules are met, weighs them, and sets one to come forward three days on, one at a time, four weeks
+apart, five in a year, nothing new in the dead of winter or just after a death. It goes by rules alone, so the same
+game plays the same (`scripts/simulation/director.gd`; numbers in `town.json`, `director`). Each answer leaves a
+mark, shown on The valley so far, and the valley keeps a chronicle of the few lines a year that matter. Two paths so
+far (`openings.gd`): **a hand for the season** (a neighbor's son or daughter works 12 hours a week for food or coin,
+when the household has work waiting and a family is thin) and **a table for travellers** (each party that stops
+takes food and an hour of somebody's day; for coin or asking nothing; asked again a year on). The Game section shows
+the director's last looks and what the household is bound to.
+
+**The link to a language model (step 56; experimental, off by default).** In the Game section, under The director:
+tick *Ask a language model*, say where Ollama is (it answers on `http://localhost:11434`) and which model, press
+*Find models* to test the link and *Try it now* to hear what the model would choose today without changing anything.
+With the box ticked, each time the director looks the model is sent the valley so far, the household and the paths
+the rules found; it answers with one of them and how it might be put to the family. Its choice is written into the
+save; with no answer in twenty seconds, or a bad one, the rules choose. The link is outside the simulation
+(`scripts/link/director_link.gd`). Check it with `python3 tools/ollama_stand_in.py --port 18434 &` and then
+`godot --headless --path . -s res://tools/link_check.gd` (24 checks against a stand-in; it has not been tried with a
+real model).
+
 **The valley so far (step 54).** A wide tile above the twelve sections says what the valley has become in a few words
 ("since 1824 · 16 households · decides together") and opens a page that reads the valley's own record back: how it
 began, how it decides, how it treats people, what it lives on, what it holds in common, what it has been through, and
@@ -481,7 +501,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (1,062 checks, about a minute and a half: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (1,147 checks, about a minute and a half: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, save/load).
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or
@@ -492,7 +512,7 @@ days loads a save into a second simulation and plays both for three days. It end
 by the seeded pick), and `save=<name>` keeps the game it ends with in `user://`.
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same), `-- barnyard` for the cows at the barn in winter (from `pasture_1827.json`), `-- pasture` for the summer pasture through 1827 (from a save named with `from=`, by default the owner's game of 11 December 1826, `owner_1826_12_11.json`), `-- sofar` for The valley so far, the tile and the page (from a save named with `from=`, by default `pasture_1827.json`; `from=new` for a new game; `prefix=` names the shots).
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same), `-- barnyard` for the cows at the barn in winter (from `pasture_1827.json`), `-- pasture` for the summer pasture through 1827 (from a save named with `from=`, by default the owner's game of 11 December 1826, `owner_1826_12_11.json`), `-- sofar` for The valley so far, the tile and the page (from a save named with `from=`, by default `pasture_1827.json`; `from=new` for a new game; `prefix=` names the shots), `-- director` for the director's question, the journal, the Game section and the mark (from a save named with `from=`; `pick=` the answer; with `link=<address> model=<name>` the link is on for the run, against the stand-in).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
@@ -502,6 +522,7 @@ Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-sc
 - `scripts/persistence/` — loading/saving world records
 - `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load)
 - `scripts/ui/` — on-screen panel, and display units (units.gd)
+- `scripts/link/` — the experimental link between the director and a language model (director_link.gd); outside the simulation
 - `data/world/` — world records (JSON): the region and its zones (`region.json`), the homestead and the Hale household
 - `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`), climate and weather (`weather.json`), the creek (`creek.json`)
 - `assets/`, `saves/`, `tests/`, `tools/`, `docs/`
@@ -522,7 +543,7 @@ Positions are metres in the region's frame; every record says which zone it's in
   this file.
 - `docs/plan-the-director.md` — a plan for the family's paths, the director that brings them forward, and the
   experimental link to a language model through Ollama (Claude, 24 Dec 2026, from the owner's messages of that day;
-  for him to strike from and add to).
+  for him to strike from and add to; the director, two of its six openings and the link are built, steps 55 and 56).
 
 ## 0.0.1 checklist
 - [x] Godot project

@@ -134,6 +134,7 @@ var _valley_sub: Label
 var _director_label: Label  # the Game section: the director's last looks (step 55)
 ## The experimental link to a language model (step 56; scripts/link/director_link.gd), set by main before the panel is built.
 var link: Node
+var _link_on: CheckBox
 var _link_address: LineEdit
 var _link_model: LineEdit
 var _link_models: OptionButton
@@ -1913,15 +1914,15 @@ func _sec_game(box: VBoxContainer) -> void:
 
 ## The experimental link to a language model (step 56): on or off, where Ollama is, which model, and what it last did.
 func _sec_link(box: VBoxContainer) -> void:
-	var on := CheckBox.new()
-	on.text = "Ask a language model (experimental)"
-	on.focus_mode = Control.FOCUS_NONE
-	on.add_theme_font_size_override("font_size", 12)
-	on.set_pressed_no_signal(bool(link.enabled))
-	on.toggled.connect(func(pressed: bool):
+	_link_on = CheckBox.new()
+	_link_on.text = "Ask a language model (experimental)"
+	_link_on.focus_mode = Control.FOCUS_NONE
+	_link_on.add_theme_font_size_override("font_size", 12)
+	_link_on.set_pressed_no_signal(bool(link.enabled))
+	_link_on.toggled.connect(func(pressed: bool):
 		_link_apply()
 		link.set_enabled(pressed))
-	box.add_child(on)
+	box.add_child(_link_on)
 	box.add_child(_note("Through Ollama on this computer. The model only chooses among the paths the rules have found, and puts one to the family in its own words. Its choice is saved with the game. With no answer, the rules choose."))
 	var arow := HBoxContainer.new()
 	_link_address = LineEdit.new()
@@ -1988,6 +1989,7 @@ func _link_apply() -> void:
 func _on_link_status() -> void:
 	if _link_status == null:
 		return
+	_link_on.set_pressed_no_signal(bool(link.enabled))
 	var models: Array = link.models
 	_link_models.visible = not models.is_empty()
 	if not models.is_empty() and _link_models.item_count != models.size() + 1:

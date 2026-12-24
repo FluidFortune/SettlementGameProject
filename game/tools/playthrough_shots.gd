@@ -4275,9 +4275,6 @@ func _run_director() -> void:
 	await _frames(8)
 	if address != "":
 		await _shot("%s_3_the_director" % prefix)
-		# Further down, to the link's own part.
-		hud._pane_scroll.scroll_vertical += int(hud._link_address.get_global_rect().position.y - hud._pane_scroll.get_global_rect().position.y) - 96
-		await _frames(8)
 	if address != "":
 		link.find_models()
 		var t0 := Time.get_ticks_msec()
@@ -4291,7 +4288,12 @@ func _run_director() -> void:
 		print("  ", link.status)
 		print("  it would put it: ", (link.trial as Dictionary).get("words", ""))
 		await _frames(12)
-		hud._pane_scroll.scroll_vertical = int(hud._pane_scroll.get_v_scroll_bar().max_value)
+		# Down to the link's own part, as the wheel would bring it: the box ticked, where Ollama is, which model.
+		hud._pane_scroll.scroll_vertical += int(hud._link_on.get_global_rect().position.y - hud._pane_scroll.get_global_rect().position.y) - 6
+		await _frames(8)
+		await _shot("%s_3_the_link" % prefix)
+		# And on down to what it last did.
+		hud._pane_scroll.scroll_vertical += int(hud._link_status.get_global_rect().position.y - hud._pane_scroll.get_global_rect().position.y) - 40
 		await _frames(8)
 	await _shot("%s_3_the_game_section" % prefix)
 	_only_section("")

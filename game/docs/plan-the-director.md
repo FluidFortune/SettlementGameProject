@@ -135,3 +135,16 @@ Off unless you turn it on. With it off, nothing in the game changes.
    matters: yes or no.
 3. **The model's words:** may it write how a matter is put to the family, or only choose?
 4. **The hard road:** should the families turn to the Pratts when the Hales keep refusing?
+
+
+## 9. Where it stands (24 Dec, evening)
+
+- **Built: the director** (step 55), as section 5 has it, except the valley meeting, which waits for your answer.
+- **Built: two openings.** A hand for the season, without the tenant-on-shares answer. A table for travellers,
+  without "leave it to Reed". The table was not first on my list. It came second because the hand never opens in
+  your game: the Hales have food for 469 days and hours to spare, so nothing waits for hands. The table fits a
+  household with a surplus and a road.
+- **Built: marks and the chronicle** (section 3). What the families remember is not read by the director yet.
+- **Built: the link** (step 56), as section 6 has it, except the Modelfile. Checked against a stand-in for Ollama,
+  and not against any model.
+- **Waiting for you:** the other four openings, and the four questions of section 8.

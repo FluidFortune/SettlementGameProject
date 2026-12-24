@@ -74,6 +74,9 @@
   the simulation. A language model is only ever an experimental link, off by default and outside the simulation core
   (Ollama on the same machine, the model the owner's choice): it picks among options the rules already allow, its pick
   is written into the save like a player's answer, and with no answer the rules pick. A saved game replays from the
-  save, never from the model.
+  save, never from the model. Openings are in `scripts/simulation/openings.gd` (nothing in one happens unless the
+  simulation has rules for it); the link is `scripts/link/director_link.gd`. After a change to the link:
+  `python3 game/tools/ollama_stand_in.py --port 18434 &`, then `godot --headless --path game -s res://tools/link_check.gd`
+  must end "0 failed". A stand-in is not a model: say so wherever its output is shown.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).
 - The owner plays on a MacBook Air (lid closed) with a Logitech MX Master 3S — no trackpad.

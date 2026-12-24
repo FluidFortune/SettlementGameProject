@@ -183,7 +183,15 @@ hard terms) outnumber the open ones (shared, traded fairly) and there are three 
 owner. **Known gaps:** nothing acts on the reading yet; dealing hard costs the Hales little (a family that thinks
 badly of them leaves, the rest stay neutral); only the last 200 journal lines are kept.
 
-## Memory, paths and a director (owner, 24 Dec) — decided; next
+## Memory, paths and a director (owner, 24 Dec) — the director and the link built (steps 55, 56); more paths next
+**Built 24 Dec.** Step 55: the director, by rules (a look a week, one path at a time, paced), the household's marks,
+the valley's chronicle, and two paths: a hand for the season, and a table for travellers. Step 56: the experimental
+link to a language model through Ollama, off by default, checked against a stand-in and not yet against a model.
+**Known gaps:** four of the plan's six openings wait for the owner; in his game the director brings one thing in a
+year until there are more; the dated asks still come on their dates; the hard road isn't built; the link is untried
+with a real model; no Modelfile yet. **His to answer** (plan, section 8): which openings; a valley meeting each
+March; whether the model writes the words; the hard road. As first decided:
+
 "Build deeper memory and options for the game. We need more paths that the family can take." And a small local
 language model to give the game direction? Settled the same day: **the director is in the game, by rules; an
 experimental option links it to Ollama and the language model of the owner's choice** ("a 4B model well-tuned would be

@@ -7,7 +7,7 @@ import html, os, re
 
 ROOT = '/home/claude/projectsettlement'
 CUT = 30            # steps 1 to CUT are the earlier ones
-CHECKS, STEP, DAY = '1,062', 54, '24 December 2026'
+CHECKS, STEP, DAY = '1,147', 56, '24 December 2026'
 
 
 def shell(src, title, desc, foot, main):

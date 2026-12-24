@@ -1437,6 +1437,97 @@ Asked whether to build the traits page first and the made-up hills after it: "Ye
   its last 200 lines, so what was only ever a journal line isn't on the page. An old save has no date for when its
   count began. A household that carries on after the Hales starts its count at nought.
 
+## The director, and its first two paths (24 Dec, step 55)
+
+Owner, 24 Dec: "Build deeper memory and options for the game. We need more paths that the family can take." And of a
+model to give the game direction: "Something that actually handles how the game progresses." The plan:
+`plan-the-director.md`.
+
+- **The director is rules** (`scripts/simulation/director.gd`; numbers in `town.json`, `director`). Once a game week it
+  gathers the openings whose rules are met, weighs each (need 3, how the valley reads 1.5, not seen lately 1) and sets
+  the first to come forward three days on. One at a time; 28 days between two; five in a year; nothing new found in
+  December to February unless the opening says so; nothing within 30 days of a death in the household. **Nothing is
+  drawn by chance:** two that weigh the same are settled by the world's seed and the day.
+- **An opening** (`openings.gd`) is three things: whether it stands today and what stands behind it; the question;
+  what each answer leaves (its effect, the way of dealing for the count of step 54, a mark). It comes forward as a
+  request of kind `opening`, so the panel, the saves and the unattended run treat it like any other.
+- **Kept with the save** (`sim.director`): the log of its looks (what was open with its weight, what came forward, who
+  chose and why; the last 80); the household's **marks**, each choice on a path with its date, shown on The valley
+  so far under the kind it belongs to; its **arrangements**, what it is bound to. And `sim.chronicle`: deaths,
+  families come and gone, floods, marks, arrangements ended (the last 400 lines), so they never fall off the end of
+  the journal. When another household carries on, marks and arrangements stay with the estate; the log is the
+  valley's.
+- **A hand for the season.** Opens when the household has work waiting (a building with its materials in; hay short
+  of the winter's need in haying time; the woodpile under 60 days from September to November), can pay four weeks
+  ahead, and a family with three hands of 14 or more, its cabin up, has under 45 days of food (under 18 it asks for
+  food outright, as before). 12 hours a week for 12 weeks; paid each week for the hours worked, 2 kg of food an hour
+  (the valley's going rate) or 5 cents; or half his keep, which is hard terms. The hours are owed and worked off as
+  any hours owed are, by the hand himself. Wages not met end it, and are remembered.
+- **A table for travellers.** Opens when 20 have passed on the road in a year and the household has 100 kg of food
+  beyond what it keeps by. For coin (12 cents a head: a shilling, what a country house asked) or asking nothing
+  (more stop). Each party that stops is one to six; each cover takes 0.8 kg of food, and the party an hour of
+  somebody's day (the action `keep_table`); a party nobody had an hour for goes on unfed. Counted with the
+  household's dealings once a month. A year on, the director asks whether to keep it.
+- **Why the table came second.** The hand never opens in the owner's game: the Hales have food for 469 days and
+  hours to spare, so nothing is waiting for hands. A path has to fit the household that is there. The table fits one
+  with a surplus and a road.
+- **Found on the way.** (1) *A new world wasn't new.* The same unattended run came out two ways. A new world kept
+  three things from the game played before it (the game on disk is loaded at start and the new world made over it):
+  how foul the water was, and the days the animals were last tended and a pig last butchered. Reset; a check
+  compares a new world made over a loaded game with a fresh one, record for record and twenty days on. New-game runs
+  made before this (step 54's two among them) carried a trace of whatever was played before. (2) *The family sent
+  whoever was free.* The journal had Mercy Whitcomb cutting the firewood Eben was hired to cut. A hand's hours are
+  now his own to work (`"only"` on the job; `"hand"` on the debt). (3) *A family with something already asked isn't
+  brought forward,* so an opening can fall away in its three days (the Whitcombs offered their bull that week). The
+  look says so. (4) A director's record that lacks a key is filled in.
+- **Measured.** 1,147 checks (81 for the director and its two paths, 4 for the new world). The owner's 1827 valley
+  played on a year with round trips: no problems; the director looked on 16 October 1827 and the table came forward
+  on the 19th; kept for coin it fed 227 in the year from 400 lb of food and took $27.24 (hay brought $14.27 in the
+  year and a half before). The director takes 0.1% of the simulation's time. A new game played open-handed: on 28
+  November 1826 two paths were open at once (the table 4.30, the hand 3.51) and the table came forward. Played hard:
+  the hand came forward twice (Eben Whitcomb, 17 November 1826; Jonah Foss, 22 June 1827), for coin only, the
+  household having no food to spare, and was declined both times.
+- **Not done, and known.** Four of the plan's six openings wait for the owner to strike or add. The hand has no
+  tenant-on-shares branch and the table no "leave it to Reed". In the owner's game the director brings one thing in
+  a year: thin until there are more paths. The asks with dates of their own (trail, ditch, township) still come on
+  their dates. The hard road (families turning to the Pratts) is not built. Seen and not looked into: the food gauge
+  fell from 469 days to 125 in a week of November 1827 with the stores unchanged (pigs butchered and pork shared).
+
+## The link to a language model (24 Dec, step 56)
+
+Owner, 24 Dec: "So could we have the director in the game then give an experimental option to link to Ollama to have
+it talk to the language model of our choice? I'm thinking a 4B model well-tuned would be a good supplementary piece."
+
+- **Outside the simulation** (`scripts/link/director_link.gd`, a node main adds; the core knows nothing of it). Off
+  unless turned on; settings in `settings.cfg` (`director_link`: enabled, address, model).
+- **What is asked.** When the director has looked (`sim.director_looked`), the link sends `POST <address>/api/chat`:
+  the model by name, `"stream": false`, a JSON schema in `"format"` whose `pick` is one of the ids that look found,
+  and two messages. The first is standing instructions (choose only from the list; use only what is given; the words
+  in the plain speech of the 1820s, no terms or prices). The second is the brief, about 5,000 characters, all from
+  the save: The valley so far, the household and its stores, the last lines of the chronicle, the director's last
+  choices, and what is open now with its reasons. The rules' own choice is not told, so the two can be compared.
+- **What comes back** goes to `Director.advise()`: taken only if it is one of that look's openings and the opening
+  hasn't come forward. Written on the look: who chose, the pick, taken / the same as the rules / too late / not one
+  of the openings / no answer, and the milliseconds. The model's words are made plain (one line, no markup, 420
+  characters) and shown above the game's own text, marked as a language model's; the terms under them are always the
+  game's.
+- **The game never waits.** Asked, an opening is held for the answer four days past its day at most
+  (`Director.hold`); no answer in twenty seconds lets it go at once.
+- **In the Game section:** the box, where Ollama is, the model's name, *Find models* (`GET /api/tags`: the test of
+  the link), *Try it now* (asks about today's openings and applies nothing), what it last did, and how the advice
+  has gone in this game.
+- **Checked against a stand-in** (`tools/ollama_stand_in.py`, `tools/link_check.gd`: 24 checks): the question as
+  Ollama wants it; a pick taken and in the save; its words made plain; too slow, a path not offered, not JSON, a
+  model the server doesn't have, nothing listening; the hold's four days; off. **Not checked: any model.** I can't
+  run Ollama where I work. Nothing here says how a real model chooses or writes, or how long a 4B model takes on the
+  Air. The first real test is the owner's.
+- **Found on the way.** Someone typing in a text box steered the camera (W, A, S, D are polled): not while a text
+  box has the keyboard. The box showed unticked with the link on (seen in the render). A late answer said twice
+  overwrote what had been taken.
+- **Not done, and known.** The Modelfile for tuning (plan, section 6). At the fastest speeds a slow model's answer
+  will often be late; the look says so. Whether the model should write the words or only choose is the owner's
+  (plan, question 3).
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
@@ -1967,6 +2058,8 @@ model of our choice? I'm thinking a 4B model well-tuned would be a good suppleme
   save's log of what was offered, what was picked and what followed is the material for training later.
 - *Order proposed* (his to change): step 54; the director with the first openings; the link; then the country. The
   plan, for him to strike from and add to: `docs/plan-the-director.md`.
+- *Built the same day:* the director with two openings (step 55) and the link (step 56); see their sections above.
+  Still his: the other four openings, the valley meeting, whether the model writes the words, the hard road.
 
 **His answers to the plan (24 Dec): three decided, one put off, one asked back.** First, whole: "Invented country? /
 The meadows below should be a community decision unless the Hales turn out to be authoritarian. / Beavers…wait a
