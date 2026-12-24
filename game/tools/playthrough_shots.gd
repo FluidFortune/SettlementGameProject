@@ -40,6 +40,9 @@ func _run() -> void:
 	sim.new_world()  # the default world and weather, as a new player gets them
 	sim.set_speed(0)
 	await _frames(2)
+	if OS.get_cmdline_user_args().has("sofar"):
+		await _run_sofar()
+		return
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
 		return
@@ -4121,4 +4124,48 @@ func _run_hay() -> void:
 	f.store_string("\n".join(PackedStringArray(journal)))
 	f.close()
 	sim.save_game(true, "user://hay_1827.json")
+	quit()
+
+
+# --- Step 54: the valley so far ----------------------------------------------------------------------------------
+
+## The valley so far, read from a played game's record. From a saved playthrough (from=, in user://): the tile across
+## the top of the panel, then the page open at its top, its middle and its end.
+##   -- sofar [from=pasture_1827.json] [prefix=sofar]
+func _run_sofar() -> void:
+	var from := _arg_value("from", "pasture_1827.json")
+	var prefix := _arg_value("prefix", "sofar")
+	if from != "new" and not sim.load_game("user://" + from):
+		push_error("no save " + from)
+		quit(1)
+		return
+	await _frames(10)
+	var k := 0
+	while main._hud._announce.visible and k < 12:
+		main._hud._close_announce()
+		k += 1
+	sim.set_speed(0)
+	print("from ", from, ": ", sim.clock.date_text(), " · ", sim.household.plural(), " · ", sim.Traits.summary(sim))
+	var home: Vector3 = main.homestead_position
+	main._hud.set_panel_collapsed(false, false)
+	_only_section("")
+	_look(home + Vector3(-10, 0, 20), 150.0, -40.0, 200.0)
+	await _settle()
+	await _frames(12)
+	await _shot("%s_1_the_tile" % prefix)
+	main._hud.open_valley()
+	await _frames(14)
+	await _shot("%s_2_the_page" % prefix)
+	var bar: VScrollBar = main._hud._valley_scroll.get_v_scroll_bar()
+	var n := 3
+	while n <= 6 and bar.max_value - bar.page > 2.0 and int(main._hud._valley_scroll.scroll_vertical) < int(bar.max_value - bar.page):
+		main._hud._valley_scroll.scroll_vertical = mini(int(main._hud._valley_scroll.scroll_vertical) + maxi(int(bar.page) - 40, 80), int(bar.max_value - bar.page))
+		await _frames(8)
+		await _shot("%s_%d_further_down" % [prefix, n])
+		n += 1
+	main._hud.open_valley(false)
+	for sec in sim.Traits.read(sim):
+		print("\n", str(sec["title"]).to_upper())
+		for l in sec["lines"]:
+			print("  [", l["date"], "] ", l["text"])
 	quit()

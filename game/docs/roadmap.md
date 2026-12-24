@@ -174,7 +174,24 @@ in 1828 the 1827 valley makes 14.9 t against 17.2, the high ground being the her
 give hay, not both.
 Next: the adjacent land from about 1828 (pasture first, farmland later; where exploration and region building start).
 
-## The region, and traits that emerge (owner, 22 Dec) — thinking, not started
+## The valley so far (owner, 22 and 24 Dec) — step 54
+Built 24 Dec ("Yes to both. Go."): a page that reads the valley's own record back in seven kinds (how it began, how it
+decides, how it treats people, what it lives on, what it holds in common, what it has been through, what it knows and
+from whom), each line with its date; and a count of every answer the household has given, kept with the save. The
+valley reads as deciding together, each to its own, or by "the Hales' say": the last when the hard answers (refused,
+hard terms) outnumber the open ones (shared, traded fairly) and there are three or more. That test is put to the
+owner. **Known gaps:** nothing acts on the reading yet; dealing hard costs the Hales little (a family that thinks
+badly of them leaves, the rest stay neutral); only the last 200 journal lines are kept.
+
+## Memory, paths and a director (owner, 24 Dec) — decided; next
+"Build deeper memory and options for the game. We need more paths that the family can take." And a small local
+language model to give the game direction? Settled the same day: **the director is in the game, by rules; an
+experimental option links it to Ollama and the language model of the owner's choice** ("a 4B model well-tuned would be
+a good supplementary piece"). Memory is step 54. Next, in the order proposed (his to change): the director with the
+first new openings; the link, off by default, its picks written into the save; then the country. The plan, for him to
+strike from and add to: `docs/plan-the-director.md`. See design-notes, Considering.
+
+## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the land not started
 The main game stands at step 53 (3 Dec); the three weeks since went to the scenarios. Back on it, the owner: the
 county map shows how far a development can be built out; settlements should take on traits as time passes; the
 water sources, the canyons that become reservoirs and the creeks that become flood channels "exist in 1824" and "serve
@@ -189,9 +206,8 @@ documents since 24 Dec, with its questions on the decision tree.
 future feature, the path shown by the county map (OpenStreetMap, with the USGS survey's ground); the meadows below
 are for the families to decide, unless the Hales have turned out authoritarian (the test for that is open); the
 beavers wait; Clark Beddows eventually takes over the herd from the families' turns (when, and on what terms, is
-open). Still his: which traits (seven kinds proposed), and whether they come first. **Order proposed, not decided:**
-the valley so far (traits), the land, the sites, the meadows below with Clark's offer the same spring. Nothing is
-built until he says.
+open). Traits first, and the seven kinds: "Yes to both. Go." (built, step 54). **Order now proposed** (his to change):
+the director and the link (above), then the land, the sites, the meadows below with Clark's offer the same spring.
 **Real terrain as a feature (owner, 24 Dec) — later.** A game begun on real ground, the region record filled from real
 sources as the county map was. For a settlement the ground has to be read back to what it was before it was built on.
 

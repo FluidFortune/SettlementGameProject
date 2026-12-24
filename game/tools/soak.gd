@@ -2,6 +2,7 @@ extends SceneTree
 ## A long unattended run, to find what a short test can't: slow hours, growing saves, stores that go wrong.
 ##
 ##   godot --headless --path game -s res://tools/soak.gd -- [from=<save in user://>] [years=2] [seed=1] [profile] [roundtrip]
+##                                                           [ways=hard|open] [save=<name>]
 ##
 ## Starts a new world (or loads a save), then plays hour by hour. Every request that comes up is answered with one
 ## of its options, picked by a seeded random number, so different seeds take the valley different ways. Each game
@@ -11,6 +12,10 @@ extends SceneTree
 ##   profile     times each part of the hourly step (a copy of Simulation.step_hour with a stopwatch round each call)
 ##   roundtrip   every 90 days: save, load the save into a second simulation, give both the same answers for three
 ##               days, and compare them. A loaded game must play on exactly as the one it was saved from.
+##   ways=hard   the household answers every request the hardest way it's offered (refuses the hungry, hard terms for
+##               the old cabin, leaves the trail to the neighbours); ways=open, the most open-handed way. Step 54: two
+##               valleys for The valley so far to read.
+##   save=name   writes the game it ended with to user://name.json
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 
@@ -58,6 +63,7 @@ func _run() -> void:
 	var years := float(_arg("years", "2"))
 	var profile := OS.get_cmdline_user_args().has("profile")
 	die_on = _arg("die", "").replace("_", " ")
+	ways = _arg("ways", "")
 	carry = _arg("carry", "family")
 	pasture = _arg("pasture", "up")
 	var roundtrip := OS.get_cmdline_user_args().has("roundtrip")
@@ -174,6 +180,9 @@ func _run() -> void:
 		f.store_string(JSON.stringify(parts, "  "))
 		f.close()
 	print("fingerprint: ", JSON.stringify(parts).md5_text())
+	if _arg("save", "") != "":
+		sim.save_game(true, "user://%s.json" % _arg("save", ""))
+		print("saved as user://%s.json" % _arg("save", ""))
 	if roundtrip:
 		print("round trips played out: %d" % round_trips)
 	if not hay_deals.is_empty():
@@ -192,6 +201,7 @@ func _run() -> void:
 	quit(1 if not problems.is_empty() else 0)
 
 
+var ways := ""  # step 54: "hard" or "open": how the household answers what it's asked
 var player := false
 var lent := 0
 var plotted := 0
@@ -248,6 +258,8 @@ func _answer_everything() -> void:
 			continue
 		var pick := str(opts[rng.randi() % opts.size()]["id"])
 		var kind := str(r["kind"])
+		if ways != "":
+			pick = _pick_by_ways(opts)
 		if kind == "summer_pasture":
 			pick = pasture  # step 53: "-- pasture=home" keeps the household's cattle by the house
 		if kind == "carry_on":
@@ -264,6 +276,27 @@ func _answer_everything() -> void:
 		if twin != null:
 			twin.Exchange.answer(twin, str(r["id"]), pick)
 	sim.set_speed(0)
+
+
+## Step 54: the first of the hard (or open-handed) answers a request offers; else the first that isn't a refusal
+## (open) or the first there is (hard).
+const HARD_WAYS := ["hard", "share", "pass", "neighbors", "each", "home", "abel", "dear", "decline", "refuse", "cut_all"]
+const OPEN_WAYS := ["give", "free", "together", "shared", "up", "lodge", "abel_thomas", "help", "fair", "lend", "trade", "work", "cut_all"]
+
+
+func _pick_by_ways(opts: Array) -> String:
+	var ids: Array = opts.map(func(o): return str(o["id"]))
+	for w in (HARD_WAYS if ways == "hard" else OPEN_WAYS):
+		if ids.has(w):
+			return str(w)
+	if ways == "open":
+		for id in ids:
+			if str(id).begins_with("accept"):
+				return str(id)
+		for id in ids:
+			if not str(id) in ["decline", "refuse", "pass", "no"]:
+				return str(id)
+	return str(ids[0])
 
 
 func _problem(text: String) -> void:

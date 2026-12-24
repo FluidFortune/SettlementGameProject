@@ -19,6 +19,7 @@ const Clock = preload("res://scripts/simulation/clock.gd")
 const Units = preload("res://scripts/ui/units.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 const Glyph = preload("res://scripts/ui/glyph.gd")
+const Traits = preload("res://scripts/simulation/traits.gd")
 const PANEL_WIDTH := 372.0
 ## The panel's sections, in the order of their tiles: [title (its name in settings and for the screenshot
 ## tool), the tile's word, its icon]. Only one is open at a time (step 44).
@@ -36,6 +37,9 @@ const SECTIONS := [
 	["Journal", "Journal", "journal"],
 	["Game", "Game", "game"],
 ]
+## The valley so far (step 54): a tile of its own across the top of the grid, which opens a page (not a section of
+## the pane: it's a long read, and the game waits while it's open). What the valley's record adds up to.
+const VALLEY := ["The valley so far", "The valley so far", "valley"]
 const GAUGES := ["water", "food", "firewood", "hay"]
 const GAUGE_NAMES := {"water": "Water", "food": "Food", "firewood": "Wood", "hay": "Hay"}
 const RESOURCE_GLYPHS := {"water": "water", "food": "wheat", "firewood": "flame", "hay": "hay", "stone": "dot", "salt": "dot"}
@@ -122,6 +126,13 @@ var _money_buttons := {}
 var _animals_box: VBoxContainer
 var _animal_buttons := {}
 var _pasture_label: Label  # the summer pasture (step 53)
+var _valley: PanelContainer  # the valley so far (step 54): the page
+var _valley_cols: Array[RichTextLabel] = []
+var _valley_row: HBoxContainer
+var _valley_scroll: ScrollContainer
+var _valley_sub: Label
+var _valley_word := ""  # the tile's words, and the day they were read
+var _valley_word_key := ""
 var _pasture_button: Button
 var _animal_list_key := ""
 var _animal_checks := {}
@@ -192,6 +203,7 @@ func _ready() -> void:
 	_build_land_deal()
 	_build_states()
 	_build_trade()
+	_build_valley()
 	sim.request_made.connect(_on_request)
 	sim.world_loaded.connect(_show_pending_requests)
 	sim.world_loaded.connect(_rebuild_people_list)
@@ -313,7 +325,7 @@ func _pause_for_modal() -> void:
 
 func _resume_after_modal() -> void:
 	if _announce.visible or _request.visible or _deal.visible or (_land_deal != null and _land_deal.visible) \
-			or (_states != null and _states.visible) or (_trade != null and _trade.visible):
+			or (_states != null and _states.visible) or (_trade != null and _trade.visible) or (_valley != null and _valley.visible):
 		return
 	if _modal_speed >= 0:
 		sim.set_speed(_modal_speed)
@@ -1050,6 +1062,118 @@ func _states_click(what: String, fname: String) -> void:
 		_states_refresh()
 
 
+# --- The valley so far (step 54): a page that pauses the game while it's read ---------
+
+## Seven kinds of trait, each line read from the valley's own record with its date (scripts/simulation/traits.gd).
+## Two columns where the window has room for them, one where it hasn't.
+func _build_valley() -> void:
+	_valley = PanelContainer.new()
+	_valley.theme = _panel_theme()
+	_valley.theme_type_variation = "Dialog"
+	_valley.visible = false
+	add_child(_valley)
+	var box := _margin_box(_valley)
+	box.add_theme_constant_override("separation", 6)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	head.add_child(Glyph.make("valley", UiTheme.GOLD, 20))
+	var title := Label.new()
+	title.text = "The valley so far"
+	title.theme_type_variation = "Title"
+	title.add_theme_font_size_override("font_size", 21)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var close := _button("Close")
+	close.custom_minimum_size = Vector2(96, 30)
+	close.pressed.connect(func(): open_valley(false))
+	head.add_child(close)
+	box.add_child(head)
+	_valley_sub = _wrapping_label(12)
+	_valley_sub.theme_type_variation = "Faint"
+	box.add_child(_valley_sub)
+	box.add_child(HSeparator.new())
+	_valley_scroll = ScrollContainer.new()
+	_valley_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(_valley_scroll)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_right", 12)  # room for the scroll bar
+	_valley_scroll.add_child(margin)
+	_valley_row = HBoxContainer.new()
+	_valley_row.add_theme_constant_override("separation", 26)
+	margin.add_child(_valley_row)
+	for i in 2:
+		var l := RichTextLabel.new()
+		l.bbcode_enabled = true
+		l.fit_content = true
+		l.scroll_active = false
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		l.add_theme_constant_override("line_separation", 3)
+		_valley_row.add_child(l)
+		_valley_cols.append(l)
+
+
+## Opens the page (or closes it). The record is read when it opens; the game waits while it's read.
+func open_valley(on := true) -> void:
+	var tile: Dictionary = _sec_tile[VALLEY[0]]
+	tile["button"].set_pressed_no_signal(on)
+	tile["glyph"].color = UiTheme.GOLD if on else UiTheme.INK3
+	tile["name"].add_theme_color_override("font_color", UiTheme.GOLD if on else UiTheme.INK2)
+	if not on:
+		_valley.visible = false
+		_resume_after_modal()
+		return
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var room := view.x - PANEL_WIDTH - 44.0  # beside the panel
+	var two := room >= 820.0
+	var col_w := clampf((room - 70.0) / 2.0, 380.0, 460.0) if two else clampf(room - 50.0, 300.0, 620.0)
+	var kinds: Array = Traits.read(sim)
+	# The longer half on the left: how it began, how it decides and how it treats people; the rest on the right.
+	var halves: Array = [kinds.slice(0, 3), kinds.slice(3)] if two else [kinds, []]
+	for i in 2:
+		var l: RichTextLabel = _valley_cols[i]
+		l.visible = not (halves[i] as Array).is_empty()
+		l.custom_minimum_size = Vector2(col_w, 0)
+		l.text = _valley_text(halves[i])
+	_valley_sub.custom_minimum_size = Vector2(col_w * (2.0 if two else 1.0), 0)
+	_valley_sub.text = "%s  ·  %s. What the valley's own record adds up to, each line with its date. Nothing here is chosen and nothing here is a reward: it's the history, said plainly." % [
+		sim.clock.date_text(), Traits.summary(sim)]
+	_pause_for_modal()
+	_valley.visible = true
+	_valley_scroll.custom_minimum_size = Vector2(0, 0)
+	_valley_scroll.scroll_vertical = 0
+	_fit_valley.call_deferred(view)
+
+
+## As tall as what's in it, up to the window's height; past that it scrolls. Beside the panel, not over it.
+func _fit_valley(view: Vector2) -> void:
+	var content: float = _valley_row.get_combined_minimum_size().y + 8.0
+	_valley_scroll.custom_minimum_size = Vector2(_valley_row.get_combined_minimum_size().x + 14.0, minf(content, maxf(view.y - 170.0, 160.0)))
+	_valley.reset_size()
+	_valley.move_to_front()
+	_valley.position = Vector2(maxf((view.x - PANEL_WIDTH - 20.0 - _valley.size.x) / 2.0, 8.0), maxf((view.y - _valley.size.y) / 2.0, 8.0))
+
+
+func _valley_text(kinds: Array) -> String:
+	var gold := UiTheme.GOLD.darkened(0.1).to_html(false)
+	var grey := UiTheme.INK3.to_html(false)
+	var out := PackedStringArray()
+	for sec in kinds:
+		if not out.is_empty():
+			out.append("")
+		out.append("[font_size=12][color=#%s]%s[/color][/font_size]" % [gold, str(sec["title"]).to_upper()])
+		if (sec["lines"] as Array).is_empty():
+			out.append("[color=#%s]Nothing yet.[/color]" % grey)
+		for l in sec["lines"]:
+			var text := Units.render(str(l["text"])).replace("[", "[lb]")
+			var date := str(l["date"])
+			if bool(l.get("reading", false)):
+				text = "[color=#%s]%s[/color]" % [UiTheme.GOLD.to_html(false), text]  # how the valley decides: the line the rest leads to
+			out.append(("[color=#%s]%s[/color]   %s" % [grey, date, text]) if date != "" else text)
+	return "\n".join(out)
+
+
 # --- Announcements: a pop-up that pauses the game ---------------------------------
 
 func _build_announce() -> void:
@@ -1351,42 +1475,55 @@ func _build_tiles(parent: Control) -> void:
 		m.add_theme_constant_override("margin_" + side, 8)
 	parent.add_child(m)
 	_tiles_box = m
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 5)
+	m.add_child(col)
+	col.add_child(_make_tile(VALLEY))  # across the top: what the place has become
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 5)
 	grid.add_theme_constant_override("v_separation", 5)
-	m.add_child(grid)
+	col.add_child(grid)
 	for s in SECTIONS:
-		var title: String = s[0]
-		var b := _button("")
-		b.theme_type_variation = "Tile"
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(0, 46)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.tooltip_text = "%s: click to open, click again to put it away" % s[1]
-		var inner := _fill_box(b, Vector4(8, 6, 6, 5))
-		var top := HBoxContainer.new()
-		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		top.add_theme_constant_override("separation", 6)
-		var g: Control = Glyph.make(s[2], UiTheme.INK3, 13)
-		top.add_child(g)
-		var name := Label.new()
-		name.theme_type_variation = "Caps"
-		name.add_theme_font_size_override("font_size", 12)
-		name.add_theme_color_override("font_color", UiTheme.INK2)
-		name.text = str(s[1]).to_upper()
-		top.add_child(name)
-		inner.add_child(top)
-		var summary := Label.new()
-		summary.theme_type_variation = "Mono"
-		summary.add_theme_font_size_override("font_size", 11)
-		summary.add_theme_color_override("font_color", UiTheme.INK3)
-		summary.clip_text = true
-		summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		inner.add_child(summary)
+		grid.add_child(_make_tile(s))
+
+
+## A section's tile: its icon and name, and a word or two on how it stands.
+func _make_tile(s: Array) -> Button:
+	var title: String = s[0]
+	var b := _button("")
+	b.theme_type_variation = "Tile"
+	b.toggle_mode = true
+	b.custom_minimum_size = Vector2(0, 46)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.tooltip_text = "%s: click to open, click again to put it away" % s[1]
+	var inner := _fill_box(b, Vector4(8, 6, 6, 5))
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 6)
+	var g: Control = Glyph.make(s[2], UiTheme.INK3, 13)
+	top.add_child(g)
+	var name := Label.new()
+	name.theme_type_variation = "Caps"
+	name.add_theme_font_size_override("font_size", 12)
+	name.add_theme_color_override("font_color", UiTheme.INK2)
+	name.text = str(s[1]).to_upper()
+	top.add_child(name)
+	inner.add_child(top)
+	var summary := Label.new()
+	summary.theme_type_variation = "Mono"
+	summary.add_theme_font_size_override("font_size", 11)
+	summary.add_theme_color_override("font_color", UiTheme.INK3)
+	summary.clip_text = true
+	summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	inner.add_child(summary)
+	if title == str(VALLEY[0]):
+		b.tooltip_text = "The valley so far: what the valley's own record adds up to. Click to read it; the game waits while it's open."
+		b.pressed.connect(func(): open_valley(not (_valley != null and _valley.visible)))
+	else:
 		b.pressed.connect(func(): open_section("" if _open_section == title else title))
-		grid.add_child(b)
-		_sec_tile[title] = {"button": b, "glyph": g, "name": name, "summary": summary}
+	_sec_tile[title] = {"button": b, "glyph": g, "name": name, "summary": summary}
+	return b
 
 
 func _build_pane(parent: Control) -> void:
@@ -2299,6 +2436,12 @@ func _refresh_summaries() -> void:
 	var last := str(sim.log_lines[sim.log_lines.size() - 1]) if not sim.log_lines.is_empty() else ""
 	_summary("Journal", last.get_slice(" · ", 0) if last != "" else "empty", UiTheme.INK3)
 	_summary("Game", "US units" if Units.system == "us" else "metric", UiTheme.INK3)
+	# The valley's tile: read from the record once a game day (and when the households change), not every refresh.
+	var vk := "%s|%d|%s" % [sim.clock.date_text(), sim.neighbors.size(), sim.household.plural()]
+	if vk != _valley_word_key:
+		_valley_word_key = vk
+		_valley_word = Traits.summary(sim)
+	_summary(VALLEY[0], _valley_word, UiTheme.INK3)
 	if asking > 0:
 		_summary("Neighbors", "%d asking" % asking, UiTheme.GOLD)
 

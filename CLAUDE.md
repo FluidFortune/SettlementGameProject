@@ -18,10 +18,12 @@
   principles) and roadmap-forward.html (thinking forward), decisions.html (the index of the decision tree, with the
   open questions) and decisions/<group>.html (one page per group: add every new decision to its group in
   sitegen/decisions.py, with who raised it, why, and what it led to; mark open and later ones), buildlog.html (index of
-  steps, newest first, one-line summary each, and the "Latest build" card), log/step-NN.html (one page per step: the
+  steps, newest first, one-line summary each, and the "Latest build" card) with buildlog-earlier.html (steps 1 to 30),
+  log/step-NN.html (one page per step: the
   entry plus its field notes, with previous/next links), fieldnotes.html (overview and table linking to each step's
-  notes). A new build adds a step page, updates the index cards and latest card on buildlog.html and index.html, the
-  previous step's "next" link and every step page's "of NN", the field-notes table, the decisions and the roadmap.
+  notes) with fieldnotes-earlier.html (steps 1 to 30; both split 24 Dec by sitegen/split_logs.py). A new build adds a step page, updates the index cards and latest card on buildlog.html and index.html, the
+  previous step's "next" link and every step page's "of NN", the field-notes table, the count of checks on buildlog.html
+  and fieldnotes.html, the decisions and the roadmap.
 - No page longer than about eight tablet screens (owner, 1 Dec: "pages are too long"). sitegen/paginate.py cuts each
   long part of a design document into a contents page (which keeps the "Where the game stands" box) and chapter pages,
   and points every link at the page that now holds its anchor; old addresses are sent on by the map each contents page
@@ -68,5 +70,10 @@
   The owner thinks about design ahead of the roadmap — double-check and add, don't follow it blindly.
 - Record design decisions in `game/docs/design-notes.md`; keep `game/README.md` current.
 - Positions in records are region coordinates (metres); every record carries its zone id.
+- The director (owner, 24 Dec; plan in `game/docs/plan-the-director.md`): what comes forward next is decided by rules in
+  the simulation. A language model is only ever an experimental link, off by default and outside the simulation core
+  (Ollama on the same machine, the model the owner's choice): it picks among options the rules already allow, its pick
+  is written into the save like a player's answer, and with no answer the rules pick. A saved game replays from the
+  save, never from the model.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).
 - The owner plays on a MacBook Air (lid closed) with a Logitech MX Master 3S — no trackpad.

@@ -61,6 +61,7 @@ const Terrain = preload("res://scripts/simulation/terrain.gd")
 const Grass = preload("res://scripts/simulation/grass.gd")
 const Succession = preload("res://scripts/simulation/succession.gd")
 const Pasture = preload("res://scripts/simulation/pasture.gd")
+const Traits = preload("res://scripts/simulation/traits.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
@@ -166,6 +167,11 @@ var town_rules: Dictionary = {}  # data/rules/town.json, loaded on first use
 var township: Dictionary = {}  # the lots laid out in the winter of 1826 (step 37)
 var school: Dictionary = {}  # the schoolhouse Sarah Ashby commissions (step 39)
 var pasture: Dictionary = {}  # the summer pasture on the high ground (step 53): see pasture.gd
+## How the household has answered whoever asked something of it, counted from the first of them (step 54):
+## {"since", "shared", "traded", "kept", "refused", "exploited", "earned"}. The same answers the children watch
+## (Exchange.witness_label, step 20), kept for the valley whether or not a child is there to see. The valley so far
+## reads it (traits.gd): it is what "the Hales turn out to be" is judged by. A new household starts its own (step 51).
+var dealings: Dictionary = {}
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -321,6 +327,7 @@ func new_world() -> void:
 	township = {}
 	school = {}
 	pasture = {}
+	dealings = {}
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
@@ -5039,6 +5046,7 @@ func to_dict() -> Dictionary:
 		"township": township.duplicate(true),
 		"school": school.duplicate(true),
 		"pasture": pasture.duplicate(true),
+		"dealings": dealings.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -5159,6 +5167,23 @@ func from_dict(d: Dictionary) -> bool:
 		if purse.has(k):
 			purse[k] = int(purse[k])
 	features = (d.get("features", {}) as Dictionary).duplicate(true)
+	dealings = (d.get("dealings", {}) as Dictionary).duplicate(true)
+	if not d.has("dealings"):
+		# A game saved before step 54: the valley's count starts from the fullest tally a child of the household has
+		# kept (the same answers, counted since step 20 while a child of 6 to 15 was watching).
+		var most := 0
+		for m in household.members:
+			var saw: Dictionary = m.get("saw", {})
+			var n := 0
+			for k in saw:
+				n += int(saw[k])
+			if n > most:
+				most = n
+				dealings = saw.duplicate()
+				dealings["since"] = ""
+	for k in dealings:
+		if k != "since":
+			dealings[k] = int(dealings[k])
 	compost = (d.get("compost", {"fresh_kg": 0.0, "ready_kg": 0.0}) as Dictionary).duplicate(true)
 	for rq in requests:
 		rq["day"] = int(rq.get("day", 0))

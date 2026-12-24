@@ -103,6 +103,16 @@ usual, half again), paid from the till on the 1st. He keeps his own table from t
 month more for himself and the animals, topped up from its food and flour whenever it runs within a week of that. If
 Jonas dies, the store closes with him and the valley asks again.
 
+**The valley so far (step 54).** A wide tile above the twelve sections says what the valley has become in a few words
+("since 1824 · 16 households · decides together") and opens a page that reads the valley's own record back: how it
+began, how it decides, how it treats people, what it lives on, what it holds in common, what it has been through, and
+what it knows and from whom. Every line comes from a record the game already keeps, with its date; nothing is chosen
+and nothing is a reward (`scripts/simulation/traits.gd` reads and never writes). The valley reads as deciding
+together, each to its own, or by "the Hales' say". Every answer the household gives is now counted (shared, traded
+fairly, kept, refused, hard terms; `sim.dealings`, saved; an older save takes the fullest tally a child of the house kept), and
+"the Hales' say" is read when the hard answers outnumber the open ones and there are at least three (rules:
+`town.json`, `valley_so_far`). Nothing acts on the reading yet: the meadows below will be the first.
+
 **A summer pasture on the high ground (step 53).** From 25 April 1827 (each spring, once a family has cattle), the
 families with cattle propose the high ground beyond the road's line as common summer pasture: the cells there clear of
 every claim and lot (by the public-way gap), of buildings and of the road, on the side of the creek with the most open
@@ -471,16 +481,18 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (1,008 checks, about 45 seconds: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (1,062 checks, about a minute and a half: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, save/load).
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or
 `from=<save in user://>` to start from a saved game, and `profile` to time each part of the hour. It answers every
 request with a seeded random pick, checks the stores, debts and claims every midnight, and (with `roundtrip`) every 90
 days loads a save into a second simulation and plays both for three days. It ends with "no problems" or a list.
+`ways=open` or `ways=hard` answers every request the open-handed or the hard way where there is one (instead of
+by the seeded pick), and `save=<name>` keeps the game it ends with in `user://`.
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same), `-- barnyard` for the cows at the barn in winter (from `pasture_1827.json`), `-- pasture` for the summer pasture through 1827 (from a save named with `from=`, by default the owner's game of 11 December 1826, `owner_1826_12_11.json`).
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same), `-- barnyard` for the cows at the barn in winter (from `pasture_1827.json`), `-- pasture` for the summer pasture through 1827 (from a save named with `from=`, by default the owner's game of 11 December 1826, `owner_1826_12_11.json`), `-- sofar` for The valley so far, the tile and the page (from a save named with `from=`, by default `pasture_1827.json`; `from=new` for a new game; `prefix=` names the shots).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
@@ -506,7 +518,11 @@ Positions are metres in the region's frame; every record says which zone it's in
 - `docs/roadmap.md` — the original roadmap with status, plus gaps found when checking it. Check before each build.
 - `docs/design-notes.md` — decisions so far, and a "Considering" section for things that should shape later builds.
 - `docs/plan-1828-the-country.md` — a plan for the land round the valley from 1828 (Claude, 22 Dec 2026, for the owner to
-  decide on; nothing in it is built). It is on the website with the design documents, built from this file.
+  decide on; of it, the traits page is built, as step 54). It is on the website with the design documents, built from
+  this file.
+- `docs/plan-the-director.md` — a plan for the family's paths, the director that brings them forward, and the
+  experimental link to a language model through Ollama (Claude, 24 Dec 2026, from the owner's messages of that day;
+  for him to strike from and add to).
 
 ## 0.0.1 checklist
 - [x] Godot project

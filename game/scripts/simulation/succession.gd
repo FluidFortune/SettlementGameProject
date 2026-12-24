@@ -252,6 +252,11 @@ static func _leave(sim, successor: String) -> Dictionary:
 			"camp": sim.home_door.duplicate() if not sim.home_door.is_empty() else {"x": 0.0, "z": 0.0}}
 		if sim.household.plural_name != "":
 			estate["plural"] = sim.household.plural_name
+	# How the old household dealt with those who asked something of it stays with its record; whoever carries on
+	# starts a count of their own (step 54).
+	if not sim.dealings.is_empty():
+		estate["dealings"] = sim.dealings.duplicate(true)
+	sim.dealings = {}
 	for c in sim.claims:
 		if str(c.get("holder", "")) == old_id:
 			c["status"] = "abandoned"

@@ -203,3 +203,6 @@ table.dpair td:first-child{min-width:0;width:34%}
 .dplan table.dstack td:first-child small{display:block;font-weight:400;color:var(--muted)}
 .dplan .dsection code{font-size:.92em;background:#f1f3ec;border-radius:4px;padding:1px 5px}
 /* end: a plan for 1828 */
+
+/* the build log and field notes on two pages (24 Dec 2026) */
+.more-steps{margin:4px 0 26px;font-weight:600}

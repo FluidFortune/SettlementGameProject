@@ -260,5 +260,9 @@
       "month": 4,
       "day": 1
     }
+  },
+  "valley_so_far": {
+    "note": "Step 54. The owner, 22 Dec: \"What I am thinking about is settlement traits that emerge as time passes.\" The valley so far reads the record and says what the place has become; nothing is chosen and nothing gives a bonus (scripts/simulation/traits.gd). The one number here belongs to the reading of how the valley decides, the owner's condition of 24 Dec for the meadows below (\"a community decision unless the Hales turn out to be authoritarian\"): the household has the say when, of the answers it has given to whoever asked something of it (the tally the children watch, kept for the valley as Simulation.dealings), the hard ones (refused, or hard advantage taken) outnumber the open ones (shared, or traded fairly), with at least min_hard_turns hard ones. Put to the owner with the step; his to change.",
+    "min_hard_turns": 3
   }
 }

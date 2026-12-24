@@ -153,6 +153,10 @@ the gold. Whether it is given or worked out is a question for later, and yours.
 
 Each about the size of steps 48 to 53, in this order unless you change it.
 
+**24 Dec: the numbers below have moved.** The valley so far is built, as step 54. The director and the link to a
+language model come next, from your later messages. The country, the sites and the meadows follow them, with
+whatever numbers the build log gives them. The beaver meadow waits.
+
 - **54. The country.** The region record (nine zones and the sketch). The land drawn beyond the valley's edge,
   plainly: ground and woods. A map in the side panel. Nothing to do out there yet.
 - **55. Sites, and finding them.** The eight sites in the land; the three levels of knowing; found by the way, by
@@ -207,8 +211,16 @@ Carrow are placeholders in the game's data, so those two are yours as well.)
   turns stay as the beginning, and Clark takes the herd over later, if the Hales found him a place when he came back
   up the road in May 1827. When, and on what terms, is still to settle. I'd have him offer it himself in the spring
   of 1828, once he has built and the herd has had a season of turns, and the families with cattle answer him.
-- **Still open:** which traits, and whether they come first (question 4, and the list in section 7); the test for
-  "authoritarian"; when Clark takes over, and on what terms.
+- **Traits first, and which:** asked "Want me to start building, with the traits page (The valley so far) first and
+  the made-up hills after it?", you said "Yes to both. Go." The page is built (step 54, 24 Dec): the seven kinds of
+  section 7, each line read from the record, with its date.
+- **The test for "authoritarian"** (built as proposed, and yours to change): of everything asked of the household,
+  the answers that refused or set hard terms outnumber the ones that shared or traded fairly, and there are at least
+  three of them. Keeping to themselves counts neither way. The count is new (step 54) and is kept with the save. The
+  first test I tried went by what the families think of the Hales, and it can't work: a family that thinks badly of
+  them leaves the valley, and the school raising, which can't be declined, gives every family good turns.
+- **Still open:** whether that test stands; when Clark takes over, and on what terms.
 
-**The order I'd propose now** (not decided): the valley so far, since the meadows need its reading of how the valley
-decides; then the country, the sites, and the meadows below, with Clark's offer in the same spring.
+**The order now** (24 Dec, proposed after your messages on memory, paths and a director, and yours to change): the
+valley so far (built); the director with the first new openings; the link to a language model
+(`plan-the-director.md`); then the country, the sites, and the meadows below, with Clark's offer in the same spring.

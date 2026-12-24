@@ -87,6 +87,7 @@ func _initialize() -> void:
 	test_carry_on()
 	test_carry_on_reed()
 	test_summer_pasture()
+	test_valley_so_far()
 	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
@@ -4344,6 +4345,162 @@ func test_summer_pasture() -> void:
 		check(false, "found a cell deep inside the pasture")
 	check(P.land_lines(sim).size() >= 2 and str(P.land_lines(sim)[0]).begins_with("The summer pasture:"), "the Land section names it and its summers: %s" % " / ".join(PackedStringArray(P.land_lines(sim).map(func(l): return Units.render(str(l))))))
 	sim.free()
+
+
+## The lines of one kind of trait on the page, as "date|text".
+func _trait_lines(sim: Simulation, kind: String) -> Array:
+	for sec in sim.Traits.read(sim):
+		if str(sec["id"]) == kind:
+			return (sec["lines"] as Array).map(func(l): return "%s|%s" % [str(l["date"]), str(l["text"])])
+	return []
+
+
+func _has_line(lines: Array, date: String, part: String) -> bool:
+	return lines.any(func(l): return str(l).begins_with(date + "|") and str(l).contains(part))
+
+
+func test_valley_so_far() -> void:
+	print("The valley so far (step 54; owner, 22 Dec: \"settlement traits that emerge as time passes\"): read from the record, nothing chosen")
+	var T = preload("res://scripts/simulation/traits.gd")
+	# One household, on the first day.
+	var sim := make_sim(true, true)
+	var page: Array = T.read(sim)
+	check(page.map(func(k): return str(k["title"])) == ["How it began", "How it decides", "How it treats people", "What it lives on", "What it holds in common",
+		"What it has been through", "What it knows, and from whom"], "seven kinds of trait, in order")
+	check(_has_line(_trait_lines(sim, "began"), "1 March 1824", "The Hales settled beside the creek"), "a new valley: the Hales settled beside the creek, 1 March 1824")
+	check(_has_line(_trait_lines(sim, "decides"), "", "One household"), "one household: nothing to settle with anyone yet")
+	var r0: Dictionary = T.rule(sim)
+	check(str(r0["way"]) == "" and not bool(r0["authoritarian"]), "and no reading of how it decides")
+	check(T.summary(sim) == "since 1824 · 1 household", "the tile: %s" % T.summary(sim))
+	check(_trait_lines(sim, "treats").is_empty() and _trait_lines(sim, "common").is_empty() and _trait_lines(sim, "knows").is_empty(), "nothing yet under the kinds that take neighbors")
+	# Reading it changes nothing: nothing is saved, and the game is as it was.
+	var before := JSON.stringify(strip_time(sim.to_dict()))
+	T.read(sim)
+	T.rule(sim)
+	T.summary(sim)
+	check(JSON.stringify(strip_time(sim.to_dict())) == before, "reading the page changes nothing in the game")
+	# The valley of December 1826: the Pratts, the first agreement, Jonas Reed, the township.
+	sim = _township_sim()
+	_answer_kind(sim, "township_plan", "abel_thomas")
+	var began := _trait_lines(sim, "began")
+	var ag: Dictionary = sim.agreements[0]
+	check(_has_line(began, str(ag["date"]), "The first agreement, between Abel Hale and Ezra Pratt"), "the first agreement, with its date and who made it (%s)" % str(ag["date"]))
+	check(began.any(func(l): return str(l).contains("The founding households") and str(l).contains("the Hales (1 March 1824)") and str(l).contains("the Pratts (")), "the founding households, each with the day it came")
+	check(_has_line(_trait_lines(sim, "treats"), str(sim.Trader.trader(sim)["arrived"]), "Jonas Reed, the merchant, paid the Hales in coin for his spot"), "Reed's spot on the road, and what he gave for it")
+	check(_has_line(_trait_lines(sim, "decides"), str(sim.township["planned"]), "The township was laid out by Abel, with Thomas at his side"), "the township, and who laid it out")
+	check(_has_line(_trait_lines(sim, "common"), str(ag["date"]), "The ways to the water") and _has_line(_trait_lines(sim, "common"), str(sim.township["planned"]), "A site kept for a school"),
+		"in common: the ways to the water, and a site kept for a school")
+	check(T.households(sim).size() == sim.neighbors.filter(func(n): return not n.has("left")).size() + 1, "the households counted: %d" % T.households(sim).size())
+	check(T.summary(sim).begins_with("since 1824 · %d households" % T.households(sim).size()), "the tile: %s" % T.summary(sim))
+	before = JSON.stringify(strip_time(sim.to_dict()))
+	T.read(sim)
+	check(JSON.stringify(strip_time(sim.to_dict())) == before, "and reading this one changes nothing either (no book written into a family's record)")
+	# How it decides: the valley's common matters, together or apart.
+	sim.roads = [{"id": "road_001", "kind": "wagon trail", "name": "The valley trail", "status": "complete", "share": "together", "proposed": "1 June 1826", "built": "21 June 1826",
+		"length_m": 700.0, "passed_total": 40.0, "upkeep_log": [{}, {}]}]
+	sim.township["irrigation"] = {"choice": "shared", "talked": "19 October 1826", "history": []}
+	var r: Dictionary = T.rule(sim)
+	check(str(r["way"]) == "together" and (r["together"] as Array) == ["the trail", "the ditch"] and not bool(r["authoritarian"]),
+		"the trail cut together and a shared ditch: the valley decides together (%s)" % str(r["together"]))
+	check(_has_line(_trait_lines(sim, "decides"), "", "So far the valley settles its common matters together: the trail and the ditch"), "and the page says so, last under How it decides")
+	check(T.summary(sim).ends_with("· decides together"), "and the tile: %s" % T.summary(sim))
+	sim.roads[0]["share"] = "neighbors"
+	sim.township["irrigation"]["choice"] = "each"
+	r = T.rule(sim)
+	check(str(r["way"]) == "apart" and (r["apart"] as Array) == ["the trail", "the ditch"], "the trail left to the neighbors and each to its own water: each family sees to its own")
+	sim.roads[0]["share"] = "ourselves"
+	check(T.matters(sim).any(func(m): return str(m["what"]) == "the trail" and str(m["way"]) == "" and str(m["text"]).contains("cut it themselves")), "a trail the Hales cut themselves counts neither way")
+	check(_has_line(_trait_lines(sim, "lives"), "21 June 1826", "between Haldane and Carrow, and 40 have passed"), "what it lives on: a place on the road between Haldane and Carrow")
+	check(_has_line(_trait_lines(sim, "common"), "21 June 1826", "mended twice by the families between them"), "in common: the trail, and its mending")
+	# The owner's condition (24 Dec): "unless the Hales turn out to be authoritarian". The test: of the answers the
+	# household has given to whoever asked something of it, the hard ones outnumber the open ones.
+	var fams: Array = T.families(sim)
+	check(fams.size() >= 2, "%d families in the valley to ask" % fams.size())
+	var kept_before := sim.dealings.duplicate(true)
+	sim.dealings = {"since": "23 May 1825", "shared": 1, "traded": 2, "kept": 9, "refused": 3, "exploited": 1}
+	r = T.rule(sim)
+	check(bool(r["authoritarian"]) and str(r["way"]) == "alone" and int(r["hard"]) == 4 and int(r["open"]) == 3,
+		"refused 3 and hard terms once, against 1 shared and 2 traded: the Hales have the say (hard %d, open %d)" % [int(r["hard"]), int(r["open"])])
+	check(_has_line(_trait_lines(sim, "decides"), "", "The Hales go their own way, and have the say here") and T.summary(sim).ends_with("· the Hales' say"), "the page and the tile say so: %s" % T.summary(sim))
+	check((T.read(sim)[1]["lines"] as Array).any(func(l): return bool(l.get("reading", false))), "that line is marked as the reading, for the page to set apart")
+	sim.dealings = {"since": "23 May 1825", "shared": 3, "traded": 2, "kept": 9, "refused": 3, "exploited": 1}
+	check(not bool(T.rule(sim)["authoritarian"]), "as many hard answers but more open ones (5 to 4): not authoritarian")
+	sim.dealings = {"since": "23 May 1825", "shared": 0, "traded": 0, "kept": 30, "refused": 0, "exploited": 0}
+	check(not bool(T.rule(sim)["authoritarian"]), "a household that only keeps to itself is not authoritarian: what it kept counts neither way")
+	sim.dealings = {"since": "23 May 1825", "shared": 0, "traded": 0, "kept": 0, "refused": 2, "exploited": 0}
+	check(not bool(T.rule(sim)["authoritarian"]) and int(T.rule(sim)["hard"]) == 2, "two hard answers in all are too few to say (it takes %d)" % int(T.T(sim).get("min_hard_turns", 0)))
+	sim.dealings = {"since": "23 May 1825", "shared": 12, "traded": 20, "kept": 2, "refused": 1, "exploited": 0}
+	check(_trait_lines(sim, "treats").any(func(l): return str(l).contains("What has been asked of the Hales since 23 May 1825, and how they answered: shared 12, traded fairly 20, kept to themselves 2, refused 1, set hard terms 0")),
+		"How it treats people gives the count the reading goes by")
+	sim.dealings = kept_before
+	# The count is the valley's: every answer the household gives goes into it, child watching or not.
+	var d0 := int(sim.dealings.get("refused", 0))
+	var s0 := int(sim.dealings.get("shared", 0))
+	sim.Exchange.witness_label(sim, "a traveler", "refused", "no room for him")
+	sim.Exchange.witness_label(sim, "the Pratts", "shared", "gave them food")
+	check(int(sim.dealings.get("refused", 0)) == d0 + 1 and int(sim.dealings.get("shared", 0)) == s0 + 1 and str(sim.dealings.get("since", "")) != "", "each answer the Hales give is counted for the valley (since %s)" % str(sim.dealings.get("since", "")))
+	for m in sim.household.members:
+		m.erase("saw")
+		m["born"] = {"year": 1800, "month": 1, "day": 1}  # (nobody of 6 to 15 in the house)
+	sim.Exchange.witness_label(sim, "a traveler", "refused", "no room for him")
+	check(int(sim.dealings.get("refused", 0)) == d0 + 2 and not sim.household.members.any(func(m): return m.has("saw")), "and still counted with no child there to watch")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var loaded := Simulation.new()
+	loaded.from_dict(saved)
+	check(JSON.stringify(loaded.dealings) == JSON.stringify(sim.dealings), "the count is saved and loaded as it was")
+	# A game saved before this step has no count: it starts from the fullest tally a child of the household kept.
+	saved.erase("dealings")
+	for m in saved["household"]["members"]:
+		if str(m["name"]) == "Thomas Hale":
+			m["saw"] = {"shared": 30, "traded": 42, "kept": 1, "refused": 2, "exploited": 0, "earned": 18}
+		elif str(m["name"]) == "Ruth Hale":
+			m["saw"] = {"shared": 5, "traded": 6, "kept": 0, "refused": 0, "exploited": 0, "earned": 2}
+	var older := Simulation.new()
+	older.from_dict(saved)
+	check(int(older.dealings.get("shared", 0)) == 30 and int(older.dealings.get("traded", 0)) == 42 and int(older.dealings.get("refused", 0)) == 2 and str(older.dealings.get("since", "x")) == "",
+		"a game saved before step 54 starts its count from what Thomas has watched: %s" % str(older.dealings))
+	check(not bool(T.rule(older)["authoritarian"]), "and reads as it played: not authoritarian")
+	for n in fams:
+		n.erase("regard")
+	# How it treats people: what was asked, and what was answered.
+	var pratts: Dictionary = fams[0]
+	for st in ["give", "give", "lend", "decline"]:
+		sim.requests.append({"id": "request_t%d" % sim.requests.size(), "kind": "food_short", "from": str(pratts["id"]), "date": "3 March 1826", "status": st, "options": []})
+	sim.requests.append({"id": "request_t%d" % sim.requests.size(), "kind": "raising_help", "from": str(pratts["id"]), "date": "20 May 1825", "status": "give", "options": []})
+	var treats := _trait_lines(sim, "treats")
+	check(treats.any(func(l): return str(l).contains("have come to the Hales 4 times: given twice, lent or traded for work once and refused once")), "asked four times for food: given twice, lent once, refused once")
+	check(treats.any(func(l): return str(l).contains("Raisings: the Hales went to 1 asking nothing")), "and the raising they went to")
+	sim.leases.append({"id": "lease_t", "building": "building_000001", "building_name": "Original Homestead", "owner": sim.household.id, "tenant_kind": "household", "tenant": "household_000004",
+		"tenant_name": "the Ashbys", "from": "9 October 1826", "status": "active", "terms": {"kind": "hard", "hours_per_week": 30, "share": 0.33}})
+	check(_has_line(_trait_lines(sim, "treats"), "9 October 1826", "The Ashbys had the original homestead for 30 hours of work a week and 33% of their first harvest"), "the old cabin, and the terms it was let on")
+	# What it has been through, and what it knows.
+	sim.flood_history = [{"date": "4 April 1824", "stage": 1.3}, {"date": "2 April 1827", "stage": 1.67}]
+	check(_has_line(_trait_lines(sim, "through"), "2 April 1827", "2 floods on record since 1824; the highest on this day"), "floods: how many, and the highest with its day")
+	check(_has_line(_trait_lines(sim, "through"), "", "Nobody has died here, and no family has left"), "nobody dead, no family gone: it says so")
+	var ezra := _person_named(sim, "Ezra Pratt")
+	ezra["alive"] = false
+	ezra["died"] = {"year": 1826, "month": 12, "day": 20, "cause": "cold"}
+	check(_has_line(_trait_lines(sim, "through"), "20 December 1826", "Ezra Pratt died of cold, aged"), "a death, with its day and its cause")
+	ezra["alive"] = true
+	ezra.erase("died")
+	sim.knowledge["improved_stove"] = {"date": "4 November 1824", "from": "Clark Beddows"}
+	pratts["lessons"] = {"keep_food": {"date": "15 April 1826", "from": "from going short of food"}, "wood_early": {"date": "20 September 1826", "from": "from what they saw at the Hales'"}}
+	var knows := _trait_lines(sim, "knows")
+	check(_has_line(knows, "4 November 1824", "The improved stove: the Hales had it from Clark Beddows"), "what the Hales know, and from whom")
+	check(knows.any(func(l): return str(l).contains("The families have learned 2 things here: 1 from what they saw at the Hales' and 1 the hard way")), "what the families have learned here, and how")
+	# A family that left: gone from the count, kept in the record.
+	var n_before: int = T.households(sim).size()
+	pratts["left"] = "1 March 1827"
+	pratts["left_why"] = "They thought badly of the Hales"
+	check(T.households(sim).size() == n_before - 1 and _has_line(_trait_lines(sim, "through"), "1 March 1827", "The Pratts left the valley: they thought badly of the Hales"), "a family that left: out of the count, and in what the valley has been through")
+	check(not _trait_lines(sim, "treats").any(func(l): return str(l).contains("the Pratts") and str(l).contains("What the families think")), "and no longer among the families asked what they think")
+	# The dates lines are put in order by.
+	check(T.day_no("10 May 1825") < T.day_no("1 June 1826") and T.day_no("August 1826") == T.day_no("1 August 1826") and T.day_no("1826–27") == T.day_no("1 January 1826") and T.day_no("") == 0,
+		"lines are in the order of their dates (a month, a year and a span of years count from their first day)")
+	var dn: Array = _trait_lines(sim, "began").map(func(l): return T.day_no(str(l).get_slice("|", 0))).filter(func(x): return int(x) > 0)
+	var sorted: Array = dn.duplicate()
+	sorted.sort()
+	check(dn == sorted and dn.size() >= 3, "How it began, in order")
 
 
 func test_hay_planning() -> void:

@@ -1393,6 +1393,50 @@ without a barn, behind the house, clear of the haystack; a family's cattle behin
 and garden, a step of drift by day; a visitor's animals each in a place of their own. Checked with a render
 (playthrough_shots.gd -- barnyard): the Hales' four cows and the Whitcombs' three on 20 November 1827.
 
+## The valley so far (24 Dec, step 54)
+
+Owner, 22 Dec: "What I am thinking about is settlement traits that emerge as time passes." 24 Dec, to the plan for
+1828: "Which traits?", and of the meadows below, "a community decision unless the Hales turn out to be authoritarian."
+Asked whether to build the traits page first and the made-up hills after it: "Yes to both. Go."
+
+- **A page, not a system.** `scripts/simulation/traits.gd` reads the records the game already keeps and writes
+  nothing (a check compares the save before and after). `Traits.read(sim)` gives seven kinds in order, each a list of
+  dated lines: how it began (founding, the first agreement, who came); how it decides (the trail, the ditch, the
+  township, the summer pasture, the schoolroom, and a reading); how it treats people (what was asked and answered,
+  leases, Reed's spot, Clark, raisings, strangers, what each family thinks, the count); what it lives on (the road
+  and its traffic, the store, hay for coin, hay mown, cattle, trades); what it holds in common (the ways to the
+  water, the trail and its mending, the ditch, the school site, the pasture, the schoolroom); what it has been
+  through (sickness, floods, deaths, families that left, a household that died out); what it knows, and from whom.
+- **Traits are not chosen and give no bonus.** Each line is the history with its date. A kind with nothing on record
+  says "Nothing yet."
+- **The reading** (`Traits.rule`): the valley decides together (more common matters settled together than apart),
+  each to its own, or by "the Hales' say".
+- **A count of the household's dealings** (`sim.dealings`, saved). Every answer the household gives is counted where
+  the children's tally is written (`Exchange.witness_label`): shared, traded, kept, refused, exploited (hard terms),
+  earned. Until now only a child of 6 to 15 kept it, so a household without one kept no record at all. An older save
+  takes the fullest tally a child kept. At a succession the count stays with the estate and the next household
+  starts its own.
+- **"Authoritarian", the test** (rules: `town.json`, `valley_so_far.min_hard_turns`, 3): the hard answers (refused,
+  or hard terms) outnumber the open ones (shared, or traded fairly), and there are at least three of them. Keeping to
+  themselves counts neither way. Put to the owner with the step; his to change.
+- **The first test failed, and why.** It went by the families' regard: more hard turns than good on their records,
+  and more families thinking badly of the Hales than well. Played the hardest way to October 1827 (every request
+  refused or on hard terms) it read good 28, hard 16, and nobody wary. A family whose regard falls below the floor
+  grows discontent and leaves, so the families still here are neutral or better; and the school raising can't be
+  declined, which gives every family good turns. Regard can't judge the Hales. The same run shows a gap: **dealing
+  hard costs the Hales little today** (the Whitcombs left; the other thirteen families stayed neutral). One for the
+  director's openings.
+- **The panel.** A wide tile above the twelve ("since 1824 · 16 households · decides together"), its words read once
+  a game day; it opens a page of its own, two columns where there's room, with the game paused. The first version, a
+  section in the 372 px pane, was too cramped for forty lines.
+- **Measured.** 41 lines in the owner's 1827 valley (sixteen households): 1.4 ms to read, 3.9 the first time; the
+  tile's words 0.09 ms. Nothing is read per frame. 1,062 checks (47 new). Soaks, each "no problems": a new game
+  played open-handed and played hard to October 1827 (`soak.gd -- ways=open|hard save=<name>`), and the 1827 valley
+  to October 1828 with round trips.
+- **Not done, and known.** Nothing acts on the reading yet (the meadows below will be the first). The journal keeps
+  its last 200 lines, so what was only ever a journal line isn't on the page. An old save has no date for when its
+  count began. A household that carries on after the Hales starts its count at nought.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
@@ -1900,6 +1944,30 @@ decision below is on the tree too (Time). Two corrections made to the plan on th
 said), and it left out the name the game already has for the road's upper end, Carrow (`roads.json`, step 31; Haldane
 and Carrow are both placeholders, so the names are his). The idea tracker on the site was not given rows: that page
 is at its length limit, and nothing in the plan is decided yet.
+**Memory, paths and a director (owner, 24 Dec).** "Build deeper memory and options for the game. We need more paths
+that the family can take. / I'm wondering if having some sort of small localized LLM model built into the game who's
+sole purpose is to give the game direction would be good. Something that actually handles how the game progresses."
+Claude: a director, yes, by rules, with the record as its memory. A model built in, no: a saved game has to play on
+the same way, the tests have to be able to say what happens, a path exists only if the simulation has rules for what
+follows it, and a model is gigabytes beside the game. A model advising the director is worth trying. Owner: "So could
+we have the director in the game then give an experimental option to link to Ollama to have it talk to the language
+model of our choice? I'm thinking a 4B model well-tuned would be a good supplementary piece." Yes: **decided.**
+- *Three layers.* Memory (step 54: the record read back, and the count of dealings). Openings (the family's paths:
+  each with rules for when it opens, what it asks, and what it leaves behind or closes). The director (which opening
+  comes forward, and when).
+- *The director is rules,* in the simulation, so a game with no model plays as it always has and the tests cover it.
+- *The link is outside the simulation* (the core knows nothing of it): an experimental setting, off by default. It
+  sends Ollama, on the same machine (`http://localhost:11434/api/chat`), the valley so far and the openings the rules
+  allow. The reply is held to a fixed form (Ollama's `format`, a JSON schema in which the choice is one of the ids
+  offered). The pick comes back like a player's answer and is written into the save; no answer in time, or a bad one,
+  and the rules pick. A saved game replays from the save, never from the model.
+- *The model is the owner's choice,* by name in the settings. A 4B model (Gemma 3 4B is 3.3 GB on disk) suits choosing
+  among a few options and writing a paragraph; it is weak at arithmetic and at long records, so the rules keep the
+  facts. "Well-tuned" can start as a Modelfile (standing instructions, a low temperature) on a base model; the
+  save's log of what was offered, what was picked and what followed is the material for training later.
+- *Order proposed* (his to change): step 54; the director with the first openings; the link; then the country. The
+  plan, for him to strike from and add to: `docs/plan-the-director.md`.
+
 **His answers to the plan (24 Dec): three decided, one put off, one asked back.** First, whole: "Invented country? /
 The meadows below should be a community decision unless the Hales turn out to be authoritarian. / Beavers…wait a
 little longer. / Which traits? / Clark Beddows minds the herd, doesn't he?" Then, answered: "Ah okay. Clark eventually

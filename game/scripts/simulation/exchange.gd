@@ -1774,6 +1774,10 @@ static func witness(sim, n: Dictionary, way: String, what: String) -> void:
 
 ## The children watching their father answer anyone: a neighbour, a stranger at the door.
 static func witness_label(sim, label: String, way: String, what: String) -> void:
+	# The valley's own count of the household's answers, whoever is there to watch (step 54: see Simulation.dealings).
+	if sim.dealings.is_empty():
+		sim.dealings["since"] = sim.clock.date_text()
+	sim.dealings[way] = int(sim.dealings.get(way, 0)) + 1
 	var w: Dictionary = R(sim, "witness", {"min_age": 6, "max_age": 15})
 	var head: Dictionary = {}
 	for m in sim.household.living():

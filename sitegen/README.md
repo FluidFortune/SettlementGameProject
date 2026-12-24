@@ -24,6 +24,7 @@ generator can only be run again in a session that has its PDF.
 | `where_going.py` | `where-were-going.html`; its card on the home page and its line on the roadmap; its block at the end of `style.css` | its own lists of screenshots and stops on the road |
 | `where_going_art.py` | `art/hill-valley-ahead.svg`, `art/los-angeles-ahead.svg` (concept art, labelled on the picture) | |
 | `highlight_video.py` | `video/highlights.mp4` and its title cards | the recordings from `tour_larkin.gd` and `tour_la.gd` in `/tmp/vid` (see their headers) |
+| `split_logs.py` | `buildlog-earlier.html` and `fieldnotes-earlier.html` (steps 1 to 30, moved off the two first pages on 24 Dec 2026, when they passed nine screens); the counts of checks on both first pages | the two pages themselves; one-off, safe to run again |
 | `footer.py` | the maker line and the Thomas Hale menu link on every page | |
 | `check_site.py` | nothing: the check before publishing | every page, in a browser at 534, 600, 800 and 1280 px |
 | `stepNN.py`, `stepNN_pages.py` | one build step each: its page, cards, field notes | kept as the record of how each step page was made; not meant to be run again |

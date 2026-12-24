@@ -95,6 +95,9 @@ func _draw() -> void:
 			for x in [3.5, 8.0, 12.5]:
 				draw_line(p.call(x, 12), p.call(x, 4), color, w, true)
 			draw_line(p.call(3.5, 5), p.call(12.5, 5), color, w * 0.7, true)
+		"valley":  # two hills and the creek below them
+			draw_polyline(PackedVector2Array([p.call(1, 10.5), p.call(5.2, 4.5), p.call(8, 8.5), p.call(10.8, 3.5), p.call(15, 10.5)]), color, w, true)
+			draw_polyline(PackedVector2Array([p.call(2, 13.6), p.call(5.5, 12.6), p.call(9.5, 14.2), p.call(14, 13)]), color, w * 0.8, true)
 		"journal":  # a book
 			draw_polyline(PackedVector2Array([p.call(8, 4), p.call(2, 3), p.call(2, 13), p.call(8, 14), p.call(14, 13), p.call(14, 3), p.call(8, 4), p.call(8, 14)]), color, w, true)
 		"game":  # a cog
