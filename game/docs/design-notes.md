@@ -2060,6 +2060,22 @@ model of our choice? I'm thinking a 4B model well-tuned would be a good suppleme
   plan, for him to strike from and add to: `docs/plan-the-director.md`.
 - *Built the same day:* the director with two openings (step 55) and the link (step 56); see their sections above.
   Still his: the other four openings, the valley meeting, whether the model writes the words, the hard road.
+- *On the website, 24 Dec.* Asked "Want me to add the director plan to the design documents on the website, as I did
+  with the plan for 1828?", he said "Yes." `sitegen/plan_director.py` builds `design/plan-the-director.html` and
+  `-2.html` from `docs/plan-the-director.md`, with a "Where the game stands" box; a tile on the design page; its
+  questions linked from the decision tree.
+
+**Unreal for Settlement? Not for now (owner, 24 Dec).** "Also what would be the requirements if we moved this to
+Unreal Machine? I think I want to stay in GoDot for now. Licensing becomes more complicated once the game goes to
+Unreal is my understanding." What a move would take, as told him: (1) *the rewrite*: the simulation is 18,615 lines of
+GDScript in 25 files, the panel, views and camera 8,700, the checks 5,759 (1,147 of them) and the tools 5,184; all of
+it written again in C++ or Blueprints, the checks first, since they are the measure of having got it right. The 12
+rules files, the world records and the saves are JSON and carry over as they are, because the simulation is kept
+apart from what draws it. (2) *the machine*: Epic's page for developing on a Mac asks for an M1 or M2 at the least
+with 16 GB of memory, and recommends an M3 with 32 GB; the game is tuned for a MacBook Air. (3) *the license*: Unreal
+is free to use, with a 5% royalty on a product's lifetime gross revenue past $1 million, and Epic to be told when a
+product starts taking money; Godot is under the MIT license, which asks only that its notice be kept. Not legal
+advice. So: Godot stays. Unreal is tried only for the look of the Los Angeles scenario.
 
 **His answers to the plan (24 Dec): three decided, one put off, one asked back.** First, whole: "Invented country? /
 The meadows below should be a community decision unless the Hales turn out to be authoritarian. / Beavers…wait a

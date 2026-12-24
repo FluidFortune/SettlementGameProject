@@ -544,6 +544,7 @@ Positions are metres in the region's frame; every record says which zone it's in
 - `docs/plan-the-director.md` — a plan for the family's paths, the director that brings them forward, and the
   experimental link to a language model through Ollama (Claude, 24 Dec 2026, from the owner's messages of that day;
   for him to strike from and add to; the director, two of its six openings and the link are built, steps 55 and 56).
+  It is on the website with the design documents, built from this file.
 
 ## 0.0.1 checklist
 - [x] Godot project

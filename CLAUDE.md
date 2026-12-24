@@ -36,7 +36,10 @@
   transportation study; thinking_forward.py with tf_early_routes.py and tf_new_sections.py), design/water*.html (its
   companion volume on water; water.py), design/thomas-hale*.html, design/plan-1828.html + plan-1828-2.html (Claude's
   plan for 1828, put with the design documents at the owner's request, 24 Dec; plan_1828.py builds it from
-  game/docs/plan-1828-the-country.md, so change the plan there and run it again), and design-tracker.html (the idea
+  game/docs/plan-1828-the-country.md, so change the plan there and run it again), design/plan-the-director.html +
+  plan-the-director-2.html (Claude's plan for memory, paths, the director and the link to a language model, put with
+  the design documents at the owner's word, 24 Dec; plan_director.py builds it from game/docs/plan-the-director.md),
+  and design-tracker.html (the idea
   tracker, on its own page; design_extra.py; it is full: a new row needs a second page). The generators are in
   sitegen/ in this repo; the PDFs they read are not. Run order:
   the generators, then paginate.py, then footer.py, then check_site.py. Don't call the handoff "Volume II" (that's
@@ -78,5 +81,7 @@
   simulation has rules for it); the link is `scripts/link/director_link.gd`. After a change to the link:
   `python3 game/tools/ollama_stand_in.py --port 18434 &`, then `godot --headless --path game -s res://tools/link_check.gd`
   must end "0 failed". A stand-in is not a model: say so wherever its output is shown.
+- The engine stays Godot for now (owner, 24 Dec: "I think I want to stay in GoDot for now"). Unreal is tried only for
+  the look of the Los Angeles scenario, on his MacBook Pro; nothing of Settlement is ported.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).
 - The owner plays on a MacBook Air (lid closed) with a Logitech MX Master 3S — no trackpad.

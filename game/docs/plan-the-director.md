@@ -1,7 +1,7 @@
 # The director: memory, paths, and a link to a language model
 
-A plan, written on 24 December 2026 from what you said that day. Of it, only the first piece of memory is built
-(step 54). Strike from it and add to it.
+A plan, written on 24 December 2026 from what you said that day. By the evening the director, two of its openings
+and the link were built (section 9). The rest is yours to strike from and add to.
 
 ## 1. What you said, and how I read it
 

@@ -19,6 +19,7 @@ generator can only be run again in a session that has its PDF.
 | `water.py` (`water_parse.py`, `plates.py`) | `design/water*.html` | the water PDF and `water_img/` (the outside images, fetched 1 Dec 2026) |
 | `thomas_hale.py` | `design/thomas-hale*.html` | the Thomas Hale PDF |
 | `plan_1828.py` | `design/plan-1828.html`, `design/plan-1828-2.html`; its block in `style.css` | `game/docs/plan-1828-the-country.md` in this repo (so it can be run again in any session); the sketch map is drawn in the script |
+| `plan_director.py` | `design/plan-the-director.html`, `design/plan-the-director-2.html` | `game/docs/plan-the-director.md` in this repo (so it can be run again in any session); its styles are the ones `plan_1828.py` put in `style.css` |
 | `paginate.py` | chapter pages for long parts; repoints links to moved anchors | the pages above (needs the local server on :8765) |
 | `split_roadmap.py` | one-time split of `roadmap.html` into three (done) | |
 | `where_going.py` | `where-were-going.html`; its card on the home page and its line on the roadmap; its block at the end of `style.css` | its own lists of screenshots and stops on the road |

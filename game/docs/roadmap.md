@@ -249,6 +249,9 @@ the house, births, sickness and accidents; then daylight, weather-driven frost, 
 and fences, the mill, maple sugar, a day of rest, land title, letters. For the owner to choose and order.
 
 ## Hardware note
+**The engine (owner, 24 Dec):** "I think I want to stay in GoDot for now." Asked what a move to Unreal would take: the
+simulation written again (18,600 lines, with its 1,147 checks as the measure), a stronger machine than the Air, and a
+license with terms. Godot stays; see design-notes, Considering.
 The site lists a Fedora laptop and an M1 Mac Mini. The owner currently plays on a MacBook Air (lid closed, external display,
 Logitech MX Master 3S). Treat the MacBook Air as the baseline machine for performance and memory.
 
