@@ -18,6 +18,7 @@ generator can only be run again in a session that has its PDF.
 | `thinking_forward.py` (runs `tf_early_routes.py`, `tf_new_sections.py`) | `design/thinking-forward*.html` | the transportation PDFs, `tf_commons.json`, `plates.py` |
 | `water.py` (`water_parse.py`, `plates.py`) | `design/water*.html` | the water PDF and `water_img/` (the outside images, fetched 1 Dec 2026) |
 | `thomas_hale.py` | `design/thomas-hale*.html` | the Thomas Hale PDF |
+| `plan_1828.py` | `design/plan-1828.html`, `design/plan-1828-2.html`; its block in `style.css` | `game/docs/plan-1828-the-country.md` in this repo (so it can be run again in any session); the sketch map is drawn in the script |
 | `paginate.py` | chapter pages for long parts; repoints links to moved anchors | the pages above (needs the local server on :8765) |
 | `split_roadmap.py` | one-time split of `roadmap.html` into three (done) | |
 | `where_going.py` | `where-were-going.html`; its card on the home page and its line on the roadmap; its block at the end of `style.css` | its own lists of screenshots and stops on the road |

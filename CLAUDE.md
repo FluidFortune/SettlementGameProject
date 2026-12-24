@@ -32,8 +32,11 @@
   design/early-game-1..5.html (the owner and Peter's Early-Game Expansion document; sitegen/early_game.py builds it
   straight from the PDF, tables and diagrams rebuilt as HTML), design/thinking-forward*.html (the owner's
   transportation study; thinking_forward.py with tf_early_routes.py and tf_new_sections.py), design/water*.html (its
-  companion volume on water; water.py), design/thomas-hale*.html, and design-tracker.html (the idea tracker, on its
-  own page; design_extra.py). The generators are in sitegen/ in this repo; the PDFs they read are not. Run order:
+  companion volume on water; water.py), design/thomas-hale*.html, design/plan-1828.html + plan-1828-2.html (Claude's
+  plan for 1828, put with the design documents at the owner's request, 24 Dec; plan_1828.py builds it from
+  game/docs/plan-1828-the-country.md, so change the plan there and run it again), and design-tracker.html (the idea
+  tracker, on its own page; design_extra.py; it is full: a new row needs a second page). The generators are in
+  sitegen/ in this repo; the PDFs they read are not. Run order:
   the generators, then paginate.py, then footer.py, then check_site.py. Don't call the handoff "Volume II" (that's
   Peter's label; the original site was Volume I). Images by others stay in, credited with a source link (owner's call).
   After a build, update the tracker and the relevant "Where the game stands" boxes.

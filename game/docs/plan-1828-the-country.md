@@ -2,6 +2,8 @@
 
 **A plan for the owner to read (22 Dec 2026). Nothing in it is built.** Each part is his to take, change or set
 aside. It is how I read what he said that night about the region and traits that emerge (design-notes, Considering).
+Two corrections, 24 Dec: the sites are counted right (eight in the land, and the narrows beyond it), and the road's
+upper end has the name the game already gives it, Carrow.
 
 ## 1. What you said, and how I read it
 
@@ -46,7 +48,8 @@ I take four things from it.
 - **Beyond them, a sketch**: the creek from its head, about 6 km north (the 32 km²), to the river it joins in the
   south; the line of the watershed; the road's two ends. Lines and places, not ground.
 - **Places, in the game's own words**: Haldane and the river towns downstream on the river (I'd put Haldane a day
-  off by loaded wagon), the county seat, "the east". Each is a record with a distance and, later, a few numbers.
+  off by loaded wagon), Carrow over the pass at the road's upper end, the county seat, "the east". Each is a record
+  with a distance and, later, a few numbers.
 
 ```
           the creek's head: hills, deeper snow (6 km)
@@ -70,14 +73,14 @@ I take four things from it.
             the river: Haldane, the river towns
 ```
 
-The road comes up from the river and goes on past the valley, over the height of land. North is at the top; the
-creek runs down the middle, north to south. The beaver meadow and the meadows below lie in the zones next to the
-valley, where there is ground to stand on and grass to cut; the narrows is further up, in the sketch.
+The road comes up from the river and goes on past the valley, over the height of land to Carrow. North is at the
+top; the creek runs down the middle, north to south. The beaver meadow and the meadows below lie in the zones next
+to the valley, where there is ground to stand on and grass to cut; the narrows is further up, in the sketch.
 
 ## 4. The sites
 
-Eight to start. Each one's numbers come from the same ground the game already works floods and building sites from,
-so a site is true to the land it sits on.
+Eight in the land to start, and one beyond it, the narrows. The eight take their numbers from the same ground the
+game already works floods and building sites from, so a site is true to the land it sits on.
 
 | Site | In 1828 it is | What it could become |
 |---|---|---|
@@ -168,4 +171,5 @@ existed in 1824.
 3. **The beavers: in?**
 4. **Order: traits first?**
 
-Still yours from before: who minds the herd. And two names are wanted: the river's, and the county's.
+Still yours from before: who minds the herd. And two names are wanted: the river's, and the county's. (Haldane and
+Carrow are placeholders in the game's data, so those two are yours as well.)

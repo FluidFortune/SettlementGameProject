@@ -505,6 +505,8 @@ Positions are metres in the region's frame; every record says which zone it's in
 ## Plans
 - `docs/roadmap.md` — the original roadmap with status, plus gaps found when checking it. Check before each build.
 - `docs/design-notes.md` — decisions so far, and a "Considering" section for things that should shape later builds.
+- `docs/plan-1828-the-country.md` — a plan for the land round the valley from 1828 (Claude, 22 Dec 2026, for the owner to
+  decide on; nothing in it is built). It is on the website with the design documents, built from this file.
 
 ## 0.0.1 checklist
 - [x] Godot project

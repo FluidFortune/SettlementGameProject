@@ -177,3 +177,29 @@ table.dpair td:first-child{min-width:0;width:34%}
 .wg-card strong{display:block;font:600 24px/1.2 Georgia,serif;margin:4px 0 6px}.wg-card span{display:block;color:var(--muted);font-size:14.5px}
 @media(max-width:700px){.wg-card{grid-template-columns:1fr}}
 @media(max-width:480px){.wg-shots{grid-template-columns:1fr}}
+
+/* A plan for 1828 (24 Dec 2026): the sketch map and the table of sites */
+.dplan-map svg{display:block;width:100%;max-width:620px;height:auto;margin:0 auto;background:var(--white);border:1px solid var(--line);border-radius:8px}
+.dplan-map text{font-size:14.5px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--white);stroke-width:3.5px;stroke-linejoin:round}
+.dplan-map .pm-s{font-size:12.5px;font-weight:400;fill:var(--muted)}
+.dplan-map .pm-i{font-style:italic;font-weight:400;fill:var(--muted)}
+.dplan-map .pm-b{font-weight:800;letter-spacing:.06em}
+.dplan-map .pm-v{stroke:#fbf1dc}
+.dplan-map .pm-plate{fill:#fbf1dc}
+.dplan-map .pm-zone{fill:#eef3ea;stroke:#b9c6b2;stroke-width:1.5}
+.dplan-map .pm-valley{fill:#fbf1dc;stroke:var(--accent);stroke-width:2.5}
+.dplan-map .pm-meadow{fill:#d5e4c6}
+.dplan-map .pm-creek{stroke:#2f6a78;stroke-width:3;stroke-linecap:round}
+.dplan-map .pm-river{stroke:#2f6a78;stroke-width:8;stroke-linecap:round;opacity:.8}
+.dplan-map .pm-road{stroke:#92502f;stroke-width:2.2;stroke-linecap:round}
+.dplan-map .pm-dash{stroke-dasharray:6 6}
+.dplan-map .pm-pond{fill:#bcd6dc;stroke:#2f6a78;stroke-width:1.5}
+.dplan-map .pm-mark{fill:var(--white);stroke:#2f6a78;stroke-width:2}
+.dplan-map .pm-line{stroke:var(--ink);stroke-width:1.5}
+.dplan-map .pm-rock{stroke:var(--muted);stroke-width:3.5;stroke-linecap:round}
+.dplan-map .pm-dam{stroke:#6b4a2b;stroke-width:3;stroke-linecap:round}
+.dplan-map .pm-ink{fill:var(--ink)}
+.dplan-map .pm-roadfill{fill:#92502f}
+.dplan table.dstack td:first-child small{display:block;font-weight:400;color:var(--muted)}
+.dplan .dsection code{font-size:.92em;background:#f1f3ec;border-radius:4px;padding:1px 5px}
+/* end: a plan for 1828 */

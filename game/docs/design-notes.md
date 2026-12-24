@@ -1891,6 +1891,15 @@ region and climate as a choice; and his water volume, sections 13 and 14):
   1824. (The St. Francis dam's ruins are not in the map.)
 **The plan he asked to see ("Yeah let's see how you interpreted that"): `docs/plan-1828-the-country.md`**, written
 the same night; nothing in it is built, and it ends with four things for him to decide.
+*On the website, 24 Dec* (owner: "Also add the "Plan for 1828" document into our planning documents for Settlement on
+the website"): two pages with the design documents (`design/plan-1828.html`, `plan-1828-2.html`), built from the plan
+file by `sitegen/plan_1828.py`, the sketch redrawn as a map, a "Where the game stands" box at the end. Its four
+questions are on the decision tree, open, under "When does a second zone open?", with his words of 22 Dec; the sun
+decision below is on the tree too (Time). Two corrections made to the plan on the way, and told to him: it said
+"eight sites" over a table of nine (now: eight in the land, and the narrows beyond it, which is what step 55 always
+said), and it left out the name the game already has for the road's upper end, Carrow (`roads.json`, step 31; Haldane
+and Carrow are both placeholders, so the names are his). The idea tracker on the site was not given rows: that page
+is at its length limit, and nothing in the plan is decided yet.
 Proposed, not decided (put to the owner the same night): the 1828 adjacent land is where the region first shows, the
 valley's place in its watershed with the sites that are there, not only more pasture; the Hales' valley, a made-up
 place with snow and maple sugar, gets an invented region with sites of its own, in a frame that real ground (Los
