@@ -235,13 +235,14 @@ STANDS = (f'<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">
           f'<li><span class="badge done">In the game</span> The reason for 1828: with the herd on the summer pasture, the valley of 1827 makes 14.9 tons of wild hay in 1828 against 17.2 without it ({L(53)}).</li>'
           f'<li><span class="badge done">In the game</span> The world outside, as words only: Haldane down the valley and Carrow over the pass, both placeholder names ({L(31)}); Jonas Reed\'s wagon up from Haldane each month ({L(36)}); the first talk of a ditch ({L(37)}).</li>'
           f'<li><span class="badge done">In the game</span> The record of the Hales\' ways: every answer they have given a neighbor, what each family thinks of them for it, and the tally the children watch ({L(20)}). Nothing acts on the tally yet.</li>'
+          f'<li><span class="badge done">Agreed</span> {Q("The land round the valley is invented", "Invented land, or real ground from the start?")}: "make up the hills" (owner, 24 December). {Q("Real terrain", "Real terrain as a feature?")} is a feature for later.</li>'
           f'<li><span class="badge done">Agreed</span> {Q("The meadows below are for the families to decide", "The meadows below: who decides whose they are?")}, unless the Hales have turned out authoritarian (owner, 24 December).</li>'
-          f'<li><span class="badge done">Agreed</span> <a href="../decisions/food-and-animals.html#who-minds-the-herd">Clark Beddows minds the herd</a>, if the Hales found him a place (owner, 24 December). Today the families take turns ({L(53)}).</li>'
+          f'<li><span class="badge done">Agreed</span> <a href="../decisions/the-summer-pasture.html#who-minds-the-herd">Clark Beddows eventually takes over the herd</a> (owner, 24 December). Until then the families take turns, as they do today ({L(53)}).</li>'
           f'<li><span class="badge todo">Later</span> {Q("The beavers", "The beavers: in for 1828?")}: "wait a little longer" (owner, 24 December).</li>'
           f'<li><span class="badge todo">Not built</span> The land beyond the valley\'s edge, the sites and the finding of them, the meadows below, and the page of traits.</li>'
-          f'<li><span class="badge next">Open</span> {Q("Invented land or real ground", "Invented land, or real ground from the start?")}; {Q("which traits", "Which traits?")}, and {Q("whether they come first", "Traits first?")}; '
+          f'<li><span class="badge next">Open</span> {Q("Which traits", "Which traits?")}, and {Q("whether they come first", "Traits first?")}; '
           f'{Q("how the game tells that the Hales have turned out authoritarian", "How does the game tell that the Hales have turned out authoritarian?")}; '
-          f'<a href="../decisions/food-and-animals.html#on-what-terms-does-clark-mind-it">Clark\'s terms</a>. And names are wanted for the river and the county.</li>'
+          f'<a href="../decisions/the-summer-pasture.html#when-does-clark-take-over-and-on-what-terms">when Clark takes over, and on what terms</a>. And names are wanted for the river and the county.</li>'
           '</ul></aside>')
 
 for p, (fname, what, rng) in enumerate(PARTS, 1):

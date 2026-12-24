@@ -191,6 +191,10 @@ Carrow are placeholders in the game's data, so those two are yours as well.)
 
 ## 13. Your answers so far (24 Dec)
 
+- **Invented land or real ground:** "Yes make up the hills. However using real terrain should be a future feature
+  and we have shown the path with Open Street Maps." So the land round the valley is invented, and the record it
+  goes into is made for real ground to fill later (section 11). The county map shows the way: its streets, water and
+  buildings are from OpenStreetMap, and its ground from the USGS survey.
 - **The meadows below:** "should be a community decision unless the Hales turn out to be authoritarian." So the
   families decide it, the Hales' voice among them; if the Hales have turned out authoritarian, they settle it alone.
   It would be the first thing in the game to act on the tally of the Hales' ways, kept since step 20 and so far
@@ -199,12 +203,12 @@ Carrow are placeholders in the game's data, so those two are yours as well.)
 - **The beavers:** "wait a little longer." Step 57 comes out of this round, and the square upstream is plain land
   until they come in.
 - **Who minds the herd:** "Clark Beddows minds the herd, doesn't he?" Not in the game yet: there the families with
-  cattle up take turns (step 53), because it was left open. He is the man for it. He comes back up the road in May
-  1827, the month the herd goes up, with cattle of his own. If the Hales found him a place, he takes the herd; if
-  they turned him away, the turns go on. His terms are still to settle.
-- **Still open:** invented land or real ground (question 1); which traits, and whether they come first (question 4,
-  and the list in section 7).
+  cattle up take turns (step 53), because it was left open. Told so: "Clark eventually takes over I think." So the
+  turns stay as the beginning, and Clark takes the herd over later, if the Hales found him a place when he came back
+  up the road in May 1827. When, and on what terms, is still to settle. I'd have him offer it himself in the spring
+  of 1828, once he has built and the herd has had a season of turns, and the families with cattle answer him.
+- **Still open:** which traits, and whether they come first (question 4, and the list in section 7); the test for
+  "authoritarian"; when Clark takes over, and on what terms.
 
 **The order I'd propose now** (not decided): the valley so far, since the meadows need its reading of how the valley
-decides; Clark Beddows and the herd, which needs nothing from the land; then the country, the sites, and the meadows
-below.
+decides; then the country, the sites, and the meadows below, with Clark's offer in the same spring.

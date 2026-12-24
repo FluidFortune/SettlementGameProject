@@ -185,11 +185,15 @@ later. See design-notes, Considering. Also decided: the main game's sun is left 
 **The plan, for the owner to read: `docs/plan-1828-the-country.md`** (steps 54 to 58 as proposed: the country, sites
 and finding them, the meadows below, the beaver meadow, traits). Not started. On the website with the design
 documents since 24 Dec, with its questions on the decision tree.
-**His answers so far (24 Dec):** the meadows below are for the families to decide, unless the Hales have turned out
-authoritarian (the test for that is open); the beavers wait; Clark Beddows minds the herd (not built: today the
-families take turns; his terms are open). Still his: invented land or real ground, and which traits (seven kinds
-proposed). **Order proposed, not decided:** the valley so far (traits), Clark and the herd, the land, the sites, the
-meadows below. Nothing is built until he says.
+**His answers so far (24 Dec):** the land round the valley is invented ("make up the hills"), and real terrain is a
+future feature, the path shown by the county map (OpenStreetMap, with the USGS survey's ground); the meadows below
+are for the families to decide, unless the Hales have turned out authoritarian (the test for that is open); the
+beavers wait; Clark Beddows eventually takes over the herd from the families' turns (when, and on what terms, is
+open). Still his: which traits (seven kinds proposed), and whether they come first. **Order proposed, not decided:**
+the valley so far (traits), the land, the sites, the meadows below with Clark's offer the same spring. Nothing is
+built until he says.
+**Real terrain as a feature (owner, 24 Dec) — later.** A game begun on real ground, the region record filled from real
+sources as the county map was. For a settlement the ground has to be read back to what it was before it was built on.
 
 ## Or a role: Jonas Reed's store (owner, 3 Dec) — step 52
 "Taking over and playing from Reed's perspective is an option. Or another future merchant's role (someone who hasn't

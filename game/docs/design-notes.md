@@ -1900,13 +1900,17 @@ decision below is on the tree too (Time). Two corrections made to the plan on th
 said), and it left out the name the game already has for the road's upper end, Carrow (`roads.json`, step 31; Haldane
 and Carrow are both placeholders, so the names are his). The idea tracker on the site was not given rows: that page
 is at its length limit, and nothing in the plan is decided yet.
-**His answers to the plan (24 Dec): two decided, one put off, two asked back.** Whole: "Invented country? / The
-meadows below should be a community decision unless the Hales turn out to be authoritarian. / Beavers…wait a little
-longer. / Which traits? / Clark Beddows minds the herd, doesn't he?"
-- *"Invented country?"* Asked back: "country" read as it sounds, not as the land round the valley. The question is
-  reworded wherever it is asked (plan §12, the tree): invented land, or real ground. Still open. Claude's advice:
-  invented, since the valley, its tests and his save stand on made-up ground, and real ground can fill the same record
-  later as a scenario of its own.
+**His answers to the plan (24 Dec): three decided, one put off, one asked back.** First, whole: "Invented country? /
+The meadows below should be a community decision unless the Hales turn out to be authoritarian. / Beavers…wait a
+little longer. / Which traits? / Clark Beddows minds the herd, doesn't he?" Then, answered: "Ah okay. Clark eventually
+takes over I think." and "Yes make up the hills. However using real terrain should be a future feature and we have
+shown the path with Open Street Maps."
+- *Invented land: decided.* "Invented country?" he asked first; the plan's word meant the land round the valley, and
+  the question is reworded wherever it is asked (plan §12, the tree). Told so, and advised to invent (the valley, its
+  tests and his save stand on made-up ground): "Yes make up the hills." **Real terrain is a future feature**, "and we
+  have shown the path with Open Street Maps": the Los Angeles County map, whose streets, water and buildings are from
+  OpenStreetMap and whose ground is the USGS 3DEP survey's. So the region record made for the invented hills has to be
+  one that real ground can fill (plan §11).
 - *The meadows below: decided.* The families decide, the Hales' voice among them; if the Hales have turned out
   authoritarian, the Hales settle it alone. (29 Nov had it coming: each household's position from its circumstances,
   and Abel arguing for private ownership "may fit later if he turns out to be 'that guy'".) It would be the first thing
@@ -1920,10 +1924,13 @@ longer. / Which traits? / Clark Beddows minds the herd, doesn't he?"
 - *"Which traits?"* Asked back. Claude's list, seven kinds, each read from a record already kept (plan §7): how the
   valley began; how it decides; how it treats people; what it lives on; what it holds in common; what it has been
   through; what it knows, and from whom. "How it decides" is the one the meadows need.
-- *Clark Beddows minds the herd: decided* (asked as "doesn't he?"; in the game he didn't: the turns of step 53 were
-  the stopgap while it was open). He comes back in May 1827, the month the herd goes up (`settlers.json`
-  household_000016, `drover.gd`), and settles if the Hales find him a place (lodge, lot, or pass). So: settled, he
-  takes the herd; turned away, the turns go on. **Open: his terms.**
+- *Clark Beddows eventually takes over the herd: decided.* Asked first as "Clark Beddows minds the herd, doesn't
+  he?"; in the game he didn't (the turns of step 53 were the stopgap while it was open). Told so: "Clark eventually
+  takes over I think." So the turns stay as the beginning. He comes back in May 1827, the month the herd goes up
+  (`settlers.json` household_000016, `drover.gd`), and settles if the Hales find him a place (lodge, lot, or pass);
+  turned away, the turns go on. **Open: when he takes over, and on what terms.** Proposed: he offers it himself in
+  the spring of 1828, once he has built and the herd has had a season of turns, as Ezra Pratt offered his curing, and
+  the families with cattle answer him.
 - *His own game* (the save of 9 Dec, at 25 May 1827), read for this: Clark came back on 20 May, lodges in the old
   cabin for work, has cattle on the pasture and has taken a turn. Nine other households; nobody dead, no family gone.
   Every request for food, firewood and hay given (4, 3, 3); the Ashbys wintered in the old cabin free; the trail cut
@@ -1931,11 +1938,12 @@ longer. / Which traits? / Clark Beddows minds the herd, doesn't he?"
   the hay money 18 times, kept, refused or exploited 0. By any test these Hales are not authoritarian: in his game the
   meadows go to the families.
 - *Order proposed, not decided:* the valley so far (traits) first, since the meadows need its reading of how the
-  valley decides; Clark and the herd, which needs nothing from the land; then the land, the sites, the meadows below.
+  valley decides; then the land, the sites, and the meadows below, with Clark's offer in the same spring.
 - *On the site the same day:* plan §7 (the list) and a new §13 (his answers); the map's beaver meadow marked put off;
   the plan's branch of the decision tree on a page of its own (`decisions/the-land-round-the-valley.html`), because
-  the land-and-water page was nearing its length; "Who minds the herd?" decided, with his terms open. The Food and
-  animals page of the tree is at 8.7 screens: split it before it takes another decision.
+  the land-and-water page was nearing its length; "Who minds the herd?" decided, with when and on what terms open.
+  The summer pasture's decisions moved off Food and animals, which had reached 8.8 screens, to a page of their own
+  (`decisions/the-summer-pasture.html`); "Invented land" decided, with "Real terrain as a feature?" under it, later.
 Proposed, not decided (put to the owner the same night): the 1828 adjacent land is where the region first shows, the
 valley's place in its watershed with the sites that are there, not only more pasture; the Hales' valley, a made-up
 place with snow and maple sugar, gets an invented region with sites of its own, in a frame that real ground (Los
