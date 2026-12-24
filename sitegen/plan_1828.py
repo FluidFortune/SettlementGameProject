@@ -1,8 +1,9 @@
 """A plan for 1828: the country round the valley (Claude for the owner, 22 Dec 2026; put with the design documents at
 the owner's request, 24 Dec).
 
-Writes design/plan-1828.html (part 1, sections 1 to 4) and design/plan-1828-2.html (part 2, sections 5 to 12, and the
-"Where the game stands" box), straight from the plan as it stands in the game's docs:
+Writes design/plan-1828.html (part 1, sections 1 to 4) and design/plan-1828-2.html (part 2, sections 5 to 13: the
+last is the owner's answers so far; and the "Where the game stands" box), straight from the plan as it stands in the
+game's docs:
 
     game/docs/plan-1828-the-country.md
 
@@ -24,18 +25,21 @@ L = lambda n: f'<a href="../log/step-{n:02d}.html">step {n}</a>'
 
 SHORT = 'A plan for 1828'
 CREDIT = 'Written by Claude for the owner · 22 December 2026 · a plan: nothing in it is built'
-TREE = '../decisions/the-land-and-the-water.html'
+TREE = '../decisions/the-land-round-the-valley.html'       # the plan's own page of the decision tree
+LAST = 13                                                  # the last section: the owner's answers so far
 # The two pages: (file, what the part is called, its sections)
 PARTS = [('plan-1828.html', 'the country and its sites', range(1, 5)),
-         ('plan-1828-2.html', 'finding the sites, using them, and the steps', range(5, 13))]
+         ('plan-1828-2.html', 'finding the sites, using them, and the steps', range(5, LAST + 1))]
 # Phrases made into links: (section, the words as they stand in the document, where they go)
 LINKS = [
     (2, 'talked of since October 1826', '../log/step-37.html'),
     (2, 'Step 53', '../log/step-53.html'),
     (2, 'Your water volume, section 14', 'water-7.html#s14'),
-    (2, 'Your beavers (29 Nov)', f'{TREE}#beavers'),
+    (2, 'Your beavers (29 Nov)', '../decisions/the-land-and-the-water.html#beavers'),
     (6, 'your first political question (29 Nov)', '../decisions/building-and-land.html#who-owns-the-farmland-a-co-op-or-a-dominant-landowner'),
     (11, 'The county map', '../where-were-going.html'),
+    (13, 'step 20', '../log/step-20.html'),
+    (13, 'step 53', '../log/step-53.html'),
 ]
 
 # ---------------------------------------------------------------- the sketch map, redrawn
@@ -44,7 +48,7 @@ ZONES = ''.join(f'<rect x="{70 + 140 * c}" y="{150 + 140 * r}" width="140" heigh
 MAP = ('<figure class="dfig dplan-map" id="plan-map"><svg viewBox="0 0 560 664" role="img" aria-label="Sketch map of the plan. '
        'Nine squares in three rows of three, with the valley in the middle one. A creek comes down from hills in the north, '
        'through a narrows, down the middle column and out to a river in the south. In the square north of the valley are a '
-       'beaver meadow and, just above the valley, the head of a ditch. In the north-east square is a spring. The square east '
+       'beaver meadow, marked as put off for now, and, just above the valley, the head of a ditch. In the north-east square is a spring. The square east '
        'of the valley is high ground. In the square south of the valley are a mill seat and, below it, the meadows. A road '
        'comes up from Haldane on the river, runs through the valley, crosses the creek at its upper end and goes on to the '
        'north-west, to Carrow over the pass.">'
@@ -77,7 +81,7 @@ MAP = ('<figure class="dfig dplan-map" id="plan-map"><svg viewBox="0 0 560 664" 
        '<text x="300" y="26" text-anchor="middle">the creek\'s head</text>'
        '<text x="300" y="42" text-anchor="middle" class="pm-s">hills and deeper snow, about 6 km north</text>'
        '<text x="302" y="116">the narrows</text>'
-       '<text x="308" y="198">beaver meadow</text>'
+       '<text x="308" y="198">beaver meadow</text><text x="308" y="213" class="pm-s">put off for now</text>'
        '<text x="292" y="266">ditch head</text>'
        '<text x="420" y="243" text-anchor="middle">the spring</text>'
        '<text x="420" y="366" text-anchor="middle" class="pm-i">high ground</text>'
@@ -92,7 +96,7 @@ MAP = ('<figure class="dfig dplan-map" id="plan-map"><svg viewBox="0 0 560 664" 
        '</svg><figcaption><span class="dfig-no">Sketch</span> <strong>The country as the plan has it.</strong> North is at the top. Blue is water, and '
        'the brown line is the road. Each square is 768 m across, the size of the valley, and the nine together are 2.3 km square. Solid lines lie in those '
        'nine; dashed lines are the sketch beyond them, and are not to scale. The ledge, the sugar bush and the pine stand have '
-       'no places yet. <span class="dfig-credit">A diagram of a plan, drawn by Claude from the sketch in the document. Only the '
+       'no places yet, and the beaver meadow is put off (section 13). <span class="dfig-credit">A diagram of a plan, drawn by Claude from the sketch in the document. Only the '
        'middle square is in the game.</span></figcaption></figure>')
 
 CSS = '''
@@ -214,21 +218,30 @@ sec = {}
 for a, b in zip(starts, starts[1:] + [len(lines)]):
     m = re.fullmatch(r'## (\d+)\. (.+)', lines[a])
     sec[int(m.group(1))] = (m.group(2).strip(), blocks(lines[a + 1:b]))
-assert sorted(sec) == list(range(1, 13)), sorted(sec)
+assert sorted(sec) == list(range(1, LAST + 1)), sorted(sec)
 kinds = [k for _, bl in sec.values() for k, _ in bl]
 assert kinds.count('table') == 1 and kinds.count('sketch') == 1 and kinds.count('ol') == 2, kinds
 
+def slug(t):
+    """As decisions.py names its anchors."""
+    return re.sub(r'[^a-z0-9]+', '-', t.lower()).strip('-')[:60]
+
+
+Q = lambda words, question: f'<a href="{TREE}#{slug(question)}">{words}</a>'
 STANDS = (f'<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-          f'<p>Against this plan, as of step 53 (3 December 2026), the latest build. Nothing in the plan is built. This is what it would start from, and what is waiting.</p><ul>'
+          f'<p>Against this plan, as of step 53 (3 December 2026), the latest build, and the owner\'s answers of 24 December. Nothing in the plan is built. This is what it would start from, what is agreed, and what is waiting.</p><ul>'
           f'<li><span class="badge done">In the game</span> One valley, 768 m square, in a region record made to hold more: every record carries its zone and its place in the region ({L(10)}, {L(16)}).</li>'
           f'<li><span class="badge done">In the game</span> The creek\'s watershed as a number: 32 km² of hills that turn rain and snowmelt into its flow, its floods and its low water ({L(11)}). It is on no map.</li>'
           f'<li><span class="badge done">In the game</span> The reason for 1828: with the herd on the summer pasture, the valley of 1827 makes 14.9 tons of wild hay in 1828 against 17.2 without it ({L(53)}).</li>'
           f'<li><span class="badge done">In the game</span> The world outside, as words only: Haldane down the valley and Carrow over the pass, both placeholder names ({L(31)}); Jonas Reed\'s wagon up from Haldane each month ({L(36)}); the first talk of a ditch ({L(37)}).</li>'
-          f'<li><span class="badge todo">Not built</span> The land beyond the valley\'s edge, the sites and the finding of them, the meadows below, the beaver meadow, and the page of traits: steps 54 to 58 as the plan proposes them.</li>'
-          f'<li><span class="badge next">Open</span> Four questions are the owner\'s, and are in the decision tree: <a href="{TREE}#an-invented-country-or-real-ground-from-the-start">an invented country or real ground</a>, '
-          f'<a href="{TREE}#the-meadows-below-common-shares-or-first-to-stake">whose the meadows below are</a>, <a href="{TREE}#the-beavers-in-for-1828">whether the beavers are in</a>, '
-          f'and <a href="{TREE}#traits-first">whether traits come first</a>.</li>'
-          f'<li><span class="badge next">Open</span> From before: <a href="../decisions/food-and-animals.html#who-minds-the-herd">who minds the herd</a>. And names are wanted for the river and the county.</li>'
+          f'<li><span class="badge done">In the game</span> The record of the Hales\' ways: every answer they have given a neighbor, what each family thinks of them for it, and the tally the children watch ({L(20)}). Nothing acts on the tally yet.</li>'
+          f'<li><span class="badge done">Agreed</span> {Q("The meadows below are for the families to decide", "The meadows below: who decides whose they are?")}, unless the Hales have turned out authoritarian (owner, 24 December).</li>'
+          f'<li><span class="badge done">Agreed</span> <a href="../decisions/food-and-animals.html#who-minds-the-herd">Clark Beddows minds the herd</a>, if the Hales found him a place (owner, 24 December). Today the families take turns ({L(53)}).</li>'
+          f'<li><span class="badge todo">Later</span> {Q("The beavers", "The beavers: in for 1828?")}: "wait a little longer" (owner, 24 December).</li>'
+          f'<li><span class="badge todo">Not built</span> The land beyond the valley\'s edge, the sites and the finding of them, the meadows below, and the page of traits.</li>'
+          f'<li><span class="badge next">Open</span> {Q("Invented land or real ground", "Invented land, or real ground from the start?")}; {Q("which traits", "Which traits?")}, and {Q("whether they come first", "Traits first?")}; '
+          f'{Q("how the game tells that the Hales have turned out authoritarian", "How does the game tell that the Hales have turned out authoritarian?")}; '
+          f'<a href="../decisions/food-and-animals.html#on-what-terms-does-clark-mind-it">Clark\'s terms</a>. And names are wanted for the river and the county.</li>'
           '</ul></aside>')
 
 for p, (fname, what, rng) in enumerate(PARTS, 1):
@@ -239,7 +252,7 @@ for p, (fname, what, rng) in enumerate(PARTS, 1):
     else:
         crumb = f'<a href="{PARTS[0][0]}">{SHORT}</a> / Part 2'
         pager = (f'<nav class="pager" aria-label="Parts"><a href="{other[0]}">← Part 1: {other[1]}</a>'
-                 f'<a href="{TREE}#what-is-the-country-round-the-valley">Its questions, in the decision tree →</a></nav>')
+                 f'<a href="{TREE}">Its questions, in the decision tree →</a></nav>')
     body = (f'<section class="section narrow dhandoff dplan"><p class="eyebrow"><a href="../design.html">Design docs</a> / {crumb}</p>{pager}'
             f'<h2>{html.escape(name)}<br><span class="dpart-title">{html.escape(sub.strip().capitalize())} · part {p} of 2: {what}</span></h2>'
             f'<p class="dcredit">{CREDIT}</p>')
@@ -248,8 +261,8 @@ for p, (fname, what, rng) in enumerate(PARTS, 1):
                  '<div class="why"><strong>How this document is used.</strong> Claude wrote it on 22 December, from what the owner said that night about the '
                  'region and about traits that emerge as time passes, and the owner asked for it to be kept here with the design documents. "You" in it is '
                  'the owner. It is a plan: nothing in it is built, and each part is his to take, change or set aside. Its questions for him are in the '
-                 f'<a href="{TREE}#what-is-the-country-round-the-valley">decision tree</a>, open. The text is the plan as it stands in the project; the map '
-                 'was redrawn for the web from the sketch in it.</div>')
+                 f'<a href="{TREE}">decision tree</a>, and his answers so far are in <a href="{PARTS[1][0]}#s{LAST}">section {LAST}</a>. The text is the '
+                 'plan as it stands in the project; the map was redrawn for the web from the sketch in it.</div>')
     body += '<p class="dsections">' + ' · '.join(f'<a href="#s{n}">{n}. {html.escape(sec[n][0])}</a>' for n in rng) + '</p>'
     for n in rng:
         body += f'<article class="dsection" id="s{n}"><h3>{n}. {html.escape(sec[n][0])}</h3>{render(n, sec[n][1])}</article>'

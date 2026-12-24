@@ -1900,6 +1900,42 @@ decision below is on the tree too (Time). Two corrections made to the plan on th
 said), and it left out the name the game already has for the road's upper end, Carrow (`roads.json`, step 31; Haldane
 and Carrow are both placeholders, so the names are his). The idea tracker on the site was not given rows: that page
 is at its length limit, and nothing in the plan is decided yet.
+**His answers to the plan (24 Dec): two decided, one put off, two asked back.** Whole: "Invented country? / The
+meadows below should be a community decision unless the Hales turn out to be authoritarian. / Beavers…wait a little
+longer. / Which traits? / Clark Beddows minds the herd, doesn't he?"
+- *"Invented country?"* Asked back: "country" read as it sounds, not as the land round the valley. The question is
+  reworded wherever it is asked (plan §12, the tree): invented land, or real ground. Still open. Claude's advice:
+  invented, since the valley, its tests and his save stand on made-up ground, and real ground can fill the same record
+  later as a scenario of its own.
+- *The meadows below: decided.* The families decide, the Hales' voice among them; if the Hales have turned out
+  authoritarian, the Hales settle it alone. (29 Nov had it coming: each household's position from its circumstances,
+  and Abel arguing for private ownership "may fit later if he turns out to be 'that guy'".) It would be the first thing
+  to act on the children's tally (`Exchange.witness_label`: `saw` = shared, traded, kept, refused, exploited, earned,
+  for each child of 6 to 15; today only `Money.outlook` reads it, for the child's card). **Open: the test for
+  "authoritarian".** What the record has to judge by: every request with the Hales' answer (`requests`: kind and
+  status), each family's regard with its reasons, the tally, `roads[0].share` (together, ourselves, neighbors),
+  `township.irrigation.choice` (shared, each, later), `township.led_by`, the terms of each lease (free to
+  exploitative), Reed's spot (free, coin, work, share).
+- *The beavers: later.* Step 57 is out of this round; the square upstream is plain land until they come in.
+- *"Which traits?"* Asked back. Claude's list, seven kinds, each read from a record already kept (plan §7): how the
+  valley began; how it decides; how it treats people; what it lives on; what it holds in common; what it has been
+  through; what it knows, and from whom. "How it decides" is the one the meadows need.
+- *Clark Beddows minds the herd: decided* (asked as "doesn't he?"; in the game he didn't: the turns of step 53 were
+  the stopgap while it was open). He comes back in May 1827, the month the herd goes up (`settlers.json`
+  household_000016, `drover.gd`), and settles if the Hales find him a place (lodge, lot, or pass). So: settled, he
+  takes the herd; turned away, the turns go on. **Open: his terms.**
+- *His own game* (the save of 9 Dec, at 25 May 1827), read for this: Clark came back on 20 May, lodges in the old
+  cabin for work, has cattle on the pasture and has taken a turn. Nine other households; nobody dead, no family gone.
+  Every request for food, firewood and hay given (4, 3, 3); the Ashbys wintered in the old cabin free; the trail cut
+  together; a shared ditch agreed; Reed's spot for coin; nine travellers put up. Thomas has seen shared 30, traded 42,
+  the hay money 18 times, kept, refused or exploited 0. By any test these Hales are not authoritarian: in his game the
+  meadows go to the families.
+- *Order proposed, not decided:* the valley so far (traits) first, since the meadows need its reading of how the
+  valley decides; Clark and the herd, which needs nothing from the land; then the land, the sites, the meadows below.
+- *On the site the same day:* plan §7 (the list) and a new §13 (his answers); the map's beaver meadow marked put off;
+  the plan's branch of the decision tree on a page of its own (`decisions/the-land-round-the-valley.html`), because
+  the land-and-water page was nearing its length; "Who minds the herd?" decided, with his terms open. The Food and
+  animals page of the tree is at 8.7 screens: split it before it takes another decision.
 Proposed, not decided (put to the owner the same night): the 1828 adjacent land is where the region first shows, the
 valley's place in its watershed with the sites that are there, not only more pasture; the Hales' valley, a made-up
 place with snow and maple sugar, gets an invented region with sites of its own, in a frame that real ground (Los

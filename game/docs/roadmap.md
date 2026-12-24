@@ -183,8 +183,13 @@ the regional element of the game is so important". Proposed for the 1828 land (n
 there, the valley's place in its watershed with its sites, in an invented region whose frame real ground could fill
 later. See design-notes, Considering. Also decided: the main game's sun is left as it is.
 **The plan, for the owner to read: `docs/plan-1828-the-country.md`** (steps 54 to 58 as proposed: the country, sites
-and finding them, the meadows below, the beaver meadow, traits). Not started; four decisions are his. On the website
-with the design documents since 24 Dec, and its four questions on the decision tree, open.
+and finding them, the meadows below, the beaver meadow, traits). Not started. On the website with the design
+documents since 24 Dec, with its questions on the decision tree.
+**His answers so far (24 Dec):** the meadows below are for the families to decide, unless the Hales have turned out
+authoritarian (the test for that is open); the beavers wait; Clark Beddows minds the herd (not built: today the
+families take turns; his terms are open). Still his: invented land or real ground, and which traits (seven kinds
+proposed). **Order proposed, not decided:** the valley so far (traits), Clark and the herd, the land, the sites, the
+meadows below. Nothing is built until he says.
 
 ## Or a role: Jonas Reed's store (owner, 3 Dec) — step 52
 "Taking over and playing from Reed's perspective is an option. Or another future merchant's role (someone who hasn't

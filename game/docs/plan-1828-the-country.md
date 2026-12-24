@@ -3,7 +3,7 @@
 **A plan for the owner to read (22 Dec 2026). Nothing in it is built.** Each part is his to take, change or set
 aside. It is how I read what he said that night about the region and traits that emerge (design-notes, Considering).
 Two corrections, 24 Dec: the sites are counted right (eight in the land, and the narrows beyond it), and the road's
-upper end has the name the game already gives it, Carrow.
+upper end has the name the game already gives it, Carrow. His answers of the same day are in section 13.
 
 ## 1. What you said, and how I read it
 
@@ -127,6 +127,19 @@ kept, or trapped out in 1828.
 Traits are not chosen and give no bonus. They are the history, said plainly. Later they can matter: who comes, and
 what they expect to find.
 
+**Which traits (added 24 Dec, when you asked).** Seven kinds to start, each read from a record the game already keeps:
+
+- **How it began.** The founding households and the first agreement.
+- **How it decides.** Together, or by the Hales alone: the trail, the ditch, the township, and from 1828 the meadows.
+- **How it treats people.** What was asked of the Hales and what they answered; strangers put up or turned away; the
+  terms on the old cabin.
+- **What it lives on.** Hay for coin, the road and its traffic, the store and its credit.
+- **What it holds in common.** The ways to the water, the trail and its mending, the summer pasture, the school.
+- **What it has been through.** Floods, shortages, deaths, families that left.
+- **What it knows, and from whom.** Curing from the Pratts, the improved stove from Clark Beddows.
+
+The second is the one the meadows need (section 13), so it has to be read before they are decided.
+
 ## 8. Far things: a first cut only
 
 The places become records that the rules already lean on. Reed's order and his prices come from Haldane. Arrivals
@@ -165,7 +178,9 @@ existed in 1824.
 
 ## 12. For you to decide
 
-1. **An invented country on these lines, or real ground from the start?**
+1. **Invented land round the valley on these lines, or real ground from the start?** ("Country" in this plan means
+   the land round the valley. Invented: hills, a creek's head, a river and towns made up to fit the valley, which is
+   itself made up. Real ground: the valley set down on a real place's terrain and rivers from the first step.)
 2. **The meadows below: common, shares, or first to stake?** Or is that put to the families, with the player's voice
    among them?
 3. **The beavers: in?**
@@ -173,3 +188,23 @@ existed in 1824.
 
 Still yours from before: who minds the herd. And two names are wanted: the river's, and the county's. (Haldane and
 Carrow are placeholders in the game's data, so those two are yours as well.)
+
+## 13. Your answers so far (24 Dec)
+
+- **The meadows below:** "should be a community decision unless the Hales turn out to be authoritarian." So the
+  families decide it, the Hales' voice among them; if the Hales have turned out authoritarian, they settle it alone.
+  It would be the first thing in the game to act on the tally of the Hales' ways, kept since step 20 and so far
+  only watched by the children. How the game tells "authoritarian" from the record is still to settle; I'll put a
+  test to you with the traits.
+- **The beavers:** "wait a little longer." Step 57 comes out of this round, and the square upstream is plain land
+  until they come in.
+- **Who minds the herd:** "Clark Beddows minds the herd, doesn't he?" Not in the game yet: there the families with
+  cattle up take turns (step 53), because it was left open. He is the man for it. He comes back up the road in May
+  1827, the month the herd goes up, with cattle of his own. If the Hales found him a place, he takes the herd; if
+  they turned him away, the turns go on. His terms are still to settle.
+- **Still open:** invented land or real ground (question 1); which traits, and whether they come first (question 4,
+  and the list in section 7).
+
+**The order I'd propose now** (not decided): the valley so far, since the meadows need its reading of how the valley
+decides; Clark Beddows and the herd, which needs nothing from the land; then the country, the sites, and the meadows
+below.
