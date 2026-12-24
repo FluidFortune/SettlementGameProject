@@ -4432,6 +4432,37 @@ func test_director() -> void:
 	check(str(_pending_kind(sim, "opening").get("opening", "")) == "beta", "and beta is what comes forward")
 	check(D.lines(sim, 1).size() == 1 and str(D.lines(sim, 1)[0]).contains("Chosen by a-model") and str(D.lines(sim, 1)[0]).contains("open ("), "the panel shows its hand: %s" % str(D.lines(sim, 1)[0]).substr(0, 90))
 	_answer_kind(sim, "opening", "yes")
+	# Held for an answer from outside: a few days, never longer.
+	sim.director["seen"] = {}
+	sim.director["last_raised"] = 0
+	sim.director["last_look"] = 0
+	sim.director["raised"] = {}
+	_step_days(sim, 1)
+	var e4: Dictionary = lg[-1]
+	D.hold(sim, str(e4["id"]))
+	check(int(sim.director["next"]["hold_until"]) == int(e4["due"]) + int(D.P(sim).get("max_hold_days", 0)) and int(D.P(sim).get("max_hold_days", 0)) == 4,
+		"asked about from outside, the opening is held for the answer: four days past its day at most")
+	_step_days(sim, 5)
+	check(not e4.has("raised"), "two days past its day it still waits")
+	D.note(sim, str(e4["id"]), "a-model", 20000, "nothing in 20 seconds")
+	D.release(sim, str(e4["id"]))
+	_step_days(sim, 1)
+	check(e4.has("raised") and str(e4["by"]) == "rules" and str(e4["advice"]["status"]) == "none" and str(D.lines(sim, 1)[0]).contains("no answer from a-model: nothing in 20 seconds"),
+		"no answer: let go, it comes forward by the rules the next morning, and the look says why")
+	_answer_kind(sim, "opening", "yes")
+	sim.director["seen"] = {}
+	sim.director["last_raised"] = 0
+	sim.director["last_look"] = 0
+	sim.director["raised"] = {}
+	_step_days(sim, 1)
+	var e5: Dictionary = lg[-1]
+	D.hold(sim, str(e5["id"]))
+	_step_days(sim, 3 + 4)
+	check(e5.has("raised") and str(e5["by"]) == "rules" and not _pending_kind(sim, "opening").is_empty(), "held and never let go: the fourth day past its own it comes forward all the same")
+	_answer_kind(sim, "opening", "yes")
+	var stats: Dictionary = D.advice_stats(sim)
+	check(int(stats["asked"]) == 3 and int(stats["taken"]) == 1 and int(stats["same"]) == 1 and int(stats["none"]) == 1 and int(stats["ms"]) == 20000,
+		"the save counts how the advice has gone: asked %d; taken %d, the same %d, none %d" % [int(stats["asked"]), int(stats["taken"]), int(stats["same"]), int(stats["none"])])
 	# The pacing's other rules.
 	sim.director["last_raised"] = 0
 	check(D.may_raise(sim), "nothing in the way: it may bring something forward")
@@ -4455,8 +4486,9 @@ func test_director() -> void:
 	again.queue_free()
 	# Another household carries on: the marks were the old household's.
 	var estate := {}
+	var n_marks: int = D.marks(sim).size()
 	D.household_ended(sim, estate)
-	check((estate.get("marks", []) as Array).size() == 2 and D.marks(sim).is_empty() and (sim.director["log"] as Array).size() == lg.size(), "when another household carries on, the marks stay with the estate; the log is the valley's")
+	check(n_marks >= 2 and (estate.get("marks", []) as Array).size() == n_marks and D.marks(sim).is_empty() and (sim.director["log"] as Array).size() == lg.size(), "when another household carries on, the marks stay with the estate; the log is the valley's")
 	O.extra.clear()
 
 	# --- A hand for the season: the first real opening ---

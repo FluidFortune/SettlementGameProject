@@ -132,6 +132,12 @@ var _valley_row: HBoxContainer
 var _valley_scroll: ScrollContainer
 var _valley_sub: Label
 var _director_label: Label  # the Game section: the director's last looks (step 55)
+## The experimental link to a language model (step 56; scripts/link/director_link.gd), set by main before the panel is built.
+var link: Node
+var _link_address: LineEdit
+var _link_model: LineEdit
+var _link_models: OptionButton
+var _link_status: Label
 var _valley_word := ""  # the tile's words, and the day they were read
 var _valley_word_key := ""
 var _pasture_button: Button
@@ -1896,11 +1902,108 @@ func _sec_game(box: VBoxContainer) -> void:
 	_director_label = _wrapping_label(12)
 	_director_label.theme_type_variation = "Muted"
 	box.add_child(_director_label)
+	if link != null:
+		_sec_link(box)
 	box.add_child(_caps("Controls"))
 	var keys := _wrapping_label(12)
 	keys.theme_type_variation = "Muted"
 	keys.text = CONTROLS_TEXT
 	box.add_child(keys)
+
+
+## The experimental link to a language model (step 56): on or off, where Ollama is, which model, and what it last did.
+func _sec_link(box: VBoxContainer) -> void:
+	var on := CheckBox.new()
+	on.text = "Ask a language model (experimental)"
+	on.focus_mode = Control.FOCUS_NONE
+	on.add_theme_font_size_override("font_size", 12)
+	on.set_pressed_no_signal(bool(link.enabled))
+	on.toggled.connect(func(pressed: bool):
+		_link_apply()
+		link.set_enabled(pressed))
+	box.add_child(on)
+	box.add_child(_note("Through Ollama on this computer. The model only chooses among the paths the rules have found, and puts one to the family in its own words. Its choice is saved with the game. With no answer, the rules choose."))
+	var arow := HBoxContainer.new()
+	_link_address = LineEdit.new()
+	_link_address.text = str(link.address)
+	_link_address.placeholder_text = "http://localhost:11434"
+	_link_address.tooltip_text = "Where Ollama answers"
+	_link_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_link_address.add_theme_font_size_override("font_size", 12)
+	_link_address.text_submitted.connect(func(_t: String):
+		_link_apply()
+		_link_address.release_focus())
+	arow.add_child(_link_address)
+	var find := _button("Find models")
+	find.add_theme_font_size_override("font_size", 12)
+	find.tooltip_text = "Ask Ollama which models it has: the test of the link"
+	find.pressed.connect(func():
+		_link_apply()
+		link.find_models())
+	arow.add_child(find)
+	box.add_child(arow)
+	var mrow := HBoxContainer.new()
+	_link_model = LineEdit.new()
+	_link_model.text = str(link.model)
+	_link_model.placeholder_text = "the model's name, e.g. gemma3:4b"
+	_link_model.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_link_model.add_theme_font_size_override("font_size", 12)
+	_link_model.text_submitted.connect(func(_t: String):
+		_link_apply()
+		_link_model.release_focus())
+	mrow.add_child(_link_model)
+	var try_b := _button("Try it now")
+	try_b.add_theme_font_size_override("font_size", 12)
+	try_b.tooltip_text = "Ask the model what it would choose today, and apply it to nothing"
+	try_b.pressed.connect(func():
+		_link_apply()
+		link.try_now())
+	mrow.add_child(try_b)
+	box.add_child(mrow)
+	_link_models = OptionButton.new()
+	_link_models.visible = false
+	_link_models.focus_mode = Control.FOCUS_NONE
+	_link_models.add_theme_font_size_override("font_size", 12)
+	_link_models.item_selected.connect(func(i: int):
+		if i > 0:
+			_link_model.text = _link_models.get_item_text(i)
+			_link_apply())
+	box.add_child(_link_models)
+	_link_status = _wrapping_label(12)
+	_link_status.theme_type_variation = "Muted"
+	box.add_child(_link_status)
+	link.status_changed.connect(_on_link_status)
+	_on_link_status()
+
+
+## What is typed in the two boxes goes to the link (and to settings.cfg).
+func _link_apply() -> void:
+	if str(link.address) != _link_address.text.strip_edges():
+		link.set_address(_link_address.text)
+		_link_address.text = str(link.address)
+	if str(link.model) != _link_model.text.strip_edges():
+		link.set_model(_link_model.text)
+
+
+func _on_link_status() -> void:
+	if _link_status == null:
+		return
+	var models: Array = link.models
+	_link_models.visible = not models.is_empty()
+	if not models.is_empty() and _link_models.item_count != models.size() + 1:
+		_link_models.clear()
+		_link_models.add_item("Choose one of its models…")
+		for m in models:
+			_link_models.add_item(str(m))
+	var text := str(link.status)
+	var trial: Dictionary = link.trial
+	if str(trial.get("words", "")) != "":
+		text += "\nIt would put it: “%s”" % sim.Director.plain(str(trial["words"]), 420)
+	var st: Dictionary = sim.Director.advice_stats(sim)
+	if int(st["asked"]) > 0:
+		text += "\nSo far in this game: asked %d times; chose differently from the rules %d, the same %d; no usable answer %d; %.1f s on average." % [
+			int(st["asked"]), int(st["taken"]), int(st["same"]), int(st["late"]) + int(st["invalid"]) + int(st["none"]), float(st["ms"]) / 1000.0]
+	_link_status.text = text
 
 
 ## The director's hand (step 55): its last few looks, and what the household is bound to.
@@ -1915,6 +2018,8 @@ func _refresh_game() -> void:
 	if not bound.is_empty():
 		text += "\n\n" + " ".join(PackedStringArray(bound))
 	_director_label.text = Units.render(sim.our(text))
+	if link != null:
+		_on_link_status()
 
 
 # --- Opening and folding ---------------------------------------------------------------

@@ -44,12 +44,22 @@ static func today(sim) -> int:
 	return sim.Exchange.today(sim)
 
 
-## The saved record, made the first time the director looks.
+## The saved record, made the first time the director looks; whatever a record lacks (an older save's) is filled in.
 static func rec(sim) -> Dictionary:
-	if sim.director.is_empty():
-		sim.director = {"since": sim.clock.date_text(), "since_day": today(sim), "looks": 0, "last_look": 0, "last_raised": 0,
-			"raised": {}, "seen": {}, "next": {}, "log": [], "marks": [], "arrangements": []}
-	return sim.director
+	var d: Dictionary = sim.director
+	if not d.has("since"):
+		d["since"] = sim.clock.date_text()
+		d["since_day"] = today(sim)
+	for k in ["looks", "last_look", "last_raised"]:
+		if not d.has(k):
+			d[k] = 0
+	for k in ["raised", "seen", "next"]:
+		if not d.has(k):
+			d[k] = {}
+	for k in ["log", "marks", "arrangements"]:
+		if not d.has(k):
+			d[k] = []
+	return d
 
 
 static func marks(sim) -> Array:
@@ -67,7 +77,7 @@ static func has_mark(sim, opening: String, choice := "") -> bool:
 ## After a load: JSON gives every number back as a float, and a saved game has to play on exactly as the one that
 ## was never saved (the long run's round trips compare them), so the whole numbers are made whole again.
 const WHOLE := ["since_day", "looks", "last_look", "last_raised", "day", "due", "weeks", "week", "next_day", "arranged",
-	"covers", "parties", "turned", "cents", "month_covers", "month_cents"]
+	"covers", "parties", "turned", "cents", "month_covers", "month_cents", "hold_until", "ms"]
 
 
 static func loaded(sim) -> void:
@@ -102,7 +112,8 @@ static func day_start(sim) -> void:
 	_arrangements_day(sim, t)
 	var nx: Dictionary = d["next"]
 	if not nx.is_empty():
-		if t >= int(nx["due"]):
+		# Due, and not held for an answer from outside (hold(): a few days at most).
+		if t >= int(nx["due"]) and t >= int(nx.get("hold_until", 0)):
 			_raise(sim, nx)
 		return
 	if _pending(sim) or t - int(d["last_look"]) < int(P(sim).get("look_every_days", 7)):
@@ -213,8 +224,11 @@ static func advise(sim, look_id: String, pick: String, by: String, why := "", wo
 		status = "invalid"
 	elif pick == str(entry["rules_pick"]):
 		status = "same"
+	if status == "late" and str((entry.get("advice", {}) as Dictionary).get("status", "")) in ["taken", "same"]:
+		return status  # said again after it was taken: what was taken stays on the look
 	entry["advice"] = {"by": plain(by, 60), "pick": plain(pick, 60), "status": status, "date": sim.clock.date_text()}
 	if status in ["taken", "same"]:
+		nx.erase("hold_until")
 		nx["id"] = pick
 		entry["picked"] = pick
 		entry["by"] = plain(by, 60)
@@ -224,6 +238,51 @@ static func advise(sim, look_id: String, pick: String, by: String, why := "", wo
 			nx["said"] = plain(words, WORDS_MAX)
 			nx["said_by"] = plain(by, 60)
 	return status
+
+
+## Whoever advises is asking about a look: the opening waits for the answer, max_hold_days past its day at most.
+## Never longer: the game doesn't depend on the answer coming.
+static func hold(sim, look_id: String) -> void:
+	var nx: Dictionary = sim.director.get("next", {})
+	if not nx.is_empty() and str(nx.get("look", "")) == look_id:
+		nx["hold_until"] = int(nx["due"]) + int(P(sim).get("max_hold_days", 4))
+
+
+static func release(sim, look_id: String) -> void:
+	var nx: Dictionary = sim.director.get("next", {})
+	if not nx.is_empty() and str(nx.get("look", "")) == look_id:
+		nx.erase("hold_until")
+
+
+## What there is to say about a look's advice besides the advice: how long it took, or why none came.
+static func note(sim, look_id: String, by: String, ms: int, error := "") -> void:
+	for e in sim.director.get("log", []):
+		if str(e["id"]) == look_id:
+			var adv: Dictionary = e.get("advice", {})
+			if adv.is_empty():
+				adv = {"by": plain(by, 60), "pick": "", "status": "none", "date": sim.clock.date_text()}
+			adv["ms"] = ms
+			if error != "":
+				adv["error"] = plain(error, 120)
+			e["advice"] = adv
+
+
+## How the advice has gone, over the looks still in the log: for judging whether it helps.
+static func advice_stats(sim) -> Dictionary:
+	var out := {"asked": 0, "taken": 0, "same": 0, "late": 0, "invalid": 0, "none": 0, "ms": 0}
+	var timed := 0
+	for e in sim.director.get("log", []):
+		var adv: Dictionary = e.get("advice", {})
+		if adv.is_empty():
+			continue
+		out["asked"] = int(out["asked"]) + 1
+		var st := str(adv.get("status", "none"))
+		out[st] = int(out.get(st, 0)) + 1
+		if int(adv.get("ms", 0)) > 0:
+			out["ms"] = int(out["ms"]) + int(adv["ms"])
+			timed += 1
+	out["ms"] = int(out["ms"]) / maxi(timed, 1)
+	return out
 
 
 ## Words from outside, made safe to keep and to show: one line, no markup, no longer than asked.
@@ -358,6 +417,8 @@ static func lines(sim, limit := 6) -> Array:
 		var adv: Dictionary = e.get("advice", {})
 		if not adv.is_empty() and str(adv.get("status", "")) in ["late", "invalid"]:
 			s += " (%s answered %s)" % [str(adv.get("by", "the model")), "too late" if str(adv["status"]) == "late" else "with something that wasn't open"]
+		elif not adv.is_empty() and str(adv.get("status", "")) == "none":
+			s += " (no answer from %s%s)" % [str(adv.get("by", "the model")), (": %s" % str(adv["error"])) if str(adv.get("error", "")) != "" else ""]
 		s += ": %s" % str(e["why"]) if str(e.get("why", "")) != "" else ""
 		if e.has("fell_away"):
 			s += " It fell away before it came forward."

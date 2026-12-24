@@ -6,6 +6,7 @@ extends Node3D
 const WorldData = preload("res://scripts/persistence/world_data.gd")
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Hud = preload("res://scripts/ui/hud.gd")
+const DirectorLink = preload("res://scripts/link/director_link.gd")
 const PersonView = preload("res://scripts/world/person_view.gd")
 const CameraRig = preload("res://scripts/camera/camera_rig.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -93,6 +94,7 @@ var _ghost_reason := ""
 var _ghost_mat_ok: StandardMaterial3D
 var _ghost_mat_bad: StandardMaterial3D
 var _hud: Hud
+var _link: Node
 var _scene_stale := true  # the simulation has changed since the scene was last brought up to date
 var _claims_stale := true  # and a claim, a lot or a building may have, too
 var _paths_drawn := -1  # a fingerprint of the path cells last drawn
@@ -191,8 +193,15 @@ func _ready() -> void:
 	sim.world_loaded.connect(_apply_quarried)
 	_apply_quarried()
 
+	# The experimental link between the director and a language model (step 56): outside the simulation, off by default.
+	_link = DirectorLink.new()
+	_link.name = "DirectorLink"
+	_link.sim = sim
+	add_child(_link)
+
 	_hud = Hud.new()
 	_hud.sim = sim
+	_hud.link = _link
 	add_child(_hud)
 	_hud.follow_requested.connect(_follow)
 	_hud.build_requested.connect(_start_placing)

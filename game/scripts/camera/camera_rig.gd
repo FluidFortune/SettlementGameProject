@@ -77,6 +77,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	# Someone typing (a save's name, the model's name in the Game section) isn't steering the camera.
+	var typing := get_viewport().gui_get_focus_owner()
+	if typing is LineEdit or typing is TextEdit:
+		return
 	var move := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
 		move.y += 1.0

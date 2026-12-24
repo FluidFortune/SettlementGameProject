@@ -266,7 +266,7 @@
     "min_hard_turns": 3
   },
   "director": {
-    "note": "Step 55 (owner, 24 Dec 2026: \"Something that actually handles how the game progresses\"). The director decides which opening comes forward next, and when: by these rules. A language model may advise it through an experimental link outside the simulation (off by default); its pick is written into the save. on: false turns the director off. Pacing: it looks once a week; an opening comes forward lead_days after the look; at least min_days_between between two, at most max_a_year in a year; nothing new in the quiet months unless the opening says any_season, nor within quiet_days_after_a_death of a death in the household. Weights: need (how pressing, 0 to 1), fit (how the valley reads: together, apart, alone, none), fresh (not seen lately).",
+    "note": "Step 55 (owner, 24 Dec 2026: \"Something that actually handles how the game progresses\"). The director decides which opening comes forward next, and when: by these rules. A language model may advise it through an experimental link outside the simulation (off by default); its pick is written into the save. on: false turns the director off. Pacing: it looks once a week; an opening comes forward lead_days after the look; at least min_days_between between two, at most max_a_year in a year; nothing new in the quiet months unless the opening says any_season, nor within quiet_days_after_a_death of a death in the household. Weights: need (how pressing, 0 to 1), fit (how the valley reads: together, apart, alone, none), fresh (not seen lately). max_hold_days: how long past its day an opening waits for the model's answer when the link is asking; the game never waits longer.",
     "on": true,
     "pacing": {
       "look_every_days": 7,
@@ -279,7 +279,8 @@
         1,
         2
       ],
-      "needs_families": 1
+      "needs_families": 1,
+      "max_hold_days": 4
     },
     "weights": {
       "need": 3.0,
