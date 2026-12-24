@@ -131,6 +131,7 @@ var _valley_cols: Array[RichTextLabel] = []
 var _valley_row: HBoxContainer
 var _valley_scroll: ScrollContainer
 var _valley_sub: Label
+var _director_label: Label  # the Game section: the director's last looks (step 55)
 var _valley_word := ""  # the tile's words, and the day they were read
 var _valley_word_key := ""
 var _pasture_button: Button
@@ -416,7 +417,12 @@ func _show_next_request() -> void:
 		return
 	_request_current = str(req["id"])
 	_request_title.text = "%s  ·  %s" % [str(req["title"]), str(req["date"])]
-	_request_text.text = Units.render(str(req["text"]))
+	var body := str(req["text"])
+	if str(req.get("said", "")) != "":
+		# An opening the director brought forward, put in words from outside (step 56: the link to a language model).
+		# The words come first, marked as what they are; the terms under them are always the game's own.
+		body = "“%s”\n(Put in words by %s, a language model. What follows is the game's own.)\n\n%s" % [str(req["said"]), str(req.get("said_by", "a model")), body]
+	_request_text.text = Units.render(body)
 	for child in _request_options.get_children():
 		_request_options.remove_child(child)
 		child.queue_free()
@@ -1886,11 +1892,29 @@ func _sec_game(box: VBoxContainer) -> void:
 		save_row.add_child(b)
 	_new_button.pressed.connect(_on_new_world)
 	box.add_child(save_row)
+	box.add_child(_caps("The director"))
+	_director_label = _wrapping_label(12)
+	_director_label.theme_type_variation = "Muted"
+	box.add_child(_director_label)
 	box.add_child(_caps("Controls"))
 	var keys := _wrapping_label(12)
 	keys.theme_type_variation = "Muted"
 	keys.text = CONTROLS_TEXT
 	box.add_child(keys)
+
+
+## The director's hand (step 55): its last few looks, and what the household is bound to.
+func _refresh_game() -> void:
+	if _director_label == null:
+		return
+	var looks: Array = sim.Director.lines(sim, 3)
+	var text := "It looks once a week for a path to put to the household. Nothing has come forward yet."
+	if not looks.is_empty():
+		text = "\n".join(PackedStringArray(looks))
+	var bound: Array = sim.Director.Openings.arrangement_lines(sim)
+	if not bound.is_empty():
+		text += "\n\n" + " ".join(PackedStringArray(bound))
+	_director_label.text = Units.render(sim.our(text))
 
 
 # --- Opening and folding ---------------------------------------------------------------
@@ -2316,6 +2340,8 @@ func _refresh() -> void:
 			_refresh_construction()
 		"Journal":
 			_refresh_journal()
+		"Game":
+			_refresh_game()
 	if open != "":
 		_pane_note.text = str(_sec_tile[open]["summary"].text)
 		_fit_pane.call_deferred()

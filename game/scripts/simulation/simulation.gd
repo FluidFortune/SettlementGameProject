@@ -29,6 +29,8 @@ signal paths_changed
 signal announced(title: String, text: String)
 ## A neighbour asks the Hales for something (see exchange.gd); the panel shows the choices.
 signal request_made(request: Dictionary)
+## The director has looked and set an opening to come forward (step 55): for whoever would advise it from outside.
+signal director_looked(look: Dictionary)
 
 const Clock = preload("res://scripts/simulation/clock.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -62,6 +64,7 @@ const Grass = preload("res://scripts/simulation/grass.gd")
 const Succession = preload("res://scripts/simulation/succession.gd")
 const Pasture = preload("res://scripts/simulation/pasture.gd")
 const Traits = preload("res://scripts/simulation/traits.gd")
+const Director = preload("res://scripts/simulation/director.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
@@ -172,6 +175,10 @@ var pasture: Dictionary = {}  # the summer pasture on the high ground (step 53):
 ## (Exchange.witness_label, step 20), kept for the valley whether or not a child is there to see. The valley so far
 ## reads it (traits.gd): it is what "the Hales turn out to be" is judged by. A new household starts its own (step 51).
 var dealings: Dictionary = {}
+## The director (step 55; director.gd): the log of its looks, the household's marks (the road the family took) and the
+## arrangements it is bound to. And the valley's chronicle: the few lines a year that never fall off the journal.
+var director: Dictionary = {}
+var chronicle: Array = []
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -328,6 +335,8 @@ func new_world() -> void:
 	school = {}
 	pasture = {}
 	dealings = {}
+	director = {}
+	chronicle = []
 	features = {"visitors": true}
 	compost = {"fresh_kg": 0.0, "ready_kg": 0.0}
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
@@ -427,6 +436,7 @@ func step_hour() -> void:
 		Drover.day_start(self)
 		Property.day_start(self)
 		Succession.day_start(self)
+		Director.day_start(self)  # last: it looks at the valley as the morning leaves it (step 55)
 		_hay_warning_day()
 	Settlers.hour(self)
 	if crossed["day"]:
@@ -865,6 +875,7 @@ func _die(m: Dictionary, cause: String) -> void:
 		task["done"] = 0.0
 	m["task"] = 0
 	log_event("%s has died %s, aged %d." % [m.get("name", "?"), cause_text, Household.age_of(m, clock)])
+	Director.chronicle(self, "death", "%s died %s, aged %d." % [m.get("name", "?"), cause_text, Household.age_of(m, clock)])
 	person_died.emit(str(m.get("id", "")))
 	if household.living().is_empty() and not _silence_logged:
 		_silence_logged = true
@@ -908,7 +919,7 @@ func why_not(action_id: String) -> String:
 	if action.is_empty():
 		return "Unknown work."
 	# Work lent or owed to others doesn't count against it (step 46: two days lent to the Pratts filled the list).
-	var own := tasks.filter(func(t): return not str(t.get("action", "")) in ["help_neighbor", "school_work", "mind_herd"]).size()
+	var own := tasks.filter(func(t): return not str(t.get("action", "")) in ["help_neighbor", "school_work", "mind_herd", "keep_table"]).size()
 	if own >= int(rules.get("max_queued_tasks", 8)) and not urgent_need(need_of(action_id)):
 		return "Enough work is already waiting."  # but a store about to run out can always be asked for (step 45)
 	if action_id == "butcher":
@@ -1150,7 +1161,7 @@ func _waiting_count(max_rank := 99) -> int:
 	# What the Hales owe others waits on their own work (step 39), so it doesn't hold their own work back either
 	# (step 45: eight jobs owed to neighbours, waiting, kept anyone from making hay).
 	return tasks.filter(func(t): return t["person"] == "" and task_rank(t) <= max_rank \
-		and not str(t.get("action", "")) in ["help_neighbor", "school_work", "mind_herd"]).size()
+		and not str(t.get("action", "")) in ["help_neighbor", "school_work", "mind_herd", "keep_table"]).size()
 
 
 func _routine_count() -> int:
@@ -1323,6 +1334,11 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 			m["task"] = 0
 			Pasture.turn_done(self, Pasture.HALES, m)  # the household's turn minding the valley's herd (step 53)
 			return
+		"table":
+			tasks.erase(task)
+			m["task"] = 0
+			Director.Openings.table_served(self, task, m)  # a party of travellers fed at the household's table (step 55)
+			return
 	var r: String = action["resource"]
 	var amount := expected_amount(task["action"])
 	var variation := float(action.get("variation", 0.0))
@@ -1360,8 +1376,8 @@ func task_rank(task: Dictionary) -> int:
 		return -2 if need == "water" else -1
 	if str(task.get("action", "")) in ["help_neighbor", "school_work"]:
 		return 2  # what the Hales owe others waits on their own water, food and animals (step 39: with every family raising, they died of thirst)
-	if str(task.get("action", "")) == "mind_herd":
-		return 1  # the household's turn with the valley's herd: with the animals' work (step 53)
+	if str(task.get("action", "")) in ["mind_herd", "keep_table"]:
+		return 1  # the household's turn with the valley's herd: with the animals' work (step 53); and travellers waiting at the table (step 55)
 	if not bool(task.get("routine", false)):
 		return 0
 	if _is_construction_task(task):
@@ -2545,6 +2561,7 @@ func _creek_day(first: bool) -> void:
 	if flooding and prev_stage <= terrain.bank_height:
 		log_event("The creek has burst its banks.")
 		flood_history.append({"date": clock.date_text(), "stage": snappedf(stage, 0.01)})
+		Director.chronicle(self, "flood", "The creek burst its banks.")
 	elif flooding and flood_history.size() > 0:
 		flood_history[-1]["stage"] = maxf(float(flood_history[-1]["stage"]), snappedf(stage, 0.01))
 	if not flooding and prev_stage > terrain.bank_height:
@@ -5047,6 +5064,8 @@ func to_dict() -> Dictionary:
 		"school": school.duplicate(true),
 		"pasture": pasture.duplicate(true),
 		"dealings": dealings.duplicate(true),
+		"director": director.duplicate(true),
+		"chronicle": chronicle.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -5167,6 +5186,9 @@ func from_dict(d: Dictionary) -> bool:
 		if purse.has(k):
 			purse[k] = int(purse[k])
 	features = (d.get("features", {}) as Dictionary).duplicate(true)
+	director = (d.get("director", {}) as Dictionary).duplicate(true)
+	chronicle = (d.get("chronicle", []) as Array).duplicate(true)
+	Director.loaded(self)
 	dealings = (d.get("dealings", {}) as Dictionary).duplicate(true)
 	if not d.has("dealings"):
 		# A game saved before step 54: the valley's count starts from the fullest tally a child of the household has

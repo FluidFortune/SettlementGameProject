@@ -60,6 +60,12 @@ static func read(sim) -> Array:
 				lines = _through(sim)
 			"knows":
 				lines = _knows(sim)
+		# The marks the household has left on its paths (step 55: director.gd), each under the kind it belongs to.
+		var mk: Array = (sim.director.get("marks", []) as Array).filter(func(m): return str(m.get("kind", "")) == str(k[0]))
+		if not mk.is_empty():
+			for m in mk:
+				lines.append(_line(str(m["date"]), str(m["text"])))
+			lines = _in_order(lines)
 		out.append({"id": str(k[0]), "title": str(k[1]), "lines": lines})
 	return out
 

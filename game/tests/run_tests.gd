@@ -88,6 +88,7 @@ func _initialize() -> void:
 	test_carry_on_reed()
 	test_summer_pasture()
 	test_valley_so_far()
+	test_director()
 	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
@@ -4345,6 +4346,302 @@ func test_summer_pasture() -> void:
 		check(false, "found a cell deep inside the pasture")
 	check(P.land_lines(sim).size() >= 2 and str(P.land_lines(sim)[0]).begins_with("The summer pasture:"), "the Land section names it and its summers: %s" % " / ".join(PackedStringArray(P.land_lines(sim).map(func(l): return Units.render(str(l))))))
 	sim.free()
+
+
+## A stand-in opening, for trying the director with more than one path open.
+func _stand_in(id: String, need: float, kind: String, any_season := true) -> Dictionary:
+	return {"rules": {"again_after_days": 200, "any_season": any_season, "fit": {"together": 0.5, "apart": 0.5, "alone": 0.5, "none": 0.5}},
+		"open": func(_s): return {"title": "Stand-in %s" % id, "need": need, "why": "a check wants it (%s)" % id},
+		"ask": func(_s, info): return {"from": "valley", "title": str(info["title"]), "text": "A stand-in.", "options": [{"id": "yes", "label": "Yes"}, {"id": "no", "label": "No"}]},
+		"answer": func(_s, _req, option): return {"way": "shared" if option == "yes" else "refused", "label": "the valley", "what": "answered a stand-in (%s)" % id,
+			"kind": kind, "mark": ("The Hales said yes to %s." % id) if option == "yes" else ""}}
+
+
+func test_director() -> void:
+	print("The director (step 55; owner, 24 Dec: \"Something that actually handles how the game progresses\"): which path comes forward, and when")
+	var D = preload("res://scripts/simulation/director.gd")
+	var O = D.Openings
+	O.extra.clear()
+	# A new game: one household, nothing to bring forward.
+	var sim := make_sim(true, true)
+	check(sim.director.is_empty() and sim.chronicle.is_empty(), "a new game: the director has no record yet, and the chronicle is empty")
+	_step_days(sim, 2)
+	check(not sim.director.is_empty() and (sim.director["log"] as Array).is_empty() and D.candidates(sim).is_empty(), "it looks from the first morning, and with one household alone it finds nothing")
+	check(D.lines(sim).is_empty() and D.waiting(sim).is_empty(), "and nothing is waiting to come forward")
+	# The valley of December 1826, with two stand-ins so that there is a choice to make.
+	sim = _township_sim()
+	_answer_kind(sim, "township_plan", "abel_thomas")
+	O.extra["alpha"] = _stand_in("alpha", 0.9, "decides")
+	O.extra["beta"] = _stand_in("beta", 0.2, "lives")
+	O.extra["gamma"] = _stand_in("gamma", 1.0, "lives", false)
+	sim.director = {}
+	var c: Array = D.candidates(sim)
+	check(c.map(func(o): return str(o["id"])) == ["alpha", "beta"] and float(c[0]["score"]) > float(c[1]["score"]),
+		"two paths open in December, the more pressing first (alpha %.2f, beta %.2f); a third keeps out of the dead of winter" % [float(c[0]["score"]), float(c[1]["score"])])
+	check(D.candidates(sim).map(func(o): return float(o["score"])) == c.map(func(o): return float(o["score"])), "weighed again the same day, they weigh the same: nothing is drawn by chance")
+	var looked: Array = []
+	sim.director_looked.connect(func(e): looked.append(str(e["id"])))
+	_step_days(sim, 1)
+	var lg: Array = sim.director["log"]
+	check(lg.size() == 1 and str(lg[0]["picked"]) == "alpha" and str(lg[0]["by"]) == "rules" and looked == ["look_001"], "the next morning it looks, and by the rules sets alpha to come forward")
+	check(_pending_kind(sim, "opening").is_empty() and int(lg[0]["due"]) == int(lg[0]["day"]) + 3 and str(D.waiting(sim).get("id", "")) == "look_001", "not yet: it comes forward three days on")
+	_step_days(sim, 3)
+	var req := _pending_kind(sim, "opening")
+	check(str(req.get("opening", "")) == "alpha" and str(req.get("look", "")) == "look_001" and lg[0].has("raised"), "three days on it is put to the household: %s" % str(req.get("title", "")))
+	_step_days(sim, 9)
+	check(lg.size() == 1, "while it waits for an answer the director brings nothing else")
+	var shared0 := int(sim.dealings.get("shared", 0))
+	sim.Exchange.answer(sim, str(req["id"]), "yes")
+	check(int(sim.dealings.get("shared", 0)) == shared0 + 1, "the answer is counted with the household's dealings")
+	var mk: Array = D.marks(sim)
+	check(mk.size() == 1 and str(mk[0]["opening"]) == "alpha" and str(mk[0]["choice"]) == "yes" and str(mk[0]["kind"]) == "decides", "and leaves a mark: %s" % str(mk[0]["text"]))
+	check(_has_line(_trait_lines(sim, "decides"), str(mk[0]["date"]), "The Hales said yes to alpha"), "the mark is on the page, The valley so far, under How it decides, with its date")
+	check(sim.chronicle.any(func(l): return str(l["kind"]) == "mark" and str(l["text"]).contains("yes to alpha")), "and in the chronicle")
+	# Pacing: weeks between two; what was seen isn't offered again soon.
+	_step_days(sim, 14)
+	check(lg.size() == 1, "two weeks after: too soon for another (at least %d days between)" % int(D.P(sim).get("min_days_between", 0)))
+	var waited := 0
+	while lg.size() < 2 and waited < 30:
+		_step_days(sim, 1)
+		waited += 1
+	check(lg.size() == 2 and int(lg[1]["day"]) - int(lg[0]["due"]) >= 28 and int(lg[1]["day"]) - int(lg[0]["due"]) < 28 + 7 and (lg[1]["open"] as Array).map(func(o): return str(o["id"])) == ["beta"],
+		"it looks again once four weeks have passed since the first came forward (%d days); alpha, just seen, isn't offered; beta is" % (int(lg[1]["day"]) - int(lg[0]["due"])))
+	# Advice from outside (the link to a language model): only among what that look found, only before it comes forward.
+	var look2 := str(lg[1]["id"])
+	check(D.advise(sim, look2, "alpha", "a-model") == "invalid" and str(lg[1]["picked"]) == "beta" and str(lg[1]["advice"]["status"]) == "invalid",
+		"advice for a path that isn't open in that look is not taken, and the look says so")
+	check(D.advise(sim, look2, "beta", "a-model", "It is the one there is.", "Abel, a word [b]with[/b] you.\nIt won't wait.") == "same" and str(lg[1]["by"]) == "a-model",
+		"advice that agrees with the rules is noted as the model's")
+	_step_days(sim, 3)
+	req = _pending_kind(sim, "opening")
+	check(str(req.get("said", "")) == "Abel, a word (b)with(/b) you. It won't wait." and str(req.get("said_by", "")) == "a-model", "its words come with the question, made plain: %s" % str(req.get("said", "")))
+	check(D.advise(sim, look2, "beta", "a-model") == "late", "advice after it has come forward is too late")
+	sim.Exchange.answer(sim, str(req["id"]), "no")
+	check(D.marks(sim).size() == 1 and int(sim.dealings.get("refused", 0)) >= 1, "a no leaves no mark, and is counted as refused")
+	# A choice the model changes.
+	sim.director["seen"] = {}
+	sim.director["last_raised"] = 0
+	sim.director["last_look"] = 0
+	sim.director["raised"] = {}
+	_step_days(sim, 1)
+	var e3: Dictionary = lg[-1]
+	check((e3["open"] as Array).size() >= 2 and str(e3["rules_pick"]) == "alpha", "both open again: the rules would bring alpha")
+	check(D.advise(sim, str(e3["id"]), "beta", "a-model", "x".repeat(400)) == "taken" and str(e3["picked"]) == "beta" and str(e3["rules_pick"]) == "alpha" and str(e3["why"]).length() <= 201,
+		"the model picks beta: taken, with the rules' own choice kept beside it")
+	_step_days(sim, 3)
+	check(str(_pending_kind(sim, "opening").get("opening", "")) == "beta", "and beta is what comes forward")
+	check(D.lines(sim, 1).size() == 1 and str(D.lines(sim, 1)[0]).contains("Chosen by a-model") and str(D.lines(sim, 1)[0]).contains("open ("), "the panel shows its hand: %s" % str(D.lines(sim, 1)[0]).substr(0, 90))
+	_answer_kind(sim, "opening", "yes")
+	# The pacing's other rules.
+	sim.director["last_raised"] = 0
+	check(D.may_raise(sim), "nothing in the way: it may bring something forward")
+	sim.director["raised"] = {str(sim.clock.year): int(D.P(sim).get("max_a_year", 5))}
+	check(not D.may_raise(sim), "%d in a year is the most" % int(D.P(sim).get("max_a_year", 5)))
+	sim.director["raised"] = {}
+	var ruth := _person_named(sim, "Ruth Hale")
+	ruth["died"] = {"year": sim.clock.year, "month": sim.clock.month, "day": sim.clock.day, "cause": "illness"}
+	check(not D.may_raise(sim), "nothing new just after a death in the household")
+	ruth.erase("died")
+	sim.director["seen"] = {}
+	_to_date(sim, 1827, 4, 10)
+	check(str(D.candidates(sim)[0]["id"]) == "gamma", "in April the third stand-in is open too, and the most pressing")
+	# Saved and loaded, the record is the same, whole numbers whole.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var again := Simulation.new()
+	root.add_child(again)
+	again.from_dict(saved)
+	check(JSON.stringify(again.director) == JSON.stringify(sim.director) and JSON.stringify(again.chronicle) == JSON.stringify(sim.chronicle), "saved and loaded, the director's record and the chronicle are as they were")
+	check(typeof(again.director["last_look"]) == TYPE_INT and typeof(again.director["log"][0]["due"]) == TYPE_INT and typeof(again.director["marks"][0]["day"]) == TYPE_INT, "and its whole numbers are whole")
+	again.queue_free()
+	# Another household carries on: the marks were the old household's.
+	var estate := {}
+	D.household_ended(sim, estate)
+	check((estate.get("marks", []) as Array).size() == 2 and D.marks(sim).is_empty() and (sim.director["log"] as Array).size() == lg.size(), "when another household carries on, the marks stay with the estate; the log is the valley's")
+	O.extra.clear()
+
+	# --- A hand for the season: the first real opening ---
+	sim = _trader_sim("coin")  # 2 October 1826: the Pratts, the Whitcombs, Jonas Reed
+	var hq: Dictionary = sim.Township.T(sim)["director"]["openings"]["hired_hand"]
+	hq["weeks"] = 2
+	var wh := _fam(sim, "Whitcomb")
+	var wid := str(wh["id"])
+	check(str(O.work_waiting(sim).get("kind", "")) == "chop_firewood", "October, and the woodpile is thin: the household has work waiting (%s)" % str(O.work_waiting(sim).get("text", "")))
+	check(O.open(sim, "hired_hand").is_empty(), "but no family has hands to spare and a thin larder, so nothing opens")
+	_pratts_cabin_done(sim, wh)
+	wh["stock"]["food"] = sim.Exchange.use_per_day(sim, wid, "food") * 35.0
+	sim.stock["food"] = 60.0
+	sim.purse = {}
+	check(O.open(sim, "hired_hand").is_empty(), "the Whitcombs are short and their cabin is up, but the household has neither food nor coin to pay with")
+	sim.stock["food"] = 900.0
+	var info: Dictionary = O.open(sim, "hired_hand")
+	check(str(info.get("who", "")) == "Eben Whitcomb" and str(info.get("work", "")) == "chop_firewood" and bool(info.get("can_keep", false)) and not bool(info.get("can_coin", true)),
+		"with food to spare it opens: Eben Whitcomb, 15, the youngest of theirs old enough (%s)" % str(info.get("why", "")))
+	sim.Money.purse(sim)["cents"] = 500
+	sim.director["last_look"] = 0
+	for i in 4:
+		_step_days(sim, 1)
+		_answer_kind(sim, "bull_service", "decline")  # the Whitcombs offer their bull that week; a family with something already asked isn't brought forward
+	req = _pending_kind(sim, "opening")
+	check(str(req.get("opening", "")) == "hired_hand" and str(req.get("from", "")) == wid and (req.get("options", []) as Array).map(func(o): return str(o["id"])) == ["keep", "coin", "hard", "decline"],
+		"the director brings it forward: %s" % str(req.get("title", "")))
+	check(str(req.get("text", "")).contains("Caleb Whitcomb comes to the door with Eben, who is 15") and str(req.get("text", "")).contains("12 hours a week for 2 weeks"), "the question says who, why and for how long")
+	var regard0 := float((wh.get("regard", {}) as Dictionary).get("value", 0.0))
+	var traded0 := int(sim.dealings.get("traded", 0))
+	var said: Array = []
+	sim.logged.connect(func(t): said.append(str(t)))
+	sim.Exchange.answer(sim, str(req["id"]), "keep")
+	var arr: Array = D.arrangements(sim)
+	check(arr.size() == 1 and str(arr[0]["who"]) == "Eben Whitcomb" and int(arr[0]["week"]) == 1 and is_equal_approx(sim.Exchange.hours_owed(sim, wid, "hales"), 12.0),
+		"taken on for his keep: the first week's 12 hours are owed from today")
+	check(int(sim.dealings.get("traded", 0)) == traded0 + 1 and float(wh["regard"]["value"]) > regard0 and D.has_mark(sim, "hired_hand", "keep"), "counted as a fair trade, well thought of, and marked")
+	check(_has_line(_trait_lines(sim, "treats"), sim.clock.date_text(), "took Eben Whitcomb on for the season, for his keep"), "the mark is on the page under How it treats people")
+	check(O.open(sim, "hired_hand").is_empty(), "one hand at a time")
+	var a1: Dictionary = arr[0]
+	var fam_food0 := float(wh["stock"]["food"])
+	_step_days(sim, 7)
+	var worked1: float = O._hand_worked(sim, a1)
+	check(worked1 > 0.0 and is_equal_approx(float(a1["paid_hours"]), worked1) and is_equal_approx(float(a1["paid_total"]), worked1 * 2.0),
+		"a week on: %d hours worked, and paid for at 2 kg of food an hour (%.0f kg)" % [roundi(worked1), float(a1["paid_total"])])
+	check(int(a1["week"]) == 2 and float(wh["stock"]["food"]) > fam_food0 - sim.Exchange.use_per_day(sim, wid, "food") * 7.5 + float(a1["paid_total"]) - 1.0, "the food is in the Whitcombs' larder, and the second week's hours are owed")
+	_step_days(sim, 8)
+	check(D.arrangements(sim).is_empty(), "after the second week the season is over")
+	var worked: float = O._hand_worked(sim, a1)
+	check(sim.chronicle.any(func(l): return str(l["kind"]) == "arrangement" and str(l["text"]).contains("Eben Whitcomb's season at the Hales' ended: %d hours worked" % roundi(worked))),
+		"the chronicle keeps it: %d hours worked in all" % roundi(worked))
+	check(not sim.debts.any(func(d): return (a1["debts"] as Array).has(str(d["id"])) and str(d["status"]) == "open") and is_equal_approx(sim.Exchange.hours_owed(sim, wid, "hales"), 0.0),
+		"hours not worked are let go: nothing is left owing")
+	check(not said.any(func(t): return t.contains("have paid what they owed")), "and the journal never called a week's work a debt paid")
+	# The other answers.
+	sim.director["seen"] = {}
+	wh["stock"]["food"] = sim.Exchange.use_per_day(sim, wid, "food") * 35.0
+	sim.stock["food"] = 900.0
+	sim.stock["firewood"] = sim.Exchange.use_per_day(sim, "hales", "firewood") * 10.0
+	info = O.open(sim, "hired_hand")
+	check(not info.is_empty(), "the same again, for the other answers")
+	req = O.ask(sim, "hired_hand", info)
+	req["opening"] = "hired_hand"
+	regard0 = float(wh["regard"]["value"])
+	var res: Dictionary = O.answer(sim, req, "decline")
+	check(str(res.get("way", "")) == "kept" and str(res.get("mark", "")) == "" and D.arrangements(sim).is_empty() and float(wh["regard"]["value"]) < regard0, "declined: kept to themselves, no mark, and the Whitcombs think a little less of it")
+	regard0 = float(wh["regard"]["value"])
+	res = O.answer(sim, req, "hard")
+	check(str(res.get("way", "")) == "exploited" and is_equal_approx(float(D.arrangements(sim)[0]["rate"]), 1.0) and float(wh["regard"]["value"]) <= regard0 - 2.9,
+		"half his keep: hard terms, at 1 kg an hour, and the Whitcombs won't forget it")
+	# Wages the household can't meet.
+	var a2: Dictionary = D.arrangements(sim)[0]
+	for dd in sim.debts:
+		if (a2["debts"] as Array).has(str(dd["id"])):
+			dd["paid"] = 8.0
+	sim.stock["food"] = 2.0
+	a2["next_day"] = sim.Exchange.today(sim)
+	regard0 = float(wh["regard"]["value"])
+	D._arrangements_day(sim, sim.Exchange.today(sim))
+	check(D.arrangements(sim).is_empty() and float(wh["regard"]["value"]) < regard0 and sim.chronicle.any(func(l): return str(l["text"]).contains("cut short (the Hales couldn't pay)")),
+		"8 hours worked and no food to pay for them: the season is cut short, and it is remembered")
+	# In coin.
+	sim.stock["food"] = 900.0
+	res = O.answer(sim, req, "coin")
+	a2 = D.arrangements(sim)[0]
+	for dd in sim.debts:
+		if (a2["debts"] as Array).has(str(dd["id"])):
+			dd["paid"] = 10.0
+	var coin0 := int(wh["stock"].get("coin", 0))
+	var purse0 := int(sim.purse["cents"])
+	a2["next_day"] = sim.Exchange.today(sim)
+	D._arrangements_day(sim, sim.Exchange.today(sim))
+	check(int(sim.purse["cents"]) == purse0 - 50 and int(wh["stock"]["coin"]) == coin0 + 50, "for wages in coin: 10 hours at 5 cents, from the purse to the Whitcombs")
+	# The family gone.
+	sim.Settlers.leave(sim, wh, "Hunger")
+	a2["next_day"] = sim.Exchange.today(sim)
+	D._arrangements_day(sim, sim.Exchange.today(sim))
+	check(D.arrangements(sim).is_empty() and sim.chronicle.any(func(l): return str(l["kind"]) == "left" and str(l["text"]).contains("The Whitcombs left the valley: hunger")), "a family that leaves ends it; the chronicle has the leaving too")
+
+	# --- A table for travellers: the second ---
+	sim = _township_sim()  # 1 December 1826: the trail cut that June, Jonas Reed at his post
+	var tq: Dictionary = sim.Township.T(sim)["director"]["openings"]["travellers_table"]
+	var trail: Dictionary = sim.Roads.trail(sim)
+	if trail.is_empty():
+		trail = {"id": "road_001", "kind": "wagon trail", "name": "The valley trail", "built": "20 June 1826", "built_year": 1826, "hours_needed": 100.0, "hours_done": 100.0, "builders": {}, "history": [], "share": "together"}
+		sim.roads.append(trail)
+	if not trail.has("points"):
+		var pl: Dictionary = sim.Roads.plan_line(sim)
+		trail["points"] = pl["points"]
+		trail["side"] = pl["side"]
+		trail["length_m"] = pl["length_m"]
+	trail["status"] = "complete"
+	check(not sim.Roads.Traffic.open_trail(sim).is_empty(), "the trail is open")
+	trail["passed_by_year"] = {"1826": 6}
+	sim.stock["food"] = 900.0
+	check(O.open(sim, "travellers_table").is_empty(), "six passed this year: too few for a table")
+	trail["passed_by_year"] = {"1826": 41}
+	sim.stock["food"] = 40.0
+	check(O.open(sim, "travellers_table").is_empty(), "41 passed, but the household has no food to spare")
+	sim.stock["food"] = 900.0
+	info = O.open(sim, "travellers_table")
+	check(str(info.get("cook", "")) == "Martha Hale" and int(info.get("passed", 0)) == 41, "with food to spare it opens, and Martha would keep it (%s)" % str(info.get("why", "")))
+	check(not D.candidates(sim).any(func(o): return str(o["id"]) == "travellers_table"), "the director keeps it out of the dead of winter")
+	var p0 := {"day": sim.Exchange.today(sim), "kind": "emigrants", "label": "an emigrant family's wagon, bound west", "dir": "up", "start": 9}
+	tq["stop_chance"]["emigrants"] = 1.0
+	O.passer(sim, p0)
+	check(not sim.tasks.any(func(t): return str(t.get("action", "")) == "keep_table"), "no table kept: travellers pass as they always have")
+	sim.director = {}
+	D._raise(sim, {"id": "travellers_table", "look": "", "due": sim.Exchange.today(sim)})
+	req = _pending_kind(sim, "opening")
+	check((req.get("options", []) as Array).map(func(o): return str(o["id"])) == ["coin", "free", "no"] and str(req.get("text", "")).contains("Martha could keep one") and str(req.get("text", "")).contains("Haldane"),
+		"put to the household: %s" % str(req.get("title", "")))
+	traded0 = int(sim.dealings.get("traded", 0))
+	sim.Exchange.answer(sim, str(req["id"]), "coin")
+	var tb: Dictionary = O.table(sim)
+	check(str(tb.get("pay", "")) == "coin" and int(sim.dealings.get("traded", 0)) == traded0 + 1 and D.has_mark(sim, "travellers_table", "coin"), "a table for coin: counted as trade, and marked")
+	check(_has_line(_trait_lines(sim, "lives"), sim.clock.date_text(), "began to keep a table for travellers on the road, for coin"), "the mark is on the page under What it lives on")
+	check(O.open(sim, "travellers_table").get("review", false) == true, "once kept, what the director can bring is the question of keeping it on")
+	sim.Money.purse(sim)
+	purse0 = int(sim.purse["cents"])
+	O.passer(sim, p0)
+	var tt: Array = sim.tasks.filter(func(t): return str(t.get("action", "")) == "keep_table")
+	check(tt.size() == 1 and int(tt[0]["covers"]) >= 4 and int(tt[0]["covers"]) <= 6 and is_equal_approx(float(tt[0]["kg"]), int(tt[0]["covers"]) * 0.8) and int(tt[0]["cents"]) == int(tt[0]["covers"]) * 12,
+		"an emigrant family stops: %d to feed, %.1f kg of food, %d cents" % [int(tt[0]["covers"]), float(tt[0]["kg"]), int(tt[0]["cents"])])
+	var covers := int(tt[0]["covers"])
+	_step_days(sim, 1)
+	check(int(tb["covers"]) == covers and int(tb["parties"]) == 1 and is_equal_approx(float(tb["kg"]), covers * 0.8) and int(sim.purse["cents"]) == purse0 + covers * 12,
+		"by the next morning they have eaten: %d fed, an hour of somebody's day, %d cents in the purse" % [covers, covers * 12])
+	check(sim.household.living().any(func(m): return (m.get("history", []) as Array).any(func(h): return str(h.get("event", "")).begins_with("Kept the table"))), "it is in the history of whoever kept the table")
+	# Nobody free, or nothing to spare: the party goes on.
+	p0["day"] = sim.Exchange.today(sim)
+	O.passer(sim, p0)
+	O._table_day(sim, tb, sim.Exchange.today(sim) + 1)
+	check(int(tb["turned"]) == 1 and not sim.tasks.any(func(t): return str(t.get("action", "")) == "keep_table"), "a party nobody had an hour for has gone on by the next morning")
+	sim.stock["food"] = 3.0
+	O.passer(sim, p0)
+	check(int(tb["turned"]) == 2 and not sim.tasks.any(func(t): return str(t.get("action", "")) == "keep_table"), "and with nothing to spare nobody is fed")
+	sim.stock["food"] = 900.0
+	# The 1st of the month: what the children saw of it.
+	var earned0 := int(sim.dealings.get("earned", 0))
+	_to_date(sim, 1827, 1, 1)
+	O._table_day(sim, tb, sim.Exchange.today(sim))
+	check(int(sim.dealings.get("earned", 0)) == earned0 + 1 and int(tb["month_covers"]) == 0, "on the 1st the month's table is counted once with the household's dealings, as coin earned")
+	# A year on: keep it, or close it.
+	info = O.open(sim, "travellers_table")
+	req = O.ask(sim, "travellers_table", info)
+	req["opening"] = "travellers_table"
+	check((req["options"] as Array).map(func(o): return str(o["id"])) == ["go_on", "close"] and str(req["text"]).contains("they fed %d, in 1 parties" % covers), "a year on the household is asked whether to keep it, with what it has come to")
+	res = O.answer(sim, req, "go_on")
+	check(res.is_empty() and not O.table(sim).is_empty(), "kept on: nothing changes")
+	res = O.answer(sim, req, "close")
+	check(O.table(sim).is_empty() and str(res.get("mark", "")).contains("closed their table for travellers, after %d fed" % covers) and sim.chronicle.any(func(l): return str(l["text"]).contains("table for travellers closed")),
+		"closed: the arrangement ends, and the chronicle keeps what it came to")
+	# Asking nothing: more stop, the food goes out, and it is counted as shared.
+	sim.director["arrangements"] = []
+	req = O.ask(sim, "travellers_table", {"cook": "Martha Hale", "why": "41 have passed.", "down": "Haldane"})
+	req["opening"] = "travellers_table"
+	res = O.answer(sim, req, "free")
+	check(str(res.get("way", "")) == "shared" and str(res.get("kind", "")) == "treats" and str(O.table(sim)["pay"]) == "free", "a table asking nothing: counted as shared, and marked under How it treats people")
+	p0["day"] = sim.Exchange.today(sim)
+	O.passer(sim, p0)
+	tt = sim.tasks.filter(func(t): return str(t.get("action", "")) == "keep_table")
+	check(tt.size() == 1 and int(tt[0]["cents"]) == 0, "a party fed there pays nothing")
+	res = O.answer(sim, req, "no")
+	check(str(res.get("way", "")) == "kept" and str(res.get("mark", "")) == "", "and a household that keeps its door a farmhouse door: kept to themselves, no mark")
 
 
 ## The lines of one kind of trait on the page, as "date|text".

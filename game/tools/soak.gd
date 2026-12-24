@@ -187,6 +187,11 @@ func _run() -> void:
 		print("round trips played out: %d" % round_trips)
 	if not hay_deals.is_empty():
 		print("hay changing hands: %s" % str(hay_deals))
+	var dlog: Array = sim.director.get("log", [])
+	print("the director: %d looks, %d came forward, %d fell away; marks: %s; chronicle %d lines" % [dlog.size(), dlog.filter(func(e): return e.has("raised")).size(),
+		dlog.filter(func(e): return e.has("fell_away")).size(), str(sim.Director.marks(sim).map(func(m): return "%s %s (%s)" % [str(m["opening"]), str(m["choice"]), str(m["date"])])), sim.chronicle.size()])
+	for l in sim.Director.Openings.arrangement_lines(sim):
+		print("  bound to: %s" % str(l))
 	if not learned_from.is_empty():
 		print("learned by looking around: %s" % str(learned_from))
 	if player:
@@ -281,7 +286,7 @@ func _answer_everything() -> void:
 ## Step 54: the first of the hard (or open-handed) answers a request offers; else the first that isn't a refusal
 ## (open) or the first there is (hard).
 const HARD_WAYS := ["hard", "share", "pass", "neighbors", "each", "home", "abel", "dear", "decline", "refuse", "cut_all"]
-const OPEN_WAYS := ["give", "free", "together", "shared", "up", "lodge", "abel_thomas", "help", "fair", "lend", "trade", "work", "cut_all"]
+const OPEN_WAYS := ["give", "free", "together", "shared", "up", "lodge", "abel_thomas", "help", "fair", "lend", "trade", "work", "keep", "cut_all"]
 
 
 func _pick_by_ways(opts: Array) -> String:
@@ -439,6 +444,23 @@ func _check_day() -> void:
 						hit = true
 				if hit:
 					_problem("%s: %s lies on the summer pasture" % [day, str(c.get("holder_name", c.get("id", "a lot")))])
+	# The director (step 55): what the household is bound to has someone at the other end, runs no longer than it
+	# was made for, and pays for no more hours than were worked.
+	for a in sim.Director.arrangements(sim):
+		if str(a.get("kind", "")) == "table":
+			if int(a.get("covers", 0)) < int(a.get("parties", 0)) or float(a.get("kg", 0.0)) < 0.0 or int(a.get("cents", 0)) < 0:
+				_problem("%s: the travellers' table has fed %d in %d parties" % [day, int(a.get("covers", 0)), int(a.get("parties", 0))])
+			continue
+		var with: Dictionary = sim.Settlers.find(sim, str(a.get("with", "")))
+		if with.is_empty():
+			_problem("%s: an arrangement with nobody (%s)" % [day, str(a.get("with", ""))])
+		if int(a.get("week", 0)) > int(a.get("weeks", 0)) or sim.Exchange.today(sim) > int(a.get("since_day", 0)) + 7 * int(a.get("weeks", 0)) + 8:
+			_problem("%s: %s's season has outrun its %d weeks" % [day, str(a.get("who", "?")), int(a.get("weeks", 0))])
+		if float(a.get("paid_hours", 0.0)) > sim.Director.Openings._hand_worked(sim, a) + 0.05:
+			_problem("%s: %s paid for %.1f hours and worked %.1f" % [day, str(a.get("who", "?")), float(a.get("paid_hours", 0.0)), sim.Director.Openings._hand_worked(sim, a)])
+	var nx: Dictionary = sim.director.get("next", {})
+	if not nx.is_empty() and sim.Exchange.today(sim) > int(nx.get("due", 0)) + 1 and not sim.household.living().is_empty():
+		_problem("%s: an opening was due to come forward and hasn't (%s)" % [day, str(nx.get("id", ""))])
 
 
 ## A save, loaded back, must hold everything, and must play on exactly as the game it was saved from.

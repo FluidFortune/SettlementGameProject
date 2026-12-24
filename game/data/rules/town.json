@@ -264,5 +264,103 @@
   "valley_so_far": {
     "note": "Step 54. The owner, 22 Dec: \"What I am thinking about is settlement traits that emerge as time passes.\" The valley so far reads the record and says what the place has become; nothing is chosen and nothing gives a bonus (scripts/simulation/traits.gd). The one number here belongs to the reading of how the valley decides, the owner's condition of 24 Dec for the meadows below (\"a community decision unless the Hales turn out to be authoritarian\"): the household has the say when, of the answers it has given to whoever asked something of it (the tally the children watch, kept for the valley as Simulation.dealings), the hard ones (refused, or hard advantage taken) outnumber the open ones (shared, or traded fairly), with at least min_hard_turns hard ones. Put to the owner with the step; his to change.",
     "min_hard_turns": 3
+  },
+  "director": {
+    "note": "Step 55 (owner, 24 Dec 2026: \"Something that actually handles how the game progresses\"). The director decides which opening comes forward next, and when: by these rules. A language model may advise it through an experimental link outside the simulation (off by default); its pick is written into the save. on: false turns the director off. Pacing: it looks once a week; an opening comes forward lead_days after the look; at least min_days_between between two, at most max_a_year in a year; nothing new in the quiet months unless the opening says any_season, nor within quiet_days_after_a_death of a death in the household. Weights: need (how pressing, 0 to 1), fit (how the valley reads: together, apart, alone, none), fresh (not seen lately).",
+    "on": true,
+    "pacing": {
+      "look_every_days": 7,
+      "lead_days": 3,
+      "min_days_between": 28,
+      "max_a_year": 5,
+      "quiet_days_after_a_death": 30,
+      "quiet_months": [
+        12,
+        1,
+        2
+      ],
+      "needs_families": 1
+    },
+    "weights": {
+      "need": 3.0,
+      "fit": 1.5,
+      "fresh": 1.0
+    },
+    "openings": {
+      "hired_hand": {
+        "note": "A hand for the season: a family with hands to spare (min_hands of min_age or more, cabin up) and a thin larder (under when_food_days_below days), when the household has work waiting (a building with its materials in, hay short of the winter's need in haying time, or the woodpile under firewood_days_below in firewood_months) and can pay pay_weeks_in_hand weeks ahead. An hour's work is worth 2 kg of food in the valley (exchange.json values), or 5 cents at Reed's price for food; a day's labour went for about 50 cents in the 1820s. Paid weekly for the hours worked. hard_regard: what the family thinks of half pay; unpaid_regard: of wages not met.",
+        "hours_a_week": 12,
+        "weeks": 12,
+        "food_kg_per_hour": 2.0,
+        "cents_per_hour": 5,
+        "pay_weeks_in_hand": 4,
+        "when_food_days_below": 45,
+        "min_hands": 3,
+        "min_age": 14,
+        "firewood_months": [
+          9,
+          10,
+          11
+        ],
+        "firewood_days_below": 60,
+        "hard_regard": -3,
+        "unpaid_regard": -4,
+        "again_after_days": 180,
+        "any_season": false,
+        "fit": {
+          "together": 0.6,
+          "apart": 0.5,
+          "alone": 0.4,
+          "none": 0.5
+        }
+      },
+      "travellers_table": {
+        "note": "A table for travellers: once the trail is open and enough pass in a year (min_passed_year), a household with food to spare (min_spare_kg beyond its reserve) can keep a table. Each party that stops (stop_chance by kind; free_stop_factor more when nothing is asked) is covers people; a cover takes kg_per_cover of food and the party takes hours_per_party of somebody's day (14 or older); a party nobody had time for goes on unfed. A plain meal at a country house went for about a shilling (12 and a half cents) in the 1820s. A year on, the household is asked whether to keep it (again_after_days).",
+        "min_passed_year": 20,
+        "min_spare_kg": 100,
+        "kg_per_cover": 0.8,
+        "cents_per_cover": 12,
+        "hours_per_party": 1.0,
+        "max_parties_a_day": 3,
+        "stop_chance": {
+          "wagon": 0.5,
+          "rider": 0.5,
+          "drover": 0.6,
+          "walker": 0.7,
+          "emigrants": 0.4
+        },
+        "free_stop_factor": 1.5,
+        "covers": {
+          "wagon": [
+            1,
+            2
+          ],
+          "rider": [
+            2,
+            3
+          ],
+          "drover": [
+            2,
+            3
+          ],
+          "walker": [
+            1,
+            1
+          ],
+          "emigrants": [
+            4,
+            6
+          ]
+        },
+        "again_after_days": 365,
+        "any_season": false,
+        "fit": {
+          "together": 0.6,
+          "apart": 0.5,
+          "alone": 0.5,
+          "none": 0.5
+        }
+      }
+    }
   }
 }

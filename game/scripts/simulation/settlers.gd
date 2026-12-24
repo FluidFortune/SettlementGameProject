@@ -188,6 +188,7 @@ static func _leaving_day(sim, n: Dictionary) -> void:
 static func leave(sim, n: Dictionary, why: String) -> void:
 	n["left"] = sim.clock.date_text()
 	n["left_why"] = why
+	sim.Director.chronicle(sim, "left", "The %s left the valley: %s." % [plural(n), why.substr(0, 1).to_lower() + why.substr(1)])
 	n["plan"] = []
 	for m in n["members"]:
 		if Household.is_alive(m):
@@ -355,6 +356,7 @@ static func _arrive(sim, a: Dictionary) -> void:
 		_stake_claim_under_rule(sim, n, allowed_acres(sim, a), sim.agreements[0])
 	sim.announce("Neighbors", str(a.get("announcement", "A family has come up the valley.")))
 	sim.log_event("The %s have arrived and camped on their new claim." % plural(n))
+	sim.Director.chronicle(sim, "came", "The %s came to the valley." % plural(n))
 	sim.world_changed.emit()
 
 

@@ -522,7 +522,7 @@ static func _settle(sim, d: Dictionary) -> void:
 		var n: Dictionary = Settlers.find(sim, str(d["creditor"]))
 		if not n.is_empty():
 			_regard(sim, n, "hales_paid", "The %s paid what they owed" % sim.household.plural())
-	else:
+	elif not bool(d.get("quiet", false)):  # a hired hand's week of hours (step 55) is no debt paid off
 		sim.log_event("%s have paid what they owed (%s)." % [_cap(name_of(sim, debtor)), _amount_text(sim, str(d["good"]), float(d["amount"]))])
 
 
@@ -1159,6 +1159,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 		return true
 	if str(req["kind"]) == "summer_pasture":
 		sim.Pasture.answer(sim, req, option_id)
+		return true
+	if str(req["kind"]) == "opening":
+		sim.Director.answer(sim, req, option_id)  # a path the director brought forward (step 55)
 		return true
 	var n: Dictionary = Settlers.find(sim, str(req["from"]))
 	if n.is_empty():

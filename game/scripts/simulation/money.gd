@@ -45,6 +45,7 @@ static func cents_for(sim, kg: float, policy: String) -> int:
 static func passer(sim, p: Dictionary) -> void:
 	sim.Trader.passer(sim, p)
 	sim.Settlers.barter_with(sim, p)
+	sim.Director.Openings.passer(sim, p)  # and may stop to eat, where the household keeps a table (step 55)
 	if sim.clock.year < int(R(sim).get("from_year", 1826)):
 		return
 	var buy: Array = (R(sim).get("buy_kg", {}) as Dictionary).get(str(p.get("kind", "")), [0, 0])
