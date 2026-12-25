@@ -56,6 +56,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("hungry"):
 		await _run_hungry()
 		return
+	if OS.get_cmdline_user_args().has("sickness"):
+		await _run_sickness()
+		return
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
 		return
@@ -4869,6 +4872,186 @@ func _run_hungry() -> void:
 	_only_section("Game")
 	await _settle()
 	await _shot("%s_10_the_measure" % prefix)
+	quit(0)
+
+
+## The Game section opened and scrolled down to its part on sickness (the switch, how it stands, the door).
+func _sickness_in_view() -> void:
+	_only_section("Game")
+	await _frames(4)
+	var hud = main._hud
+	var scr: ScrollContainer = hud._pane_scroll
+	scr.scroll_vertical = maxi(int(hud._sick_on.global_position.y - scr.global_position.y) + scr.scroll_vertical - 34, 0)
+	await _frames(2)
+
+
+## The rule for sickness (step 60): a game in the valley of 1826 with its own luck, as a game a person starts has
+## (luck=N; the write-up says which, and that it is one of the games in which the canker rash came). Played the plain
+## way: the household carries on, and sends Abel when a watcher is asked for. dry: no pictures, the journal only.
+##   xvfb-run ... godot --path game -s res://tools/playthrough_shots.gd -- sickness luck=66 [until=1827-06-01] [dry]
+func _run_sickness() -> void:
+	var prefix := _arg_value("prefix", "sickness")
+	var dry := OS.get_cmdline_user_args().has("dry")
+	var hud = main._hud
+	var S = sim.Sickness
+	var yaw := _arg_value("yaw", "200").to_float()
+	hud.set_panel_collapsed(false, false)
+	sim.new_world("valley_1826")
+	S.set_luck(sim, _arg_value("luck", "66").to_int())
+	await _frames(6)
+	sim.set_speed(0)
+	while hud._announce.visible:
+		hud._close_announce()
+	var from := journal.size()
+	var home: Vector3 = main.homestead_position
+	var until: PackedStringArray = _arg_value("until", "1827-07-01").split("-")
+	print("the valley of 1826, luck %d: %s" % [int(sim.sickness["luck"]), S.status(sim)])
+	_hungry_to(false, 10, 1, 10)
+	_look(home, 70.0, -32.0, yaw)
+	if not dry:
+		await _sickness_in_view()
+		await _settle()
+		await _shot("%s_1_the_switch" % prefix)
+	var done := {}
+	var guard := 0
+	while guard < 24 * 900 and not (sim.clock.year == int(until[0]) and sim.clock.month == int(until[1]) and sim.clock.day == int(until[2])):
+		sim.step_hour()
+		guard += 1
+		sim.set_speed(0)
+		var title := str(hud._announce_title.text) if hud._announce.visible else ""
+		# A notice that comes at dawn is looked at an hour on, in the light (the same in a dry run, so the two play alike).
+		if (("is abroad" in title and not done.has("abroad")) or (title.begins_with("The canker rash  ·") and not (done.has("first") and done.has("over")))) and sim.clock.hour < 7:
+			continue
+		# Word comes up the road.
+		if not done.has("abroad") and "is abroad" in title:
+			done["abroad"] = true
+			print("  %s: the notice: %s" % [sim.clock.date_text(), title])
+			if not dry:
+				_hungry_cards_away()
+				_only_section("")
+				_look_beside(home, 64.0, -32.0, yaw, 6.0, 40.0)
+				await _settle()
+				await _shot("%s_2_word_comes_up_the_road" % prefix)
+		# The first of it in the valley.
+		if not done.has("first") and title.begins_with("The canker rash  ·") and S._open_outbreak(sim):
+			done["first"] = true
+			print("  %s: the notice: %s" % [sim.clock.date_text(), str(hud._announce_text.text).left(200)])
+			if not dry:
+				_hungry_cards_away()
+				_only_section("")
+				_look_beside(home, 64.0, -32.0, yaw, 6.0, 40.0)
+				await _settle()
+				await _shot("%s_3_in_the_valley" % prefix)
+		if not done.has("over") and title.begins_with("The canker rash  ·") and not S._open_outbreak(sim) and done.has("first"):
+			done["over"] = true
+			print("  %s: the notice: %s" % [sim.clock.date_text(), str(hud._announce_text.text).left(240)])
+			if not dry:
+				_hungry_cards_away()
+				await _sickness_in_view()
+				_look_beside(home, 64.0, -32.0, yaw, 6.0, 40.0)
+				await _settle()
+				await _shot("%s_8_gone_from_the_valley" % prefix)
+		while hud._announce.visible:
+			hud._close_announce()
+		if sim.clock.hour != 7:
+			continue
+		# The cards: the door (carry on), a watcher (Abel, who has had it, if he is offered).
+		for r in sim.requests.duplicate():
+			if str(r["status"]) != "pending":
+				continue
+			var kind := str(r["kind"])
+			var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+			var pick := str(ids[0])
+			for want in ["share", "give", "gift", "lend", "trade", "accept", "yes"]:
+				if ids.has(want):
+					pick = want
+					break
+			if kind == "sickness_door":
+				pick = _arg_value("door", "open")
+				if not done.has("door"):
+					done["door"] = true
+					print("  %s: asked: %s / %s" % [sim.clock.date_text(), str(r["title"]), str(r["text"])])
+					if not dry:
+						hud.show_request(str(r["id"]))
+						_only_section("")
+						_look(home, 60.0, -30.0, yaw)
+						await _settle()
+						await _shot("%s_4_keep_to_ourselves" % prefix)
+			elif kind == "watch_sick":
+				pick = str(ids[0])
+				for id in ids:
+					var who: Dictionary = sim.find_person(str(id).trim_prefix("send:"))
+					if str(id).begins_with("send:") and S.has_had(who, "canker_rash"):
+						pick = str(id)
+						break
+				if not done.has("watch"):
+					done["watch"] = true
+					print("  %s: asked: %s / %s" % [sim.clock.date_text(), str(r["title"]), str(r["text"])])
+					if not dry:
+						hud.show_request(str(r["id"]))
+						_only_section("")
+						var asking: Dictionary = sim.Settlers.find(sim, str(r["from"]))
+						var theirs: Dictionary = sim.find_any_building(str(asking.get("home", "")))
+						_look(WorldData.vec3(theirs["position"]) if not theirs.is_empty() else home, 60.0, -30.0, yaw)
+						await _settle()
+						await _shot("%s_6_a_watcher_asked_for" % prefix)
+			hud._answer_request(str(r["id"]), pick)
+			_hungry_cards_away()
+		# Somebody down with it, two days in (who nurses them is on the card by then): one of the household if any is.
+		if not done.has("card") and S._open_outbreak(sim):
+			var down: Array = []
+			for h in S.houses(sim):
+				for m in h["people"]:
+					if S.ill_with(m) != "" and not (m["illness"].get("by", []) as Array).is_empty():
+						down.append(m)
+			var ours: Array = down.filter(func(m): return S._is_hale(sim, m))
+			var o: Dictionary = sim.sickness["outbreaks"][-1]
+			if not ours.is_empty() or (not down.is_empty() and S.today(sim) - int(o["began_no"]) >= 6):
+				done["card"] = true
+				var who: Dictionary = ours[0] if not ours.is_empty() else down[0]
+				print("  %s: the card of %s: %s" % [sim.clock.date_text(), str(who["name"]), " / ".join(PackedStringArray(S.person_lines(sim, who)))])
+				if not dry:
+					_only_section("Neighbors")
+					hud.show_person(str(who["id"]))
+					var hh: Dictionary = S._house_of(S.houses(sim), who)
+					_look(Vector3(float(hh["x"]), 0.0, float(hh["z"])), 46.0, -30.0, yaw)
+					await _settle()
+					await _shot("%s_5_down_with_it" % prefix)
+					hud._card.visible = false
+		# The worst of it: the morning the most are down at once so far, a week or more in.
+		if S._open_outbreak(sim) and not dry:
+			var o2: Dictionary = sim.sickness["outbreaks"][-1]
+			var down_now := 0
+			for h in S.houses(sim):
+				down_now += (h["people"] as Array).filter(func(m): return S.ill_with(m) != "").size()
+			if down_now >= int(_arg_value("many", "6")) and not done.has("many"):
+				done["many"] = true
+				print("  %s: %d down at once: %s" % [sim.clock.date_text(), down_now, S.status(sim)])
+				await _sickness_in_view()
+				_look(home.lerp(WorldData.vec3(sim.find_building("building_000001")["position"]), 0.5), 150.0, -34.0, yaw)
+				await _settle()
+				await _shot("%s_7_the_valley_with_it" % prefix)
+	print("the valley of 1826, luck %d, on %s: %s" % [int(sim.sickness["luck"]), sim.clock.date_text(), S.status(sim)])
+	for l in S.past_lines(sim):
+		print("  ", l)
+	print("  the road came in: ", sim.sickness.get("chances", {}))
+	for i in range(from, journal.size()):
+		var l := journal[i]
+		for word in ["canker rash", "nursing", "to watch", "of watching", "keep to themselves", "carry on as they were", "door is open", "scholars", "Word comes", "burned itself out", "has died"]:
+			if word in l:
+				print("    | ", l.left(190))
+				break
+	if not dry:
+		while sim.clock.hour != 11:
+			sim.step_hour()
+		sim.set_speed(0)
+		while hud._announce.visible:
+			hud._close_announce()
+		_hungry_cards_away()
+		await _sickness_in_view()
+		_look(home, 70.0, -32.0, yaw)
+		await _settle()
+		await _shot("%s_9_the_record" % prefix)
 	quit(0)
 
 
