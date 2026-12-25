@@ -1746,6 +1746,125 @@ Owner, 24 Dec, asked "Want me to build the peopled valley and the hungry winter 
   the township takes about 1.7 seconds in one go, on the day the plan is answered, or on 28 March 1827 if it never
   was: a stall that was already there and was first measured here. A fever is not built.
 
+## A rule for sickness, with its switch (24 Dec, step 60)
+
+Owner, 24 Dec, asked "Want me to start on the land round the valley next?": "Yes. And a rule for sickness should be
+written." And while it was being built: "We should probably make sickness a rule that can be turned on and off."
+
+- **What there was.** One sickness, the flux, which comes from the water. Nobody could take anything from anybody.
+  Step 59 left "a fever" unbuilt for that reason: it needed a rule, not a number.
+- **The rule** (`data/rules/sickness.json`, `scripts/simulation/sickness.gd`). A sickness is caught from somebody.
+  It never starts in the valley by itself. It shows some days after it is taken, and can be passed on from the day
+  before it shows; it runs its days and takes a toll on health each day; and whoever comes through it is safe from
+  it for good. The sicknesses are data, a list; the rule is the same for any of them.
+- **One sickness to begin with: the canker rash**, which is what Vermont called scarlet fever. A sore throat, a
+  fever, a red rash; a child's sickness mostly. It shows 2 to 5 days after it is taken and lasts 7 to 11. How hard
+  it takes somebody is settled the morning it shows: lightly (45 in 100), plainly (38), badly (13), very badly (4),
+  which is 20, 45, 80 or 125 of the 100 that health is counted in, for a child of three to nine who is nursed; a
+  little more for the very young, less for the older, and a third as much again for anybody nobody is nursing. So
+  of nursed children of three to nine in full health about one in twenty-five dies (those it takes very badly);
+  the older and the grown come through even that if they are nursed and were well; and more die of the unnursed,
+  the very young and the hungry. Gallup's Sketches of Epidemic Diseases in the State of Vermont (1815) gives a Dr. Bowen's count for
+  Reading in 1803 and 1804: about two hundred cases, ten of them fatal. One in twenty.
+- **Who has had it already.** Everybody in the valley either had it where they lived before or did not: settled once
+  for each person by the age they were when they came (nobody under three; 4 in 100 at three to five, 12 at six to
+  nine, a quarter at ten to fifteen, 4 in 10 of the grown, half of those over thirty). These shares are the game's
+  estimate for hill towns where it came through at intervals of years. Of the Hales, Abel and Thomas have had it;
+  Martha and Ruth have not. Of the fourteen people of the 1826 valley, six have.
+- **The country below.** On the first of a month it may begin to go about in the towns below (4 in 100 in the cold
+  months, down to 1 in 200 in summer: about one winter in four), for 60 to 150 days. Word comes up the road, as a
+  notice that says who of the household has had it, and word again when it has burned out. Only while it is abroad
+  can it come into the valley.
+- **How it comes: with people who stop.** A family come to settle (1 in 5 has one of its own coming down with it);
+  a party fed at the household's table, lodged, or met at the door; a passer a family trades with on the road; a
+  party stopped at the trading post, and when that is an emigrant family's wagon, the children of the houses near
+  the post are among its children. A party on the road carries it 12 times in 100 (an emigrant family's wagon 24),
+  which is set high on purpose: it stands for all the valley's dealings with the towns below while the sickness is
+  there, of which the parties on the road are the part the game counts. Then each person near them takes it or
+  not, by the hours and by age.
+- **How it passes.** In the house, 12 in 100 a day for a child who has not had it (a quarter of that for the grown).
+  Anywhere people of different houses are together, 4 in 100 for each hour: the schoolroom (four hours, everybody
+  in it); the children of houses within 300 m of each other, an hour and a half a day; a day's work at another
+  house, either way; a night watching by a sickbed; the store's counter.
+- **What can be done is what could be done then.**
+  *Nursing.* Somebody well of the house, fourteen or older, the women first as it was: three hours a day for each of
+  the sick, off their own working day (for a neighbour family too: their day's work is the less). The worst off are
+  seen to first. Who is left over goes unnursed.
+  *Watching.* Neighbours watched at night with each other's sick. A family with two down, or one badly, asks the
+  household for a watcher: four nights of three hours, of Abel or of Martha, and the card says which of them has
+  had it. Sent: the family thinks the better of the Hales (+4) and the watcher is three hours short the next day,
+  and may take it if they have not had it. Declined: the less (-3). When the household's own are down, a family
+  that thinks well of it (+5 or more) sends somebody unasked.
+  *Keeping to ourselves.* When it is first in the valley and somebody of the household can still take it, the
+  household is asked once: keep to ourselves until it has passed, or carry on. Kept to itself, its children stay
+  from school, from the other children and from the wagons at the post; no travellers are fed at the table; work
+  owed either way waits (and nobody is made late by the wait); nobody is sent to watch, and a family that would
+  have asked thinks the less of the Hales (-2). It can be shut or opened at any time in the Game section while a
+  sickness is abroad or in the valley, and opens by itself when it is neither.
+  *The school* keeps through it, the sick at home, until a quarter of the scholars are down at once; then it is
+  broken up until the valley is clear. It does not keep on a day the teacher is down.
+- **The switch** (owner). In the Game section: "Sickness passes from person to person", with how it stands under it.
+  Saved with each game. On in a new game in the two ways without a goal (the valley from 1824, and from 1826). Off
+  in a game saved before this step, so a game being played goes on as it was until its player says otherwise; and
+  off in the three ways with a goal, because what they ask was measured without it (`"sickness": "off"` in
+  `scenarios.json`). Switched off in the middle of an outbreak: those down with it are well, nobody is coming down,
+  the cards are put away, the school keeps; the dead stay dead. Off, the rule does nothing at all, and that was
+  measured (below).
+- **Luck, and who people are.** Nothing in the rule draws on the simulation's own run of chances, so switching it on
+  moves nothing else. Who has had it before they came is settled by the world's seed: they are the same people in
+  every game. What happens (when it is abroad, who carries it, who takes it, how hard) is settled by the day, the
+  people and the game's luck, a number kept in the save. An unattended run uses the world's seed for it and plays
+  the same every time; in that world nothing is abroad until October 1830. **A game a person starts is given its
+  own luck**, so sickness comes differently from one game to the next, though the weather and the families do not.
+  This is Claude's call and the owner's to overrule: it answers for sickness alone a question that is still open
+  for the weather.
+- **To try it.** Since it may be years before word comes, the Game section has a button, shown while nothing is
+  about: "Let it go about below". Word comes up the road that day, as it would by itself; whether it comes into the
+  valley is as it would be. SimCity's menu of disasters did the same for its fires and floods.
+- **Measured: off, it is not there.** Three unattended runs that were made before the rule were made again with it
+  off, and ended at the same fingerprint: the owner's valley a year on from October 1827, and the hungry winter by
+  itself and with the pigs killed. The valley's record was made again with the rule off and is the committed file
+  but for the rule's own empty entry. With the rule on and nobody sick, three weeks of October 1826 are the same
+  three weeks as with it off (a check in the suite).
+- **Measured: on.** *The tool's own game* (the world's seed for luck): the valley from March 1824 to October 1828,
+  the road in the valley 798 times (432 parties at the post, 230 trades on the road, 108 at the table, 13 families,
+  15 at the door or lodged): no word, no sickness, no problems. *Twelve games of two years from the valley of 1826,
+  each with its own luck:* in seven no word ever came; in five it did, nine times in all; in four of those it came
+  into the valley, five outbreaks, of 8, 15, 16, 22 and 24 people in 4 to 10 houses (the four that had ended by
+  the last day lasted six to twelve weeks); one died, a boy of seven, in the outbreak of 24, which went through the
+  school in its winter term (with 6 of the 21 scholars down it broke up on the sixth day). 1 of 85. *Twenty games chosen because it is abroad in their
+  first winter*, played to May 1827, when the valley is four or five houses: it came in during that first season
+  in eight, one to five people each time, and nobody died.
+- **The pictures' game** (luck 97, the valley of 1826; one of the eight). Word comes on 1 December 1826. On 11
+  January Lydia Pratt, nine, has it: an emigrant family's wagon had stopped at the post. The household carries on.
+  On the 13th Ruth has it, and Martha nurses her; on the 17th Martha has it, lightly; Abel nurses them both, and
+  Jonas Reed, who thinks well of the Hales, comes unasked to watch four nights. All three are over it by the 28th;
+  on 6 February the valley is clear. In March a peddler trading with the Ashbys brings it again: Daniel and
+  Abigail, then two of the Whitlocks, who had come on the 28th; each family asks for a watcher, and Abel, who has
+  had it, goes both times. Seven took it in the two; nobody died.
+- **Found on the way.** A game saved and loaded played on the same, but the same game saved twice was not the same
+  text (a whole number written by the game and one read back from a file are written differently): the rule's
+  counts are made whole again on loading, as the ways' are. The valley's page counted "Fell ill with the canker
+  rash" as an illness named "Fell ill with the canker rash". A person watching at one house was offered again for
+  the next.
+- **Checked.** 48 new checks, 1,236 in all: where a game begins with the rule on and off; a game from before it;
+  the same people whenever it is switched on; a game's own luck; on with nobody sick it moves nothing; none comes
+  when none is abroad; word; a party carrying it; a family; the day before it shows; the morning it shows; the
+  card; nursing and its hours; a day's toll, nursed and not; in the house; nobody to nurse; a neighbour who comes
+  unasked; over it and safe; the valley clear and the record; play with the door shut and open; a day's work; a
+  watcher asked for, sent, declined; the door shut on one who asks; the schoolroom, and its breaking up; saved and
+  loaded in the middle of it; a death; switched off, and on again. Unattended, all "no problems": the three above
+  with their fingerprints; the plain valley for 4.6 years with 19 round trips; a game with two outbreaks (luck 9)
+  with 8 round trips, one of them in the middle of the first. The title screen: 39 checks, none failed. The
+  pictures: `playthrough_shots.gd -- sickness luck=97`.
+- **Not done, and known.** One sickness. The numbers are estimates, and the two that matter most (how often it is
+  abroad, how often a party carries it) are set for the game, not from a source. Neighbour families do not watch
+  with each other, only with the Hales and the Hales with them. Nothing is done for the sick but nursing: no
+  doctor, no remedy. The schoolroom breaks up by a count, not by anybody's decision. A traveller is still let in at
+  the door by the player's own answer while the household keeps to itself. The three ways with a goal start with it
+  off; whether the hungry winter should have a fever in it is the owner's to say. In a tool's game (and so in the
+  valley's record, the tests and the pictures of earlier steps) nothing is abroad before October 1830.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
@@ -2310,13 +2429,18 @@ hurricanes, tornados, even post-missle/nuclear strike) would be interesting chal
   by rule, since nobody mapped them; map data's terms (OpenStreetMap asks credit and share-alike) looked at before
   anything ships.
 - *Order proposed:* the opening screen (done, step 57); the first scenarios on the valley (two done, step 58); a
-  peopled valley to start from, and with it the hungry winter (done, step 59) and a fever (not built: the flux is
-  the only sickness the simulation has, and it comes from the water, so a fever is a rule to write first, not a
-  number to change); the country; a made landscape; real places; the city's scenarios when there is a city. His to
-  change.
+  peopled valley to start from, and with it the hungry winter (done, step 59) and a fever (the rule is written,
+  step 60: sickness that passes from person to person, with a switch; no way to play is built on it yet); the
+  country; a made landscape; real places; the city's scenarios when there is a city. His to change.
 - *Raised by step 59, for a later step:* a second look at the hungry winter once a careful player has tried to keep
   the sow; whether a way's start record should be one of several (other seeds, other histories: a valley that
   thinks ill of the Hales); a quicker laying out of the township (1.7 s in one go).
+- *Raised by step 60, for a later step:* a way to play built on the rule (a winter the canker rash comes: a goal
+  that is the player's to meet would have to be found first, as for the others); the hungry winter with a fever in
+  it, if the owner wants one; other sicknesses, each a few lines of data (measles, the whooping cough; smallpox,
+  and the kine pox given against it, which New England knew by then); neighbours watching with each
+  other; the school broken up by the district's decision, not a count; whether sickness should come the same in
+  every game, as the weather does, or the weather differently in each, as sickness now does.
 
 **Unreal for Settlement? Not for now (owner, 24 Dec).** "Also what would be the requirements if we moved this to
 Unreal Machine? I think I want to stay in GoDot for now. Licensing becomes more complicated once the game goes to

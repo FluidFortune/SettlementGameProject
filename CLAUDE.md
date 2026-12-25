@@ -104,6 +104,17 @@
   Hales do, so a goal about them is a test only where the way takes away what every household lives on and leaves
   the player something to give (the hungry winter: the Hales' pigs). `playthrough_shots.gd -- hungry` is its
   pictures' run.
+- Sickness that passes from person to person (owner, 24 Dec: "a rule for sickness should be written", and "We should
+  probably make sickness a rule that can be turned on and off"): `data/rules/sickness.json`, read by
+  `scripts/simulation/sickness.gd`. The switch is in the Game section and saved with the game. **Off, the game must
+  play exactly as it did before there was a rule**: after a change to it, a run with it off must end at the
+  fingerprint it had (`soak.gd` leaves the rule's own record out of the fingerprint when it is off; the three ways with
+  a goal start with it off, and so does any game saved before step 60). It never draws on the simulation's run of
+  chances: who has had a sickness before they came goes by the world's seed, what happens by the game's luck, a number
+  in the save (the world's seed in a tool's game, where nothing is abroad before October 1830; a game a person starts
+  is given its own in `hud.gd`). To see it at work: `soak.gd -- way=valley_1826 years=2 seed=1 roundtrip sick=luck:9`
+  ("no problems"; two outbreaks), and `playthrough_shots.gd -- sickness luck=97` for the pictures. A new sickness is
+  a new entry in the rules file; nothing comes into the valley except with people who stop, while it is abroad.
 - The engine stays Godot for now (owner, 24 Dec: "I think I want to stay in GoDot for now"). Unreal is tried only for
   the look of the Los Angeles scenario, on his MacBook Pro; nothing of Settlement is ported.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).

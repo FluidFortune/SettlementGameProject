@@ -227,11 +227,20 @@ every family comes through, and no pig is left. A family with nothing left to ea
 On the title screen what a way is, is said beside the list. **Known gaps:** no run has kept the valley and the sow
 both; one record, one seed; the same weather every time; the Ashbys' cattle starve whatever is done; a fever is not
 built (it needs a rule, not a number); laying out the township stalls the game for about 1.7 s, once.
+**Built (step 60): a rule for sickness, with its switch** (owner: "a rule for sickness should be written", and "a
+rule that can be turned on and off"). A sickness caught from somebody: abroad in the towns below some winters, it
+comes up the road with people who stop, shows days later, passes in the house, at play, at work, in the schoolroom
+and by a sickbed, and leaves those who come through it safe. One to begin with, the canker rash (scarlet fever).
+Somebody of the house nurses; neighbours watch at night; the household may keep to itself; the school breaks up
+when a quarter are down. The switch is in the Game section and saved with the game: on in a new game in the two
+ways without a goal, off in older saves and in the three ways with a goal. Off, the game is as it was (measured).
+A game a person starts has its own luck with it. **Known gaps:** one sickness; the numbers are estimates; no way to
+play is built on it; neighbours watch only with the Hales; in an unattended game nothing is abroad before 1830.
 **Proposed order for the rest:** the country; a made landscape (seeded, checked for what the simulation needs);
-real places; a city's scenarios when there is a city; a fever when sickness has more rules than the flux.
+real places; a city's scenarios when there is a city; a way to play with a fever in it, now that there is a rule.
 **Known gaps they would meet:** no fire, drought or storm in the simulation; nothing at the scale of a town. See
 design-notes, "The title screen", "The first ways to play", "A valley with families in it to start from, and the
-hungry winter" and Considering.
+hungry winter", "A rule for sickness, with its switch" and Considering.
 
 ## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the land not started
 The main game stands at step 53 (3 Dec); the three weeks since went to the scenarios. Back on it, the owner: the
