@@ -21,7 +21,7 @@ E = lambda t: html.escape(t, quote=False)
 Q1 = '"We should probably have an intro screen that gives you the game modes and load/save."'
 Q2 = ('"I mean the games we have for the GameLab have better intro screens. MurderHockey and Cascades for example. '
       'There has to be something like that for Settlement."')
-TREE = '../decisions/the-scenarios.html#an-opening-screen-with-the-game-modes-and-load-and-save'
+TREE = '../decisions/ways-to-play.html#an-opening-screen-with-the-game-modes-and-load-and-save'
 
 T56 = 'A link to a language model'
 T57 = 'The title screen'
@@ -133,7 +133,7 @@ def go():
         s = s2
         old_next = re.search(r'<li><span class="badge next">Next</span>.*?</li>', s).group(0)
         new = ('<li><span class="badge done">Done</span> A title screen: the game opens on the valley as it was left, with Continue, a new game, the saved ones and how to play</li>'
-               '<li><span class="badge next">Next</span> <a href="decisions/the-scenarios.html#scenarios-as-in-the-early-simcity-games">The first scenarios on the valley</a>, of its own time: a hungry winter, a flood year, a summer of frost; '
+               '<li><span class="badge next">Next</span> <a href="decisions/ways-to-play.html#scenarios-as-in-the-early-simcity-games">The first scenarios on the valley</a>, of its own time: a hungry winter, a flood year, a summer of frost; '
                'then <a href="decisions/the-land-round-the-valley.html">the land round the valley</a>, from 1828 (<a href="design/plan-1828.html">a plan for it</a> is written); '
                'and <a href="decisions/memory-paths-and-a-director.html">more paths for the family</a>, as the owner strikes from and adds to the list</li>')
         s = s.replace(old_next, new, 1)
