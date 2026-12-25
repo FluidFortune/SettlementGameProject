@@ -248,7 +248,7 @@ STANDS = {
 S14 = [  # the document's "Persistent data" list against the game
     ('Original terrain elevation', 'part', 'Partly', 'One description of the valley in the zone record. Nothing changes it yet, so there is no separate original.'),
     ('Current terrain elevation', 'todo', 'Not yet', 'No earthworks, so no second surface.'),
-    ('Natural watershed boundaries', 'part', 'Partly', 'The creek has a catchment (its area turns rain and snowmelt into flow). It isn\'t on a map: the game is one valley.'),
+    ('Natural watershed boundaries', 'part', 'Partly', 'The creek has a catchment (its area turns rain and snowmelt into flow), and since step 61 the line of it is in the region record and on the map: 32 km² above the valley. It is a line on a sketch; the ground inside it is not made.'),
     ('Original stream alignment', 'part', 'Partly', 'One alignment, fixed in the zone record.'),
     ('Modified stream alignment', 'todo', 'Not yet', 'Nothing straightens, moves or diverts the creek.'),
     ('Seasonal flow characteristics', 'done', 'In the game', 'Base flow by month, runoff, snowmelt, floods, low water and ice, from the weather.'),

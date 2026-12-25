@@ -39,8 +39,9 @@
   game/docs/plan-1828-the-country.md, so change the plan there and run it again), design/plan-the-director.html +
   plan-the-director-2.html (Claude's plan for memory, paths, the director and the link to a language model, put with
   the design documents at the owner's word, 24 Dec; plan_director.py builds it from game/docs/plan-the-director.md),
-  and design-tracker.html (the idea
-  tracker, on its own page; design_extra.py; it is full: a new row needs a second page). The generators are in
+  and design-tracker.html + design-tracker-2.html (the idea
+  tracker, on two pages since step 61, the ideas in their order, half on each; design_extra.py; each page is near
+  eight screens, so a longer note may need the split moved). The generators are in
   sitegen/ in this repo; the PDFs they read are not. Run order:
   the generators, then paginate.py, then footer.py, then check_site.py. Don't call the handoff "Volume II" (that's
   Peter's label; the original site was Volume I). Images by others stay in, credited with a source link (owner's call).

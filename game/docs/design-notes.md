@@ -1920,7 +1920,7 @@ have shown the path with Open Street Maps."
   before). Up to the old furthest view fair-weather haze is exactly as it was; past it the haze thins as the view
   draws back, or the country would be lost in it. A box in the Game section, "Draw the land round the valley"
   (kept with the settings), turns it off: then the view keeps to the valley as before.
-- **What it costs to draw.** 271,394 triangles and 5 draws more (108,144 of ground, the rest the trees). The plan
+- **What it costs to draw.** 271,394 triangles and 5 draws more (108,144 of ground, nearly all the rest the trees). The plan
   says "the frame time on the MacBook Air is measured before and after the land beyond is drawn": that can only be
   done on the MacBook Air, so the Game section has a button, "Measure the drawing", which takes six seconds from
   where the view is (three with the land hidden, three with it drawn, the frame rate let run free) and says both.

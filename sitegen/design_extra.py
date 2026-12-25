@@ -71,14 +71,14 @@ TRACK = [
     ('Detailed households, simpler neighbors', 'In the game', 'done', f'The Pratts run on a daily plan ({L(18)}).', 'Handoff §5, §31'),
     ('Exchange between households, with careful bookkeeping', 'In the game', 'done', f'Goods and work between real stores, a ledger, debts, requests and deals ({L(19)}).', 'Handoff §4, §27'),
     ('Ownership records and labor accounting per household', 'In the game', 'done', f'Work between households is in the ledger by person and household ({L(19)}); founding households, holdings and leases are recorded ({L(26)}).', 'Handoff §26, §27'),
-    ('A reusable decision engine; the first agreement as its first entry', 'Proposed', 'part', 'Triggered by conditions, not dates.', 'Handoff §28'),
+    ('A reusable decision engine; the first agreement as its first entry', 'Groundwork', 'part', f'Triggered by conditions, not dates. A director now decides by rules what comes forward next, from openings the simulation already has rules for; two are built ({L(55)}). An experimental link, off by default, lets a language model pick among what the rules allow ({L(56)}).', 'Handoff §28'),
     ('Households argue from their circumstances, not scripted lines', 'Agreed', 'done', 'Abel\'s pro-private-ownership line in the sample farmland card is out for now; it may fit later if he turns out to be "that guy."', 'Handoff §22'),
     ('Record founding households now', 'In the game', 'done', f'The Hales and the Pratts, recorded with the first agreement, for a later dispute over founders\' privileges ({L(26)}).', 'Agreement letter; handoff §30'),
     ('The farmland question: cooperative, private, mixed or postpone', 'Open', 'next', f'The owner, 3 December: first a summer pasture of wild grass on the valley\'s high ground from 1827 (built: {L(53)}); from about 1828, when the uplands plainly won\'t carry the hay, the adjacent land, pasture first and farmland later, and where exploration and the region begin.', 'Handoff §10–14'),
     ('Event types: foundational, player decision, emergent, consequence', 'In the game', 'done', f'Ezra Pratt\'s curing offer is a player decision fixed to a date, with consequences that run on: pigs, a smokehouse, paid work, regard ({L(20)}).', 'Agreement letter'),
     ('Humor: petitioners, a livelier journal, the suspiciously wealthy relative', 'Later', 'todo', f'Petitioners exist now (the Pratts\' requests, {L(19)}). The owner, before 0.0.4: "At this stage keep things plain. Humor later. This era feels humorless."', 'Handoff §4'),
     ('A family that leaves when it is treated badly', 'In the game', 'done', f'The Pratts leave when they think badly of the Hales for long enough; hunger counts only after the curing offer. A warning first, a chance to mend ({L(21)}).', 'Owner; handoff §15–17'),
-    ('Community character from behavior (cohesion, trust, autonomy…)', 'Groundwork', 'part', f'The Hales\' children now watch how their father deals with the neighbors, and each child keeps a tally (shared, traded, kept, refused) ({L(20)}); from 1826 it takes in the hay money too, and Thomas\'s card says what he\'s learning from it ({L(35)}). Whether the Hales build a co-op or become the valley\'s proprietors is left to the player.', 'Handoff §15–17, §29'),
+    ('Community character from behavior (cohesion, trust, autonomy…)', 'Groundwork', 'part', f'The Hales\' children now watch how their father deals with the neighbors, and each child keeps a tally (shared, traded, kept, refused) ({L(20)}); from 1826 it takes in the hay money too, and Thomas\'s card says what he\'s learning from it ({L(35)}). Whether the Hales build a co-op or become the valley\'s proprietors is left to the player. A page, The valley so far, now reads the record and says what the place has become, each line with its date, and every answer the household gives a neighbor is counted ({L(54)}).', 'Handoff §15–17, §29'),
     ('The creek as a real barrier; a footbridge the player places', 'In the game', 'done', f'Wading by depth, current and age; ice; floods stop everyone. The footbridge snaps square to the creek, a path wears in to it, and a big flood can take it ({L(22)}).', 'Early game §2, §25'),
     ('Paths to wagon tracks, as traffic grows', 'In the game', 'done', f'Traffic up the valley is counted; in summer 1826 a wagon trail is cut behind the Hales\' lot, together or not ({L(25)}). The player cuts more ({L(47)}).', 'Early game §3; owner'),
     ('A project queue with priorities, suspend and resume', 'In the game', 'done', f'Projects in the player\'s order, set aside and taken up again; outside help goes to the top ({L(24)}).', 'Early game §21'),
@@ -93,7 +93,7 @@ TRACK = [
     ('Guardrails: no forced urbanization, no technology before its time, terrain that matters, history kept', 'Agreed', 'done', 'How the build has gone so far; now written down.', 'Thinking Forward §40'),
     ('Knowledge held by people, passed on by teaching and practice', 'In the game', 'part', f'Curing from Ezra ({L(20)}); skills grow by doing; families copy what they see working and newcomers bring practices ({L(34)}); from step 50 all year, from the day they come, the Hales\' ways most when they\'re well thought of ({L(50)}). Not yet: observed versus identified resources, or knowledge that leaves with a person.', 'Early game §7, §9'),
     ('Spoilage to the pigs, the rest to compost', 'In the game', 'done', f'({L(21)}); spoiled meat buried, not fed ({L(23)}).', 'Early game §6'),
-    ('Exploration without a completion mechanic', 'Agreed', 'todo', 'Discovery through ordinary work and limited, chosen trips; no map percentages.', 'Early game §8–10'),
+    ('Exploration without a completion mechanic', 'Agreed', 'todo', f'Discovery through ordinary work and limited, chosen trips; no map percentages. The land to explore is drawn and mapped ({L(61)}); nothing is found in it yet.', 'Early game §8–10'),
     ('Thomas Hale: records kept from childhood, no ideology assigned', 'Groundwork', 'part', f'Children record what they see ({L(20)}); Thomas\'s card now says what he\'s learning from where the hay money goes ({L(35)}). Thomas is eight at the start (owner; the document was edited to match).', 'Early game §17–19'),
     ('Household aspirations and quality of life', 'Later', 'todo', 'See also <a href="design/thomas-hale.html">The Many Lives of Thomas Hale</a>: nine ways the second generation could turn out.', 'Early game §14'),
     ('Governance, legitimacy, political preferences', 'Later', 'todo', f'A first shared plan: the township laid out in the winter of 1826, led by Abel with Thomas, by Thomas, or by Abel; and the first talk of a shared ditch ({L(37)}).', 'Handoff §19–20'),
@@ -110,7 +110,7 @@ TRACK = [
     ('A summer pasture on the high ground: the valley\'s herd up from May to October', 'In the game', 'done', f'The families with cattle set aside the high ground beyond the lots in April 1827; the herd goes up on 15 May and comes down on 15 October, minded by turns until someone takes it on (who is open); nobody mows it. It leaves the grass by the houses standing, but in 1828 the high ground can feed the herd or give hay, not both ({L(53)}).', 'Owner, 3 Dec'),
     ('Families learn from what they see, the Hales\' ways most when they\'re well thought of', 'In the game', 'done', f'Once a week each family looks around, from the day it comes; the better it thinks of the Hales, the more it copies them; families who came together or deal together show each other how; what they know already helps; newcomers bring knowledge of their own ({L(50)}).', 'Owner, 3 Dec'),
     ('When the household dies: carry on as another family, as Jonas Reed at his store, or watch the valley go on', 'In the game', 'done', f'The valley asks who you follow; the family you choose is the household, with its people, home, land, stores, animals and dealings; the dead keep their place and their graves ({L(51)}). Or Jonas Reed: the player keeps his store from behind the counter, prices, credit and the order from Haldane ({L(52)}). Not yet: another merchant\'s role; a game that leaves the family to follow the building of the place, with real history and paths it didn\'t take.', 'Owner, 3 Dec'),
-    ('The first two years, filled in: a working year, wood, the first field, chores, the work of the house, births, sickness', 'Proposed', 'part', 'From a two-year run in which the adults worked under four hours a day and the children played eleven; seventeen proposals, <a href="decisions/the-first-two-years.html">open for the owner</a>.', 'Owner, 1 Dec'),
+    ('The first two years, filled in: a working year, wood, the first field, chores, the work of the house, births, sickness', 'Proposed', 'part', 'From a two-year run in which the adults worked under four hours a day and the children played eleven; seventeen proposals, <a href="decisions/the-first-two-years.html">open for the owner</a>. Of them, sickness that passes from person to person is built, with a switch ({L(60)}).', 'Owner, 1 Dec'),
     ('An inherited route; the road kept apart from its services', 'Open', 'next', 'From Thinking Forward §67A–B (the Early Routes Amendment).', 'Thinking Forward §67A–B'),
     ('Irrigation talked over from 1826', 'In the game', 'part', f'The talk, with the Ashbys, October 1826: a shared ditch, each family to its own, or later ({L(37)}). The ditch itself is later.', 'Owner, 30 Nov'),
     ('Inherited geometry: each district keeps the survey line and direction it was laid out on', 'Later', 'todo', f'Claims and township lots are dated records ({L(15)}, {L(26)}, {L(37)}); none keeps a survey basis yet.', 'Thinking Forward §1A–1E, §20E'),
@@ -120,10 +120,10 @@ TRACK = [
     ('Growth through real links, not multipliers', 'In the game', 'done', f'At the scale of ten households: hay for coin ({L(35)}), the post and the store ({L(36)}, {L(40)}), families on Reed\'s book ({L(41)}).', 'Water §08'),
     ('Soil, drainage and groundwater under the land', 'Later', 'todo', 'A garden grows the same anywhere it fits; the well has no water table behind it.', 'Water §02, §10'),
     ('Who was in the valley before the Hales; more than one idea of what it is worth', 'Open', 'next', 'The game opens in 1824 and says nothing of it.', 'Water §12'),
-    ('Regional settlements', 'Later', 'todo', f'Groundwork only ({L(10)}).', 'Handoff §5'),
+    ('Regional settlements', 'Groundwork', 'part', f'The region is nine squares now, the valley and eight of land round it, and the country beyond them is sketched: the creek to its head and to the river, the road\'s two ends, the places people speak of, each with a distance ({L(61)}). Nobody lives out there, and nothing is worked out there.', 'Handoff §5'),
     ('Parties, elections, money economy, police, surveillance', 'Not yet, by design', 'todo', f'Until the community needs them. Money has begun, from the road: travellers pay coin for hay from 1826 ({L(35)}), and Jonas Reed buys and sells for coin at his post and store ({L(36)}, {L(40)}); no wider economy runs on it yet.', 'Handoff §34'),
 ]
-STEP = 53
+STEP = 61
 ORDER = ['In the game', 'Agreed', 'Modified', 'Groundwork', 'Proposed', 'Open', 'Later', 'Not yet, by design']
 tally = {k: sum(1 for t in TRACK if t[1] == k) for k in ORDER}
 assert sum(tally.values()) == len(TRACK), [t[1] for t in TRACK if t[1] not in ORDER]
@@ -149,15 +149,26 @@ idx = f'''<section class="section"><p class="eyebrow">Design docs</p><h2>The thi
 <script type="application/json" id="moved">{{"tracker":"design-tracker.html"}}</script>
 </section>'''
 open(f'{ROOT}/design.html', 'w').write(page('Settlement — Design docs', 'The design documents behind Settlement, kept as written, and where each idea stands in the game.', idx, prefix='', foot='Design docs'))
-trk = f'''<section class="section narrow"><p class="eyebrow"><a href="design.html">Design docs</a> / Where each idea stands</p>
-<nav class="pager" aria-label="Design docs"><a href="design.html">← Design docs</a><a href="decisions.html">The decision tree →</a></nav>
-<h2 id="tracker">Where each idea stands</h2>
-<p>The main ideas from the <a href="design.html">design documents</a>, against the game as of step {STEP}. <span class="badge done">In the game</span> already works that way. <span class="badge done">Agreed</span> the owner has decided. <span class="badge part">Proposed</span> Claude's suggestion, waiting for the owner. <span class="badge next">Open</span> still to be decided. Ideas that are changed or set aside are marked so, with the reason, as play shows what works.</p>
-<p>{counts}</p>
-<ul class="dtrack">{rows}</ul>
-<nav class="pager" aria-label="Design docs"><a href="design.html">← Design docs</a><a href="decisions.html">The decision tree →</a></nav>
-</section>'''
-open(f'{ROOT}/design-tracker.html', 'w').write(page('Settlement — Where each idea stands', 'The main ideas from Settlement\'s design documents, against the game as it is built: in the game, agreed, open or later.', trk, prefix='', foot='Design docs / Where each idea stands'))
+# The tracker, on two pages since step 61 (it was full: 58 ideas at nine screens). The ideas keep their order; the
+# first page holds the first half, the second the rest. Each page carries the key and the counts for all of them.
+ROW = lambda t: f'<li><p class="dt-idea"><span class="badge {t[2]}">{t[1]}</span> <strong>{t[0]}</strong></p><p class="dt-note">{t[3]} <small>{t[4]}</small></p></li>'
+HALF = (len(TRACK) + 1) // 2
+KEY = (f'<p>The main ideas from the <a href="design.html">design documents</a>, against the game as of step {STEP}. <span class="badge done">In the game</span> already works that way. '
+       '<span class="badge done">Agreed</span> the owner has decided. <span class="badge part">Proposed</span> Claude\'s suggestion, waiting for the owner. <span class="badge next">Open</span> still to be decided. '
+       'Ideas that are changed or set aside are marked so, with the reason, as play shows what works.</p>')
+for part, (fname, chunk) in enumerate([('design-tracker.html', TRACK[:HALF]), ('design-tracker-2.html', TRACK[HALF:])], 1):
+    if part == 1:
+        pager = '<nav class="pager" aria-label="Design docs"><a href="design.html">← Design docs</a><a href="design-tracker-2.html">The rest of the ideas →</a></nav>'
+    else:
+        pager = '<nav class="pager" aria-label="Design docs"><a href="design-tracker.html">← The first ideas</a><a href="decisions.html">The decision tree →</a></nav>'
+    first = 1 if part == 1 else HALF + 1
+    trk = (f'<section class="section narrow"><p class="eyebrow"><a href="design.html">Design docs</a> / Where each idea stands{"" if part == 1 else " / Part 2"}</p>{pager}'
+           f'<h2 id="tracker">Where each idea stands{"" if part == 1 else ", part 2"}</h2>{KEY}'
+           f'<p>{len(TRACK)} ideas, on two pages; these are {first} to {first + len(chunk) - 1}. {counts}</p>'
+           f'<ul class="dtrack">{"".join(ROW(t) for t in chunk)}</ul>{pager}</section>')
+    open(f'{ROOT}/{fname}', 'w').write(page('Settlement — Where each idea stands' + ('' if part == 1 else ', part 2'),
+                                            'The main ideas from Settlement\'s design documents, against the game as it is built: in the game, agreed, open or later.'
+                                            + ('' if part == 1 else ' The second half of the list.'), trk, prefix='', foot='Design docs / Where each idea stands'))
 
 # ---------------------------------------------------------------- nav link on every existing page
 for f in glob.glob(f'{ROOT}/*.html') + glob.glob(f'{ROOT}/log/*.html'):
