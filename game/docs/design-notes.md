@@ -1941,7 +1941,10 @@ have shown the path with Open Street Maps."
   holds nothing new: the country is in the region record, so a game saved before step 61 loads into it and plays
   on from where it was.
 - **Checks.** 1,236 to 1,255 (`test_country`, 19). The required soak (from the 1827 save, a year, seed 3, round
-  trips): "no problems", fingerprint `fcf80f092a6cc8310e729f69c4a3708c`, as before step 61. And the drawing's own
+  trips): "no problems", fingerprint `fcf80f092a6cc8310e729f69c4a3708c`, as before step 61. The hungry winter, run
+  at the step 60 commit and again at this one, ends the same both ways: `way=hungry_winter years=0.52 seed=3
+  ways=none roundtrip` at `95e31145e254b6890ea4efe96f5dc637`, and `... ways=open play=kill roundtrip` at
+  `d0ce0acaa115d2005d6efb8e54c7c0d4`. And the drawing's own
   checks, which need the scene: `playthrough_shots.gd -- country dry` (17, "0 failed"): no place in the far ground
   has two heights; no fine edge hangs off a coarse one (the check fails when the straightening is taken out); the
   ring has the valley's heights along its edge; the road lies on the drawn ground; the woods keep out of the
