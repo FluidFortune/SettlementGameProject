@@ -53,6 +53,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("ways"):
 		await _run_ways()
 		return
+	if OS.get_cmdline_user_args().has("hungry"):
+		await _run_hungry()
+		return
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
 		return
@@ -4734,6 +4737,209 @@ func _run_ways() -> void:
 	print("summer of frost, two gardens of potatoes: ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
 	await _shot("%s_8_came_through" % prefix)
 	quit(0)
+
+
+## Step 59: the hungry winter, played twice in the valley of 1826: by itself, with nobody answering the door; and
+## with the door answered and the pigs killed for the valley. Every picture is the game's own, as it played.
+func _run_hungry() -> void:
+	var prefix := _arg_value("prefix", "hungry")
+	var hud = main._hud
+	hud.set_panel_collapsed(false, false)
+
+	# --- By itself.
+	sim.new_world("hungry_winter")
+	await _frames(6)
+	sim.set_speed(0)
+	while hud._announce.visible:
+		hud._close_announce()
+	_hungry_to(false, 10, 1, 10)
+	var home: Vector3 = main.homestead_position
+	var old: Vector3 = WorldData.vec3(sim.find_building("building_000001")["position"])
+	_only_section("Neighbors")
+	_look(home.lerp(old, 0.5) + Vector3(0, 0, 0), 150.0, -34.0, _arg_value("yaw", "200").to_float())
+	await _settle()
+	await _shot("%s_1_the_valley_in_october" % prefix)
+	# 9 October: the Ashbys come up the road and ask for the old cabin.
+	_hungry_to(false, 10, 9, 9)
+	var asked: Array = sim.requests.filter(func(r): return str(r["kind"]) == "lease_lodging" and str(r["status"]) == "pending")
+	if not asked.is_empty():
+		hud.show_request(str(asked[0]["id"]))
+	_only_section("")
+	_look(old + Vector3(0, 0, 0), 60.0, -30.0, _arg_value("yaw", "200").to_float())
+	await _settle()
+	await _shot("%s_2_the_ashbys_ask" % prefix)
+	_hungry_cards_away()
+	# The day a family has nothing left to eat, it is said.
+	var guard := 0
+	while guard < 24 * 170 and not (hud._announce.visible and "Ashbys are out of food" in str(hud._announce_title.text)):
+		_hungry_hour(false, "Ashbys are out of food")
+		guard += 1
+	print("said: ", str(hud._announce_title.text))
+	while sim.clock.hour != 11 and guard < 24 * 171:
+		_hungry_hour(false, "Ashbys are out of food")
+		guard += 1
+	var ashbys: Dictionary = sim.neighbors.filter(func(n): return str(n.get("family_name", "")) == "Ashby")[0]
+	var theirs: Dictionary = sim.find_any_building(str(ashbys.get("home", "")))
+	_hungry_cards_away()
+	_only_section("Neighbors")
+	if not theirs.is_empty():
+		_look_beside(WorldData.vec3(theirs["position"]), 46.0, -30.0, _arg_value("yaw", "200").to_float(), 2.0, 26.0)
+	await _settle()
+	await _shot("%s_3_out_of_food" % prefix)
+	while hud._announce.visible:
+		hud._close_announce()
+	_hungry_to(false, 4, 1, 7)
+	_hungry_cards_away()
+	_hungry_notice("The hungry winter")
+	_only_section("")
+	_look_beside(home, 64.0, -32.0, _arg_value("yaw", "200").to_float(), 6.0, 40.0)
+	await _settle()
+	print("the hungry winter, by itself: ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	await _shot("%s_4_came_through_in_part" % prefix)
+	while hud._announce.visible:
+		hud._close_announce()
+	_only_section("Neighbors")
+	if not theirs.is_empty():
+		_look(WorldData.vec3(theirs["position"]), 40.0, -30.0, _arg_value("yaw", "200").to_float())
+	await _settle()
+	await _shot("%s_5_their_place_stands" % prefix)
+
+	# --- Played: the door answered the open-handed way, and the pigs killed for the valley.
+	sim.new_world("hungry_winter")
+	await _frames(6)
+	sim.set_speed(0)
+	while hud._announce.visible:
+		hud._close_announce()
+	home = main.homestead_position
+	# The first morning: the sow and the heaviest boar are kept, and the other boars marked with the pigs being fattened.
+	var boars: Array = sim.living_animals("pig").filter(func(p): return str(p.get("role", "")) == "breeding" and str(p.get("sex", "")) == "male")
+	boars.sort_custom(func(x, y): return float(x.get("weight_kg", 0)) > float(y.get("weight_kg", 0)))
+	for i in range(1, boars.size()):
+		sim.set_animal_role(str(boars[i]["id"]), "fattening")
+	print("kept: the sow and ", str(boars[0].get("name", "")) if not boars.is_empty() else "no boar", "; to be killed: ",
+		sim.living_animals("pig").filter(func(p): return str(p.get("role", "")) != "breeding").size())
+	_hungry_to(true, 10, 1, 10)
+	_only_section("Animals")
+	_look(home, 34.0, -30.0, _arg_value("yaw", "200").to_float())
+	if boars.size() > 1:
+		hud.show_animal(str(boars[1]["id"]))  # one of the boars now marked: its card, with the three things a pig can be
+	await _settle()
+	await _shot("%s_6_the_pigs" % prefix)
+	hud._card.visible = false
+	# The first family to ask for food: the card as it comes, before it is answered.
+	guard = 0
+	var shown := false
+	while guard < 24 * 200 and not (sim.clock.month == 2 and sim.clock.day == 10 and sim.clock.hour == 11):
+		sim.step_hour()
+		guard += 1
+		if str(sim.scenario.get("state", "")) == "running":
+			while hud._announce.visible:
+				hud._close_announce()
+		if sim.clock.hour != 7:
+			continue
+		var food_asks: Array = sim.requests.filter(func(r): return str(r["kind"]) == "food_short" and str(r["status"]) == "pending")
+		if not shown and not food_asks.is_empty():
+			shown = true
+			hud.show_request(str(food_asks[0]["id"]))
+			_only_section("")
+			_look(home, 60.0, -30.0, _arg_value("yaw", "200").to_float())
+			await _settle()
+			print("asked: ", str(food_asks[0]["title"]), " on ", sim.clock.date_text())
+			await _shot("%s_7_asked_for_food" % prefix)
+		_hungry_play_morning()
+	sim.set_speed(0)
+	_hungry_cards_away()
+	_only_section("Neighbors")
+	_look(home.lerp(old, 0.5), 150.0, -34.0, _arg_value("yaw", "200").to_float())
+	await _settle()
+	await _shot("%s_8_february" % prefix)
+	_hungry_to(true, 4, 1, 7)
+	_hungry_cards_away()
+	_hungry_notice("The hungry winter")
+	_only_section("")
+	_look_beside(home, 64.0, -32.0, _arg_value("yaw", "200").to_float(), 6.0, 40.0)
+	await _settle()
+	print("the hungry winter, the pigs killed for the valley: ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	await _shot("%s_9_came_through" % prefix)
+	while hud._announce.visible:
+		hud._close_announce()
+	_only_section("Game")
+	await _settle()
+	await _shot("%s_10_the_measure" % prefix)
+	quit(0)
+
+
+## Looks so that a place sits to one side of the middle of the picture (where a notice stands): the view is aimed
+## so many metres to the right of the place and so many beyond it.
+func _look_beside(place: Vector3, dist: float, pitch: float, yaw: float, right_m: float, beyond_m: float) -> void:
+	var a := deg_to_rad(yaw)
+	_look(place + Vector3(cos(a), 0, -sin(a)) * right_m + Vector3(-sin(a), 0, -cos(a)) * beyond_m, dist, pitch, yaw)
+
+
+## Reads notices away until the one wanted is the one showing (or there are none).
+func _hungry_notice(wanted: String) -> void:
+	var hud = main._hud
+	var tries := 0
+	while hud._announce.visible and tries < 20 and not (wanted in str(hud._announce_title.text)):
+		hud._close_announce()
+		tries += 1
+
+
+## Any card of something asked is put away without being answered (it stays asked), so that a picture shows the valley.
+func _hungry_cards_away() -> void:
+	var hud = main._hud
+	hud._request_queue.clear()
+	hud._request.visible = false
+	hud._request_current = ""
+
+
+## An hour of the hungry winter. By itself, nothing is answered and nothing sent. Played, each morning the door is
+## answered the open-handed way, a pig is killed when the larder is low or a family is nearly out, and food is sent
+## to a family that is nearly out (_hungry_play_morning). Notices are read away while the way runs, but for the one
+## a picture is wanted of.
+func _hungry_hour(play: bool, keep := "") -> void:
+	sim.step_hour()
+	var hud = main._hud
+	if play and sim.clock.hour == 7:
+		_hungry_play_morning()
+	if str(sim.scenario.get("state", "")) == "running":
+		var tries := 0
+		while hud._announce.visible and tries < 12 and not (keep != "" and keep in str(hud._announce_title.text)):
+			hud._close_announce()
+			tries += 1
+	sim.set_speed(0)
+
+
+func _hungry_play_morning() -> void:
+	for r in sim.requests.duplicate():
+		if str(r["status"]) != "pending":
+			continue
+		var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+		var pick := str(ids[0])
+		for want in ["share", "give", "gift", "lend", "trade", "accept", "yes"]:
+			if ids.has(want):
+				pick = want
+				break
+		main._hud._answer_request(str(r["id"]), pick)
+	var ex = sim.Exchange
+	var ours: float = ex.has(sim, ex.HALES, "food")
+	var our_use: float = ex.use_per_day(sim, ex.HALES, "food")
+	var hungry: Array = sim.neighbors.filter(func(n): return not n.has("left") and not sim.Settlers.living(n).is_empty() and ex.days_of(sim, str(n["id"]), "food") < 10.0)
+	if (sim.clock.month == 12 or sim.clock.month <= 2) and not sim.living_animals("pig").is_empty() and sim.why_not("butcher") == "" \
+			and (ours < our_use * 25.0 or (not hungry.is_empty() and ours < our_use * 14.0 + 20.0)) and sim.perform("butcher"):
+		print("  ", sim.clock.date_text(), ": a pig to be killed (", roundi(ours), " kg in the larder, ", hungry.size(), " families nearly out)")
+	for n in hungry:
+		var nid := str(n["id"])
+		var kg: float = snappedf(minf(minf(ex.use_per_day(sim, nid, "food") * 20.0, ex.has(sim, ex.HALES, "food") - our_use * 14.0), ex.room(sim, nid, "food")), 1.0)
+		if kg >= 5.0 and bool(ex.propose(sim, nid, {"food": kg}, {}).get("ok", false)):
+			print("  ", sim.clock.date_text(), ": ", roundi(kg), " kg of food sent to the ", sim.Settlers.plural(n))
+
+
+func _hungry_to(play: bool, month: int, d: int, hour: int) -> void:
+	var guard := 0
+	while not (sim.clock.month == month and sim.clock.day == d and sim.clock.hour == hour) and guard < 24 * 400:
+		_hungry_hour(play)
+		guard += 1
 
 
 ## Begins a way to play as New game does, reads its first notice away, and does what the unattended run does in the

@@ -909,6 +909,7 @@ func _rebuild_people() -> void:
 		child.queue_free()
 	_views.clear()
 	_visitor_views.clear()  # their figures were freed with the rest
+	_road_views.clear()     # and the travellers' on the road (step 59: left pointing at figures that were gone)
 	var i := 0
 	for m in sim.household.members:
 		var v := PersonView.new()
@@ -1842,7 +1843,7 @@ func _sync_road() -> void:
 		var id := str(t["id"])
 		seen[id] = true
 		var v = _road_views.get(id)
-		if v == null:
+		if v == null or not is_instance_valid(v):
 			v = TravellerView.new()
 			v.ground = terrain.height
 			_people_root.add_child(v)
@@ -1852,7 +1853,8 @@ func _sync_road() -> void:
 		v.set_place(p.x, p.y, float(t.get("dir", 0.0)))
 	for id in _road_views.keys():
 		if not seen.has(id):
-			_road_views[id].queue_free()
+			if is_instance_valid(_road_views[id]):
+				_road_views[id].queue_free()
 			_road_views.erase(id)
 	_sync_ford()
 

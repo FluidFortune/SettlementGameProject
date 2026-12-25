@@ -3484,7 +3484,9 @@ func _refresh_animal_card() -> void:
 		"cow":
 			lines.append("Milk cow%s" % ((", " + age) if age != "" else ""))
 		"pig":
-			lines.append("%s%s" % ["Sow" if sex == "female" and str(a.get("role", "")) == "breeding" else ("Gilt" if sex == "female" else "Barrow"), (", " + age) if age != "" else ""])
+			# (A male kept whole is a boar, whatever is to be done with him; a barrow is one that was cut: step 59.)
+			lines.append("%s%s" % ["Sow" if sex == "female" and str(a.get("role", "")) == "breeding" else ("Gilt" if sex == "female" else ("Barrow" if bool(a.get("castrated", false)) else "Boar")),
+				(", " + age) if age != "" else ""])
 		"chickens":
 			lines.append("The flock: %d hens, %d rooster%s%s" % [int(a.get("hens", 0)), int(a.get("roosters", 0)),
 				"" if int(a.get("roosters", 0)) == 1 else "s", (", %d chicks" % int(a["chicks"])) if int(a.get("chicks", 0)) > 0 else ""])
