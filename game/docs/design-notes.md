@@ -1687,12 +1687,19 @@ Owner, 24 Dec, asked "Want me to build the peopled valley and the hungry winter 
   the rest on the hoof. One ask comes, in December, and none after.
 - **With the pigs killed for the valley** every family comes to 1 April whole, and none of the nine pigs is living.
   Played five ways, by four players written apart from one another (two in the unattended tool, the pictures' run
-  through the panel, the check in the suite): the three younger boars marked on the first
-  morning with the pigs being fattened, so that the family kills seven in November's cold (`play=feed`); a pig
-  killed by the button whenever the larder is under 25 days in the three months (`play=kill`); the same with
-  nothing answered at all (`ways=none play=kill`: the Pratts go thirteen days without, as they do by themselves);
-  the pictures' run, through the panel; and the check in the suite. In every one the sow and the boar go too: once
-  the Hales have under three days of food the family kills them itself (step 45).
+  through the panel, the check in the suite): the three younger boars marked on the first morning with the pigs
+  being fattened, so that the family kills seven in November's cold (`play=feed`); a pig killed by the button
+  whenever the larder is under 25 days in the three months (`play=kill`); the same with nothing answered at all
+  (`ways=none play=kill`: the Pratts go thirteen days without, as they do by themselves); the pictures' run, which
+  does both; and the check in the suite. The sow and the boar go in every one: by the player's button where the
+  player's rule takes any pig, and where it spares them (`play=feed` with the door answered) by the family itself,
+  once the Hales are under three days of food (step 45).
+- **What carries the valley then** is not one thing, and none of it is new: with food in the Hales' larder the
+  families ask and are given (in the pictures' run the Ashbys 95 kg on 14 December, the Pratts on the 26th); pork
+  there is no room to keep goes to the neighbours the day a pig is killed; the Hales can keep a hand for the season
+  (Eben Whitcomb, fifteen, from 24 November, a path from step 55, until on 12 January they can no longer feed
+  him); and on 1 February the Ashbys and the Whitcombs each buy a barrel of flour at Reed's on credit. The margin
+  is thin: in that run the Ashbys were out of food on 28 January all the same.
 - **The valley or the pigs.** The pork on the hoof on 1 October is about 550 kg. A housed pig eats 1.5 kg of the
   family's food a day, so a sow and a boar kept from December to February cost 270 kg, about what the Ashbys eat in
   those months. One run kept the pair (the door unanswered, food sent by deals): the Whitcombs died. No run kept
@@ -1728,9 +1735,9 @@ Owner, 24 Dec, asked "Want me to build the peopled valley and the hungry winter 
   to 1 April (nine dead in two families, the family that came later counted with the rest, the dead not said to
   have left, the day each family ran out said in the journal and as a notice); and played with the door answered
   and five pigs killed in the winter (every family whole, no pig living). Unattended runs with round trips, all "no
-  problems": the owner's valley a year on from October 1827; the hungry winter by itself, answered open-handedly,
-  answered hard, and with the pigs killed three ways; the valley of 1826 for a year; and the winter by itself
-  played on to March 1828 with two families dead in it. The title screen: 44 checks in a window, 39 without. The
+  problems" (ten): the owner's valley a year on from October 1827; the hungry winter by itself, answered
+  open-handedly, answered hard, with the pigs killed three ways, and with the sow kept; the valley of 1826 for a
+  year; and the winter by itself played on to March 1828 with two families dead in it. The title screen: 44 checks in a window, 39 without. The
   pictures: `playthrough_shots.gd -- hungry`.
 - **Not done, and known.** One record, and its families' regard for the Hales is an accident of seed 3. The same
   weather every time, as in the other ways. To kill a pig the player has one button, which takes them in the game's

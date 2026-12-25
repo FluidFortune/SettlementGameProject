@@ -4795,6 +4795,7 @@ func _run_hungry() -> void:
 	_look_beside(home, 64.0, -32.0, _arg_value("yaw", "200").to_float(), 6.0, 40.0)
 	await _settle()
 	print("the hungry winter, by itself: ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	_hungry_told(0)
 	await _shot("%s_4_came_through_in_part" % prefix)
 	while hud._announce.visible:
 		hud._close_announce()
@@ -4805,6 +4806,7 @@ func _run_hungry() -> void:
 	await _shot("%s_5_their_place_stands" % prefix)
 
 	# --- Played: the door answered the open-handed way, and the pigs killed for the valley.
+	var second_from := journal.size()
 	sim.new_world("hungry_winter")
 	await _frames(6)
 	sim.set_speed(0)
@@ -4860,6 +4862,7 @@ func _run_hungry() -> void:
 	_look_beside(home, 64.0, -32.0, _arg_value("yaw", "200").to_float(), 6.0, 40.0)
 	await _settle()
 	print("the hungry winter, the pigs killed for the valley: ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	_hungry_told(second_from)
 	await _shot("%s_9_came_through" % prefix)
 	while hud._announce.visible:
 		hud._close_announce()
@@ -4883,6 +4886,19 @@ func _hungry_notice(wanted: String) -> void:
 	while hud._announce.visible and tries < 20 and not (wanted in str(hud._announce_title.text)):
 		hud._close_announce()
 		tries += 1
+
+
+## What the journal said in a playing that the write-up tells: the pigs killed, what was asked and sent, who ran out
+## of food, who died. (From the line the playing began at.)
+func _hungry_told(from: int) -> void:
+	for i in range(from, journal.size()):
+		var l := journal[i]
+		var words: Array = ["butchered", "will butcher", "asks for food", "asks to lease", "out of food", "has died", "The last of", "finished their cabin", "leased", "A deal with", "left the valley", "have packed"]
+		words.append_array(Array(_arg_value("told", "").replace("_", " ").split(",", false)))  # told=word,word: and lines with these in them
+		for word in words:
+			if word in l:
+				print("    | ", l.left(170))
+				break
 
 
 ## Any card of something asked is put away without being answered (it stays asked), so that a picture shows the valley.

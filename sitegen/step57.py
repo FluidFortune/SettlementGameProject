@@ -21,7 +21,7 @@ E = lambda t: html.escape(t, quote=False)
 Q1 = '"We should probably have an intro screen that gives you the game modes and load/save."'
 Q2 = ('"I mean the games we have for the GameLab have better intro screens. MurderHockey and Cascades for example. '
       'There has to be something like that for Settlement."')
-TREE = '../decisions/ways-to-play.html#an-opening-screen-with-the-game-modes-and-load-and-save'
+TREE = '../decisions/the-title-screen.html#an-opening-screen-with-the-game-modes-and-load-and-save'
 
 T56 = 'A link to a language model'
 T57 = 'The title screen'
