@@ -199,7 +199,7 @@ a good supplementary piece"). Memory is step 54. Next, in the order proposed (hi
 first new openings; the link, off by default, its picks written into the save; then the country. The plan, for him to
 strike from and add to: `docs/plan-the-director.md`. See design-notes, Considering.
 
-## An opening screen, a choice of land, scenarios (owner, 24 Dec, evening) — the screen built (step 57); the first two scenarios built (step 58); the rest not started
+## An opening screen, a choice of land, scenarios (owner, 24 Dec, evening) — the screen built (step 57); the first two scenarios built (step 58); a valley to start from and the hungry winter built (step 59); the rest not started
 "An intro screen that gives you the game modes and load/save"; "real city terrain building option or play on a
 computer-generated landscape"; scenarios as in the early SimCity games, from a city's own troubles (growth, waste,
 traffic, new transport) to the worst (earthquakes, an eruption of Hood or Rainier, hurricanes, tornados, a strike).
@@ -217,11 +217,21 @@ on. Each is not come through by the family itself and is by a player who does th
 ground; hardy crops, and more of them). **Known gaps:** two, not three; both are the first year alone, so the
 dealings and The valley so far say little in them; the same weather every time; the late start was tried and is no
 test (the family comes through by itself, and nothing saves the cow).
-**Proposed order for the rest:** a valley with families in it to start from (a start record made by playing the
-game forward), and with it the hungry winter and a fever, measured by The valley so far; the country; a made
-landscape (seeded, checked for what the simulation needs); real places; a city's scenarios when there is a city.
+**Built (step 59): a valley with families in it to start from, and the hungry winter.** A way can start from a
+record, a game played forward and kept with the game's data (`data/scenarios/valley_1826.json`: 1 October 1826, the
+Hales in their cabin, the Pratts, the Whitcombs and Jonas Reed below them, the Ashbys nine days off). New game lists
+five: the two above, the valley from 1824 and from 1826 (no goal), and the hungry winter (to 1 April 1827: no deer,
+no road and half the foraging from December to February; everyone alive, and every family in the valley whole). By
+itself nine neighbours starve in February; answering the door is not enough; with the pigs killed for the valley
+every family comes through, and no pig is left. A family with nothing left to eat is now said, the day it happens.
+On the title screen what a way is, is said beside the list. **Known gaps:** no run has kept the valley and the sow
+both; one record, one seed; the same weather every time; the Ashbys' cattle starve whatever is done; a fever is not
+built (it needs a rule, not a number); laying out the township stalls the game for about 1.7 s, once.
+**Proposed order for the rest:** the country; a made landscape (seeded, checked for what the simulation needs);
+real places; a city's scenarios when there is a city; a fever when sickness has more rules than the flux.
 **Known gaps they would meet:** no fire, drought or storm in the simulation; nothing at the scale of a town. See
-design-notes, "The title screen", "The first ways to play" and Considering.
+design-notes, "The title screen", "The first ways to play", "A valley with families in it to start from, and the
+hungry winter" and Considering.
 
 ## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the land not started
 The main game stands at step 53 (3 Dec); the three weeks since went to the scenarios. Back on it, the owner: the

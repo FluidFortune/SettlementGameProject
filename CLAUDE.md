@@ -88,6 +88,8 @@
   behind it, and it lists nothing that can't be played (`WAYS`). After a change to it:
   `godot --headless --path game -s res://tools/playthrough_shots.gd -- title dry` must end "0 failed"; look at the
   pictures too (`-- title` under xvfb) before showing the owner. He judges it by eye: show him before publishing.
+  On the New game page what a way is stands in a well beside the list (step 59: under it there was no room once
+  there were five); a new way's words must fit there, and the check says if they don't.
 - Ways to play (owner, 24 Dec: "I'm considering scenarios. These were fun things in the earlier SimCity games"):
   `data/rules/scenarios.json`, read by `scripts/simulation/scenarios.gd`. A way is where and when a game starts, what
   happens, a goal with a date, and a measure. Nothing happens in one that the simulation has no rules for: it changes
@@ -95,6 +97,13 @@
   itself (step 45), so a goal asks for what is the player's to decide; before listing a way, show by unattended runs
   that the family alone does not meet it and a player doing one plain thing does
   (`soak.gd -- way=<id> [play=...] roundtrip`, "no problems" both times). A way that is no test is not listed.
+  A way may start in a valley already lived in (step 59): a record, made by playing the game forward
+  (`soak.gd -- years=3 seed=3 play=settle until=1826-10-01 record=valley_1826`) and kept in `game/data/scenarios/`.
+  It is world data made by a command, not a save; make it twice and compare before committing a new one. Among
+  neighbours "the family alone" means nobody answers the door (`ways=none`). The neighbours feed themselves as the
+  Hales do, so a goal about them is a test only where the way takes away what every household lives on and leaves
+  the player something to give (the hungry winter: the Hales' pigs). `playthrough_shots.gd -- hungry` is its
+  pictures' run.
 - The engine stays Godot for now (owner, 24 Dec: "I think I want to stay in GoDot for now"). Unreal is tried only for
   the look of the Los Angeles scenario, on his MacBook Pro; nothing of Settlement is ported.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).

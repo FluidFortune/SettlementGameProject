@@ -1645,6 +1645,100 @@ first scenarios on the valley, of its own time, with what the simulation has.
   (the weather has its own seed): a second playing knows 25 May is coming. No way yet changes who the family is or
   where the claim lies.
 
+## A valley with families in it to start from, and the hungry winter (24 Dec, step 59)
+
+Owner, 24 Dec, asked "Want me to build the peopled valley and the hungry winter next?": "Yes."
+
+- **A valley to start from.** A way's start may name a record: a game played forward and kept as a file in
+  `data/scenarios/`. `new_world` reads it as the world and begins the way in it. `valley_1826.json` is made by
+  `soak.gd -- years=3 seed=3 play=settle until=1826-10-01 record=valley_1826`, and is the same file every time (made
+  twice and compared, byte for byte). It is one unattended playthrough from 1 March 1824, the door answered by the
+  tool's seeded pick, with four things done that are the player's and that the family never does by itself: a root
+  cellar (June 1824), a cabin on the high ground (staked 20 March 1825, moved into 18 May; floor 8.6 m above the
+  banks), a second garden (May 1825), a barn (April 1826). As it stands at five in the morning of 1 October 1826:
+  the four Hales in the cabin, the first homestead empty by the creek; a cow, nine pigs (a sow, four boars, four
+  being fattened), the hens; 247 kg of food and 2,486 kg of hay; the Pratts (4) and the Whitcombs (5) on their
+  claims, neither thinking well or ill of the Hales, and Jonas Reed at his post; the Ashbys nine days down the road.
+  371 KB. It is world data made by a command, not a save (saves are still never committed). Its journal and
+  chronicle are the years before, to read.
+- **The valley, 1826.** That morning and everything after: no goal, no end. The second way without one.
+- **The hungry winter** (1 October 1826 to 1 April 1827). In December, January and February a day's hunting brings
+  no deer home, nobody passes on the road, and a foraging trip gives half; those months are 3 degrees C colder and
+  November and March 1. For every household alike, the Hales too. Three numbers the simulation already used (the
+  chance of a deer, what foraging gives, the chance of a traveller), set by the month in the way's `living` block.
+  Goal: every Hale alive, and every family in the valley still in it with nobody dead: those there on 1 October,
+  and those who come after (the Ashbys on the 9th, the Whitlocks and the Fosses on 28 March).
+- **How the numbers were come to.** The valley feeds itself, as the Hales do, and that was found the long way. With
+  a third of the deer, a colder winter and half of every store rotted, every family came through with nobody
+  answering the door. So they did with a twentieth of the deer and a fifth of the foraging: a family in want also
+  trades firewood and work for flour with whoever passes, and hunts and forages only when its store is low. With no
+  deer, no road and foraging at 15% from October on, nobody could be saved: 13 of the 14 neighbours died whatever
+  was done, because there is not that much food in the valley. A winter here is lived on hunting (a deer one day in
+  three, 25 kg), not on what was laid by. So the way leaves the autumn alone, and every family comes to December
+  with what its own work gave it (the Pratts 143 kg, the Whitcombs 170, the Ashbys 107; the Hales 283 with five
+  pigs); then for three months it takes away the three things a household lives on.
+- **By itself** (nothing answered, nothing sent). The Ashbys are out of food on 3 February, the Whitcombs on the
+  6th, the Pratts on the 17th. Daniel Ashby, seven, and Abigail, three, die on 14 February; Josiah and Sarah on the
+  19th; all five Whitcombs on the 22nd. The Pratts live, thirteen days without and the weakest of them down to 22 of
+  100. The Hales come to April with 13 days of food and five of their nine pigs. Came through in part.
+- **Answering the door is not enough.** With every ask answered the open-handed way and nothing else done, the same
+  nine die. A family asks the Hales for food only when it can see the Hales have some to spare beyond three weeks
+  for themselves (step 45), and through this winter the Hales by themselves keep a week or two in the larder and
+  the rest on the hoof. One ask comes, in December, and none after.
+- **With the pigs killed for the valley** every family comes to 1 April whole, and none of the nine pigs is living.
+  Played five ways, by four players written apart from one another (two in the unattended tool, the pictures' run
+  through the panel, the check in the suite): the three younger boars marked on the first
+  morning with the pigs being fattened, so that the family kills seven in November's cold (`play=feed`); a pig
+  killed by the button whenever the larder is under 25 days in the three months (`play=kill`); the same with
+  nothing answered at all (`ways=none play=kill`: the Pratts go thirteen days without, as they do by themselves);
+  the pictures' run, through the panel; and the check in the suite. In every one the sow and the boar go too: once
+  the Hales have under three days of food the family kills them itself (step 45).
+- **The valley or the pigs.** The pork on the hoof on 1 October is about 550 kg. A housed pig eats 1.5 kg of the
+  family's food a day, so a sow and a boar kept from December to February cost 270 kg, about what the Ashbys eat in
+  those months. One run kept the pair (the door unanswered, food sent by deals): the Whitcombs died. No run kept
+  both. Whether a careful player can is not known, and is the question the way leaves open.
+- **Hard-handed** (hard terms for the old cabin, asks refused): the Pratts and the Whitcombs leave the valley and
+  the Ashbys die.
+- **What the game says while it happens.** The day a family has nothing left to eat it is said: a line in the
+  journal and a notice ("Word comes up the creek: the Ashbys have nothing left to eat."), once, and not again until
+  they have been three days fed. Before this step a neighbour's hunger went unsaid until someone died of it; the
+  Neighbors section did show "short of food" beside the family. The measure now tells each family ("The Whitcombs:
+  none living (Caleb, Mercy, Eben, Patience, Asa died)."), those who came after the first morning too.
+- **The title screen.** Five ways on the New game page. Under the list there was no room left for what a way is:
+  the hungry winter's ran off the bottom of the screen, over the valley's record. It is now in a well beside the
+  list, level with the first line: its dates, what it is, what it is to come through it. In a window too narrow to
+  have anything beside the list it is under it, as before. This is a change to how the title screen looks, and the
+  owner judges that by eye: he is shown the picture before the site carries one.
+- **Found on the way.** (1) A neighbour family with nobody living went on being counted hungry and ill-disposed
+  every morning, and in time "packed its wagon and left", abandoning its claim and offering it to the Hales for
+  sale. The day the last of them dies its record is now closed as the Hales' own is when another family carries on
+  (step 51): `died_out`, the claim with nobody on it, debts and asks lapsed, its people buried by their house; the
+  valley's page and the measure say they died, not that they left; a newcomer lodging in their cabin pays rent to
+  nobody. (2) A new game begun after another counted that game's floods, dealings and families as its own
+  beginning: the stock is now taken once the world is made. Caught by making the record twice and comparing; it
+  would have made a flood year begun from the title screen count floods that were never in it. (3) When the
+  people's figures were made again, the travellers' on the road were freed with them but still pointed at; the
+  pictures' run, which steps months between frames, crashed on it. (4) A pig's card called every male a barrow.
+  (5) Two faults in the tools: the unattended player went on acting while a round trip was being played out (the
+  loaded copy has no player, so the two games differed, and it was reported as a save that does not hold
+  everything); and the title check for "no game yet" had been passing by the accident of which game was played
+  just before it.
+- **Checked.** 22 new checks, 1,188 in all: the record begun twice is the same valley twice; a new game after it
+  takes nothing from it; the hungry winter's numbers by the month; saved and loaded in December; played by itself
+  to 1 April (nine dead in two families, the family that came later counted with the rest, the dead not said to
+  have left, the day each family ran out said in the journal and as a notice); and played with the door answered
+  and five pigs killed in the winter (every family whole, no pig living). Unattended runs with round trips, all "no
+  problems": the owner's valley a year on from October 1827; the hungry winter by itself, answered open-handedly,
+  answered hard, and with the pigs killed three ways; the valley of 1826 for a year; and the winter by itself
+  played on to March 1828 with two families dead in it. The title screen: 44 checks in a window, 39 without. The
+  pictures: `playthrough_shots.gd -- hungry`.
+- **Not done, and known.** One record, and its families' regard for the Hales is an accident of seed 3. The same
+  weather every time, as in the other ways. To kill a pig the player has one button, which takes them in the game's
+  own order (the roles decide which are spared). The Ashbys' cow and bull starve on 4 January in every run, lodged
+  or not: they bring 300 kg of hay and borrow 350, and nobody in the valley has hay to spare by then. Laying out
+  the township takes about 1.7 seconds in one go, on the day the plan is answered, or on 28 March 1827 if it never
+  was: a stall that was already there and was first measured here. A fever is not built.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
@@ -2192,8 +2286,9 @@ hurricanes, tornados, even post-missle/nuclear strike) would be interesting chal
 - *The opening screen is the frame for the other two.* **Built, step 57.** New game there lists the ways to play;
   a choice of land and each scenario become lines of that page as they are built. (The director's link stays in the
   Game section: it is an experiment, not a thing to meet at the door.)
-- **The first two are built (step 58, "The first ways to play", above): the flood year and a summer of frost.** What
-  was said before them:
+- **The first two are built (step 58, "The first ways to play", above): the flood year and a summer of frost; and
+  the third (step 59, above): the hungry winter, in a valley with families in it to start from.** What was said
+  before them:
 - *A scenario* is a place and a year to start from, what happens there, a goal with a date, and a measure. Built on
   24 Dec and ready to carry it: the director brings what happens (an opening can be an event with no good answer),
   and The valley so far with the count of dealings is a measure. A new world is new now (step 55), which a scenario
@@ -2208,8 +2303,13 @@ hurricanes, tornados, even post-missle/nuclear strike) would be interesting chal
   by rule, since nobody mapped them; map data's terms (OpenStreetMap asks credit and share-alike) looked at before
   anything ships.
 - *Order proposed:* the opening screen (done, step 57); the first scenarios on the valley (two done, step 58); a
-  peopled valley to start from, and with it the hungry winter and a fever; the country; a made landscape; real
-  places; the city's scenarios when there is a city. His to change.
+  peopled valley to start from, and with it the hungry winter (done, step 59) and a fever (not built: the flux is
+  the only sickness the simulation has, and it comes from the water, so a fever is a rule to write first, not a
+  number to change); the country; a made landscape; real places; the city's scenarios when there is a city. His to
+  change.
+- *Raised by step 59, for a later step:* a second look at the hungry winter once a careful player has tried to keep
+  the sow; whether a way's start record should be one of several (other seeds, other histories: a valley that
+  thinks ill of the Hales); a quicker laying out of the township (1.7 s in one go).
 
 **Unreal for Settlement? Not for now (owner, 24 Dec).** "Also what would be the requirements if we moved this to
 Unreal Machine? I think I want to stay in GoDot for now. Licensing becomes more complicated once the game goes to

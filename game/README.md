@@ -7,7 +7,7 @@ Godot Project Manager → Import → choose this folder's `project.godot` → Im
 
 ## The title screen
 The game opens on it: the valley of the game on disk as it was left, turning slowly, under the name. **Continue** goes
-back into that game (or **Begin**, where none has been played). **New game** lists the ways to play (see below) and begins the one chosen; the game you were playing is kept first, among the saves. **Saved games**
+back into that game (or **Begin**, where none has been played). **New game** lists the ways to play (see below), says beside the list what the one on the gold line is, and begins the one chosen; the game you were playing is kept first, among the saves. **Saved games**
 keeps this moment under a name, or goes back to a saved one. **How to play**, **Units**, **Quit** (saves first).
 Click a line, or use the arrows and Enter. Esc goes back a page, and from the list into the game. In the game, Esc
 (when nothing is being placed or drawn, and no page or card is open) or the Game section's **Menu** button brings it back; the game waits behind it.
@@ -23,11 +23,23 @@ own light is as it was the moment you go in. It lists nothing that can't be play
 - **A summer of frost** (1 March 1824 to 1 April 1825). A year such as 1816 was: cold from May to September, with a
   frost in June, July, August and September. To come through: every Hale alive, and 440 lb (200 kg) brought in from
   the garden.
+- **The valley, 1826.** The same valley in its third autumn (1 October 1826), as one family's first years left it:
+  the Hales in a cabin above the creek with a barn and two gardens, the Pratts and the Whitcombs on their claims,
+  Jonas Reed at his trading post, and the Ashbys nine days down the road. No goal and no end.
+- **The hungry winter** (1 October 1826 to 1 April 1827). That valley, and a winter in which from December to the
+  end of February no deer are brought home, nobody passes on the road, and foraging gives half. The Hales have nine
+  pigs. To come through: every Hale alive, and every family in the valley still in it, with nobody dead.
+
+The two that begin in 1826 start from a record, a game played forward and kept with the game's data
+(`data/scenarios/valley_1826.json`; made by `soak.gd -- years=3 seed=3 play=settle until=1826-10-01 record=valley_1826`,
+the same file every time). Its journal is the years before.
 
 A way with a goal says what it is the first morning, counts its days on the Game tile and at the head of the Game
 section, and on its morning tells how it went (came through, in part, or not) with the measure: who is living, what
-is in hand, the animals, the garden, the floods and frosts. Then the game goes on as any other. The family feeds,
-warms and waters itself without being told, so a goal asks for something that is yours to decide.
+is in hand, the animals, the garden, the floods and frosts, and each family in the valley. Then the game goes on as
+any other. The family feeds, warms and waters itself without being told, so a goal asks for something that is yours
+to decide. In a valley with neighbours the day a family has nothing left to eat is said, in the journal and as a
+notice; a family the last of whom has died has not left the valley: its place stands, its people buried by the house.
 
 ## Controls
 Mouse (MX Master 3S): scroll wheel zooms · thumb wheel rotates · right-drag orbits · press-and-drag the scroll wheel to pan
@@ -526,9 +538,9 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (1,166 checks, about two minutes: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (1,188 checks, about two minutes: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, the ways to play each played both ways, the valley of 1826 and the hungry winter, save/load).
 
-After a change to the title screen: `godot --headless --path . -s res://tools/playthrough_shots.gd -- title dry` (34
+After a change to the title screen: `godot --headless --path . -s res://tools/playthrough_shots.gd -- title dry` (39
 checks, about ten seconds: every line of its list pressed, Esc both ways, the camera given back where it was, a new
 game and a saved one, the light behind it by night); it must end "0 failed". With a window (the xvfb line below, and
 `-- title` without `dry`) it also tries the mouse itself and takes the pictures. To see it come up as the game starts:
@@ -540,14 +552,22 @@ that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd
 request with a seeded random pick, checks the stores, debts and claims every midnight, and (with `roundtrip`) every 90
 days loads a save into a second simulation and plays both for three days. It ends with "no problems" or a list.
 `ways=open` or `ways=hard` answers every request the open-handed or the hard way where there is one (instead of
-by the seeded pick), and `save=<name>` keeps the game it ends with in `user://`. `way=<id>` begins a way to play
-(`flood_year`, `summer_of_frost`) and ends by saying how it went; `play=cabin` or `play=hardy,turnips` does the one
-thing a player who knew the way would do (a cabin on high ground on 20 March; a second garden and every bed in
-potatoes, then turnips), to show it can be come through; `tell=word,word` prints the journal's lines with those
-words in them; `startdate=1824-09-08` tries a way from another day.
+by the seeded pick), `ways=none` answers nothing (the family left to itself), and `save=<name>` keeps the game it
+ends with in `user://`. `way=<id>` begins a way to play (`flood_year`, `summer_of_frost`, `valley_1826`,
+`hungry_winter`) and ends by saying how it went; `play=cabin`, `play=hardy,turnips`, `play=feed` or `play=kill` does
+the one thing a player who knew the way would do (a cabin on high ground on 20 March; a second garden and every bed
+in potatoes, then turnips; in the hungry winter the spare boars marked for killing, or a pig killed by the button
+whenever the larder runs low, and food sent to a family nearly out), to show it can be come through; `tell=word,word`
+prints the journal's lines with those words in them; `startdate=1824-09-08` tries a way from another day;
+`watch=N` prints every N days what each household has in hand and at the end how many days each went short;
+`set=hunt:0.2,forage:0.4,road:0` tries a way with other numbers for the valley's living. To make a valley to start
+from: `play=settle` (a root cellar, a cabin on high ground, a second garden and a barn, when a player would have
+built them), `until=1826-10-01` (stops at five that morning) and `record=<name>` (kept in `data/scenarios/`).
+The hungry winter is shown to be a test by `way=hungry_winter years=0.52 seed=3 ways=none roundtrip` (came through
+in part) and `... ways=open play=kill roundtrip` (came through); both must end "no problems".
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same), `-- barnyard` for the cows at the barn in winter (from `pasture_1827.json`), `-- pasture` for the summer pasture through 1827 (from a save named with `from=`, by default the owner's game of 11 December 1826, `owner_1826_12_11.json`), `-- sofar` for The valley so far, the tile and the page (from a save named with `from=`, by default `pasture_1827.json`; `from=new` for a new game; `prefix=` names the shots), `-- director` for the director's question, the journal, the Game section and the mark (from a save named with `from=`; `pick=` the answer; with `link=<address> model=<name>` the link is on for the run, against the stand-in), `-- title` for the title screen and its pages, with its checks (from a save named with `from=`, by default `pasture_1827.json`; `dry` for the checks alone, which then need no window), `-- ways` for the two ways to play that have a goal, each played twice (by the family itself, and with the one thing done that its goal asks).
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same), `-- barnyard` for the cows at the barn in winter (from `pasture_1827.json`), `-- pasture` for the summer pasture through 1827 (from a save named with `from=`, by default the owner's game of 11 December 1826, `owner_1826_12_11.json`), `-- sofar` for The valley so far, the tile and the page (from a save named with `from=`, by default `pasture_1827.json`; `from=new` for a new game; `prefix=` names the shots), `-- director` for the director's question, the journal, the Game section and the mark (from a save named with `from=`; `pick=` the answer; with `link=<address> model=<name>` the link is on for the run, against the stand-in), `-- title` for the title screen and its pages, with its checks (from a save named with `from=`, by default `pasture_1827.json`; `dry` for the checks alone, which then need no window), `-- ways` for the two ways to play that have a goal in 1824, each played twice (by the family itself, and with the one thing done that its goal asks), `-- hungry` for the hungry winter played twice in the valley of 1826 (by itself, nothing answered; and with the door answered and the pigs killed for the valley as they are wanted).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
