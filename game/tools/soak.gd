@@ -610,6 +610,8 @@ func _sick_report() -> void:
 	if sim.sickness.is_empty():
 		return
 	print("sickness: %s" % sim.Sickness.status(sim))
+	if not sim.Sickness.is_on(sim) and (sim.sickness.get("outbreaks", []) as Array).is_empty():
+		return
 	print("  the road came in: %s" % str(sim.sickness.get("chances", {})))
 	for o in sim.sickness.get("outbreaks", []):
 		print("  %s: %s to %s; %d took it in %d houses; %s. %s" % [str(o.get("name", "")), str(o.get("began", "")), str(o.get("ended", "still here")), int(o.get("cases", 0)),
