@@ -4931,8 +4931,16 @@ func test_peopled_valley() -> void:
 		"the family that came after the first morning is looked at with the rest")
 	check(sim.living_animals("pig").size() >= 2 and int((m.get("animals", {}) as Dictionary).get("pig", 0)) == sim.living_animals("pig").size(),
 		"and the Hales still have %d of their nine pigs" % sim.living_animals("pig").size())
-	check(not sim.neighbors.any(func(n): return n.has("left") and sim.Settlers.living(n).is_empty() and (m["neighbors"] as Array).any(func(f): return str(f["name"]) == str(sim.Settlers.plural(n)) and not (f["died"] as Array).is_empty())),
-		"a family with nobody living has not packed its wagon and left")
+	var whitcombs: Dictionary = sim.neighbors.filter(func(n): return str(n.get("family_name", "")) == "Whitcomb")[0]
+	var their_claim: Dictionary = sim.Settlers.claim_of(sim, whitcombs)
+	check(bool(whitcombs.get("died_out", false)) and str(whitcombs.get("left_why", "")) == "The household died" and str(their_claim.get("status", "")) == "abandoned"
+		and (whitcombs["members"] as Array).all(func(p): return str(p.get("place", "")) == "grave")
+		and not sim.requests.any(func(r): return str(r.get("from", "")) == str(whitcombs["id"]) and str(r.get("status", "")) == "pending")
+		and not sim.requests.any(func(r): return str(r.get("kind", "")) == "land_leaving_sale" and str(r.get("from", "")) == str(whitcombs["id"])),
+		"the last of the Whitcombs died on %s: their record is closed as a household's that died, their claim with nobody on it, what they had asked lapsed; they have not packed a wagon or offered their land" % str(whitcombs.get("left", "")))
+	check((m["neighbors"] as Array).any(func(f): return str(f["name"]) == "Whitcombs" and not bool(f["left"]) and int(f["living"]) == 0)
+		and (sim.Traits.read(sim) as Array).any(func(sec): return (sec["lines"] as Array).any(func(l): return str(l["text"]).begins_with("The last of the Whitcombs died."))),
+		"the measure and the valley's page say they died, not that they left")
 	sim.logged.disconnect(hear)
 	check(said.size() >= 2 and said.any(func(l): return "Ashbys" in str(l)) and said.any(func(l): return "Whitcombs" in str(l))
 		and sim.announcements.any(func(a): return str(a["title"]) == "The Ashbys are out of food" and "Word comes up the creek" in str(a["text"])),

@@ -264,7 +264,7 @@ static func _families(sim, rec: Dictionary) -> Array:
 			var d: Dictionary = p.get("died", {})
 			if not Household.is_alive(p) and not d.is_empty() and Clock.julian_day_number(int(d.get("year", 0)), int(d.get("month", 1)), int(d.get("day", 1))) >= began:
 				lost.append(str(Household.first_name(p)))
-		var gone: bool = n.has("left")
+		var gone: bool = n.has("left") and not n.has("died_out")  # (a family the last of whom died has not left)
 		var living := (Settlers.living(n) as Array).size()
 		var were := maxi(int(then.get(id, living + lost.size())), living)
 		out.append({"name": str(Settlers.plural(n)), "living": were - lost.size() if gone else living, "of": were, "died": lost, "left": gone})

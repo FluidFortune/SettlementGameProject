@@ -295,7 +295,7 @@ static func lodge_absentee(sim, n: Dictionary, alt: Dictionary) -> void:
 	var o: Dictionary = alt["n"]
 	var b: Dictionary = alt["cabin"]
 	var owner := Settlers.plural(o)
-	var dead := str(o.get("kind", "")) == "gone"  # a household that died (step 51): nobody to write to, no rent
+	var dead := str(o.get("kind", "")) == "gone" or o.has("died_out")  # a household that died (steps 51, 59): nobody to write to, no rent
 	var terms := {"kind": "free"} if dead else {"kind": "absent", "to": owner}
 	var l := {"id": "lease_%03d" % (sim.leases.size() + 1), "building": str(b["id"]), "building_name": str(b.get("name", "cabin")),
 		"owner": str(o["id"]), "tenant_kind": "household", "tenant": str(n["id"]), "tenant_name": "the %s" % Settlers.plural(n),

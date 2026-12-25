@@ -624,6 +624,9 @@ static func _through(sim) -> Array:
 	for n in sim.neighbors:
 		if str(n.get("kind", "")) == "gone":
 			lines.append(_line("", "The %s household died out. Its place stands as it was left." % str(n.get("family_name", ""))))
+		elif n.has("died_out"):
+			gone += 1  # (a neighbour family the last of whom died: step 59)
+			lines.append(_line(str(n["left"]), "The last of the %s died. Their place stands as it was left." % Settlers.plural(n)))
 		elif n.has("left"):
 			gone += 1
 			var why := str(n.get("left_why", ""))

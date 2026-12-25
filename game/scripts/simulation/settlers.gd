@@ -118,6 +118,9 @@ static func day_start(sim) -> void:
 	for n in sim.neighbors:
 		if n.has("left"):
 			continue
+		died_out(sim, n)  # (a family whose last member has died, however it came about)
+		if n.has("left"):
+			continue
 		_leaving_day(sim, n)
 		if n.has("left"):
 			continue
@@ -181,6 +184,56 @@ static func _leaving_day(sim, n: Dictionary) -> void:
 		return
 	if d >= float(lr.get("leave_at", 40)):
 		leave(sim, n, "They thought badly of the %s" % sim.household.plural() if r < floor_r else "Hunger")
+
+
+## The last of a neighbour family has died (step 59). Its record is closed as a household's that died is (step 51,
+## when it was the Hales' own and another family carried on): its claim stands with nobody on it, what was owed
+## either way and what it had asked lapse, its beasts are gone, and its people lie by their house. It has not left
+## the valley, and nothing says it has. (Until this step such a family went on being counted hungry or ill-disposed
+## day after day, and in time "packed its wagon" and offered the Hales its claim.)
+static func died_out(sim, n: Dictionary) -> void:
+	if n.has("left") or (n.get("members", []) as Array).is_empty() or not living(n).is_empty():
+		return
+	var last_no := 0
+	var day: String = sim.clock.date_text()
+	for m in n["members"]:
+		var d: Dictionary = m.get("died", {})
+		if d.is_empty():
+			continue
+		var no := _day_no(int(d.get("year", 0)), int(d.get("month", 1)), int(d.get("day", 1)))
+		if no > last_no:
+			last_no = no
+			day = Clock.format_date(int(d.get("year", 0)), int(d.get("month", 1)), int(d.get("day", 1)))
+	var who := plural(n)
+	n["left"] = day
+	n["left_why"] = "The household died"
+	n["died_out"] = true
+	n["plan"] = []
+	n["discontent"] = 0.0
+	n.erase("warned")
+	for m in n["members"]:
+		m["place"] = "grave"
+		m["activity"] = "Buried by the house"
+	for a in n.get("animals", []):
+		if bool(a.get("alive", true)):
+			a["alive"] = false
+			a["gone"] = true
+	for d in sim.debts:
+		if str(d["status"]) == "open" and (str(d["debtor"]) == str(n["id"]) or str(d["creditor"]) == str(n["id"])):
+			d["status"] = "lapsed"
+			d["lapsed"] = "%s: the %s died" % [day, who]
+	for r in sim.requests:
+		if str(r.get("status", "")) == "pending" and str(r.get("from", "")) == str(n["id"]):
+			r["status"] = "lapsed"
+	var claim := claim_of(sim, n)
+	if not claim.is_empty() and str(claim.get("holder", "")) == str(n["id"]):
+		claim["status"] = "abandoned"
+		(claim["history"] as Array).append({"date": day, "event": "The last of the %s died" % who})
+	(n["history"] as Array).append({"date": day, "event": "The last of the %s died" % who})
+	sim.Director.chronicle(sim, "died", "The last of the %s died." % who)
+	sim.log_event("The last of the %s has died. Their place stands as they left it." % who)
+	sim.world_changed.emit()
+	sim.changed.emit()
 
 
 ## The family goes. Their cabin and garden stay, empty; their claim is open again;
@@ -1452,6 +1505,9 @@ static func day_end(sim) -> void:
 				m["died"] = {"year": sim.clock.year, "month": sim.clock.month, "day": sim.clock.day, "cause": cause}
 				Household.add_history(m, sim.clock.date_text(), "Died %s" % sim.DEATH_CAUSE_TEXT.get(cause, "of illness"))
 				sim.log_event("%s has died %s." % [str(m["name"]), sim.DEATH_CAUSE_TEXT.get(cause, "of illness")])
+		if living(n).is_empty():
+			died_out(sim, n)  # the last of them, today
+			continue
 		n["short"] = short
 		# Said once, the day a family first has nothing to put on the table (step 59: until then a neighbour's hunger
 		# went unsaid until someone died of it), and not again until they have been three days fed.
