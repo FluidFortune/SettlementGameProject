@@ -92,6 +92,7 @@ func _initialize() -> void:
 	test_new_world_is_new()
 	test_scenarios()
 	test_peopled_valley()
+	test_sickness()
 	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
@@ -4989,6 +4990,394 @@ func test_peopled_valley() -> void:
 		"with the door answered and %d pigs killed in the winter as they were wanted (and %d kg sent besides), every family comes to 1 April whole: came through" % [killed, roundi(sent)])
 	check(sim.living_animals("pig").size() < 5, "at the price of the pigs: %d of the nine are living" % sim.living_animals("pig").size())
 	print("       ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	sim.queue_free()
+
+
+## Where two games read back from text differ by more than a number's last digits (as soak.gd tells a loaded game from the
+## one it was saved from): the paths, or nothing.
+func _drift_apart(a, b, path: String) -> Array:
+	var out: Array = []
+	if typeof(a) != typeof(b):
+		return [path + " (type)"]
+	if typeof(a) == TYPE_DICTIONARY:
+		for k in a:
+			if not b.has(k):
+				out.append("%s.%s (lost)" % [path, k])
+			else:
+				out.append_array(_drift_apart(a[k], b[k], "%s.%s" % [path, k]))
+		for k in b:
+			if not a.has(k):
+				out.append("%s.%s (new)" % [path, k])
+	elif typeof(a) == TYPE_ARRAY:
+		if a.size() != b.size():
+			out.append("%s (size %d -> %d)" % [path, a.size(), b.size()])
+		else:
+			for i in a.size():
+				out.append_array(_drift_apart(a[i], b[i], "%s[%d]" % [path, i]))
+	elif typeof(a) == TYPE_FLOAT:
+		if absf(a - b) > maxf(0.25, 0.01 * absf(a)):
+			out.append("%s (%s -> %s)" % [path, str(a), str(b)])
+	elif typeof(a) == TYPE_STRING:
+		var digits := RegEx.create_from_string("[0-9.]+")
+		if digits.sub(a, "#", true) != digits.sub(b, "#", true):
+			out.append("%s (%s -> %s)" % [path, str(a).left(60), str(b).left(60)])
+	elif a != b:
+		out.append("%s (%s -> %s)" % [path, str(a), str(b)])
+	return out
+
+
+## Everything of a game but what the rule for sickness itself keeps: for telling whether the rule moved anything else.
+func _but_sickness(sim: Simulation) -> String:
+	var d: Dictionary = JSON.parse_string(JSON.stringify(strip_time(sim.to_dict())))
+	d.erase("sickness")
+	for m in d["household"]["members"]:
+		m.erase("had")
+	for n in d["neighbors"]:
+		for m in n["members"]:
+			m.erase("had")
+	return JSON.stringify(d)
+
+
+func test_sickness() -> void:
+	print("A rule for sickness, with its switch (step 60)")
+	var sim := Simulation.new()
+	root.add_child(sim)
+	sim.set_speed(0)
+	var S = sim.Sickness
+	var CR := "canker_rash"
+
+	# --- The switch: where a game begins with the rule on, where off; a game from before there was one.
+	sim.new_world("hungry_winter")
+	check(not S.is_on(sim) and not sim.household.living().any(func(m): return m.has("had")) and S.status(sim).begins_with("Off."),
+		"the hungry winter begins with the rule off, as the three ways with a goal do: nothing of it is on anybody")
+	sim.new_world("valley_1826")
+	give_woods(sim)
+	var everyone: Array = []
+	for h in S.houses(sim):
+		everyone.append_array(h["people"])
+	var had: Array = everyone.filter(func(m): return S.has_had(m, CR))
+	var hale_had: Array = sim.household.living().filter(func(m): return S.has_had(m, CR)).map(func(m): return Household.first_name(m))
+	check(S.is_on(sim) and everyone.all(func(m): return m.has("had")) and had.size() > 0 and had.size() < everyone.size() and int(sim.sickness["luck"]) == int(sim.rng.seed),
+		"the valley of 1826 begins with it on: of its %d people, %d had the canker rash before they came (of the Hales: %s)" % [everyone.size(), had.size(), ", ".join(PackedStringArray(hale_had))])
+	check(S.status(sim) == "On. No sickness in the valley, and no word of any in the towns below." and S.now_lines(sim).is_empty() and not S.abroad(sim, CR),
+		"none is in the valley, and there is no word of any below")
+	var old: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	old.erase("sickness")
+	for m in old["household"]["members"]:
+		m.erase("had")
+	for n in old["neighbors"]:
+		for m in n["members"]:
+			m.erase("had")
+	var sim2 := Simulation.new()
+	root.add_child(sim2)
+	sim2.set_speed(0)
+	check(sim2.from_dict(old) and not sim2.Sickness.is_on(sim2) and sim2.Sickness.status(sim2).begins_with("Off."), "a game saved before the rule loads with it off")
+	sim2.Sickness.set_on(sim2, true)
+	var same_people := true
+	for m in everyone:
+		if JSON.stringify(sim2.find_person(str(m["id"])).get("had", null)) != JSON.stringify(m["had"]):
+			same_people = false
+	check(sim2.Sickness.is_on(sim2) and same_people and str(sim2.log_lines[-1]).ends_with("another: on."),
+		"switched on in it, the same people have had it as in a game begun with it on: who they are does not depend on when the rule began")
+	var before_roll: float = sim2.Sickness._roll(sim2, "abroad-1826-11-canker_rash")
+	var world_roll: float = sim2.Sickness._roll_world(sim2, "had-canker_rash-person_000004")
+	sim2.Sickness.set_luck(sim2, 7)
+	check(not is_equal_approx(sim2.Sickness._roll(sim2, "abroad-1826-11-canker_rash"), before_roll) and is_equal_approx(sim2.Sickness._roll_world(sim2, "had-canker_rash-person_000004"), world_roll)
+		and int(sim2.sickness["luck"]) == 7, "a game given its own luck has another history of sickness to come, and the same people")
+	sim2.queue_free()
+
+	# --- On, with no sickness about, the rule moves nothing else: three weeks of October, on and off, are the same weeks.
+	var on_sim := Simulation.new()
+	root.add_child(on_sim)
+	on_sim.set_speed(0)
+	on_sim.new_world("valley_1826")
+	var off_sim := Simulation.new()
+	root.add_child(off_sim)
+	off_sim.set_speed(0)
+	off_sim.Sickness.R(off_sim)["begins"] = "off"
+	off_sim.new_world("valley_1826")
+	_to_morning(on_sim, 22, 10, 1826)
+	_to_morning(off_sim, 22, 10, 1826)
+	check(on_sim.Sickness.is_on(on_sim) and not off_sim.Sickness.is_on(off_sim) and _but_sickness(on_sim) == _but_sickness(off_sim),
+		"with nobody sick, a game with the rule on and one with it off are the same game after three weeks")
+	on_sim.queue_free()
+	off_sim.queue_free()
+
+	# --- The country below, and the road. It comes only while it is abroad, and only with people who stop.
+	var said: Array = []
+	sim.logged.connect(func(l: String): said.append(l))
+	var sk: Dictionary = S.R(sim)["sicknesses"][0]
+	var rule_comes: Dictionary = (sk["comes"] as Dictionary).duplicate(true)
+	var rule_house := float(sk["in_the_house_per_day"])
+	var rule_hour := float(sk["together_per_hour"])
+	var rule_catches: Array = (sk["catches_by_age"] as Array).duplicate(true)
+	var certain := func():
+		sk["together_per_hour"] = 1.0
+		sk["catches_by_age"] = [[0, 1.0]]
+	var never := func():
+		sk["together_per_hour"] = 0.0
+		sk["in_the_house_per_day"] = 0.0
+	_to_morning(sim, 2, 10, 1826)
+	var abel := _person_named(sim, "Abel Hale")
+	var martha := _person_named(sim, "Martha Hale")
+	var thomas := _person_named(sim, "Thomas Hale")
+	var ruth := _person_named(sim, "Ruth Hale")
+	# (The test says who has had it, so that it reads the same whatever the world's own answer is.)
+	abel["had"] = [CR]
+	thomas["had"] = [CR]
+	martha["had"] = []
+	ruth["had"] = []
+	sk["comes"]["with_a_traveller"] = 1.0
+	sk["comes"]["with_a_family"] = 1.0
+	certain.call()
+	var tables := int(sim.sickness["chances"].get("table", 0))
+	S.stranger(sim, "emigrants", sim.household.living(), 1.0, "table", "t0", "It came by a test.")
+	check(not sim.household.living().any(func(m): return m.has("coming_down")) and int(sim.sickness["chances"].get("table", 0)) == tables + 1 and not sim.sickness["chances"].has("carried"),
+		"with none abroad, a party fed at the table brings nothing, whoever they are")
+	S.set_abroad(sim, CR, 3)
+	var word: Dictionary = sim.announcements[-1]
+	check(S.abroad(sim, CR) and str(word["title"]) == "The canker rash is abroad" and "Abel and Thomas have had it" in str(word["text"]) and "Martha and Ruth have not" in str(word["text"])
+		and said.any(func(l): return l.ends_with("Word comes up the road: the canker rash is about in the towns below.")) and "about in the towns below since 2 October 1826" in S.status(sim),
+		"word comes up the road that it is about in the towns below, and says who of the household has had it")
+	S.stranger(sim, "emigrants", [abel, ruth], 1.0, "table", "t1", "It came with travellers fed at the Hales' table: a test.")
+	check(ruth.has("coming_down") and str(ruth["coming_down"]["came"]).begins_with("It came with travellers") and not abel.has("coming_down") and int(sim.sickness["chances"].get("carried", 0)) == 1,
+		"abroad, a party carrying it gives it to one who can take it (Ruth), not to one who has had it (Abel)")
+	var shows_in: int = int(ruth["coming_down"]["shows"]) - S.today(sim)
+	check(shows_in >= 2 and shows_in <= 5 and S.catching(sim, ruth) == "" and str(ruth["condition"]) == "well" and S.person_lines(sim, ruth).is_empty(),
+		"she shows nothing yet (it will show in %d days), and cannot pass it on yet" % shows_in)
+	var wagon := {"id": "household_test", "family_name": "Marsh", "members": [
+		{"id": "person_t1", "name": "Enoch Marsh", "sex": "male", "born": {"year": 1790, "month": 5, "day": 1}, "alive": true, "had": []},
+		{"id": "person_t2", "name": "Jane Marsh", "sex": "female", "born": {"year": 1820, "month": 5, "day": 1}, "alive": true, "had": []}]}
+	sk["catches_by_age"] = rule_catches.duplicate(true)
+	S.family_came(sim, wagon)
+	check(wagon["members"][1].has("coming_down") and not wagon["members"][0].has("coming_down") and str(wagon["members"][1]["coming_down"]["came"]) == "It came up the road with the Marshs.",
+		"a family come to settle while it is abroad may have one of its own coming down with it: the child, likeliest")
+	sk["comes"] = rule_comes.duplicate(true)
+	sk["comes"]["with_a_traveller"] = 0.0  # (nothing more comes by itself while the test is at work)
+	sk["comes"]["with_a_family"] = 0.0
+	never.call()
+
+	# --- A case in the house: it shows, somebody nurses, it takes its toll by the day, and it is over.
+	ruth["coming_down"]["shows"] = S.today(sim) + 2
+	_to_morning(sim, 3, 10, 1826)
+	check(S.catching(sim, ruth) == CR and not ruth.has("illness"), "the day before it shows she can pass it on, and nobody knows")
+	_to_morning(sim, 4, 10, 1826)
+	var ill: Dictionary = ruth.get("illness", {})
+	var o: Dictionary = sim.sickness["outbreaks"][0] if not (sim.sickness["outbreaks"] as Array).is_empty() else {}
+	check(S.ill_with(ruth) == CR and str(ill.get("name", "")) == "the canker rash" and int(ill.get("days_left", 0)) >= 7 and int(ill.get("days_left", 0)) <= 11
+		and str(ruth["condition"]) == "sick" and said.any(func(l): return "Ruth has the canker rash" in l and l.ends_with("It came with travellers fed at the Hales' table: a test.")),
+		"on the morning it shows, Ruth has the canker rash%s, for %d days" % [", " + str(ill.get("word", "")) if str(ill.get("word", "")) != "" else "", int(ill.get("days_left", 0))])
+	check(int(o.get("cases", 0)) == 1 and str(o.get("first", "")) == "Ruth Hale (8)" and str(o.get("first_at", "")) == "the Hales'" and str(sim.announcements[-1]["title"]) == "The canker rash"
+		and "(scarlet fever)" in str(sim.announcements[-1]["text"]) and "In the valley since 4 October 1826: 1 has taken it, 1 is down with it (1 at the Hales')." in S.status(sim),
+		"the valley is told, and the Game section says how it stands: %s" % S.now_lines(sim)[-1])
+	var door := _curing_request(sim, "sickness_door")
+	check(not door.is_empty() and "Abel and Thomas have had it" in str(door["text"]) and "Martha has not" in str(door["text"]) and (door["options"] as Array).size() == 2,
+		"the household is asked once whether to keep to itself: %s" % str(door.get("title", "")))
+	check(said.any(func(l): return l.ends_with("Martha is nursing Ruth.")) and float(martha["labor_used_today"]) >= 3.0 and bool(ill.get("tended", false)) and S.is_tending(sim, martha)
+		and "Martha is nursing her" in str(S.person_lines(sim, ruth)[0]),
+		"Martha nurses her, three hours of her own day: %s" % str(S.person_lines(sim, ruth)[0]))
+	ill["per_day"] = 4.0  # (a light case, so the test does not hang on how hard this world's Ruth takes it)
+	var h0 := float(ruth["health"])
+	_to_morning(sim, 5, 10, 1826)
+	check(absf((h0 - float(ruth["health"])) - 4.0) < 0.2 and is_equal_approx(S.harm_today(sim, ruth), 4.0), "a day of it takes what the rule says from her health (%.1f of 4.0)" % (h0 - float(ruth["health"])))
+	ill["tended"] = false
+	check(is_equal_approx(S.harm_today(sim, ruth), 4.0 * float(sk["untended_factor"])), "untended it would take a third as much again")
+	ill["tended"] = true
+	sim.Exchange.answer(sim, str(door["id"]), "open")
+	check(not S.shut(sim) and said.any(func(l): return l.ends_with("The Hales carry on as they were.")), "the household carries on")
+
+	# --- In the house: the others who can take it may; then who nurses whom, and a neighbour who comes to watch.
+	sk["in_the_house_per_day"] = 1.0
+	sk["catches_by_age"] = [[0, 1.0]]
+	_to_morning(sim, 6, 10, 1826)
+	check(martha.has("coming_down") and str(martha["coming_down"]["how"]) == "house" and str(martha["coming_down"]["from"]) == "Ruth Hale" and not abel.has("coming_down") and not thomas.has("coming_down"),
+		"in the house it passes to one who has not had it (Martha), not to those who have (Abel, Thomas)")
+	never.call()
+	martha["coming_down"]["shows"] = S.today(sim) + 1
+	_to_morning(sim, 7, 10, 1826)
+	martha["illness"]["per_day"] = 4.0
+	check(S.ill_with(martha) == CR and said.any(func(l): return l.ends_with("Abel is nursing Martha.")) and float(abel["labor_used_today"]) >= 6.0 and int(o.get("cases", 0)) == 2,
+		"with Martha down too, Abel nurses both: six hours of his day")
+	var reed_n: Dictionary = sim.neighbors.filter(func(n): return str(n.get("family_name", "")) == "Reed")[0]
+	check(float(reed_n["regard"]["value"]) >= 5.0 and said.any(func(l): return l.ends_with("Jonas Reed has come to watch with the Hales' sick at night.")) and S._watched(sim, S.HALES),
+		"with two down at the Hales', Jonas Reed, who thinks well of them (%+d), comes unasked to watch at night" % roundi(float(reed_n["regard"]["value"])))
+	abel["illness"] = {"name": "the flux", "days_left": 3, "since": sim.clock.date_text()}
+	_to_morning(sim, 8, 10, 1826)
+	var tended_now: Array = [ruth, martha].filter(func(m): return bool(m["illness"]["tended"]))
+	check(tended_now.size() == 1 and (tended_now[0]["illness"]["by"] as Array) == ["Jonas Reed"] and int(sim.sickness["watches"][0]["nights"]) == 1,
+		"with Abel down with the flux and Thomas eleven, nobody of the house can nurse; Reed's night by the bed tends one of the two")
+	check(said.any(func(l): return l.ends_with("Nobody in the house is well enough to nurse Ruth.") or l.ends_with("Nobody in the house is well enough to nurse Martha."))
+		and is_equal_approx(S.harm_today(sim, [ruth, martha].filter(func(m): return not bool(m["illness"]["tended"]))[0]), 4.0 * float(sk["untended_factor"])),
+		"the other goes untended, and it takes her harder")
+	abel.erase("illness")
+	abel["condition"] = "well"
+	var guard := 0
+	while (ruth.has("illness") or martha.has("illness")) and guard < 24 * 16:
+		sim.step_hour()
+		guard += 1
+	check(not ruth.has("illness") and S.has_had(ruth, CR) and S.has_had(martha, CR) and said.any(func(l): return l.ends_with("Ruth is over the canker rash."))
+		and (ruth["history"] as Array).any(func(e): return str(e["event"]) == "Recovered from the canker rash") and not S.can_take(ruth, CR),
+		"they come through it, and cannot take it again")
+	certain.call()
+	check(not S._expose(sim, ruth, CR, 1.0, "a test", "test"), "not from anybody, however near")
+	never.call()
+	check(said.any(func(l): return "Jonas Reed's nights of watching at the Hales' are done" in l)
+		and (_person_named(sim, "Jonas Reed")["history"] as Array).any(func(e): return str(e["event"]).begins_with("Watched with the sick at the Hales'")),
+		"Reed's nights of watching are done, and are in his history")
+	for i in 24 * 12:
+		sim.step_hour()
+	while sim.clock.hour != 7:
+		sim.step_hour()
+	check(o.has("ended") and int(o.get("deaths", -1)) == 0 and not S._open_outbreak(sim) and said.any(func(l): return l.ends_with("The canker rash has gone from the valley. 2 took it, in one house; nobody died of it."))
+		and S.past_lines(sim).size() == 1 and str(S.past_lines(sim)[0]).ends_with("2 took it, nobody died. It came with travellers fed at the Hales' table: a test."),
+		"ten days after the last of it the valley is clear, and it is on the record: %s" % str(S.past_lines(sim)[0]))
+
+	# --- Between houses: children at play, a day's work, the schoolroom; and the household keeping to itself.
+	thomas["had"] = []  # (for the test: a child of the household who can still take it)
+	var lydia := _person_named(sim, "Lydia Pratt")
+	var samuel := _person_named(sim, "Samuel Pratt")
+	var asa := _person_named(sim, "Asa Whitcomb")
+	for m in [lydia, samuel, asa]:
+		m["had"] = []
+	var clear := func(keep: Array):
+		for h in S.houses(sim):
+			for m in h["people"]:
+				if not keep.has(m["id"]):
+					m.erase("coming_down")
+	S.give(sim, lydia, CR, "a test", "test")
+	lydia["coming_down"]["shows"] = S.today(sim) + 1
+	certain.call()
+	S.set_abroad(sim, CR, 90)
+	S.set_door(sim, true)
+	S._play_day(sim, S.houses(sim))
+	check(S.shut(sim) and not thomas.has("coming_down") and said.any(func(l): return "The Hales keep to themselves until the sickness has passed" in l),
+		"keeping to itself, the household's children are not among the other children: Thomas does not take it at play from Lydia Pratt, 106 m away")
+	S.set_door(sim, false)
+	S._play_day(sim, S.houses(sim))
+	check(thomas.has("coming_down") and str(thomas["coming_down"]["how"]) == "play" and str(thomas["coming_down"]["from"]) == "Lydia Pratt" and not asa.has("coming_down"),
+		"with the door open he does; and Asa Whitcomb, 364 m from the Pratts, does not")
+	clear.call([lydia["id"]])
+	S.worked_at(sim, abel, str(lydia["household"]), 4.0)
+	check(not abel.has("coming_down"), "a day's work at the Pratts' gives it to nobody who has had it")
+	abel["had"] = []
+	S.worked_at(sim, abel, str(lydia["household"]), 4.0)
+	check(abel.has("coming_down") and str(abel["coming_down"]["how"]) == "work", "and may to one who has not")
+	abel["had"] = [CR]
+	clear.call([lydia["id"]])
+	never.call()
+
+	# --- A watcher asked for, sent, declined; the door shut on one who asks.
+	S.give(sim, samuel, CR, "a test", "test")
+	samuel["coming_down"]["shows"] = S.today(sim) + 1
+	S.give(sim, asa, CR, "a test", "test")
+	asa["coming_down"]["shows"] = S.today(sim) + 1
+	var pratts: Dictionary = sim.Settlers.find(sim, str(lydia["household"]))
+	var whitcombs: Dictionary = sim.Settlers.find(sim, str(asa["household"]))
+	var pratt_regard := float(pratts["regard"]["value"])
+	var whitcomb_regard := float(whitcombs["regard"]["value"])
+	sim.step_hour()
+	while sim.clock.hour != 7:
+		sim.step_hour()
+	for m in [lydia, samuel, asa]:
+		m["illness"]["per_day"] = 3.0
+		m["illness"]["days_left"] = 9
+	asa["illness"]["word"] = "badly"
+	var ask := _curing_request(sim, "watch_sick")
+	var ask_ids: Array = (ask.get("options", []) as Array).map(func(x): return str(x["id"]))
+	check(str(ask.get("from", "")) == str(pratts["id"]) and str(ask["title"]) == "The Pratts ask for a watcher" and ask_ids == ["send:%s" % abel["id"], "send:%s" % martha["id"], "decline"]
+		and "has had it, and can't take it again" in str(ask["options"][0]["detail"]),
+		"with two down at the Pratts', they ask the household for a watcher, and the card says who has had it: %s" % str(ask["options"][0]["detail"]))
+	var door2 := _curing_request(sim, "sickness_door")
+	check(not door2.is_empty() and "Thomas has not" in str(door2["text"]), "a new outbreak, and one of the household who can take it: the door is asked about again")
+	sim.Exchange.answer(sim, str(ask["id"]), "send:%s" % abel["id"])
+	check(S._watched(sim, str(pratts["id"])) and is_equal_approx(float(pratts["regard"]["value"]), pratt_regard + 4.0) and said.any(func(l): return l.ends_with("Abel goes to the Pratts' at night to watch with their sick.")),
+		"Abel is sent: the Pratts think the better of the Hales for it (%+d to %+d)" % [roundi(pratt_regard), roundi(float(pratts["regard"]["value"]))])
+	sim.step_hour()
+	while sim.clock.hour != 7:
+		sim.step_hour()
+	var ask2 := _curing_request(sim, "watch_sick")
+	var ask2_ids: Array = (ask2.get("options", []) as Array).map(func(x): return str(x["id"]))
+	check(float(abel["labor_used_today"]) >= 3.0 and int(sim.sickness["watches"][0]["nights"]) == 1 and bool(lydia["illness"]["tended"]) and bool(samuel["illness"]["tended"]),
+		"his night at the Pratts' is three hours off his next day, and both their sick are tended")
+	check(str(ask2.get("from", "")) == str(whitcombs["id"]) and ask2_ids == ["send:%s" % martha["id"], "decline"],
+		"the Whitcombs, with Asa badly, ask the next morning; Abel is out watching already, so it is Martha or nobody")
+	sim.Exchange.answer(sim, str(ask2["id"]), "decline")
+	check(is_equal_approx(float(whitcombs["regard"]["value"]), whitcomb_regard - 3.0) and said.any(func(l): return l.ends_with("The Hales sent nobody to watch with the Whitcombs' sick.")),
+		"declined, they think the less of the Hales (%+d to %+d)" % [roundi(whitcomb_regard), roundi(float(whitcombs["regard"]["value"]))])
+	sim.Exchange.answer(sim, str(door2["id"]), "shut")
+	sim.step_hour()
+	while sim.clock.hour != 7:
+		sim.step_hour()
+	check(S.shut(sim) and not S._watched(sim, str(pratts["id"])) and said.any(func(l): return "Abel's nights of watching at the Pratts' are done (1)" in l),
+		"the household keeps to itself: Abel comes home from the Pratts'")
+
+	# --- The schoolroom: the sick stay home; the household's children, if it keeps to itself; and it breaks up.
+	sim.school = {"status": "complete", "site": {"x": 150.0, "z": 150.0}, "by": {}, "hours_done": 0.0, "hours_needed": 0.0}
+	sim.clock.month = 11
+	sim.clock.day = 6
+	var teacher: Dictionary = sim.School.teacher(sim)
+	var patience := _person_named(sim, "Patience Whitcomb")
+	check(sim.School.in_term(sim) and not teacher.is_empty() and sim.School.goes(sim, patience) and not sim.School.goes(sim, lydia) and not sim.School.goes(sim, thomas),
+		"in term a well child of another house goes to school; one down with it does not; nor the household's own while it keeps to itself")
+	var days_before := int(thomas.get("school_days", 0))
+	sim.School.day_end(sim)
+	check(int(thomas.get("school_days", 0)) == days_before and int(patience.get("school_days", 0)) >= 1, "and such a day is not counted among his days in school")
+	S.set_door(sim, false)
+	check(sim.School.goes(sim, thomas), "with the door open again he goes")
+	var scholars: Array = []
+	for h in S.houses(sim):
+		for m in h["people"]:
+			if sim.School.school_age(sim, m) and str(m["id"]) != str(teacher.get("id", "-")):
+				scholars.append(m)
+	var down_now: int = scholars.filter(func(m): return S.ill_with(m) == CR).size()
+	var o2: Dictionary = sim.sickness["outbreaks"][-1]
+	S._school_day(sim, S.houses(sim))
+	check(bool(o2.get("school_shut", false)) and float(down_now) / float(scholars.size()) >= 0.25 and not sim.School.goes(sim, patience)
+		and said.any(func(l): return l.ends_with("With %d of the %d scholars down with the canker rash, the school is broken up until it has passed." % [down_now, scholars.size()])),
+		"with %d of the %d scholars down, the school is broken up until it has passed" % [down_now, scholars.size()])
+
+	# --- A game saved in the middle of it plays on the same.
+	var mid: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var twin := Simulation.new()
+	root.add_child(twin)
+	twin.set_speed(0)
+	twin.from_dict(mid)
+	give_woods(twin)
+	twin.sickness_rules = sim.sickness_rules.duplicate(true)
+	for i in 24 * 5:
+		sim.step_hour()
+		twin.step_hour()
+	# (Both read back from text, as a save is; a number read back from text may differ in its last digit, and that much is let pass.)
+	var differs := _drift_apart(JSON.parse_string(JSON.stringify(strip_time(sim.to_dict()))), JSON.parse_string(JSON.stringify(strip_time(twin.to_dict()))), "")
+	check(differs.is_empty() and S._open_outbreak(sim),
+		"saved with three down, a watcher asked for and the school broken up, and loaded: five days on, the two games are the same%s" % (
+			"" if differs.is_empty() else " (differs at %s)" % ", ".join(PackedStringArray(differs.slice(0, 6)))))
+	twin.queue_free()
+
+	# --- It can kill; and what the record says then.
+	asa["illness"]["per_day"] = 200.0
+	asa["illness"]["days_left"] = 5
+	sim.step_hour()
+	while sim.clock.hour != 7:
+		sim.step_hour()
+	check(not Household.is_alive(asa) and str(asa["died"]["cause"]) == CR and sim.death_text(CR) == "of the canker rash (scarlet fever)"
+		and said.any(func(l): return l.ends_with("Asa Whitcomb has died of the canker rash (scarlet fever).")),
+		"Asa Whitcomb dies of it, and the journal says of what")
+
+	# --- Switched off in the middle of it.
+	var open_asks := sim.requests.filter(func(r): return str(r.get("kind", "")) in S.ASKS and str(r.get("status", "")) == "pending").size()
+	S.give(sim, patience, CR, "a test", "test")
+	S.set_on(sim, false)
+	var anyone: Array = []
+	for h in S.houses(sim):
+		anyone.append_array(h["people"])
+	check(not S.is_on(sim) and not anyone.any(func(m): return m.has("coming_down") or S.ill_with(m) != "") and (sim.sickness["watches"] as Array).is_empty() and not S.shut(sim)
+		and bool(o2.get("switched_off", false)) and int(o2.get("deaths", 0)) == 1 and not Household.is_alive(asa) and str(lydia["condition"]) == "well"
+		and not sim.requests.any(func(r): return str(r.get("kind", "")) in S.ASKS and str(r.get("status", "")) == "pending") and sim.School.goes(sim, lydia),
+		"switched off, those down with it are well, nobody is coming down, the cards are put away (%d were waiting), school keeps; the dead stay dead" % open_asks)
+	S.set_on(sim, true)
+	check(S.is_on(sim) and S.has_had(ruth, CR) and not S.has_had(lydia, CR) and not S._open_outbreak(sim) and S.past_lines(sim).size() == 2,
+		"switched on again, those who came through it before are still safe from it, and the outbreaks stay on the record")
 	sim.queue_free()
 
 

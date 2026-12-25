@@ -16,6 +16,13 @@ extends SceneTree
 ##               the old cabin, leaves the trail to the neighbours); ways=open, the most open-handed way. Step 54: two
 ##               valleys for The valley so far to read.
 ##   save=name   writes the game it ended with to user://name.json
+##   sick=...    the rule for sickness (step 60), comma-separated: on or off (whatever the game or the way says);
+##               rate:5 (the road brings a sickness five times as often, to see one in a short run);
+##               give:Daniel@1826-10-12 (that person takes the canker rash that morning, as if from the road);
+##               trace (every chance of taking it is printed as it is settled); luck:7 (this game's own luck with
+##               sickness, as a new game started by a person has: another number, another history of it);
+##               abroad:1826-11-01 (it begins to go about in the towns below that morning, for 120 days).
+##               door=shut|open answers the card about keeping to ourselves (else as ways= or the seed has it).
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 
@@ -35,6 +42,7 @@ var told: Array = []  # tell=...: the journal lines asked for
 var play := ""        # play=...: what a player who knew the way to play would do (step 58), see _play_morning
 var watch := 0        # watch=N: every N days, what each household has in hand and how it stands (step 59)
 var play_state: Dictionary = {}
+var sick_give: Array = []  # sick=give:Name@YYYY-MM-DD: who takes the canker rash, and the morning they do (step 60)
 
 
 func _arg(name: String, fallback: String) -> String:
@@ -86,7 +94,9 @@ func _run() -> void:
 							all_year.resize(12)
 							all_year.fill(float(kv[1]))
 							w["living"][key] = all_year
+		_sick_before()
 		sim.new_world(_arg("way", ""))
+	_sick_after()
 	sim.set_speed(0)
 	rng.seed = int(_arg("seed", "1"))
 	var years := float(_arg("years", "2"))
@@ -155,6 +165,8 @@ func _run() -> void:
 					s2._die(m, "flux")  # a flux takes them all: the way the valley's families most often died
 		if play != "" and sim.clock.hour == 7 and twin == null:  # (not while a round trip is being played out: the loaded copy has no player)
 			_play_morning()
+		if sim.clock.hour == 5 and not sick_give.is_empty():
+			_sick_give()
 		if sim.clock.hour == 0 and watch > 0:
 			_watch_day()
 			if (h / 24) % watch == 0:
@@ -224,6 +236,8 @@ func _run() -> void:
 	var end: Dictionary = sim.to_dict()
 	var parts := {}
 	for k in end:
+		if k == "sickness" and not sim.Sickness.is_on(sim):
+			continue  # (the rule switched off leaves the game as it was before there was one: step 60)
 		if k != "saved_at":  # the wall-clock time of the save, not part of the game
 			parts[k] = JSON.stringify(end[k]).md5_text()
 	var label := _arg("label", "")
@@ -257,6 +271,7 @@ func _run() -> void:
 		dlog.filter(func(e): return e.has("fell_away")).size(), str(sim.Director.marks(sim).map(func(m): return "%s %s (%s)" % [str(m["opening"]), str(m["choice"]), str(m["date"])])), sim.chronicle.size()])
 	for l in sim.Director.Openings.arrangement_lines(sim):
 		print("  bound to: %s" % str(l))
+	_sick_report()
 	# Step 58: the way this game was played, and how it went (or where it stands).
 	if not sim.Scenarios.lines(sim).is_empty():
 		print("the way to play: %s (%s)" % [str(sim.scenario.get("id", "")), str(sim.scenario.get("state", ""))])
@@ -509,6 +524,8 @@ func _answer_everything() -> void:
 			pick = _pick_by_ways(opts)
 		if kind == "summer_pasture":
 			pick = pasture  # step 53: "-- pasture=home" keeps the household's cattle by the house
+		if kind == "sickness_door" and _arg("door", "") != "":
+			pick = _arg("door", "")  # step 60: "-- door=shut" keeps the household to itself when a sickness comes
 		if kind == "carry_on":
 			# Step 51: carry on as a family (the first offered), to play the game on with them; or watch.
 			pick = str(opts[0]["id"]) if carry == "family" and str(opts[0]["id"]).begins_with("family:") else "watch"
@@ -525,10 +542,92 @@ func _answer_everything() -> void:
 	sim.set_speed(0)
 
 
+# --- The rule for sickness (step 60) ---------------------------------------------------------
+
+func _sick_args() -> PackedStringArray:
+	return _arg("sick", "").split(",", false)
+
+
+## Before the world is made: how the rule begins, and how often the road brings a sickness.
+func _sick_before() -> void:
+	var R: Dictionary = sim.Sickness.R(sim)
+	for a in _sick_args():
+		if a == "off" or a == "on":
+			R["begins"] = a
+			for w in sim.Scenarios.ways(sim):
+				if str(w.get("id", "")) == _arg("way", "") and w.has("sickness"):
+					w["sickness"] = a
+		elif a.begins_with("rate:"):
+			for sk in R.get("sicknesses", []):
+				for k in ["with_a_family", "with_a_traveller"]:
+					sk["comes"][k] = float(sk["comes"][k]) * float(a.substr(5))
+		elif a == "trace":
+			R["trace"] = true  # every chance of taking it is printed as it is settled
+
+
+## Once there is a world (made, or loaded): the switch, if the run says; and who is to be given what, when.
+func _sick_after() -> void:
+	for a in _sick_args():
+		if a == "off" or a == "on":
+			if sim.Sickness.is_on(sim) != (a == "on"):
+				sim.Sickness.set_on(sim, a == "on")
+		elif a.begins_with("rate:") and _arg("from", "") != "":
+			for sk in sim.Sickness.R(sim).get("sicknesses", []):
+				for k in ["with_a_family", "with_a_traveller"]:
+					sk["comes"][k] = float(sk["comes"][k]) * float(a.substr(5))
+		elif a.begins_with("give:"):
+			var parts := a.substr(5).split("@")
+			sick_give.append({"name": parts[0], "date": parts[1] if parts.size() > 1 else ""})
+		elif a.begins_with("abroad:"):
+			sick_give.append({"abroad": true, "date": a.substr(7)})
+		elif a.begins_with("luck:"):
+			sim.Sickness.set_luck(sim, int(a.substr(5)))
+	if _arg("sick", "") != "":
+		print("sickness: %s" % sim.Sickness.status(sim))
+
+
+func _sick_give() -> void:
+	var today := "%04d-%02d-%02d" % [sim.clock.year, sim.clock.month, sim.clock.day]
+	for g in sick_give.duplicate():
+		if str(g["date"]) != "" and str(g["date"]) != today:
+			continue
+		if bool(g.get("abroad", false)):
+			for s3 in ([sim, twin] if twin != null else [sim]):
+				s3.Sickness.set_abroad(s3, "canker_rash", 120)
+			sick_give.erase(g)
+			continue
+		for s2 in ([sim, twin] if twin != null else [sim]):
+			for h in s2.Sickness.houses(s2):
+				for m in h["people"]:
+					if str(m.get("name", "")).begins_with(str(g["name"])) and not m.has("coming_down"):
+						s2.Sickness.give(s2, m, "canker_rash", "the road", "given", "It was given to %s by the run." % str(m.get("name", "")))
+						if s2 == sim:
+							print("  %s: %s takes the canker rash (given)" % [sim.clock.date_text(), str(m.get("name", ""))])
+		sick_give.erase(g)
+
+
+func _sick_report() -> void:
+	if sim.sickness.is_empty():
+		return
+	print("sickness: %s" % sim.Sickness.status(sim))
+	print("  the road came in: %s" % str(sim.sickness.get("chances", {})))
+	for o in sim.sickness.get("outbreaks", []):
+		print("  %s: %s to %s; %d took it in %d houses; %s. %s" % [str(o.get("name", "")), str(o.get("began", "")), str(o.get("ended", "still here")), int(o.get("cases", 0)),
+			(o.get("houses", []) as Array).size(), ("%d died" % int(o["deaths"])) if o.has("deaths") else "%d died so far" % sim.Sickness._dead_of(sim, o).size(), str(o.get("came", ""))])
+	var had := 0
+	var all := 0
+	for h in sim.Sickness.houses(sim):
+		for m in h["people"]:
+			all += 1
+			if sim.Sickness.has_had(m, "canker_rash"):
+				had += 1
+	print("  of %d living in the valley, %d have had the canker rash" % [all, had])
+
+
 ## Step 54: the first of the hard (or open-handed) answers a request offers; else the first that isn't a refusal
 ## (open) or the first there is (hard).
-const HARD_WAYS := ["hard", "share", "pass", "neighbors", "each", "home", "abel", "dear", "decline", "refuse", "cut_all"]
-const OPEN_WAYS := ["give", "free", "together", "shared", "up", "lodge", "abel_thomas", "help", "fair", "lend", "trade", "work", "keep", "cut_all"]
+const HARD_WAYS := ["hard", "share", "pass", "neighbors", "each", "home", "abel", "dear", "decline", "refuse", "cut_all", "shut"]
+const OPEN_WAYS := ["give", "free", "together", "shared", "up", "lodge", "abel_thomas", "help", "fair", "lend", "trade", "work", "keep", "cut_all", "open"]
 
 
 func _pick_by_ways(opts: Array) -> String:
