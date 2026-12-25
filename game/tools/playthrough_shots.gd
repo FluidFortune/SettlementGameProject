@@ -47,6 +47,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("director"):
 		await _run_director()
 		return
+	if OS.get_cmdline_user_args().has("title"):
+		await _run_title()
+		return
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
 		return
@@ -4311,4 +4314,235 @@ func _run_director() -> void:
 	for l in sim.Director.Openings.arrangement_lines(sim):
 		print("  bound to: ", Units.render(str(l)))
 	quit()
+
+
+## Step 57: the title screen. `-- title [from=pasture_1827.json] [prefix=title]` brings it up over a saved game and
+## presses each line of its list as a click would, saying what followed (ok / FAIL): Continue, Esc both ways, the
+## saved games (keep this moment under a name; go back to it three days on), a new game, the first morning with no
+## game yet, the units, and Space while it is up. Shots of each page. (How it comes up when the game itself is
+## started is not this run's to show: a tool makes the scene for itself and starts straight in. That is filmed from
+## a real start: `godot --path game --write-movie <dir>/start.png --fixed-fps 12 --quit-after 60`.) With `dry` and
+## --headless it takes no pictures and half a minute: the check to run after a change to the title screen (the two
+## checks of the mouse itself need a window, and are passed over without one).
+func _run_title() -> void:
+	var from := _arg_value("from", "pasture_1827.json")
+	var prefix := _arg_value("prefix", "title")
+	var units0: String = Units.system
+	var windowed := DisplayServer.get_name() != "headless"
+	if not sim.load_game("user://" + from):
+		push_error("no save " + from)
+		quit(1)
+		return
+	await _frames(10)
+	var k := 0
+	while main._hud._announce.visible and k < 12:
+		main._hud._close_announce()
+		k += 1
+	var hud = main._hud
+	var title = main._title
+	var fails := [0]
+	var ok := func(cond: bool, what: String):
+		print("  ", "ok   " if cond else "FAIL ", what)
+		if not cond:
+			fails[0] += 1
+	hud.set_panel_collapsed(false, false)
+	_only_section("")
+	var home: Vector3 = main.homestead_position
+	var mine := home + Vector3(-10, 0, 20)
+	_look(mine, 150.0, -40.0, 200.0)
+	await _settle()
+	var fov0: float = rig.camera().fov
+	print("the title screen, over ", from, " (", sim.clock.date_text(), ")")
+	ok.call(not title.is_open(), "a tool that makes the scene for itself starts straight in: no title screen")
+	sim.set_speed(2)
+	main.open_title(false, true)
+	await _frames(6)
+	ok.call(title.is_open() and sim.speed == 0 and not hud.visible and rig.held,
+		"brought up over a running game: the game waits, the panels are away, the camera is the title's")
+	ok.call(title.rows() == ["continue", "new", "saves", "how", "units", "quit"], "what there is to do: %s" % ", ".join(PackedStringArray(title.rows())))
+	ok.call(title.detail("continue").begins_with(sim.clock.date_text()), "Continue says which game: %s" % title.detail("continue"))
+	print("    New game: ", title.detail("new"), "  |  Saved games: ", title.detail("saves"))
+	print("    along the bottom: ", title._record.text)
+	var yaw_a: float = rig.yaw_deg
+	await _frames(20)
+	ok.call(rig.yaw_deg != yaw_a and Vector2(rig.position.x - home.x, rig.position.z - home.z).length() < 0.5,
+		"the view turns slowly about the house the family lives in")
+	await _shot("%s_1_the_title_screen" % prefix)
+	var space := InputEventKey.new()
+	space.physical_keycode = KEY_SPACE
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	main._unhandled_input(space)
+	ok.call(sim.speed == 0, "Space while it is up is not the game's: the game still waits")
+	title.press("continue")
+	await _title_gone()
+	ok.call(not title.is_open() and sim.speed == 2 and hud.visible and not rig.held,
+		"Continue: the title is away, the panels are back, and the game goes on at the speed it had")
+	var cam: Camera3D = rig.camera()
+	ok.call(Vector2(rig.position.x - mine.x, rig.position.z - mine.z).length() < 0.01 and is_equal_approx(rig.distance, 150.0)
+		and is_equal_approx(rig.pitch_deg, -40.0) and is_equal_approx(rig.yaw_deg, 200.0) and is_equal_approx(cam.fov, fov0)
+		and is_zero_approx(cam.h_offset) and is_zero_approx(cam.v_offset), "the camera is back exactly where the player had it")
+	sim.set_speed(0)
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	hud.show_person(str(sim.household.living()[0]["id"]))
+	main._unhandled_input(esc)
+	await _frames(2)
+	ok.call(not title.is_open() and not hud._card.visible, "Esc with someone's card open closes the card first")
+	main._unhandled_input(esc)
+	await _frames(3)
+	ok.call(title.is_open(), "Esc in the game, with nothing open, brings the title screen")
+	title.back()
+	await _title_gone()
+	ok.call(not title.is_open(), "and Esc on it goes back into the game")
+	# The Game section's Menu button brings it too. And then the mouse and the keys themselves, as the window gets them.
+	_only_section("Game")
+	await _frames(4)
+	await _shot("%s_0_the_menu_button" % prefix)
+	hud.menu_requested.emit()
+	await _frames(3)
+	ok.call(title.is_open(), "the Game section's Menu button brings it")
+	if windowed:
+		var units_was: String = Units.system
+		var spot: Vector2 = (title._rows["units"] as Button).get_global_rect().get_center()
+		var move := InputEventMouseMotion.new()
+		move.position = spot
+		move.global_position = spot
+		Input.parse_input_event(move)
+		await _frames(3)
+		ok.call((title._rows["units"] as Button).has_focus(), "the line under the mouse is the gold one")
+		for down in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			click.position = spot
+			click.global_position = spot
+			Input.parse_input_event(click)
+			await _frames(2)
+		ok.call(Units.system != units_was, "a click on Units changes them (%s)" % title.detail("units").strip_edges())
+		title.press("units")
+	else:
+		print("  --   (no window: the mouse itself is not tried)")
+	(title._rows["continue"] as Button).grab_focus()
+	for key in [KEY_DOWN, KEY_ENTER]:
+		for down in [true, false]:
+			var kev := InputEventKey.new()
+			kev.keycode = key
+			kev.physical_keycode = key
+			kev.pressed = down
+			Input.parse_input_event(kev)
+			await _frames(2)
+	ok.call(title.page() == "new", "the keys: down from Continue and Enter opens New game")
+	Input.parse_input_event(esc)
+	await _frames(3)
+	ok.call(title.is_open() and title.page() == "main", "Esc from a page goes back to the list")
+	title.close(true)
+	_only_section("")
+	# By night: the game is dark, and the valley behind the title is shown under a low sun.
+	var before_night: Dictionary = sim.to_dict()
+	while sim.clock.hour != 23:
+		sim.step_hour()
+	await _settle()
+	await _frames(3)
+	var dark: float = main._sun.light_energy
+	await _shot("%s_5_eleven_at_night" % prefix)
+	main.open_title(false, true)
+	await _frames(4)
+	ok.call(dark < 0.05 and main._sun.light_energy > 0.5, "at eleven at night the game is dark (sun %.2f); behind the title the valley is in daylight (sun %.2f)" % [dark, main._sun.light_energy])
+	await _shot("%s_6_the_title_at_night" % prefix)
+	title.close(true)
+	await _frames(3)
+	ok.call(main._sun.light_energy < 0.05, "and it is night again the moment the title goes")
+	sim.from_dict(before_night)
+	sim.world_loaded.emit()
+	await _settle()
+
+	# The saved games: keep this moment under a name; three days on, go back to it.
+	var date0: String = sim.clock.date_text()
+	main.open_title(false, true)
+	title.press("saves")
+	await _frames(3)
+	ok.call(title.page() == "saves" and title.rows().has("keep"), "Saved games: a page of its own, with Keep this moment at its head")
+	title.press("keep")
+	await _frames(3)
+	ok.call(title._name_edit != null, "Keep this moment asks for a name")
+	var label := "Before the frost"
+	if title._name_edit != null:
+		title._name_edit.text = label
+		title._name_edit.text_submitted.emit(label)
+	await _frames(3)
+	var fname := ""
+	for e in sim.list_states():
+		if str(e.get("label", "")) == label:
+			fname = str(e.get("file", ""))
+	ok.call(fname != "" and title.rows().has("save:" + fname), "kept under the name given, and listed: %s (%s)" % [label, title.detail("save:" + fname)])
+	await _shot("%s_2_saved_games" % prefix)
+	title.close(true)
+	for i in 24 * 3:
+		sim.step_hour()
+	var date1: String = sim.clock.date_text()
+	main.open_title(false, true)
+	title.press("saves")
+	await _frames(3)
+	title.press("save:" + fname)
+	await _title_gone()
+	ok.call(sim.clock.date_text() == date0 and date1 != date0 and not title.is_open(),
+		"a saved game chosen (%s, from %s): that game, and straight into it" % [date0, date1])
+	ok.call(sim.list_states().any(func(e): return str(e.get("kind", "")) == "before" and str(e.get("date", "")) == date1),
+		"the game that was being played is kept first (%s)" % date1)
+
+	# A new game: the ways to play, and nothing done until one is chosen.
+	main.open_title(false, true)
+	title.press("new")
+	await _frames(6)
+	ok.call(title.page() == "new" and title.rows() == ["way:0", "back"] and sim.clock.date_text() == date0,
+		"New game lists the ways to play (one so far: %s) and has done nothing yet" % title.title_of("way:0"))
+	await _shot("%s_3_a_new_game" % prefix)
+	title.press("way:0")
+	await _title_gone()
+	ok.call(sim.clock.year == 1824 and sim.clock.month == 3 and sim.clock.day == 1 and not title.is_open(),
+		"the way chosen: a new game, %s, and into it" % sim.clock.date_text())
+	var first_home: Vector3 = main.homestead_position
+	ok.call(Vector2(rig.position.x - first_home.x, rig.position.z - first_home.z).length() < 0.5 and is_equal_approx(rig.distance, 45.0),
+		"the camera comes to rest over the new game's house, not over a place in the game that was")
+	ok.call(sim.list_states().any(func(e): return str(e.get("label", "")) == "Before a new world" and str(e.get("date", "")) == date0),
+		"the game that was being played is kept first, among the saves (%s)" % date0)
+
+	# How to play: a page to read.
+	main.open_title(false, true)
+	title.press("how")
+	await _frames(6)
+	ok.call(title.page() == "how" and title.rows() == ["back"], "How to play: a page to read, and Back")
+	await _shot("%s_7_how_to_play" % prefix)
+	title.close(true)
+	# No game yet: Begin.
+	await _settle()
+	main.open_title(true, true)
+	await _frames(8)
+	ok.call(title.title_of("continue") == "BEGIN" and not title.rows().has("new") and title.detail("continue").begins_with("1 March 1824"),
+		"with no game yet the first line is Begin (%s)" % title.detail("continue"))
+	await _shot("%s_4_the_first_morning" % prefix)
+	var was: String = Units.system
+	var words: String = title.detail("units")
+	title.press("units")
+	ok.call(Units.system != was and title.detail("units") != words, "the units can be set here: %s" % title.detail("units").strip_edges())
+	title.press("units")
+	ok.call(Units.system == was and title.detail("units") == words, "and back: %s" % title.detail("units").strip_edges())
+	title.press("continue")
+	await _title_gone()
+	ok.call(not title.is_open() and hud.visible, "Begin: into the first morning")
+	if fname != "":
+		sim.delete_state(fname)  # the one this run made
+	Units.set_system(units0)
+	print("%d failed" % fails[0])
+	quit(1 if fails[0] > 0 else 0)
+
+
+func _title_gone() -> void:
+	var n := 0
+	while main._title.is_open() and n < 900:
+		await process_frame
+		n += 1
 

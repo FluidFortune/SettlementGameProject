@@ -81,6 +81,13 @@
   simulation has rules for it); the link is `scripts/link/director_link.gd`. After a change to the link:
   `python3 game/tools/ollama_stand_in.py --port 18434 &`, then `godot --headless --path game -s res://tools/link_check.gd`
   must end "0 failed". A stand-in is not a model: say so wherever its output is shown.
+- The title screen (owner, 24 Dec, of the first one, a card of buttons: "the games we have for the GameLab have better
+  intro screens ... There has to be something like that for Settlement") is `scripts/ui/title_screen.gd`: the whole
+  screen over the valley, the name, a list with what each line holds, the record along the bottom, as the other Game
+  Labs titles are made (fluidfortune.com/game-labs.html), in Settlement's own hand. It is a view only: the game waits
+  behind it, and it lists nothing that can't be played (`WAYS`). After a change to it:
+  `godot --headless --path game -s res://tools/playthrough_shots.gd -- title dry` must end "0 failed"; look at the
+  pictures too (`-- title` under xvfb) before showing the owner. He judges it by eye: show him before publishing.
 - The engine stays Godot for now (owner, 24 Dec: "I think I want to stay in GoDot for now"). Unreal is tried only for
   the look of the Los Angeles scenario, on his MacBook Pro; nothing of Settlement is ported.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).

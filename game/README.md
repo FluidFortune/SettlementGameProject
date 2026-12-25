@@ -5,9 +5,20 @@ Godot 4.7 project. 0.0.1 (one house, one household, one creek, persistent) is co
 ## Open it
 Godot Project Manager → Import → choose this folder's `project.godot` → Import & Edit. Press F5 (or ▶) to run.
 
+## The title screen
+The game opens on it: the valley of the game on disk as it was left, turning slowly, under the name. **Continue** goes
+back into that game (or **Begin**, where none has been played). **New game** lists the ways to play (one so far, the
+valley from 1824) and begins the one chosen; the game you were playing is kept first, among the saves. **Saved games**
+keeps this moment under a name, or goes back to a saved one. **How to play**, **Units**, **Quit** (saves first).
+Click a line, or use the arrows and Enter. Esc goes back a page, and from the list into the game. In the game, Esc
+(when nothing is being placed or drawn, and no page or card is open) or the Game section's **Menu** button brings it back; the game waits behind it.
+Behind the title the valley is shown under a low sun whatever the hour (a new game begins before sunrise); the game's
+own light is as it was the moment you go in. It lists nothing that can't be played. The name is set in Abril Fatface
+(TypeTogether, SIL Open Font License: `assets/fonts/OFL-AbrilFatface.txt`).
+
 ## Controls
 Mouse (MX Master 3S): scroll wheel zooms · thumb wheel rotates · right-drag orbits · press-and-drag the scroll wheel to pan
-Keyboard: WASD / arrows move · Q/E rotate · R/F tilt · Space pause · 1 slow · 2 normal · 3 fast · 4 fastest · Tab folds the side panel up to the date and speed (or use its Hide button; remembered)
+Keyboard: WASD / arrows move · Q/E rotate · R/F tilt · Space pause · 1 slow · 2 normal · 3 fast · 4 fastest · Tab folds the side panel up to the date and speed (or use its Hide button; remembered) · Esc brings the title screen
 
 ## Playing 0.0.3
 The Hale family (Abel 29, Martha 25, Thomas 8, Ruth 5) starts at the homestead on 1 April 1824 with a little water, food and firewood.
@@ -488,7 +499,8 @@ Speeds (game day takes): 1 slow = 2 minutes · 2 normal = 24 seconds · 3 fast =
 
 ## Saving
 Autosaves every dawn, when you close the game window, and the moment the land changes (bounds redrawn or marked,
-land traded). Save / Saves… / New world buttons are in the panel's Game section.
+land traded). Save / Saves… / New world / Menu buttons are in the panel's Game section (Menu is the title screen, which
+has the saved games and a new game too).
 **Saves…** names the moment you're at (Save as) and lists saved moments to load: the game you load becomes the one you're
 playing, and what you were playing is kept first ("Before loading…"). The game also keeps the 1st of each month (latest 48)
 and the moment before each load or new world (latest 10); tick the box to see them. Named saves are never removed. A saved
@@ -503,6 +515,12 @@ The family lives in `data/world/household_000001.json`. Change them and re-run �
 ## Tests
 `godot --headless --path . -s res://tests/run_tests.gd` (1,147 checks, about a minute and a half: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, save/load).
 
+After a change to the title screen: `godot --headless --path . -s res://tools/playthrough_shots.gd -- title dry` (30
+checks, about ten seconds: every line of its list pressed, Esc both ways, the camera given back where it was, a new
+game and a saved one, the light behind it by night); it must end "0 failed". With a window (the xvfb line below, and
+`-- title` without `dry`) it also tries the mouse itself and takes the pictures. To see it come up as the game starts:
+`godot --path . --write-movie <dir>/start.png --fixed-fps 12 --quit-after 60`.
+
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
 that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd -- years=2 seed=7 roundtrip`, or
 `from=<save in user://>` to start from a saved game, and `profile` to time each part of the hour. It answers every
@@ -512,7 +530,7 @@ days loads a save into a second simulation and plays both for three days. It end
 by the seeded pick), and `save=<name>` keeps the game it ends with in `user://`.
 
 Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --path . -s res://tools/playthrough_shots.gd`
-(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same), `-- barnyard` for the cows at the barn in winter (from `pasture_1827.json`), `-- pasture` for the summer pasture through 1827 (from a save named with `from=`, by default the owner's game of 11 December 1826, `owner_1826_12_11.json`), `-- sofar` for The valley so far, the tile and the page (from a save named with `from=`, by default `pasture_1827.json`; `from=new` for a new game; `prefix=` names the shots), `-- director` for the director's question, the journal, the Game section and the mark (from a save named with `from=`; `pick=` the answer; with `link=<address> model=<name>` the link is on for the run, against the stand-in).
+(new default world; the only player actions are the ones listed in the script). Add `-- cabin` for the cabin and moon run, `-- land` for land claims, `-- valley` for the bigger valley, `-- water` for water and waste, `-- neighbors` for the first neighbors, `-- saves` for the Saves window (from the step 28 save), `-- lend` for lending the Pratts a hand, `-- paths` for paths, lanes and trails (from the 1827 town game), `-- hay` for the hay meadow and the hay market (from the lending run's save), `-- grass` for the grass mown and grazed through two summers and the 1827 valley (the same save), `-- looking` for families learning from what they see (from the hay run's save), `-- carry` for carrying on as the Pratts when the Hales die (from the 1827 town game), `-- reed` for carrying on as Jonas Reed at his store (the same), `-- barnyard` for the cows at the barn in winter (from `pasture_1827.json`), `-- pasture` for the summer pasture through 1827 (from a save named with `from=`, by default the owner's game of 11 December 1826, `owner_1826_12_11.json`), `-- sofar` for The valley so far, the tile and the page (from a save named with `from=`, by default `pasture_1827.json`; `from=new` for a new game; `prefix=` names the shots), `-- director` for the director's question, the journal, the Game section and the mark (from a save named with `from=`; `pick=` the answer; with `link=<address> model=<name>` the link is on for the run, against the stand-in), `-- title` for the title screen and its pages, with its checks (from a save named with `from=`, by default `pasture_1827.json`; `dry` for the checks alone, which then need no window).
 
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
@@ -521,7 +539,7 @@ Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-sc
 - `scripts/camera/` — camera rig
 - `scripts/persistence/` — loading/saving world records
 - `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load)
-- `scripts/ui/` — on-screen panel, and display units (units.gd)
+- `scripts/ui/` — on-screen panel (hud.gd), the title screen (title_screen.gd: a view only), and display units (units.gd)
 - `scripts/link/` — the experimental link between the director and a language model (director_link.gd); outside the simulation
 - `data/world/` — world records (JSON): the region and its zones (`region.json`), the homestead and the Hale household
 - `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`), climate and weather (`weather.json`), the creek (`creek.json`)

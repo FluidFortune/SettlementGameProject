@@ -199,15 +199,21 @@ a good supplementary piece"). Memory is step 54. Next, in the order proposed (hi
 first new openings; the link, off by default, its picks written into the save; then the country. The plan, for him to
 strike from and add to: `docs/plan-the-director.md`. See design-notes, Considering.
 
-## An opening screen, a choice of land, scenarios (owner, 24 Dec, evening) — ideas; not started
+## An opening screen, a choice of land, scenarios (owner, 24 Dec, evening) — the screen built (step 57); the rest ideas, not started
 "An intro screen that gives you the game modes and load/save"; "real city terrain building option or play on a
 computer-generated landscape"; scenarios as in the early SimCity games, from a city's own troubles (growth, waste,
 traffic, new transport) to the worst (earthquakes, an eruption of Hood or Rainier, hurricanes, tornados, a strike).
-**Proposed order:** the opening screen (small; the frame for the rest); the first scenarios on the valley, of its own
-time, carried by the director and measured by The valley so far (a hungry winter, a flood year, a fever, a summer of
-frost); the country; a made landscape (seeded, checked for what the simulation needs); real places; a city's scenarios
-when there is a city. **Known gaps it would meet:** the game goes straight into the last save; no fire, drought or
-storm in the simulation; nothing at the scale of a town. See design-notes, Considering.
+**Built (step 57): the title screen.** The game opens on it, and Esc or the Game section's Menu brings it back: the
+whole screen over the valley as it was left, the name, a list (Continue or Begin, New game with the ways to play,
+Saved games, How to play, Units, Quit), the valley's record along the bottom. Made to the pattern of the other Game
+Labs titles after the owner saw the first one, a card of buttons ("There has to be something like that for
+Settlement"). One way to play is listed, because one exists. **Known gaps:** no sound (the game has none); the valley
+behind the title stands still.
+**Proposed order for the rest:** the first scenarios on the valley, of its own time, carried by the director and
+measured by The valley so far (a hungry winter, a flood year, a fever, a summer of frost); the country; a made
+landscape (seeded, checked for what the simulation needs); real places; a city's scenarios when there is a city.
+**Known gaps they would meet:** no fire, drought or storm in the simulation; nothing at the scale of a town. See
+design-notes, "The title screen" and Considering.
 
 ## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the land not started
 The main game stands at step 53 (3 Dec); the three weeks since went to the scenarios. Back on it, the owner: the

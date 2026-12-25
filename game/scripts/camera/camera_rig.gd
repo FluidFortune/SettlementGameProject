@@ -16,6 +16,9 @@ extends Node3D
 @export var world_min := Vector2(0, 0)
 @export var world_max := Vector2(256, 256)
 
+## Set while the title screen is up: the view is the title's to turn (place()), not the mouse's or the keys'.
+var held := false
+
 ## When set, the camera glides after this node (a person). Moving the camera
 ## yourself stops following.
 var follow_target: Node3D = null
@@ -37,6 +40,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if held:
+		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		var f := mb.factor if mb.factor > 0.0 else 1.0
@@ -79,7 +84,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	# Someone typing (a save's name, the model's name in the Game section) isn't steering the camera.
 	var typing := get_viewport().gui_get_focus_owner()
-	if typing is LineEdit or typing is TextEdit:
+	if held or typing is LineEdit or typing is TextEdit:
 		return
 	var move := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
@@ -136,3 +141,16 @@ func _apply() -> void:
 	rotation_degrees = Vector3(pitch_deg, yaw_deg, 0.0)
 	if _camera:
 		_camera.position = Vector3(0.0, 0.0, distance)
+
+
+## Puts the view somewhere outright (the title screen's slow turn about the homestead, while `held`).
+func place(at: Vector3, dist: float, pitch: float, yaw: float) -> void:
+	position = at
+	distance = dist
+	pitch_deg = pitch
+	yaw_deg = yaw
+	_apply()
+
+
+func camera() -> Camera3D:
+	return _camera

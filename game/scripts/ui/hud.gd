@@ -11,6 +11,7 @@ signal way_requested(kind_id: String)
 signal plot_command(what: String)
 signal bounds_toggled(on: bool)
 signal land_preview(corners: Array)
+signal menu_requested  ## the Game section's Menu button: main.gd brings the title screen
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -44,7 +45,7 @@ const GAUGES := ["water", "food", "firewood", "hay"]
 const GAUGE_NAMES := {"water": "Water", "food": "Food", "firewood": "Wood", "hay": "Hay"}
 const RESOURCE_GLYPHS := {"water": "water", "food": "wheat", "firewood": "flame", "hay": "hay", "stone": "dot", "salt": "dot"}
 const JOURNAL_SHOWN := 40
-const CONTROLS_TEXT := "Scroll wheel: zoom · thumb wheel: rotate · right-drag: orbit · wheel-click drag: pan · WASD or arrows: move · Q / E rotate · R / F tilt\nClick a person, animal or building to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest · Tab: fold the panel"
+const CONTROLS_TEXT := "Scroll wheel: zoom · thumb wheel: rotate · right-drag: orbit · wheel-click drag: pan · WASD or arrows: move · Q / E rotate · R / F tilt\nClick a person, animal or building to see them · Space: pause · 1 slow · 2 normal · 3 fast · 4 fastest · Tab: fold the panel · Esc: the title screen (continue, a new game, the saved ones)"
 const LOG_SHOWN := 7
 const SPEED_LABELS := ["⏸", "Slow", "▶", "▶▶", "▶▶▶"]
 const CONDITION_TEXT := {"well": "Well", "thirsty": "Thirsty", "hungry": "Hungry",
@@ -132,6 +133,8 @@ var _valley_row: HBoxContainer
 var _valley_scroll: ScrollContainer
 var _valley_sub: Label
 var _director_label: Label  # the Game section: the director's last looks (step 55)
+var _title_up := false  # the title screen (scripts/ui/title_screen.gd) is over everything: the game waits
+var _unit_buttons: Array = []  # the Game section's two, as [system, button]
 ## The experimental link to a language model (step 56; scripts/link/director_link.gd), set by main before the panel is built.
 var link: Node
 var _link_on: CheckBox
@@ -333,7 +336,8 @@ func _pause_for_modal() -> void:
 
 func _resume_after_modal() -> void:
 	if _announce.visible or _request.visible or _deal.visible or (_land_deal != null and _land_deal.visible) \
-			or (_states != null and _states.visible) or (_trade != null and _trade.visible) or (_valley != null and _valley.visible):
+			or (_states != null and _states.visible) or (_trade != null and _trade.visible) or (_valley != null and _valley.visible) \
+			or _title_up:
 		return
 	if _modal_speed >= 0:
 		sim.set_speed(_modal_speed)
@@ -1075,6 +1079,48 @@ func _states_click(what: String, fname: String) -> void:
 		_states_refresh()
 
 
+# --- The title screen (step 57) is its own thing, scripts/ui/title_screen.gd. What it needs of the panels: ---------
+
+## The title screen has gone up over everything, or come down: the game waits behind it as behind any page, and goes
+## on at the speed it had.
+func hold_for_title(on: bool) -> void:
+	_title_up = on
+	if on:
+		_pause_for_modal()
+	else:
+		_resume_after_modal()
+
+
+## Esc. Puts away what is being read (the list of saves, the valley's page; else the card of a person, an animal,
+## a building or a way). A question that wants an answer (a request, a bargain) stays where it is. False when there
+## was nothing up at all: main.gd then brings the title screen.
+func escape() -> bool:
+	if _states != null and _states.visible:
+		_states_close()
+	elif _valley != null and _valley.visible:
+		open_valley(false)
+	elif _announce.visible or _request.visible or _deal.visible or (_land_deal != null and _land_deal.visible) \
+			or (_trade != null and _trade.visible):
+		pass
+	elif _card != null and _card.visible:
+		_card.visible = false
+		_card_id = ""
+	else:
+		return false
+	return true
+
+
+## The units were changed somewhere else (the title screen): every figure on the panels again, and the Game
+## section's own two buttons.
+func units_set() -> void:
+	for u in _unit_buttons:
+		if is_instance_valid(u[1]):
+			(u[1] as Button).set_pressed_no_signal(Units.system == str(u[0]))
+	_refresh_way_buttons()
+	_refresh()
+	units_changed.emit()
+
+
 # --- The valley so far (step 54): a page that pauses the game while it's read ---------
 
 ## Seven kinds of trait, each line read from the valley's own record with its date (scripts/simulation/traits.gd).
@@ -1333,7 +1379,7 @@ func _build_hint() -> void:
 	v.add_child(brand)
 	var keys := Label.new()
 	keys.theme_type_variation = "Faint"
-	keys.text = "Scroll: zoom · Thumb wheel: rotate · Right-drag: orbit · Wheel-click drag: pan · WASD: move\nClick a person or animal to see them · Space: pause · 1–4: speed · Tab: panel"
+	keys.text = "Scroll: zoom · Thumb wheel: rotate · Right-drag: orbit · Wheel-click drag: pan · WASD: move\nClick a person or animal to see them · Space: pause · 1–4: speed · Tab: panel · Esc: menu"
 	v.add_child(keys)
 
 
@@ -1868,6 +1914,7 @@ func _sec_journal(box: VBoxContainer) -> void:
 
 
 func _sec_game(box: VBoxContainer) -> void:
+	_unit_buttons = []
 	box.add_child(_caps("Units"))
 	var units_row := HBoxContainer.new()
 	var units_group := ButtonGroup.new()
@@ -1884,6 +1931,7 @@ func _sec_game(box: VBoxContainer) -> void:
 			_refresh()
 			units_changed.emit())
 		units_row.add_child(ub)
+		_unit_buttons.append([choice[0], ub])
 	box.add_child(units_row)
 	box.add_child(_caps("Saves"))
 	var save_row := HBoxContainer.new()
@@ -1894,7 +1942,10 @@ func _sec_game(box: VBoxContainer) -> void:
 	states_b.tooltip_text = "Save this moment under a name, or go back to an earlier one"
 	states_b.pressed.connect(_open_states)
 	_new_button = _button("New world")
-	for b in [save_b, states_b, _new_button]:
+	var menu_b := _button("Menu")
+	menu_b.tooltip_text = "The title screen: continue, a new game, the saved ones (Esc)"
+	menu_b.pressed.connect(func(): menu_requested.emit())
+	for b in [save_b, states_b, _new_button, menu_b]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		save_row.add_child(b)
 	_new_button.pressed.connect(_on_new_world)
@@ -2407,6 +2458,11 @@ func _on_new_world() -> void:
 		return
 	_new_armed = false
 	_new_button.text = "New world"
+	start_new_world()
+
+
+## A new world, the game that was being played kept first among the saves.
+func start_new_world() -> void:
 	sim.save_state("Before a new world", "before")
 	sim.new_world()
 	sim.save_game(true)

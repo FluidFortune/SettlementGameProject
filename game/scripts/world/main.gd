@@ -6,6 +6,7 @@ extends Node3D
 const WorldData = preload("res://scripts/persistence/world_data.gd")
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Hud = preload("res://scripts/ui/hud.gd")
+const TitleScreen = preload("res://scripts/ui/title_screen.gd")
 const DirectorLink = preload("res://scripts/link/director_link.gd")
 const PersonView = preload("res://scripts/world/person_view.gd")
 const CameraRig = preload("res://scripts/camera/camera_rig.gd")
@@ -95,6 +96,8 @@ var _ghost_mat_ok: StandardMaterial3D
 var _ghost_mat_bad: StandardMaterial3D
 var _hud: Hud
 var _link: Node
+var _fresh := false  # no game on disk at the start: the title screen has nothing to continue
+var _title: TitleScreen
 var _scene_stale := true  # the simulation has changed since the scene was last brought up to date
 var _claims_stale := true  # and a claim, a lot or a building may have, too
 var _paths_drawn := -1  # a fingerprint of the path cells last drawn
@@ -161,7 +164,8 @@ func _ready() -> void:
 	sim.day_started.connect(func():
 		sim.save_game(true)  # autosave each dawn
 		sim.monthly_state())  # and keep the 1st of each month as a saved state
-	if not sim.load_game():
+	_fresh = not sim.load_game()
+	if _fresh:
 		sim.new_world()
 		sim.save_game(true)
 
@@ -230,6 +234,27 @@ func _ready() -> void:
 		v.position = v.target
 	_rebuild_animals()
 	_sync_claims()
+	# The game opens on the title screen (step 57), over the valley as it was left. Only when the game itself is
+	# run: a tool that makes this scene for its own purposes (the unattended run, the screenshots) starts straight in.
+	_title = TitleScreen.new()
+	_title.name = "TitleScreen"
+	_title.sim = sim
+	_title.hud = _hud
+	_title.rig = _rig
+	add_child(_title)
+	# The lines of the claims are the panels' business, like the panels: away while the title is up.
+	_title.opened.connect(func():
+		if _claims_root:
+			_claims_root.visible = false)
+	_title.closed.connect(func():
+		if _claims_root:
+			_claims_root.visible = true)
+	sim.world_loaded.connect(func():  # (after _sync_buildings, above: the house is where the game now has it)
+		if _title.is_open():
+			_title.home_moved(homestead_position))
+	_hud.menu_requested.connect(open_title)
+	if get_tree().current_scene == self:
+		open_title(_fresh, true, true)
 
 
 func _process(_delta: float) -> void:
@@ -256,6 +281,8 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _title != null and _title.is_open():
+		return  # the title screen is up: no key or click is the game's (it takes its own)
 	if _plot_kind != "" and _plot_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -310,6 +337,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_TAB:
 				_hud.toggle_panel()
 				get_viewport().set_input_as_handled()
+			KEY_ESCAPE:  # nothing being placed, drawn or marked out (those take Esc first, above)
+				if not _hud.escape():
+					open_title()
+				get_viewport().set_input_as_handled()
+
+
+## Brings the title screen up, turning about the house the family lives in now. fresh: no game played yet.
+## instant, from_black: as at the game's own start (see title_screen.gd).
+func open_title(fresh := false, instant := false, from_black := false) -> void:
+	_title.home = homestead_position
+	_title.open(fresh, instant, from_black)
 
 
 func _notification(what: int) -> void:
@@ -1464,6 +1502,12 @@ func _update_daylight() -> void:
 	if sim == null or sim.clock == null:
 		return
 	var t := (float(sim.clock.hour) + sim.hour_fraction()) / 24.0
+	# Behind the title screen the valley is shown under a low sun whatever the hour (a new game begins before sunrise,
+	# and a title over a black valley is no title; long shadows also show the lie of the land): its own season, weather
+	# and snow, in the light of eight in the morning before noon and of four in the afternoon after it. The game's own
+	# sun is where it was the moment the title goes.
+	if _title != null and _title.is_open():
+		t = lerpf(t, (8.0 if t < 0.5 else 16.0) / 24.0, _title.blend())
 	var angle := (t - 0.25) * 360.0  # 0 at 06:00, 90 at noon, 180 at 18:00
 	var daylight := clampf(sin(deg_to_rad(angle)) * 3.0, 0.0, 1.0)
 	_sun.rotation_degrees = Vector3(-clampf(angle, 6.0, 174.0), -30.0, 0.0)

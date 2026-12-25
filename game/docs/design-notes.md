@@ -1528,6 +1528,61 @@ it talk to the language model of our choice? I'm thinking a 4B model well-tuned 
   will often be late; the look says so. Whether the model should write the words or only choose is the owner's
   (plan, question 3).
 
+## The title screen (24 Dec, step 57)
+
+Owner, 24 Dec: "We should probably have an intro screen that gives you the game modes and load/save." Built first as
+a card of buttons over the dimmed game. He looked at the pictures: "I mean the games we have for the GameLab have
+better intro screens. MurderHockey and Cascades for example. There has to be something like that for Settlement."
+Looked at what is public of those (fluidfortune.com/game-labs.html: the title screens of Cascade Crash, Murder
+Curling and Timber Rumble; Murder Hockey's and Cascades: World Wandering's are not pictured there), and built again.
+
+- **The pattern, in Settlement's hand.** Theirs: the whole screen; the game's own world behind it; the name large; a
+  line of what the game is; a list, the chosen line lit, with what a line holds beside it; the record along the
+  bottom. Theirs are arcade titles (thick outlined letters, bright colours). Settlement's is a title of the 1820s:
+  the name in a fat-face (the display type of the 1810s and 20s), cream, edged dark, with a gold shade thrown down
+  and to the right as a printer shaded the top line of a bill, and a thick-and-thin rule under it; everything else in
+  the panels' own type, gold and ink. One thing is added to the game for it: Abril Fatface (TypeTogether, SIL Open
+  Font License), `assets/fonts/AbrilFatface-Regular.ttf`, its licence beside it.
+- **What is behind it.** The valley of the game on disk as it was left: its season, weather and snow, its buildings
+  and animals. The camera turns slowly about the house the family lives in (once round in about five and a half
+  minutes), on a long lens (44°) looking down 33°, so the edge of the valley stays out of the picture; the house sits
+  to the right of the words. **The light is not the hour's.** A new game begins at six, before sunrise, and the first
+  picture of that title was black. Behind the title the valley is under a low sun: eight in the morning before noon,
+  four in the afternoon after it. (The owner's "leave the sun alone" was about the game's own sun. That is untouched:
+  it is where it was the moment the title goes.) The claims' lines are put away with the panels.
+- **The list.** *Continue* (the date, the family, how many at home), or *Begin* where no game has been played.
+  *New game* opens a page of the ways to play, each with what it is; choosing one begins it, the game that was being
+  played kept first. One way so far (`WAYS` in the script): nothing is listed that can't be played. *Saved games*
+  opens a page: Keep this moment (a name typed), the named ones, and the ones the game kept behind a line that shows
+  them; a click goes back to one, the game being played kept first as ever. *How to play*: five short paragraphs
+  (what the family does by itself, what is the player's to decide, the panel, the mouse, the keys). *Units*. *Quit*
+  (saves first). The line under the mouse or holding the keyboard is the gold one: the two are kept the same. Arrows
+  and Enter work as well as the mouse; Esc goes back a page, and from the list into the game.
+- **Along the bottom** the valley's record, as theirs show a season's: the line of The valley so far (since 1824 ·
+  16 households · decides together).
+- **When.** At the game's start, out of black. From the game with Esc (when nothing is being placed, drawn or marked
+  out, which take Esc first; with a page or somebody's card open, Esc closes that) or the Game section's Menu button. The game waits
+  behind it and goes on at the speed it had. The camera glides to the title's view and back to exactly where it was;
+  after a new game, or a save whose house is somewhere else, it comes to rest over that house as at a game's start.
+- **A view and nothing more.** `scripts/ui/title_screen.gd`, a layer over the panels, made by main. The simulation
+  knows nothing of it and nothing in it changes a rule: what it does, the simulation already offered (`save_state`,
+  `load_state`, `new_world`, `save_game`). A tool that makes the scene for itself (the unattended run, the
+  screenshots) starts straight in: the title comes up only where main is the scene that was run.
+- **Sized from the window.** Laid out for 1280 by 720 and scaled to the window, rebuilt when the window changes
+  (tried at 1024 by 768 and 1920 by 1080).
+- **Checked.** `tools/playthrough_shots.gd -- title`: 32 checks in a window (the mouse and the keys themselves among
+  them), 30 without one (`--headless ... -- title dry`, nine seconds). A real start, filmed (`--write-movie`), shows it
+  come up out of black over the game on disk.
+- **Found on the way.** `homestead_position` is the house the family lives in *now*: the first title turned about
+  the first house by the creek while the family lived in the cabin. A see-through fill over its own dark edge reads
+  as hollow letters, so the small lines are solid. A line fixed to the bottom of a box that has no size yet lands
+  off the screen. A page replaced in the breath it was put up left a call to a button already gone. And a low sun
+  shows the lie of the land far better than ten in the morning does.
+- **Not done, and known.** No sound: the game has none, and theirs have music. The valley behind the title stands
+  still (the game waits); theirs have play going on. Not seen: Murder Hockey's and Cascades: World Wandering's own
+  title screens, which aren't public; whatever those have that the three seen don't is not here. The face of the
+  name is the owner's to say. The first version's card is gone, not kept as a choice.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
@@ -2070,12 +2125,11 @@ should probably have an intro screen that gives you the game modes and load/save
 option or play on a computer-generated landscape. 3.) I'm considering scenarios. These were fun things in the earlier
 SimCity games. Adding decision making factors for cities everything from basic things (population growth,
 waste/traffic management, implementation of new transport) to worst (earthquakes, Mt. Hood/Rainier eruption,
-hurricanes, tornados, even post-missle/nuclear strike) would be interesting challenges." Ideas, not yet a go. Not
-built. How they fit, as told him:
-- *The opening screen is the frame for the other two.* Today the game goes straight into the last game (`main.gd`:
-  load, else a new world), and Saves and New world are in the Game section (step 32). The screen: Continue (one
-  click), New game (which land, which way to play), Load (the saved moments), settings (units, the director's link).
-  Mouse only, large targets. Ways to play are added to it as they exist; nothing is listed that can't be played.
+hurricanes, tornados, even post-missle/nuclear strike) would be interesting challenges." The first is built (step 57,
+"The title screen", above); the other two are ideas, not yet a go. How they fit, as told him:
+- *The opening screen is the frame for the other two.* **Built, step 57.** New game there lists the ways to play;
+  a choice of land and each scenario become lines of that page as they are built. (The director's link stays in the
+  Game section: it is an experiment, not a thing to meet at the door.)
 - *A scenario* is a place and a year to start from, what happens there, a goal with a date, and a measure. Built on
   24 Dec and ready to carry it: the director brings what happens (an opening can be an event with no good answer),
   and The valley so far with the count of dealings is a measure. A new world is new now (step 55), which a scenario
@@ -2089,9 +2143,9 @@ built. How they fit, as told him:
   terrain later (already so decided, 24 Dec): elevation and water from public surveys; the woods and grass of 1824
   by rule, since nobody mapped them; map data's terms (OpenStreetMap asks credit and share-alike) looked at before
   anything ships.
-- *Order proposed:* the opening screen (small); the first scenarios on the valley; the country; a made landscape;
-  real places; the city's scenarios when there is a city. His to change. *Open:* what the screen lists on its first
-  day; the first scenarios and their goals.
+- *Order proposed:* the opening screen (done, step 57); the first scenarios on the valley; the country; a made
+  landscape; real places; the city's scenarios when there is a city. His to change. *Open:* the first scenarios and
+  their goals.
 
 **Unreal for Settlement? Not for now (owner, 24 Dec).** "Also what would be the requirements if we moved this to
 Unreal Machine? I think I want to stay in GoDot for now. Licensing becomes more complicated once the game goes to
