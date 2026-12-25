@@ -12,6 +12,8 @@ signal plot_command(what: String)
 signal bounds_toggled(on: bool)
 signal land_preview(corners: Array)
 signal menu_requested  ## the Game section's Menu button: main.gd brings the title screen
+signal country_toggled(on: bool)  ## the Game section's box: draw the land round the valley, or not (step 61)
+signal measure_requested  ## and its button: what that land costs to draw, measured from where the view is
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Household = preload("res://scripts/simulation/household.gd")
@@ -21,6 +23,7 @@ const Units = preload("res://scripts/ui/units.gd")
 const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 const Glyph = preload("res://scripts/ui/glyph.gd")
 const Traits = preload("res://scripts/simulation/traits.gd")
+const CountryMap = preload("res://scripts/ui/country_map.gd")
 const PANEL_WIDTH := 372.0
 ## The panel's sections, in the order of their tiles: [title (its name in settings and for the screenshot
 ## tool), the tile's word, its icon]. Only one is open at a time (step 44).
@@ -154,6 +157,13 @@ var _pasture_button: Button
 var _animal_list_key := ""
 var _animal_checks := {}
 var _land_label: Label
+var _country_map: Control   # the map of the land round the valley, and of the country (step 61)
+var _country_label: Label
+var _country_near: Button
+var _country_far: Button
+var _country_check: CheckBox
+var _measure_button: Button
+var _measure_label: Label
 var _neighbors_box: VBoxContainer
 var _neighbors_key := ""
 var _neighbor_buttons := {}
@@ -1712,6 +1722,47 @@ func _sec_land(box: VBoxContainer) -> void:
 	_bounds_check.button_pressed = true
 	_bounds_check.toggled.connect(func(on: bool): bounds_toggled.emit(on))
 	box.add_child(_bounds_check)
+	_sec_country(box)
+
+
+## The country round the valley (step 61): a map at two scales, and what it shows in words. Under the claim's own
+## lines and buttons, which are what the section is opened for most days.
+func _sec_country(box: VBoxContainer) -> void:
+	if sim.terrain == null or not sim.terrain.country_on:
+		return
+	box.add_child(_caps("The country"))
+	var row := HBoxContainer.new()
+	var group := ButtonGroup.new()
+	_country_near = _button("Round the valley")
+	_country_far = _button("To the river")
+	for pair in [[_country_near, false], [_country_far, true]]:
+		var b: Button = pair[0]
+		b.toggle_mode = true
+		b.button_group = group
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 12)
+		b.pressed.connect(func():
+			_country_map.wide = bool(pair[1])
+			_refresh_country())
+		row.add_child(b)
+	_country_near.set_pressed_no_signal(true)
+	box.add_child(row)
+	_country_map = CountryMap.new()
+	_country_map.sim = sim
+	box.add_child(_country_map)
+	_country_label = _wrapping_label(12)
+	_country_label.theme_type_variation = "Muted"
+	box.add_child(_country_label)
+	units_changed.connect(_refresh_country)
+
+
+func _refresh_country() -> void:
+	if _country_map == null:
+		return
+	var lines: Array = sim.Country.lines(sim, Units.is_metric())
+	# By the map of the squares: what they are. By the map of the country: the creek, and the places beyond it.
+	_country_label.text = str(lines[0]) if not _country_map.wide and not lines.is_empty() else "\n".join(PackedStringArray(lines.slice(1)))
+	_country_map.queue_redraw()
 
 
 func _sec_water(box: VBoxContainer) -> void:
@@ -1945,6 +1996,7 @@ func _sec_game(box: VBoxContainer) -> void:
 		units_row.add_child(ub)
 		_unit_buttons.append([choice[0], ub])
 	box.add_child(units_row)
+	_sec_view(box)
 	box.add_child(_caps("Saves"))
 	var save_row := HBoxContainer.new()
 	var save_b := _button("Save")
@@ -1974,6 +2026,58 @@ func _sec_game(box: VBoxContainer) -> void:
 	keys.theme_type_variation = "Muted"
 	keys.text = CONTROLS_TEXT
 	box.add_child(keys)
+
+
+## The land round the valley (step 61): drawn or not, and a way to measure what drawing it costs on this machine.
+func _sec_view(box: VBoxContainer) -> void:
+	if sim.terrain == null or not sim.terrain.country_on:
+		return
+	box.add_child(_caps("The view"))
+	_country_check = CheckBox.new()
+	_country_check.text = "Draw the land round the valley"
+	_country_check.tooltip_text = "On: the eight squares round the valley are drawn, and the view can draw back and move out over them.\nOff: the view keeps to the valley, as it did before."
+	_country_check.focus_mode = Control.FOCUS_NONE
+	_country_check.add_theme_font_size_override("font_size", 12)
+	var cfg := ConfigFile.new()
+	var on := true
+	if cfg.load(Units.SETTINGS_PATH) == OK:
+		on = bool(cfg.get_value("display", "country", true))
+	_country_check.set_pressed_no_signal(on)
+	_country_check.toggled.connect(func(pressed: bool): country_toggled.emit(pressed))
+	box.add_child(_country_check)
+	_measure_button = _button("Measure the drawing")
+	_measure_button.tooltip_text = "Six seconds, from where you are looking now: three with the land round the valley hidden and three with it drawn, the frame rate let run free. It says what the land costs on this machine."
+	_measure_button.add_theme_font_size_override("font_size", 12)
+	_measure_button.pressed.connect(func():
+		_measure_button.disabled = true
+		_measure_label.text = "Measuring: six seconds…"
+		measure_requested.emit())
+	box.add_child(_measure_button)
+	_measure_label = _wrapping_label(12)
+	_measure_label.theme_type_variation = "Muted"
+	_measure_label.text = ""
+	box.add_child(_measure_label)
+
+
+## What main.gd measured (measure_drawing): so many frames a second without the land round the valley, and with it.
+func show_drawing_measured(result: Dictionary) -> void:
+	if _measure_label == null:
+		return
+	_measure_button.disabled = false
+	var a: Dictionary = result.get("without", {})
+	var b: Dictionary = result.get("with", {})
+	_measure_label.text = "From this view: %d frames a second without it (%.1f ms a frame), %d with it (%.1f ms). It adds %.1f ms a frame: %s triangles and %d more draws." % [
+		roundi(float(a.get("fps", 0.0))), float(a.get("ms", 0.0)), roundi(float(b.get("fps", 0.0))), float(b.get("ms", 0.0)), float(b.get("ms", 0.0)) - float(a.get("ms", 0.0)),
+		_thousands(int(b.get("triangles", 0)) - int(a.get("triangles", 0))), int(b.get("draws", 0)) - int(a.get("draws", 0))]
+
+
+func _thousands(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
 
 
 ## The rule for sickness that passes from person to person (step 60; owner, 24 Dec: "We should probably make sickness a
@@ -3401,6 +3505,7 @@ func _refresh_family_folds(refresh := true) -> void:
 
 
 func _refresh_land() -> void:
+	_refresh_country()
 	var c := sim.my_claim()
 	if c.is_empty():
 		_land_label.text = "No claim."

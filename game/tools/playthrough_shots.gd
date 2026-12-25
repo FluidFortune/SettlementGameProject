@@ -59,6 +59,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("sickness"):
 		await _run_sickness()
 		return
+	if OS.get_cmdline_user_args().has("country"):
+		await _run_country()
+		return
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
 		return
@@ -4873,6 +4876,263 @@ func _run_hungry() -> void:
 	await _settle()
 	await _shot("%s_10_the_measure" % prefix)
 	quit(0)
+
+
+## The land round the valley (step 61): the valley of 1826 looked at from further off than it ever could be, up
+## the creek and down it, the map at its two scales, the same under snow, and what drawing the land costs.
+##   xvfb-run ... godot --path game -s res://tools/playthrough_shots.gd -- country [nomeasure]
+##   godot --headless --path game -s res://tools/playthrough_shots.gd -- country dry     (the checks alone: "0 failed")
+func _run_country() -> void:
+	var prefix := _arg_value("prefix", "country")
+	var hud = main._hud
+	if OS.get_cmdline_user_args().has("dry"):
+		await _check_country()
+		return
+	hud.set_panel_collapsed(false, false)
+	sim.new_world("valley_1826")
+	await _frames(6)
+	sim.set_speed(0)
+	while hud._announce.visible:
+		hud._close_announce()
+	_hungry_to(false, 10, 1, 11)
+	# (a fair day, so that the land is seen and not the weather)
+	var days := 0
+	while str(sim.weather.get("type", "clear")) != "clear" and days < 20:
+		for h in 24:
+			_hungry_hour(false)
+		days += 1
+	_hungry_cards_away()
+	print("looked at on ", sim.clock.date_text(), ", ", str(sim.weather.get("type", "")))
+	var home: Vector3 = main.homestead_position
+	var mid := Vector3(128.0, 0.0, 128.0)
+	var view = main._country_view
+	print("the land round the valley: %d triangles of ground, %d trees; road beyond the valley: %s" % [view.ground_triangles, view.trees,
+		"drawn" if not sim.Country.far_road(sim).is_empty() else "none yet"])
+	_only_section("")
+	# 1. As far back as the view ever went, with the land beyond not drawn: the valley's edge, and nothing.
+	main.set_draw_country(false)
+	_look(mid, 460.0, -32.0, 0.0)
+	await _settle()
+	await _shot("%s_1_the_valley_alone" % prefix)
+	# 2. The same view with it drawn.
+	main.set_draw_country(true)
+	_look(mid, 460.0, -32.0, 0.0)
+	await _settle()
+	await _shot("%s_2_the_same_view" % prefix)
+	# 3. Drawn back as far as the view now goes.
+	_look(mid, 950.0, -38.0, 0.0)
+	await _settle()
+	await _shot("%s_3_the_country" % prefix)
+	# 4. Down the creek: the quick reach, and the meadows below.
+	_look(Vector3(60.0, 0.0, 900.0), 520.0, -30.0, 180.0)
+	await _settle()
+	await _shot("%s_4_the_meadows_below" % prefix)
+	# 5. Up the creek: the flat above the valley, and the floor closing in.
+	_look(Vector3(170.0, 0.0, -560.0), 480.0, -28.0, 0.0)
+	await _settle()
+	await _shot("%s_5_up_the_creek" % prefix)
+	# 6. From the Hales' door, as the game is played: the hills go on.
+	_look(home, 70.0, -18.0, 200.0)
+	await _settle()
+	await _shot("%s_6_from_the_house" % prefix)
+	# 7, 8. The map, at its two scales.
+	_only_section("Land")
+	await _frames(4)
+	var scr: ScrollContainer = hud._pane_scroll
+	scr.scroll_vertical = maxi(int(hud._country_map.global_position.y - scr.global_position.y) + scr.scroll_vertical - 60, 0)
+	_look(mid, 950.0, -38.0, 0.0)
+	await _settle()
+	await _shot("%s_7_the_map" % prefix)
+	hud._country_far.button_pressed = true
+	hud._country_map.wide = true
+	hud._refresh_country()
+	await _frames(4)
+	await _shot("%s_8_the_map_to_the_river" % prefix)
+	print("under the map of the squares: ", sim.Country.lines(sim, false)[0])
+	for l in sim.Country.lines(sim, false).slice(1):
+		print("under the map of the country: ", l)
+	# What it costs to draw, from two views.
+	if not OS.get_cmdline_user_args().has("nomeasure"):
+		_only_section("")
+		for v in [["from the house, as the game is played", home, 70.0, -18.0, 200.0], ["drawn back over the valley as far as the view went before", mid, 460.0, -32.0, 0.0],
+				["drawn back as far as it goes now", mid, 950.0, -38.0, 0.0]]:
+			_look(v[1], v[2], v[3], v[4])
+			await _settle()
+			var got: Array = []
+			var hear := func(r: Dictionary): got.append(r)
+			main.drawing_measured.connect(hear)
+			main.measure_drawing(_arg_value("seconds", "3").to_float())
+			while got.is_empty():
+				await process_frame
+			main.drawing_measured.disconnect(hear)
+			var a: Dictionary = got[0]["without"]
+			var b: Dictionary = got[0]["with"]
+			print("measured %s: without the land %.1f ms a frame (%d triangles, %d draws); with it %.1f ms (%d triangles, %d draws)" % [str(v[0]),
+				float(a["ms"]), int(a["triangles"]), int(a["draws"]), float(b["ms"]), int(b["triangles"]), int(b["draws"])])
+	# 9. Under snow, the creek frozen: the same country in January.
+	_hungry_to(false, 1, 20, 11)
+	_hungry_cards_away()
+	while hud._announce.visible:
+		hud._close_announce()
+	_only_section("")
+	_look(mid, 950.0, -38.0, 0.0)
+	await _settle()
+	print("on ", sim.clock.date_text(), ": snow ", sim.weather.get("snow_cm", 0.0), " cm; creek frozen: ", sim.creek.get("frozen", false))
+	await _shot("%s_9_under_snow" % prefix)
+	quit(0)
+
+
+## The checks of the land round the valley as it is drawn (step 61): the ground has no gaps in it, the road lies
+## on it, the woods keep out of the valley and the creek, the view goes where the land is drawn and no further,
+## and the map is in its place. Ends "0 failed".
+func _check_country() -> void:
+	var hud = main._hud
+	var fails := [0]
+	var ok := func(cond: bool, what: String):
+		print("  ", "ok   " if cond else "FAIL ", what)
+		if not cond:
+			fails[0] += 1
+	var cfg := ConfigFile.new()
+	cfg.load(Units.SETTINGS_PATH)
+	var drawn0: bool = bool(cfg.get_value("display", "country", true))
+	sim.new_world("valley_1826")
+	await _frames(6)
+	sim.set_speed(0)
+	while hud._announce.visible:
+		hud._close_announce()
+	main.set_draw_country(true)
+	await _frames(3)
+	var view = main._country_view
+	var t = sim.terrain
+	print("the land round the valley, as it is drawn")
+	# --- The ground: one height at every place, and no fine edge hanging off a coarse one.
+	var verts: PackedVector3Array = view._ground.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var at := {}
+	var two := 0
+	for v in verts:
+		var key := Vector2i(roundi(v.x * 2.0), roundi(v.z * 2.0))
+		if at.has(key):
+			if absf(float(at[key]) - v.y) > 0.002:
+				two += 1
+		else:
+			at[key] = v.y
+	ok.call(verts.size() > 20000 and two == 0, "the far ground is %d triangles (%d places), and no place in it has two heights" % [view.ground_triangles, at.size()])
+	var nx: int = view._nx
+	var nz: int = view._nz
+	var hanging := 0
+	var fine := 0
+	var coarse := 0
+	for j in nz:
+		for i in nx:
+			var kind: int = view._fine[j * nx + i]
+			if kind == view.FINE_SQUARE:
+				fine += 1
+			if kind != view.COARSE_SQUARE:
+				continue
+			coarse += 1
+			var x0: float = t.country_min.x + i * view.COARSE
+			var z0: float = t.country_min.y + j * view.COARSE
+			hanging += _hanging(at, Vector2(x0, z0), Vector2(x0 + view.COARSE, z0), view.FINE) + _hanging(at, Vector2(x0, z0 + view.COARSE), Vector2(x0 + view.COARSE, z0 + view.COARSE), view.FINE)
+			hanging += _hanging(at, Vector2(x0, z0), Vector2(x0, z0 + view.COARSE), view.FINE) + _hanging(at, Vector2(x0 + view.COARSE, z0), Vector2(x0 + view.COARSE, z0 + view.COARSE), view.FINE)
+	# the land beyond the nine squares meets their outer edge the same way
+	var a: float = view.APRON
+	var e: float = t.country_min.x
+	while e < float(t.country_max.x):
+		for edge in [[Vector2(e, t.country_min.y), Vector2(e + a, t.country_min.y)], [Vector2(e, t.country_max.y), Vector2(e + a, t.country_max.y)],
+				[Vector2(t.country_min.x, e), Vector2(t.country_min.x, e + a)], [Vector2(t.country_max.x, e), Vector2(t.country_max.x, e + a)]]:
+			hanging += _hanging(at, edge[0], edge[1], view.FINE)
+		e += a
+	ok.call(hanging == 0 and coarse > 10000 and fine > 300, "where fine squares (%d of them, round the valley and along the creek) lie against coarse ones (%d), and the nine squares against the land beyond, every edge is straight: nothing hangs open" % [fine, coarse])
+	# the valley's own edge: the ring has the valley's heights there
+	var off_edge := 0
+	var on_edge := 0
+	var s := 0.0
+	while s <= t.size:
+		for p in [Vector2(t.origin.x + s, t.origin.z), Vector2(t.origin.x + s, t.origin.z + t.size), Vector2(t.origin.x, t.origin.z + s), Vector2(t.origin.x + t.size, t.origin.z + s)]:
+			var key2 := Vector2i(roundi(p.x * 2.0), roundi(p.y * 2.0))
+			on_edge += 1
+			if not at.has(key2) or absf(float(at[key2]) - float(t.height(p.x, p.y))) > 0.002:
+				off_edge += 1
+		s += view.FINE
+	ok.call(off_edge == 0, "along the valley's edge the far ground has the valley's own heights at every one of its %d points" % on_edge)
+	# the creek's channel is drawn: in its fine squares the ground goes down to the bed
+	var bedded := true
+	for z in [-1000.0, -700.0, -300.0, 600.0, 900.0, 1250.0]:
+		var cx: float = t.creek_x(z)
+		var sq: int = view._fine[clampi(int((z - t.country_min.y) / view.COARSE), 0, nz - 1) * nx + clampi(int((cx - t.country_min.x) / view.COARSE), 0, nx - 1)]
+		bedded = bedded and sq == view.FINE_SQUARE and absf(view.surface_height(cx, z) - t.bed(z)) < 0.01
+	ok.call(bedded, "the creek's bed and banks are drawn above the valley and below it (its squares are fine ones)")
+	# --- The road, the woods.
+	var road_verts: PackedVector3Array = view._road.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if view._road.mesh != null else PackedVector3Array()
+	var lifted := true
+	for v in road_verts:
+		lifted = lifted and absf(v.y - view.surface_height(v.x, v.z) - view.ROAD_LIFT) < 0.002 and t.beyond(v.x, v.z) >= 0.0
+	ok.call(road_verts.size() > 1000 and lifted, "the road beyond the valley lies on the ground as it is drawn, in %d pieces" % (road_verts.size() / 6))
+	var mm: MultiMesh = view._woods.multimesh
+	var wrong := 0
+	for o in view.tree_places:
+		if t.beyond(o.x, o.z) <= 0.0 or t.distance_to_creek(o.x, o.z) < t.channel_half_width + 3.99 or absf(o.y - view.surface_height(o.x, o.z)) > 0.01:
+			wrong += 1
+	ok.call(mm.instance_count == view.trees and view.tree_places.size() == view.trees and view.trees > 5000 and wrong == 0, "%d trees stand in the far woods: none in the valley (it has its own, each one counted), none in the creek, each on the ground as drawn" % view.trees)
+	ok.call(sim.Country.far_road(sim).size() == 2, "the valley of 1826 has its road cut, so the road goes on from both ends")
+	# --- The view: over the country while it is drawn, and back to the valley when it is not.
+	ok.call(rig.max_distance == main.COUNTRY_VIEW_M and rig.world_min.x < t.origin.x - 600.0 and rig.world_max.y > t.origin.z + t.size + 600.0 and view.visible,
+		"with the land drawn the view may draw back to %d m and move out over the eight squares" % int(main.COUNTRY_VIEW_M))
+	_look(Vector3(-800.0, 0.0, 900.0), 900.0, -35.0, 40.0)
+	await _frames(2)
+	main.set_draw_country(false)
+	await _frames(2)
+	ok.call(not view.visible and rig.max_distance <= main.VALLEY_VIEW_M + 20.0 and rig.distance <= rig.max_distance and rig.world_min == Vector2(t.origin.x, t.origin.z)
+		and rig.position.x >= t.origin.x and rig.position.z <= t.origin.z + t.size,
+		"with it not drawn the view is brought back inside the valley and keeps to it, as before (no further off than %d m)" % int(rig.max_distance))
+	var cfg2 := ConfigFile.new()
+	cfg2.load(Units.SETTINGS_PATH)
+	ok.call(bool(cfg2.get_value("display", "country", true)) == false, "and that is kept with the settings")
+	main.set_draw_country(true)
+	await _frames(2)
+	# --- The map, in the Land section; the box and the button in the Game section.
+	hud.set_panel_collapsed(false, false)
+	_only_section("Land")
+	await _frames(4)
+	var map = hud._country_map
+	ok.call(map != null and map.is_visible_in_tree() and not map.wide and "Nine squares" in hud._country_label.text and hud._country_near.button_pressed,
+		"the Land section has the map, of the nine squares first: \"%s\"" % hud._country_label.text.left(60))
+	hud._country_far.button_pressed = true
+	hud._country_far.pressed.emit()
+	await _frames(2)
+	ok.call(map.wide and "rises" in hud._country_label.text and "Haldane" in hud._country_label.text, "and of the country to the river: \"%s\"" % hud._country_label.text.left(60))
+	ok.call(hud._country_map.get_parent().get_index() >= 0 and hud._country_map.size.x <= hud._pane_scroll.size.x and hud._country_label.size.x <= hud._pane_scroll.size.x,
+		"the map and its words keep within the panel's width (%d of %d px)" % [int(hud._country_map.size.x), int(hud._pane_scroll.size.x)])
+	_only_section("Game")
+	await _frames(4)
+	ok.call(hud._country_check != null and hud._country_check.is_visible_in_tree() and hud._country_check.button_pressed and hud._measure_button.is_visible_in_tree(),
+		"the Game section has the box to draw the land round the valley, ticked, and the button to measure it")
+	hud._country_check.button_pressed = false
+	await _frames(2)
+	ok.call(not view.visible and not main.draw_country, "unticking the box stops the land being drawn")
+	hud._country_check.button_pressed = true
+	await _frames(2)
+	ok.call(view.visible and main.draw_country, "and ticking it draws it again")
+	main.set_draw_country(drawn0)
+	print("%d failed" % fails[0])
+	quit(1 if fails[0] > 0 else 0)
+
+
+## How many drawn points along an edge (every `step` m between its ends) are off the straight line between the
+## ends: a fine square's edge against a coarse one must lie along it, or there is a gap to see through.
+func _hanging(at: Dictionary, from: Vector2, to: Vector2, step: float) -> int:
+	var ka := Vector2i(roundi(from.x * 2.0), roundi(from.y * 2.0))
+	var kb := Vector2i(roundi(to.x * 2.0), roundi(to.y * 2.0))
+	if not at.has(ka) or not at.has(kb):
+		return 1
+	var n := int(round(from.distance_to(to) / step))
+	var off := 0
+	for m in range(1, n):
+		var p := from.lerp(to, float(m) / n)
+		var k := Vector2i(roundi(p.x * 2.0), roundi(p.y * 2.0))
+		if at.has(k) and absf(float(at[k]) - lerpf(float(at[ka]), float(at[kb]), float(m) / n)) > 0.002:
+			off += 1
+	return off
 
 
 ## The Game section opened and scrolled down to its part on sickness (the switch, how it stands, the door).

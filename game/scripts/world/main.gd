@@ -21,6 +21,7 @@ const Terrain = preload("res://scripts/simulation/terrain.gd")
 const AnimalView = preload("res://scripts/world/animal_view.gd")
 const ClaimView = preload("res://scripts/world/claim_view.gd")
 const TravellerView = preload("res://scripts/world/traveller_view.gd")
+const CountryView = preload("res://scripts/world/country_view.gd")
 const SNOW := Color(0.92, 0.93, 0.96)
 
 const WORLD_SIZE := 256.0
@@ -84,6 +85,12 @@ var _shown_weather := ""
 var terrain: Terrain
 var _terrain_view: TerrainView
 var _water_view: WaterView
+## The land round the valley (step 61): ground, woods, the creek and the road going on. Scenery, built once.
+var _country_view: CountryView
+## Whether it is drawn (the Game section; kept in the settings file). Off, the view keeps to the valley as before.
+var draw_country := true
+signal drawing_measured(result: Dictionary)
+var _measuring := false
 var _needles_mat: StandardMaterial3D
 const NEEDLES := Color(0.16, 0.34, 0.18)
 
@@ -178,6 +185,7 @@ func _ready() -> void:
 	_scatter_trees(TREE_COUNT)
 	_scatter_rocks(ROCK_COUNT)
 	_scatter_extra_land()
+	_build_country()
 	_apply_felled()
 	_redraw_paths()
 	sim.sites = _work_sites()
@@ -217,13 +225,14 @@ func _ready() -> void:
 		show_bounds = on
 		_sync_claims())
 
+	_hud.country_toggled.connect(set_draw_country)
+	_hud.measure_requested.connect(measure_drawing)
+	drawing_measured.connect(_hud.show_drawing_measured)
 	_rig = get_node_or_null("CameraRig") as CameraRig
 	if _rig:
 		_rig.position = homestead_position
-		_rig.world_min = Vector2(origin.x, origin.z)
-		_rig.world_max = Vector2(origin.x + zone_size, origin.z + zone_size)
-		_rig.max_distance = clampf(zone_size * 0.6, 220.0, 480.0)
 		_rig.ground = terrain.height
+		_set_view_bounds()
 	_weather_view = WeatherView.new()
 	_weather_view.name = "Weather"
 	_weather_view.follow = _rig
@@ -260,6 +269,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _scene_stale:
 		_scene_stale = false
+		_sync_far_road()
 		_sync_buildings()
 		_sync_people()
 		_sync_animals()
@@ -1544,12 +1554,19 @@ func _update_daylight() -> void:
 			fog = 0.006
 		"heavy_rain", "heavy_snow":
 			fog = 0.014
+	if fog <= 0.0012:
+		# Looked at from further off than the valley ever was (step 61), fair-weather haze thins, or the country
+		# would be lost in it. Up to the old furthest view it is exactly as it was.
+		fog *= clampf(pow(VALLEY_VIEW_M / maxf(_rig.distance if _rig else 1.0, 1.0), 1.5), 0.25, 1.0)
 	_env.fog_density = fog
 	var snow_cover := clampf(float(sim.weather.get("snow_cm", 0.0)) / 15.0, 0.0, 1.0) if sim.weather_enabled else 0.0
 	if _terrain_view:
 		_terrain_view.set_snow(snow_cover)
 	if _water_view:
 		_water_view.show_level(float(sim.creek.get("stage", 0.3)), bool(sim.creek.get("frozen", false)))
+	if _country_view and _country_view.visible:
+		_country_view.set_snow(snow_cover)
+		_country_view.show_level(float(sim.creek.get("stage", 0.3)), bool(sim.creek.get("frozen", false)))
 	if _paths:
 		_paths.set_snow(snow_cover)
 	if _needles_mat:
@@ -1619,6 +1636,103 @@ func _build_terrain() -> void:
 	_terrain_view.name = "Terrain"
 	add_child(_terrain_view)
 	_terrain_view.build(terrain)
+
+
+## The furthest the view could draw back when the valley was all there was to see (and still is, with the land
+## round it not drawn).
+const VALLEY_VIEW_M := 460.0
+const COUNTRY_VIEW_M := 950.0
+
+
+## The land round the valley (step 61): drawn once, from the terrain the simulation shares.
+func _build_country() -> void:
+	Units.load_preference()
+	var cfg := ConfigFile.new()
+	if cfg.load(Units.SETTINGS_PATH) == OK:
+		draw_country = bool(cfg.get_value("display", "country", true))
+	if not terrain.country_on:
+		draw_country = false
+		return
+	_country_view = CountryView.new()
+	_country_view.name = "Country"
+	add_child(_country_view)
+	_country_view.build(terrain, (sim.region.get("country", {}) as Dictionary).get("woods", {}), _needles_mat)
+	_country_view.visible = draw_country
+
+
+## How far the view may go: over the country when it is drawn, else the valley as before.
+func _set_view_bounds() -> void:
+	if _rig == null:
+		return
+	if draw_country and terrain.country_on:
+		_rig.world_min = terrain.country_min + Vector2(60.0, 60.0)
+		_rig.world_max = terrain.country_max - Vector2(60.0, 60.0)
+		_rig.max_distance = COUNTRY_VIEW_M
+		_rig.camera().far = 5000.0
+	else:
+		_rig.world_min = Vector2(origin.x, origin.z)
+		_rig.world_max = Vector2(origin.x + zone_size, origin.z + zone_size)
+		_rig.max_distance = clampf(zone_size * 0.6, 220.0, 480.0)
+		_rig.camera().far = 2000.0
+		_rig.distance = minf(_rig.distance, _rig.max_distance)
+		_rig.position.x = clampf(_rig.position.x, _rig.world_min.x, _rig.world_max.x)
+		_rig.position.z = clampf(_rig.position.z, _rig.world_min.y, _rig.world_max.y)
+
+
+## The Game section's box: draw the land round the valley, or not. Kept in the settings file, with the units.
+func set_draw_country(on: bool) -> void:
+	draw_country = on and terrain.country_on
+	if _country_view:
+		_country_view.visible = draw_country
+	_set_view_bounds()
+	var cfg := ConfigFile.new()
+	cfg.load(Units.SETTINGS_PATH)
+	cfg.set_value("display", "country", on)
+	cfg.save(Units.SETTINGS_PATH)
+
+
+## The road beyond the valley's edge: drawn once the valley's own is cut (country.gd says where it runs).
+func _sync_far_road() -> void:
+	if _country_view == null:
+		return
+	var road: Array = sim.Country.valley_road(sim)
+	var key := "" if road.is_empty() else "%d-%s-%s" % [road.size(), str(road[0]), str(road[-1])]
+	if key == _country_view._road_key:
+		return
+	_country_view.show_road(sim.Country.far_road(sim), key)
+
+
+## Measures what the land round the valley costs to draw, from where the view now is: so many seconds with it
+## hidden and so many with it shown, the frame rate let run free for the while. For the Game section's button.
+func measure_drawing(seconds := 3.0) -> void:
+	if _measuring or _country_view == null:
+		return
+	_measuring = true
+	var was_shown := _country_view.visible
+	var vsync := DisplayServer.window_get_vsync_mode()
+	var cap := Engine.max_fps
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var result := {"seconds": seconds}
+	for shown in [false, true]:
+		_country_view.visible = shown
+		for i in 12:
+			await get_tree().process_frame
+		var t0 := Time.get_ticks_usec()
+		var frames := 0
+		while Time.get_ticks_usec() - t0 < int(seconds * 1e6):
+			await get_tree().process_frame
+			frames += 1
+		var took := float(Time.get_ticks_usec() - t0) / 1e6
+		var info := {"frames": frames, "ms": 1000.0 * took / maxf(frames, 1.0), "fps": float(frames) / maxf(took, 0.001),
+			"draws": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
+			"triangles": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))}
+		result["with" if shown else "without"] = info
+	_country_view.visible = was_shown
+	DisplayServer.window_set_vsync_mode(vsync)
+	Engine.max_fps = cap
+	_measuring = false
+	drawing_measured.emit(result)
 
 
 func _build_creek() -> void:

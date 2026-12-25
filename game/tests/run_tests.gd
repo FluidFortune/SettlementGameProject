@@ -93,6 +93,7 @@ func _initialize() -> void:
 	test_scenarios()
 	test_peopled_valley()
 	test_sickness()
+	test_country()
 	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
@@ -4214,7 +4215,9 @@ func test_expansion_1955() -> void:
 		share += float(v.get("share", 0.0))
 	check(absf(share - 0.9) < 0.2 and (chars["controlled_pair"] as Array).size() == 2, "1955 pack: traffic mix and the controlled pair")
 	check(load("res://expansions/larkin-hollow-1955/larkin.tscn") != null, "1955 pack: the Hill Valley Scenario scene loads (it runs on its own)")
-	check(not WorldData.load_json("res://data/world/region.json").get("zones", []).size() > 1, "1955 pack: the live game still has one zone")
+	var live_zones: Array = WorldData.load_json("res://data/world/region.json").get("zones", [])
+	check(live_zones.filter(func(z): return str(z.get("status", "settled")) == "settled").size() == 1,
+		"1955 pack: the live game still has one zone that is lived in (the land round it came with step 61, and nothing of the pack is in it)")
 
 
 func test_summer_pasture() -> void:
@@ -6430,3 +6433,169 @@ func test_review() -> void:
 	# A deal nobody could make is refused, not guessed at.
 	check(not bool(sim.Land.judge(sim, str(n["id"]), "borrow", "back", 10.0, {"food": 50.0})["ok"]) and not bool(sim.Land.judge(sim, str(n["id"]), "buy", "middle", 10.0, {"food": 50.0})["ok"]),
 		"a land deal of a kind or along an edge that doesn't exist is refused")
+
+
+func test_country() -> void:
+	print("The country round the valley (step 61)")
+	var sim := Simulation.new()
+	root.add_child(sim)
+	sim.set_speed(0)
+	sim.new_world()
+	var t: Terrain = sim.terrain
+	var C = sim.Country
+
+	# --- The region record: nine squares, the valley in the middle and lived in, eight of land round it.
+	var zones: Array = C.zones(sim)
+	var ids := {}
+	var settled: Array = []
+	var square := true
+	for zn in zones:
+		ids[str(zn.get("id", ""))] = true
+		square = square and float(zn.get("size_m", 0)) == 768.0
+		if str(zn.get("status", "")) == "settled":
+			settled.append(str(zn.get("id", "")))
+	check(zones.size() == 9 and ids.size() == 9 and square and settled == ["zone_0_0"] and C.land_zones(sim).size() == 8,
+		"the region is nine squares of 768 m: the valley, lived in, and eight of land round it")
+	check(t.country_on and t.country_min == Vector2(-1024, -1024) and t.country_max == Vector2(1280, 1280) and C.middle(sim) == Vector2(128, 128),
+		"together they are a square 2,304 m across with the valley in the middle of it")
+	check(str(C.zone_at(sim, 100.0, 100.0).get("id", "")) == "zone_0_0" and str(C.zone_at(sim, 100.0, -300.0).get("id", "")) == "zone_0_-1"
+		and str(C.zone_at(sim, 900.0, 900.0).get("id", "")) == "zone_1_1" and str(C.zone_at(sim, -900.0, 100.0).get("id", "")) == "zone_-1_0" and C.zone_at(sim, 1300.0, 0.0).is_empty(),
+		"a point of the region is in one square, and beyond them all in none")
+	var pack: Dictionary = WorldData.load_json("res://expansions/larkin-hollow-1955/region_3x3.json")
+	var pack_ids := {}
+	for zn in pack.get("zones", []):
+		pack_ids[str(zn.get("id", ""))] = true
+	check(pack_ids.size() == 9 and pack_ids.has_all(ids.keys()), "the squares are the ones the 1955 pack already named: the same ids, in the same places")
+
+	# --- The valley itself is not touched: its ground is what it was, to the last digit.
+	var alone := Terrain.new()
+	alone.setup(sim.zone())
+	var same := true
+	var points := 0
+	var x := 0.0
+	for i in 61:
+		x = t.origin.x + t.size * i / 60.0
+		for j in 61:
+			var z: float = t.origin.z + t.size * j / 60.0
+			same = same and alone.height(x, z) == t.height(x, z) and alone.creek_x(z) == t.creek_x(z) and alone.distance_to_creek(x, z) == t.distance_to_creek(x, z)
+			points += 1
+	check(same and points == 61 * 61 and not alone.country_on and alone.floor_width(0.0, 0.0) == alone.terrace_at,
+		"inside the valley the ground, the creek's line and the distance to it are exactly what they are with no country (%d points, the edges among them)" % points)
+
+	# --- Beyond the edge the land goes on without a step.
+	var worst := 0.0
+	var e := 0.02
+	var a := 0.0
+	while a <= t.size:
+		for pair in [[Vector2(t.origin.x + a, t.origin.z), Vector2(0, -e)], [Vector2(t.origin.x + a, t.origin.z + t.size), Vector2(0, e)],
+				[Vector2(t.origin.x, t.origin.z + a), Vector2(-e, 0)], [Vector2(t.origin.x + t.size, t.origin.z + a), Vector2(e, 0)]]:
+			var on: Vector2 = pair[0]
+			var out: Vector2 = on + (pair[1] as Vector2)
+			worst = maxf(worst, absf(t.height(out.x, out.y) - t.height(on.x, on.y)))
+		a += 3.2
+	check(worst < 0.03, "across the valley's edge the ground carries on with no step: two centimetres out it differs by %.3f m at the most (the creek's banks among the places)" % worst)
+	check(absf(t.creek_x(t.origin.z - 0.01) - t.creek_x(t.origin.z)) < 0.01 and absf(t.creek_x(t.origin.z + t.size + 0.01) - t.creek_x(t.origin.z + t.size)) < 0.01,
+		"and the creek comes in and goes out where it did")
+
+	# --- The creek runs through the whole country, falling to the south; the floor by the reach.
+	var falls := true
+	var in_bed := true
+	var z2 := t.country_min.y
+	while z2 < t.country_max.y:
+		falls = falls and t.bed(z2 + 16.0) < t.bed(z2)
+		for side in [-1.0, 1.0]:
+			in_bed = in_bed and absf(t.height(t.creek_x(z2), z2) - t.bed(z2)) < 0.001 and t.height(t.creek_x(z2) + side * (t.channel_half_width + 6.0), z2) > t.bed(z2) + 1.0
+		z2 += 16.0
+	check(falls and in_bed and absf((t.bed(t.country_min.y) - t.bed(t.country_max.y)) - 23.04) < 0.01,
+		"the creek has its bed through all nine squares, falling 23 m from the north edge to the south, with its banks on either hand")
+	var general: float = t.anchor.x + t.creek_base_x
+	check(t.floor_width(general, 1100.0) > t.terrace_at + 150.0 and t.floor_width(general, -1000.0) < t.terrace_at - 10.0 and t.floor_width(general, t.origin.z - 275.0) > t.terrace_at + 40.0,
+		"below the valley the floor widens into meadows (%.0f m either side, against %.0f in the valley); above it there is a flat (%.0f m), and then the floor closes toward the narrows (%.0f m)" % [
+			t.floor_width(general, 1100.0), t.terrace_at, t.floor_width(general, t.origin.z - 275.0), t.floor_width(general, -1000.0)])
+	# the meadows are low ground: half way across them a man stands little above the bank
+	var mz := 1100.0
+	var mx: float = general + t._bend(mz) + 100.0
+	check(t.height(mx, mz) - t.bank_top(mz) < 1.5 and t.height(general + t._bend(mz) + 400.0, mz) - t.bank_top(mz) > 10.0,
+		"the meadows below lie low (a hundred metres from the creek the ground is %.1f m above its banks), with the hills behind them" % (t.height(mx, mz) - t.bank_top(mz)))
+	# The hills: in the valley they climb at one slope for ever; beyond it they ease into uplands.
+	var straight: float = alone.height(-1000.0, 128.0)
+	var eased: float = t.height(-1000.0, 128.0)
+	var lo := INF
+	var hi := -INF
+	x = t.country_min.x
+	while x <= t.country_max.x:
+		var z3 := t.country_min.y
+		while z3 <= t.country_max.y:
+			lo = minf(lo, t.height(x, z3))
+			hi = maxf(hi, t.height(x, z3))
+			z3 += 32.0
+		x += 32.0
+	check(eased < straight - 15.0 and eased > t.bank_top(128.0) + 30.0 and lo > -15.0 and hi < 140.0 and hi - lo > 80.0,
+		"the hills ease into uplands: a kilometre west of the creek the ground stands at %.0f m, where the valley's own slope carried on would put it at %.0f; the country runs from %.0f to %.0f m" % [eased, straight, lo, hi])
+
+	# --- The sketch beyond the squares: the creek's watershed, the road's ends, the places people speak of.
+	var c: Dictionary = C.C(sim)
+	check(absf(C.watershed_km2(sim) - float((c.get("creek", {}) as Dictionary).get("watershed_km2", 0.0))) < 0.5 and (c.get("watershed", []) as Array).size() >= 10,
+		"the line of the creek's watershed encloses what the record says it drains: %.1f km²" % C.watershed_km2(sim))
+	var ends: Dictionary = C.road_ends(sim)
+	var cities: Dictionary = _find_cities(WorldData.load_json("res://data/rules/roads.json"))
+	check(str((ends["down"] as Dictionary).get("name", "")) == str(cities.get("down", "?")) and str((ends["up"] as Dictionary).get("name", "")) == str(cities.get("up", "?")),
+		"the road's two ends are the towns the road's own rules name: %s below and %s above" % [str((ends["down"] as Dictionary).get("name", "")), str((ends["up"] as Dictionary).get("name", ""))])
+	var placed := true
+	for p in C.places(sim):
+		var d := Vector2(float(p.get("x_km", 0.0)), float(p.get("z_km", 0.0))).length()
+		placed = placed and str(p.get("name", "")) != "" and str(p.get("way", "")) != "" and float(p.get("km", 0.0)) >= d - 0.5
+	check(C.places(sim).size() >= 8 and placed and float(C.place(sim, "haldane").get("km", 0.0)) > float(C.place(sim, "river").get("km", 0.0)),
+		"every place has a name, a way to it and a distance no shorter than the straight line (%d places)" % C.places(sim).size())
+	var words: Array = C.lines(sim, true)
+	var words_us: Array = C.lines(sim, false)
+	check(words.size() == 3 and "km" in str(words[1]) and " mi" in str(words_us[1]) and "Nobody lives out there" in str(words[0]) and "Haldane" in str(words[2]) and C.distance_text(2.4, true) == "2.4 km"
+		and C.distance_text(24.0, false) == "14.9 mi" and C.distance_text(45.0, true) == "45 km", "the map's words give the squares, the creek and the places beyond, in the units the game is shown in")
+
+	# --- Nothing is out there, and nothing is saved of it: the road goes on only once the valley's own is cut.
+	check(C.valley_road(sim).is_empty() and C.far_road(sim).is_empty(), "before the valley's road is cut, no road goes on beyond it")
+	var saved: Dictionary = sim.to_dict()
+	var everything_home := true
+	for b in sim.all_buildings():
+		everything_home = everything_home and str(b.get("zone", "")) == "zone_0_0"
+	check(not saved.has("country") and str(saved.get("active_zone", "")) == "zone_0_0" and everything_home,
+		"a save holds nothing of the country (it is in the region record), and everything that stands is in the valley")
+	sim.new_world("valley_1826")
+	var road: Array = C.valley_road(sim)
+	var far: Array = C.far_road(sim)
+	var good := far.size() == 2 and road.size() >= 2
+	var off_floor := true
+	if good:
+		good = (far[0][0] as Vector2) == (road[0] as Vector2) and (far[1][0] as Vector2) == (road[-1] as Vector2) \
+			and (far[0][-1] as Vector2).y < t.country_min.y + 13.0 and (far[1][-1] as Vector2).y > t.country_max.y - 13.0
+		for line in far:
+			for p in line:
+				var pv: Vector2 = p
+				if t.beyond(pv.x, pv.y) > 160.0:
+					var from_line: float = absf(pv.x - (general + t._bend(pv.y)))
+					off_floor = off_floor and from_line > t.floor_width(pv.x, pv.y) and t.height(pv.x, pv.y) > t.bank_top(pv.y) + 1.5
+	check(good and off_floor, "in the valley of 1826 the road is cut, and goes on from its two ends to the edge of the nine squares, keeping to the foot of the hill above the ground the creek floods")
+	var all_home := true
+	for b in sim.all_buildings():
+		var bp: Dictionary = b.get("position", {})
+		all_home = all_home and t.beyond(float(bp.get("x", 0)), float(bp.get("z", 0))) == 0.0
+	check(all_home, "and every house of the valley of 1826 stands inside the valley: nobody lives out there")
+	sim.queue_free()
+
+
+## The towns at the road's two ends, wherever the road's rules keep them.
+func _find_cities(d) -> Dictionary:
+	if d is Dictionary:
+		if d.has("cities") and d["cities"] is Dictionary:
+			return d["cities"]
+		for k in d:
+			var got := _find_cities(d[k])
+			if not got.is_empty():
+				return got
+	elif d is Array:
+		for v in d:
+			var got2 := _find_cities(v)
+			if not got2.is_empty():
+				return got2
+	return {}
+

@@ -67,6 +67,7 @@ const Traits = preload("res://scripts/simulation/traits.gd")
 const Director = preload("res://scripts/simulation/director.gd")
 const Scenarios = preload("res://scripts/simulation/scenarios.gd")
 const Sickness = preload("res://scripts/simulation/sickness.gd")
+const Country = preload("res://scripts/simulation/country.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
@@ -285,6 +286,7 @@ func _ensure_rules() -> void:
 	if terrain == null:
 		terrain = Terrain.new()
 		terrain.setup(zone())
+		terrain.setup_country(region)  # the land round the valley (step 61): nothing inside the valley changes
 
 
 ## A new game. way_id: which way to play (data/rules/scenarios.json); "" is the valley from 1824, as it has been.
