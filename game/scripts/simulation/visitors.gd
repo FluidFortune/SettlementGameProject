@@ -586,5 +586,11 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 				sim.features["clark_missed"] = "turned away"
 				sim.log_event("%s rode on into the sleet. Bessie will have to wait for a neighbour's bull." % who)
 				Exchange.witness_label(sim, "a stranger, %s" % who, "refused", "no winter in the old cabin")
+	# Whoever came in among the family may leave behind what he carries up the road (step 60).
+	var among: float = float({"stayed the night": 10.0, "taught": 8.0, "staying": 10.0, "fed": 1.0, "traded": 0.5}.get(str(v.get("status", "")), 0.0))
+	if among > 0.0:
+		sim.Sickness.stranger(sim, "rider" if str(v["kind"]) in ["merchant", "trapper"] else "walker", sim.household.living(), among,
+			"lodged" if among >= 8.0 else "door", str(v["id"]),
+			sim.our("It came with %s, who %s the Hales'.") % [display_name(v), "was taken in at" if among >= 8.0 else "stopped at"])
 	sim.changed.emit()
 	sim.world_changed.emit()

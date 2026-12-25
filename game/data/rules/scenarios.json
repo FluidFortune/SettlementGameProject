@@ -1,5 +1,5 @@
 {
-  "note": "The ways to play (step 58; owner, 24 Dec 2026: 'I'm considering scenarios. These were fun things in the earlier SimCity games.'). A way to play is a place and a year to start from, what happens there, a goal with a date, and a measure of how it went. Nothing happens in one that the simulation has no rules for: a way changes numbers the simulation already uses (the day the family comes and what it brings, the snow lying, the season's weather, the days of frost, and from step 59 what a day's hunting and foraging bring home and who passes on the road) and names a morning on which the household is looked at. Two have no goal and no end: the valley from 1824, and the same valley in its third autumn (step 59), which starts from a record. A goal is set where the family does not come through by itself: the Hales feed, warm and water themselves without being told (step 45), so a goal asks for something that is the player's to decide (where the family lives, what is planted and how much, what is killed and who is fed). start: date, food_lots, stock, snow_cm, arrivals {household id: date}; or record (step 59): a game played forward and kept as a file in data/scenarios/, which is then the world the way begins in (valley_1826.json is made by 'soak.gd -- years=3 seed=3 play=settle until=1826-10-01 record=valley_1826', the same every time). weather: by month, degrees added (temp_shift_c_by_month) and how much likelier a wet day, a heavy one and a great storm are; frost_days [month, day]. living (step 59), by month, for every household alike: hunt_chance_factor_by_month (a deer brought home), forage_factor_by_month (what a foraging trip gives), road_traffic_factor_by_month (travellers on the road, so trade with them). goal: date; needs (all_alive, home_never_flooded, harvest with harvest_kg, valley_whole). The title screen's New game page lists these in this order; scripts/simulation/scenarios.gd reads them.",
+  "note": "The ways to play (step 58; owner, 24 Dec 2026: 'I'm considering scenarios. These were fun things in the earlier SimCity games.'). A way to play is a place and a year to start from, what happens there, a goal with a date, and a measure of how it went. Nothing happens in one that the simulation has no rules for: a way changes numbers the simulation already uses (the day the family comes and what it brings, the snow lying, the season's weather, the days of frost, and from step 59 what a day's hunting and foraging bring home and who passes on the road) and names a morning on which the household is looked at. Two have no goal and no end: the valley from 1824, and the same valley in its third autumn (step 59), which starts from a record. A goal is set where the family does not come through by itself: the Hales feed, warm and water themselves without being told (step 45), so a goal asks for something that is the player's to decide (where the family lives, what is planted and how much, what is killed and who is fed). start: date, food_lots, stock, snow_cm, arrivals {household id: date}; or record (step 59): a game played forward and kept as a file in data/scenarios/, which is then the world the way begins in (valley_1826.json is made by 'soak.gd -- years=3 seed=3 play=settle until=1826-10-01 record=valley_1826', the same every time). weather: by month, degrees added (temp_shift_c_by_month) and how much likelier a wet day, a heavy one and a great storm are; frost_days [month, day]. living (step 59), by month, for every household alike: hunt_chance_factor_by_month (a deer brought home), forage_factor_by_month (what a foraging trip gives), road_traffic_factor_by_month (travellers on the road, so trade with them). goal: date; needs (all_alive, home_never_flooded, harvest with harvest_kg, valley_whole). sickness (step 60): 'off' starts the way with the rule for sickness that passes from person to person switched off (rules/sickness.json; the player may switch it on in the Game section): the three ways with a goal say so, because what they ask was measured without it. The title screen's New game page lists these in this order; scripts/simulation/scenarios.gd reads them.",
   "ways": [
     {
       "id": "valley_1824",
@@ -17,6 +17,7 @@
       "start": {
         "snow_cm": 45
       },
+      "sickness": "off",
       "weather": {
         "wet_chance_factor_by_month": [
           1,
@@ -81,6 +82,7 @@
       "goal_text": "To come through: every Hale alive on 1 April 1825, and [[kg:200]] brought in from the garden before then.",
       "opening": "Spring, 1824. The Hale family settles beside the creek. The old people on the road said the birds were late.",
       "start": {},
+      "sickness": "off",
       "weather": {
         "temp_shift_c_by_month": [
           0,
@@ -148,6 +150,7 @@
       "start": {
         "record": "res://data/scenarios/valley_1826.json"
       },
+      "sickness": "off",
       "weather": {
         "temp_shift_c_by_month": [
           -3,

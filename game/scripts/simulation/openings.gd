@@ -465,8 +465,8 @@ static func _table_answer(sim, req: Dictionary, option_id: String) -> Dictionary
 ## A traveller passes (money.gd, for each passer the day it is on the road): the party may stop to eat.
 static func passer(sim, p: Dictionary) -> void:
 	var a := table(sim)
-	if a.is_empty() or sim.household.living().is_empty():
-		return
+	if a.is_empty() or sim.household.living().is_empty() or sim.Sickness.shut(sim):
+		return  # (no table kept; or the household is keeping to itself until a sickness has passed: step 60)
 	var q := O(sim, "travellers_table")
 	var kind := str(p.get("kind", ""))
 	var chance := float((q.get("stop_chance", {}) as Dictionary).get(kind, 0.5))
@@ -485,7 +485,8 @@ static func passer(sim, p: Dictionary) -> void:
 		return
 	var door: Vector2 = sim.hay_home()
 	sim._queue("keep_table", false, {"hours": float(q.get("hours_per_party", 1.0)), "site": {"x": door.x, "z": door.y}, "covers": covers, "kg": kg,
-		"cents": covers * int(q.get("cents_per_cover", 12)) if str(a["pay"]) == "coin" else 0, "party": str(p.get("label", "travellers")), "day": int(p.get("day", sim.Exchange.today(sim)))})
+		"cents": covers * int(q.get("cents_per_cover", 12)) if str(a["pay"]) == "coin" else 0, "party": str(p.get("label", "travellers")), "day": int(p.get("day", sim.Exchange.today(sim))),
+		"traveller": kind, "start": int(p.get("start", 0))})
 	sim._assign_tasks()
 
 
@@ -515,6 +516,9 @@ static func table_served(sim, task: Dictionary, m: Dictionary) -> void:
 	else:
 		sim.log_event(sim.our("%s ate at the Hales' table: %d fed, nothing asked. %s kept it.") % [party, covers, Household.first_name(m)])
 	Household.add_history(m, sim.clock.date_text(), "Kept the table for %s (%d fed)" % [str(task.get("party", "travellers")), covers])
+	# They ate in the house, among the family: what they carry up the road may stay behind (step 60).
+	sim.Sickness.stranger(sim, str(task.get("traveller", "wagon")), sim.household.living(), float(task.get("hours", 1.0)), "table",
+		"%d-%s" % [int(task.get("start", 0)), str(task.get("party", ""))], sim.our("It came with travellers fed at the Hales' table: %s.") % str(task.get("party", "travellers")))
 
 
 ## Each dawn: yesterday's parties that nobody had an hour for have gone on. On the 1st: what the children saw of it.

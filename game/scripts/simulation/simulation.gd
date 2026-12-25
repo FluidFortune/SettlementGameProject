@@ -66,6 +66,7 @@ const Pasture = preload("res://scripts/simulation/pasture.gd")
 const Traits = preload("res://scripts/simulation/traits.gd")
 const Director = preload("res://scripts/simulation/director.gd")
 const Scenarios = preload("res://scripts/simulation/scenarios.gd")
+const Sickness = preload("res://scripts/simulation/sickness.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
@@ -184,6 +185,10 @@ var chronicle: Array = []
 ## to be looked at, and how it went. {} in a game from before step 58: the plain valley.
 var scenario: Dictionary = {}
 var scenario_rules: Dictionary = {}  # data/rules/scenarios.json, loaded on first use
+## Sickness that passes from person to person (step 60; sickness.gd): the switch ("on"), whether the household is
+## keeping to itself ("door"), the outbreaks, who is watching where. Empty in a game saved before the rule: off.
+var sickness: Dictionary = {}
+var sickness_rules: Dictionary = {}  # data/rules/sickness.json, loaded on first use
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -296,6 +301,7 @@ func new_world(way_id := "") -> void:
 			scenario = Scenarios.fresh(self, way)
 			Scenarios.begin(self, way)
 			Scenarios.take_stock(self)
+			Sickness.begin(self, way)  # the rule for sickness, on or off as the way says (step 60; the record has none of it)
 			log_event(str(way.get("opening", "%s, %d." % [clock.season().capitalize(), clock.year])))
 			world_loaded.emit()
 			changed.emit()
@@ -375,6 +381,7 @@ func new_world(way_id := "") -> void:
 	priorities = (rules.get("priorities_default", {}) as Dictionary).duplicate(true)
 	_next_task_id = 1
 	rng.seed = int(rules.get("random_seed", 1824))
+	Sickness.begin(self, way)  # the rule for sickness, on or off as the way says (step 60); after the seed, which its chances go by
 	log_lines = []
 	shortages = {}
 	hunted_on = ""
@@ -459,6 +466,7 @@ func step_hour() -> void:
 	_garden_hour()
 	if is_dawn:
 		Pasture.day_start(self)  # before the families plan their day: whose turn it is to mind the herd (step 53)
+		Sickness.day_start(self)  # and who is down this morning, who nurses them, who was up watching (step 60)
 		Settlers.day_start(self)
 		Exchange.day_start(self)
 		Visitors.day_start(self)
@@ -857,7 +865,9 @@ func _update_health() -> void:
 					* (float(cn.get("below_c", 10.0)) - float(weather["temp_c"])) * v
 			else:
 				harms["cold"] = float(cold_pen.get(clock.season(), 0)) * v
-		if m.has("illness"):
+		if Sickness.ill_with(m) != "":
+			harms[Sickness.ill_with(m)] = Sickness.harm_today(self, m) / 24.0  # a sickness taken from somebody (step 60)
+		elif m.has("illness"):
 			harms["flux"] = float(water_rules.get("illness", {}).get("health_loss_per_hour", 0.35)) * v
 		var health := float(m["health"])
 		if not harms.is_empty():
@@ -897,12 +907,20 @@ func _update_health() -> void:
 			Household.add_history(m, clock.date_text(), "Recovered")
 
 
+## "of hunger", "of the flux (dysentery)", "of the canker rash (scarlet fever)": what a death of this cause is called.
+func death_text(cause: String) -> String:
+	if DEATH_CAUSE_TEXT.has(cause):
+		return str(DEATH_CAUSE_TEXT[cause])
+	var t: String = Sickness.death_text(self, cause)
+	return t if t != "" else "of illness"
+
+
 func _die(m: Dictionary, cause: String) -> void:
 	m["alive"] = false
 	m["health"] = 0.0
 	m["condition"] = "dead"
 	m["died"] = {"year": clock.year, "month": clock.month, "day": clock.day, "cause": cause}
-	var cause_text: String = DEATH_CAUSE_TEXT.get(cause, "of illness")
+	var cause_text: String = death_text(cause)
 	Household.add_history(m, clock.date_text(), "Died %s" % cause_text)
 	var task := task_of(m)
 	if not task.is_empty():
@@ -1456,6 +1474,8 @@ func _assign_tasks() -> void:
 			continue
 		if site_flooded(task) or not action_available(str(task["action"])):
 			continue
+		if str(task["action"]) == "help_neighbor" and Sickness.shut(self):
+			continue  # the household is keeping to itself until the sickness has passed: work sent out waits (step 60)
 		var best: Dictionary = {}
 		# Urgent work (water about to run out) goes to whoever can stand, sick or tired (step 45).
 		var urgent := task_rank(task) < 0
@@ -4503,12 +4523,14 @@ func _water_day() -> void:
 	for m in household.living():
 		if m.has("illness"):
 			var left := int(m["illness"].get("days_left", 1)) - 1
-			if left <= 0:
+			if left > 0:
+				m["illness"]["days_left"] = left
+			elif Sickness.ill_with(m) != "":
+				Sickness.over(self, m)  # a sickness taken from somebody: over it, and safe from it for good (step 60)
+			else:
 				m.erase("illness")
 				log_event("%s is over the flux." % Household.first_name(m))
 				Household.add_history(m, clock.date_text(), "Recovered from the flux")
-			else:
-				m["illness"]["days_left"] = left
 			continue
 		var excess := water_conc - float(ill.get("safe_below", 0.03))
 		if excess <= 0.0:
@@ -5008,6 +5030,9 @@ func _update_activities() -> void:
 		elif storm:
 			activity = "Sheltering indoors from the storm"
 			place = "asleep"
+		elif Sickness.is_tending(self, m):
+			activity = "Nursing the sick"  # (step 60: the hours it takes are off the day's work already)
+			place = "home"
 		elif Household.age_of(m, clock) < child_under:
 			activity = "Playing near the house"
 			place = "play"
@@ -5113,6 +5138,7 @@ func to_dict() -> Dictionary:
 		"director": director.duplicate(true),
 		"chronicle": chronicle.duplicate(true),
 		"scenario": scenario.duplicate(true),
+		"sickness": sickness.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -5236,6 +5262,7 @@ func from_dict(d: Dictionary) -> bool:
 	director = (d.get("director", {}) as Dictionary).duplicate(true)
 	chronicle = (d.get("chronicle", []) as Array).duplicate(true)
 	scenario = (d.get("scenario", {}) as Dictionary).duplicate(true)
+	sickness = (d.get("sickness", {}) as Dictionary).duplicate(true)  # (none in a game saved before step 60: the rule is off)
 	Scenarios.loaded(self)
 	Director.loaded(self)
 	dealings = (d.get("dealings", {}) as Dictionary).duplicate(true)
@@ -5350,6 +5377,7 @@ func from_dict(d: Dictionary) -> bool:
 	_silence_logged = household.living().is_empty()
 	_accum = 0.0
 	_update_activities()
+	Sickness.loaded(self)  # (whole numbers made whole again, on the rule's record and on the people: step 60)
 	return true
 
 

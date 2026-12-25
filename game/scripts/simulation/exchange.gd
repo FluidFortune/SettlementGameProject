@@ -280,6 +280,7 @@ static func hales_help_done(sim, task: Dictionary, m: Dictionary) -> void:
 	var hours := float(task["hours"])
 	if n.is_empty():
 		return
+	sim.Sickness.worked_at(sim, m, str(n["id"]), hours)  # among their people for those hours (step 60)
 	if str(task.get("purpose", "")) == "volunteer":
 		_volunteer_done(sim, n, task, m)
 		return
@@ -435,6 +436,7 @@ static func _apply_work_to_neighbor(sim, n: Dictionary, hours: float) -> String:
 ## A neighbour worked hours for the Hales: on whatever the Hales most need doing.
 static func neighbor_help_done(sim, n: Dictionary, j: Dictionary, m: Dictionary) -> void:
 	var hours := float(j["hours"])
+	sim.Sickness.worked_at(sim, m, HALES, hours)  # among the household for the day (step 60)
 	var what := _apply_work_to_hales(sim, hours, m, str(j.get("skill", "")))
 	_pay_hours(sim, str(n["id"]), HALES, hours)
 	_record(sim, str(n["id"]), HALES, {"hours": hours}, "%s worked for the %s: %s" % [Household.first_name(m), sim.household.plural(), what])
@@ -556,8 +558,8 @@ static func _hand_hours(sim, debtor: String) -> float:
 ## (after water, firewood and food; before their own building).
 static func plan_neighbor_help(sim, n: Dictionary, add: Callable) -> void:
 	var owe := hours_owed(sim, str(n["id"]), HALES)
-	if owe <= 0.0:
-		return
+	if owe <= 0.0 or sim.Sickness.shut(sim):
+		return  # (nothing owed; or the household is keeping to itself, and work taken in waits: step 60)
 	# They work off what they owe once their own cabin is up, or when it's nearly due.
 	var cab: Dictionary = Settlers.cabin(n)
 	var busy := not cab.is_empty() and str(cab.get("status", "")) != "complete"
@@ -1176,6 +1178,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 		return true
 	if str(req["kind"]) == "opening":
 		sim.Director.answer(sim, req, option_id)  # a path the director brought forward (step 55)
+		return true
+	if str(req["kind"]) in sim.Sickness.ASKS:
+		sim.Sickness.answer(sim, req, option_id)  # keeping to ourselves, or sending a watcher (step 60)
 		return true
 	var n: Dictionary = Settlers.find(sim, str(req["from"]))
 	if n.is_empty():

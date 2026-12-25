@@ -398,6 +398,7 @@ static func _arrive(sim, a: Dictionary) -> void:
 	if a.has("trade"):
 		n["trade"] = str(a["trade"])
 	sim.neighbors.append(n)
+	sim.Sickness.family_came(sim, n)  # who of them has had what; and one may have taken a sickness on the road (step 60)
 	sim.settler_pending.erase(str(a["id"]))
 	if bool(a.get("lot", false)) and sim.Township.take_lot(sim, n):
 		# The township's newcomers take its lots, first come nearest the creek (step 38).
@@ -658,7 +659,8 @@ static func use_per_day(sim, n: Dictionary, resource: String) -> float:
 static func _hours_today(sim, m: Dictionary) -> float:
 	if not Household.is_alive(m) or m.has("illness") or str(m.get("condition", "")) == "sick":
 		return 0.0
-	return maxf(Household.labor_for_age(Household.age_of(m, sim.clock), sim.rules) - sim.School.school_hours(sim, m), 0.0)
+	# (Less the hours given to the sick of the house, or to a neighbour's by night: step 60.)
+	return maxf(Household.labor_for_age(Household.age_of(m, sim.clock), sim.rules) - sim.School.school_hours(sim, m) - sim.Sickness.tending_hours(m), 0.0)
 
 
 ## Builds today's plan: jobs with a person, start hour, length, kind and place.
@@ -1482,14 +1484,22 @@ static func day_end(sim) -> void:
 				harm += float(ex.get("health_per_day", 3.0)) * v
 				cause = "cold" if cause == "" else cause
 			if m.has("illness"):
-				harm += float(ill.get("health_loss_per_hour", 0.25)) * 24.0 * v
-				cause = "flux" if cause == "" else cause
+				var sid: String = sim.Sickness.ill_with(m)  # a sickness taken from somebody (step 60), or "" for the flux
+				if sid != "":
+					harm += float(sim.Sickness.harm_today(sim, m))
+					cause = sid if cause == "" else cause
+				else:
+					harm += float(ill.get("health_loss_per_hour", 0.25)) * 24.0 * v
+					cause = "flux" if cause == "" else cause
 				var left := int(m["illness"].get("days_left", 1)) - 1
-				if left <= 0:
+				if left > 0:
+					m["illness"]["days_left"] = left
+				elif sid != "":
+					if float(m.get("health", 100.0)) - harm > 0.0:
+						sim.Sickness.over(sim, m)  # (not on the day it kills them)
+				else:
 					m.erase("illness")
 					Household.add_history(m, sim.clock.date_text(), "Recovered from the flux")
-				else:
-					m["illness"]["days_left"] = left
 			elif conc > float(ill.get("safe_below", 0.03)):
 				if sim.rng.randf() < float(ill.get("chance_per_day_per_unit", 0.05)) * (conc - float(ill.get("safe_below", 0.03))) * v:
 					m["illness"] = {"name": "the flux", "days_left": sim.rng.randi_range(int(ill.get("days_min", 4)), int(ill.get("days_max", 9))), "since": sim.clock.date_text()}
@@ -1503,8 +1513,8 @@ static func day_end(sim) -> void:
 				m["alive"] = false
 				m["condition"] = "dead"
 				m["died"] = {"year": sim.clock.year, "month": sim.clock.month, "day": sim.clock.day, "cause": cause}
-				Household.add_history(m, sim.clock.date_text(), "Died %s" % sim.DEATH_CAUSE_TEXT.get(cause, "of illness"))
-				sim.log_event("%s has died %s." % [str(m["name"]), sim.DEATH_CAUSE_TEXT.get(cause, "of illness")])
+				Household.add_history(m, sim.clock.date_text(), "Died %s" % sim.death_text(cause))
+				sim.log_event("%s has died %s." % [str(m["name"]), sim.death_text(cause)])
 		if living(n).is_empty():
 			died_out(sim, n)  # the last of them, today
 			continue
@@ -1890,5 +1900,8 @@ static func barter_with(sim, p: Dictionary) -> void:
 		n["bartered_kg"] = float(n.get("bartered_kg", 0.0)) + kg
 		var who := str(p.get("label", p.get("kind", "a traveller")))
 		(n["history"] as Array).append({"date": sim.clock.date_text(), "event": "Traded %s for %s of flour with %s on the road" % [what, sim.tok("kg", kg), who]})
+		# They were some hours with the party: what it carries up the road may stay behind with them (step 60).
+		sim.Sickness.stranger(sim, str(p.get("kind", "wagon")), living(n), 2.0, "barter", "%d-%s" % [int(p.get("start", 0)), str(n["id"])],
+			"It came with %s, trading on the road with the %s." % [who, plural(n)])
 		sim.log_event("The %s traded %s for %s of flour with %s on the road." % [plural(n), what, sim.tok("kg", kg), who])
 		return

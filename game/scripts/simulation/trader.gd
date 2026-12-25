@@ -491,6 +491,7 @@ static func passer(sim, p: Dictionary) -> void:
 	var c := roundi(rng.randi_range(int(rr[0]), int(rr[1])) * (2 if has_store(sim) else 1) * price_factor(sim))
 	till_add(sim, c)
 	_takings(sim, n, c)
+	sim.Sickness.at_the_post(sim, p, n)  # they stopped: what they carry up the road may stay behind (step 60)
 
 
 # --- His month: restock, trade with the families, the Hales' share ----------------------------
@@ -679,6 +680,7 @@ static func buy_flour_for(sim, o: Dictionary) -> bool:
 	os["food"] = float(os.get("food", 0.0)) + kg
 	(o["history"] as Array).append({"date": sim.clock.date_text(), "event": "Bought a barrel of flour at Reed's%s" % (" on credit" if credit else "")})
 	sim.log_event("The %s bought a barrel of flour at Reed's%s." % [Settlers.plural(o), " on credit" if credit else ""])
+	sim.Sickness.families_met(sim, n, o, 0.5, "store")  # across the counter: what either has, the other may take (step 60)
 	return true
 
 

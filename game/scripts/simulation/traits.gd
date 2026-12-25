@@ -600,7 +600,8 @@ static func _through(sim) -> Array:
 			var e := str(h.get("event", ""))
 			if not e.begins_with("Fell ill"):
 				continue
-			var what := "the flux" if e.contains("flux") else e.trim_prefix("Fell ill (").trim_suffix(")")
+			# "Fell ill with the flux", "Fell ill with the canker rash" (step 60), "Fell ill (hunger)".
+			var what := e.trim_prefix("Fell ill with ") if e.begins_with("Fell ill with ") else e.trim_prefix("Fell ill (").trim_suffix(")")
 			ill[what] = int(ill.get(what, 0)) + 1
 			if ill_first == "":
 				ill_first = str(h.get("date", ""))
@@ -619,7 +620,7 @@ static func _through(sim) -> Array:
 			var d: Dictionary = m["died"]
 			deaths += 1
 			lines.append(_line(Clock.format_date(int(d.get("year", 0)), int(d.get("month", 1)), int(d.get("day", 1))), "%s died %s, aged %d." % [
-				str(m.get("name", "")), str(sim.DEATH_CAUSE_TEXT.get(str(d.get("cause", "")), "of illness")), Household.age_of(m, sim.clock)]))
+				str(m.get("name", "")), str(sim.death_text(str(d.get("cause", "")))), Household.age_of(m, sim.clock)]))
 	var gone := 0
 	for n in sim.neighbors:
 		if str(n.get("kind", "")) == "gone":

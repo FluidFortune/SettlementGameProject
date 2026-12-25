@@ -271,17 +271,19 @@ static func keeping(sim) -> bool:
 
 ## Is this child at school this hour? (The teacher isn't a pupil, whatever her age.)
 static func at_school(sim, m: Dictionary) -> bool:
-	return keeping(sim) and school_age(sim, m) and Household.is_alive(m) and str(m.get("id", "")) != str(teacher(sim).get("id", "-"))
+	return keeping(sim) and school_age(sim, m) and Household.is_alive(m) and str(m.get("id", "")) != str(teacher(sim).get("id", "-")) and not sim.Sickness.no_school(sim, m)
 
 
 ## Is this the teacher, with school keeping?
 static func teaching(sim, m: Dictionary) -> bool:
-	return keeping(sim) and str(m.get("id", "")) == str(teacher(sim).get("id", "-"))
+	return keeping(sim) and str(m.get("id", "")) == str(teacher(sim).get("id", "-")) and not sim.Sickness.no_school(sim, m)
 
 
 ## Does this person spend the school hours in the schoolroom this term: a child of school age, or the teacher?
 static func goes(sim, m: Dictionary) -> bool:
-	return in_term(sim) and (school_age(sim, m) or str(m.get("id", "")) == str(teacher(sim).get("id", "-")))
+	if not in_term(sim) or sim.Sickness.no_school(sim, m):
+		return false  # (down with a sickness, or kept from it, or the teacher is: step 60)
+	return school_age(sim, m) or str(m.get("id", "")) == str(teacher(sim).get("id", "-"))
 
 
 ## The hour school lets out.
@@ -327,8 +329,8 @@ static func day_end(sim) -> void:
 			everyone.append_array(Settlers.living(n))
 	var tch := teacher(sim)
 	for m in everyone:
-		if not school_age(sim, m) or str(m.get("id", "")) == str(tch.get("id", "")):
-			continue
+		if not school_age(sim, m) or str(m.get("id", "")) == str(tch.get("id", "")) or sim.Sickness.no_school(sim, m):
+			continue  # (a day lost to sickness, or to keeping from it, is not a day in school: step 60)
 		m["school_days"] = int(m.get("school_days", 0)) + 1
 		if int(m["school_days"]) == 1:
 			Household.add_history(m, sim.clock.date_text(), "First day at the schoolroom, with %s" % ("Mrs. Ashby" if str(tch.get("name", "")) == "Sarah Ashby" else str(tch.get("name", "the teacher"))))

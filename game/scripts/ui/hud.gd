@@ -140,6 +140,10 @@ var _unit_buttons: Array = []  # the Game section's two, as [system, button]
 ## The experimental link to a language model (step 56; scripts/link/director_link.gd), set by main before the panel is built.
 var link: Node
 var _link_on: CheckBox
+var _sick_on: CheckBox      # the rule for sickness, on or off (step 60)
+var _sick_label: Label
+var _sick_door: Button
+var _sick_try: Button
 var _link_address: LineEdit
 var _link_model: LineEdit
 var _link_models: OptionButton
@@ -1958,6 +1962,7 @@ func _sec_game(box: VBoxContainer) -> void:
 		save_row.add_child(b)
 	_new_button.pressed.connect(_on_new_world)
 	box.add_child(save_row)
+	_sec_sickness(box)
 	box.add_child(_caps("The director"))
 	_director_label = _wrapping_label(12)
 	_director_label.theme_type_variation = "Muted"
@@ -1969,6 +1974,46 @@ func _sec_game(box: VBoxContainer) -> void:
 	keys.theme_type_variation = "Muted"
 	keys.text = CONTROLS_TEXT
 	box.add_child(keys)
+
+
+## The rule for sickness that passes from person to person (step 60; owner, 24 Dec: "We should probably make sickness a
+## rule that can be turned on and off"): the switch, saved with the game; how it stands; and, while a sickness is abroad
+## or in the valley, the household's door.
+func _sec_sickness(box: VBoxContainer) -> void:
+	box.add_child(_caps("Sickness"))
+	_sick_on = CheckBox.new()
+	_sick_on.text = "Sickness passes from person to person"
+	_sick_on.tooltip_text = "On: the canker rash (scarlet fever) may come up the road, some winters, with people who stop here.\nOff: nobody takes a sickness from another. The flux still comes of bad water."
+	_sick_on.focus_mode = Control.FOCUS_NONE
+	_sick_on.add_theme_font_size_override("font_size", 12)
+	_sick_on.set_pressed_no_signal(sim.Sickness.is_on(sim))
+	_sick_on.toggled.connect(func(pressed: bool):
+		var first: bool = pressed and not sim.sickness.has("luck")
+		sim.Sickness.set_on(sim, pressed)
+		if first:
+			sim.Sickness.set_luck(sim, randi())  # this game's own luck with it, from here on (kept in the save)
+		_refresh_game())
+	box.add_child(_sick_on)
+	_sick_label = _wrapping_label(12)
+	_sick_label.theme_type_variation = "Muted"
+	box.add_child(_sick_label)
+	var row := HBoxContainer.new()
+	_sick_door = _button("Keep to ourselves")
+	_sick_door.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sick_door.add_theme_font_size_override("font_size", 12)
+	_sick_door.pressed.connect(func():
+		sim.Sickness.set_door(sim, not sim.Sickness.shut(sim))
+		_refresh_game())
+	row.add_child(_sick_door)
+	_sick_try = _button("Let it go about below")
+	_sick_try.tooltip_text = "For trying the rule: word comes up the road now that the canker rash is about in the towns below, as it does some winters by itself. Whether it comes into the valley is as it would be."
+	_sick_try.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sick_try.add_theme_font_size_override("font_size", 12)
+	_sick_try.pressed.connect(func():
+		sim.Sickness.set_abroad(sim, "canker_rash", 120)
+		_refresh_game())
+	row.add_child(_sick_try)
+	box.add_child(row)
 
 
 ## The experimental link to a language model (step 56): on or off, where Ollama is, which model, and what it last did.
@@ -2083,6 +2128,19 @@ func _refresh_game() -> void:
 	if not bound.is_empty():
 		text += "\n\n" + " ".join(PackedStringArray(bound))
 	_director_label.text = Units.render(sim.our(text))
+	if _sick_on != null:
+		var S = sim.Sickness
+		_sick_on.set_pressed_no_signal(S.is_on(sim))
+		var sick_text: String = S.status(sim)
+		var before: Array = S.past_lines(sim)
+		for line in before.slice(0, 2):
+			sick_text += "\nBefore: " + str(line)
+		_sick_label.text = sim.our(sick_text)
+		var about: bool = S.is_on(sim) and (not (sim.sickness.get("abroad", {}) as Dictionary).is_empty() or S._open_outbreak(sim))
+		_sick_door.visible = about or S.shut(sim)
+		_sick_door.text = "Open the door again" if S.shut(sim) else "Keep to ourselves"
+		_sick_door.tooltip_text = sim.our("The Hales' children go to school and out again, the table is kept, work with the neighbours goes on.") if S.shut(sim) else sim.our("Until it has passed: the Hales' children stay from school, from the other children and from the wagons at the post; no travellers are fed at the table; work owed either way waits; nobody is sent to watch with a neighbour's sick.")
+		_sick_try.visible = S.is_on(sim) and not about
 	if link != null:
 		_on_link_status()
 
@@ -2478,6 +2536,9 @@ func _on_new_world() -> void:
 func start_new_world(way_id := "") -> void:
 	sim.save_state("Before a new world", "before")
 	sim.new_world(way_id)
+	# A game a person starts has its own luck with sickness (step 60): when it is abroad and who takes it differ from
+	# game to game, where an unattended run, started without this, plays the same every time.
+	sim.Sickness.set_luck(sim, randi())
 	sim.save_game(true)
 
 
@@ -3053,8 +3114,12 @@ func _refresh_card() -> void:
 		var labor := Household.labor_for_age(Household.age_of(m, c), sim.rules)
 		info = "Age %d · %s\n%s\nNow: %s\nCondition: %s" % [Household.age_of(m, c), sim.household_name_of(m) + " household" + (" (neighbors)" if neighbour else ""),
 			born_text, m.get("activity", ""), CONDITION_TEXT.get(m["condition"], m["condition"])]
-		if m.has("illness"):
-			info += " (the flux)"
+		# Down with a sickness taken from somebody (step 60): since when, how hard, who nurses them. Or the flux.
+		var sick_lines: Array = sim.Sickness.person_lines(sim, m)
+		if sim.Sickness.ill_with(m) != "" and not sick_lines.is_empty():
+			info += "\n" + str(sick_lines.pop_front())
+		elif m.has("illness"):
+			info += " (%s)" % sim.Sickness.illness_name(m)
 		if neighbour:
 			pass
 		elif labor > 0.0:
@@ -3064,11 +3129,13 @@ func _refresh_card() -> void:
 		var ol: String = sim.Money.outlook(m)
 		if ol != "" and not neighbour:
 			info += "\n" + ol
+		for sl in sick_lines:  # what they have had, and can't take again (step 60)
+			info += "\n" + str(sl)
 	else:
 		var died: Dictionary = m.get("died", {})
 		info = "%s\nDied %s, %s, aged %d" % [born_text,
 			Clock.format_date(int(died.get("year", 0)), int(died.get("month", 1)), int(died.get("day", 1))),
-			Simulation.DEATH_CAUSE_TEXT.get(str(died.get("cause", "")), ""), Household.age_of(m, c)]
+			sim.death_text(str(died.get("cause", ""))), Household.age_of(m, c)]
 	_card_info.text = info
 
 	var names := {"health": "Health", "hydration": "Water", "nourishment": "Food"}
@@ -3111,7 +3178,7 @@ func _refresh_water() -> void:
 	else:
 		var pp := WorldData.vec3(pr["position"])
 		lines.append("Privy: about %d%% seeps into the creek" % roundi(100.0 * sim.seep_share(pp, float(sim.water_rules.get("privy_seep_length_m", 10.0)))))
-	var ill := sim.household.living().filter(func(m): return m.has("illness"))
+	var ill := sim.household.living().filter(func(m): return m.has("illness") and sim.Sickness.ill_with(m) == "")
 	if not ill.is_empty():
 		lines.append("Down with the flux: %s" % ", ".join(PackedStringArray(ill.map(func(m): return Household.first_name(m)))))
 	_water_label.text = Units.render("\n".join(PackedStringArray(lines)))
@@ -3320,7 +3387,7 @@ func _refresh_neighbors() -> void:
 			if b:
 				var alive_m := Household.is_alive(m)
 				var who := ("✝ %s" % m["name"]) if not alive_m else "%s, %d" % [m["name"], Household.age_of(m, sim.clock)]
-				var doing := str(m.get("activity", "")) + ("  · the flux" if m.has("illness") else "")
+				var doing := str(m.get("activity", "")) + ("  · %s" % sim.Sickness.illness_name(m) if m.has("illness") else "")
 				_set_row(b, who, doing, UiTheme.AMBER if m.has("illness") else Color(0, 0, 0, 0))
 				b.tooltip_text = "%s · %s" % [who, doing]
 
