@@ -603,6 +603,19 @@ PAGES=[
      ]),
    ]),
   ]),
+  ('Ways to play', 'The owner\'s ideas of the evening of 24 December 2026: an opening screen, a choice of land, and scenarios in the manner of the early SimCity games. None of it is built.', [
+   D('open','An opening screen, with the game modes and load and save?','Proposed: the game opens on it. Continue, which is the last game in one click; New game, with the land and the way to play chosen there; Load, from the saved moments; and the settings. Today the game goes straight into the last game played, and Saves and New world are in the panel\'s Game section. The ways to play would be added to it as they are built. Not built.',
+     'Owner, 24 December: "We should probably have an intro screen that gives you the game modes and load/save."'),
+   D('open','Real terrain, or a computer-made landscape?','Both, in time, as choices when a game is begun, beside the valley made by hand. A made landscape would come first. It has to give what the simulation needs (a creek with a ford, meadow near the water, woods, stone, high ground, a line for the road), and the same seed has to make the same valley. A real place comes later, as already decided for the land of 1828: its ground and water from public surveys, its woods and grass of 1824 made by rule, since nobody mapped them.',
+     'Owner, 24 December: "Real city terrain building option or play on a computer-generated landscape."', '<a href="decisions/the-land-round-the-valley.html#real-terrain-as-a-feature">Real terrain as a feature?</a>'),
+   D('open','Scenarios, as in the early SimCity games?','Yes in principle. A scenario is a place and a year to start from, what happens there, a goal with a date, and a measure of how it went. Two things built on 24 December would carry it: the director can bring a scenario\'s events, and The valley so far is a measure ready made. The first scenarios would be of the valley\'s own time, from what the simulation already has: a hungry winter, a flood year, a fever, a summer of frost. Not built.',
+     'Owner, 24 December: "I\'m considering scenarios. These were fun things in the earlier SimCity games. Adding decision making factors for cities everything from basic things (population growth, waste/traffic management, implementation of new transport) to worst (earthquakes, Mt. Hood/Rainier eruption, hurricanes, tornados, even post-missle/nuclear strike) would be interesting challenges."', f'{S(54)}, {S(55)}', [
+     D('later','A city\'s own troubles: growth, waste, traffic, new transport?','Later. They need a town or a city to happen to, and the game today is a valley of sixteen households in 1827. They are the long road the Los Angeles County map stands at the end of.',
+       'The owner\'s list, 24 December.'),
+     D('later','The worst: an earthquake, an eruption, a hurricane, a tornado, a strike?','Later, and with real places, because each belongs somewhere: an eruption of Mount Hood or Mount Rainier to the Northwest, an earthquake to Los Angeles. As challenges of what a place decides beforehand and how it recovers after.',
+       'The owner\'s list, 24 December.'),
+   ]),
+  ]),
  ]),
 ]
 

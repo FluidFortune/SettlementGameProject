@@ -2065,6 +2065,34 @@ model of our choice? I'm thinking a 4B model well-tuned would be a good suppleme
   `-2.html` from `docs/plan-the-director.md`, with a "Where the game stands" box; a tile on the design page; its
   questions linked from the decision tree.
 
+**An opening screen, a choice of land, scenarios (owner, 24 Dec, evening).** "So here's the other ideas. 1.) We
+should probably have an intro screen that gives you the game modes and load/save. 2.) Real city terrain building
+option or play on a computer-generated landscape. 3.) I'm considering scenarios. These were fun things in the earlier
+SimCity games. Adding decision making factors for cities everything from basic things (population growth,
+waste/traffic management, implementation of new transport) to worst (earthquakes, Mt. Hood/Rainier eruption,
+hurricanes, tornados, even post-missle/nuclear strike) would be interesting challenges." Ideas, not yet a go. Not
+built. How they fit, as told him:
+- *The opening screen is the frame for the other two.* Today the game goes straight into the last game (`main.gd`:
+  load, else a new world), and Saves and New world are in the Game section (step 32). The screen: Continue (one
+  click), New game (which land, which way to play), Load (the saved moments), settings (units, the director's link).
+  Mouse only, large targets. Ways to play are added to it as they exist; nothing is listed that can't be played.
+- *A scenario* is a place and a year to start from, what happens there, a goal with a date, and a measure. Built on
+  24 Dec and ready to carry it: the director brings what happens (an opening can be an event with no good answer),
+  and The valley so far with the count of dealings is a measure. A new world is new now (step 55), which a scenario
+  that starts clean depends on. *Of the valley's own time, with what the simulation has* (floods, sickness, frost,
+  hunger, thirst): a hungry winter (the owner's own of January 1826 is a saved game), a flood year, a fever, a
+  summer of frost such as 1816 was. *A city's troubles* (growth, waste, traffic, new transport) and *the worst*
+  (earthquake, an eruption of Hood or Rainier, hurricane, tornado, a strike) need a town or a city to happen to,
+  and a real place each: later. Tone for the worst: what a place decides beforehand and how it recovers.
+- *Land.* A made landscape first: it must give what the simulation needs (a creek with a ford, meadow near water,
+  woods, stone, high ground, a line for the road), checked, and the same seed must make the same valley. Real
+  terrain later (already so decided, 24 Dec): elevation and water from public surveys; the woods and grass of 1824
+  by rule, since nobody mapped them; map data's terms (OpenStreetMap asks credit and share-alike) looked at before
+  anything ships.
+- *Order proposed:* the opening screen (small); the first scenarios on the valley; the country; a made landscape;
+  real places; the city's scenarios when there is a city. His to change. *Open:* what the screen lists on its first
+  day; the first scenarios and their goals.
+
 **Unreal for Settlement? Not for now (owner, 24 Dec).** "Also what would be the requirements if we moved this to
 Unreal Machine? I think I want to stay in GoDot for now. Licensing becomes more complicated once the game goes to
 Unreal is my understanding." What a move would take, as told him: (1) *the rewrite*: the simulation is 18,615 lines of
