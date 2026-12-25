@@ -1,5 +1,5 @@
 {
-  "note": "The ways to play (step 58; owner, 24 Dec 2026: 'I'm considering scenarios. These were fun things in the earlier SimCity games.'). A way to play is a place and a year to start from, what happens there, a goal with a date, and a measure of how it went. Nothing happens in one that the simulation has no rules for: a way changes numbers the simulation already uses (the day the family comes and what it brings, the snow lying, the season's weather, the days of frost) and names a morning on which the household is looked at. The first, the valley from 1824, has no goal and no end. A goal is set where the family does not come through by itself: the Hales feed, warm and water themselves without being told (step 45), so a goal asks for something that is the player's to decide (where the family lives, what is planted and how much). start: date, food_lots, stock, snow_cm, arrivals {household id: date}. weather: by month, degrees added (temp_shift_c_by_month) and how much likelier a wet day, a heavy one and a great storm are; frost_days [month, day]. goal: date; needs (all_alive, home_never_flooded, harvest with harvest_kg). The title screen's New game page lists these in this order; scripts/simulation/scenarios.gd reads them.",
+  "note": "The ways to play (step 58; owner, 24 Dec 2026: 'I'm considering scenarios. These were fun things in the earlier SimCity games.'). A way to play is a place and a year to start from, what happens there, a goal with a date, and a measure of how it went. Nothing happens in one that the simulation has no rules for: a way changes numbers the simulation already uses (the day the family comes and what it brings, the snow lying, the season's weather, the days of frost, and from step 59 what a day's hunting and foraging bring home and who passes on the road) and names a morning on which the household is looked at. Two have no goal and no end: the valley from 1824, and the same valley in its third autumn (step 59), which starts from a record. A goal is set where the family does not come through by itself: the Hales feed, warm and water themselves without being told (step 45), so a goal asks for something that is the player's to decide (where the family lives, what is planted and how much, what is killed and who is fed). start: date, food_lots, stock, snow_cm, arrivals {household id: date}; or record (step 59): a game played forward and kept as a file in data/scenarios/, which is then the world the way begins in (valley_1826.json is made by 'soak.gd -- years=3 seed=3 play=settle until=1826-10-01 record=valley_1826', the same every time). weather: by month, degrees added (temp_shift_c_by_month) and how much likelier a wet day, a heavy one and a great storm are; frost_days [month, day]. living (step 59), by month, for every household alike: hunt_chance_factor_by_month (a deer brought home), forage_factor_by_month (what a foraging trip gives), road_traffic_factor_by_month (travellers on the road, so trade with them). goal: date; needs (all_alive, home_never_flooded, harvest with harvest_kg, valley_whole). The title screen's New game page lists these in this order; scripts/simulation/scenarios.gd reads them.",
   "ways": [
     {
       "id": "valley_1824",
@@ -127,6 +127,98 @@
         ],
         "harvest_kg": 200
       }
+    },
+    {
+      "id": "valley_1826",
+      "title": "The valley, 1826",
+      "line": "begins 1 October 1826",
+      "text": "The same valley in its third autumn, as one family's first years left it: the Hales in a cabin above the creek, with a barn and two gardens; the Pratts and the Whitcombs on their claims below; Jonas Reed at his trading post; and one more wagon on the road. No goal is set and nothing ends.",
+      "opening": "Autumn, 1826. The Hales' third autumn beside the creek, with neighbours below them now.",
+      "start": {
+        "record": "res://data/scenarios/valley_1826.json"
+      }
+    },
+    {
+      "id": "hungry_winter",
+      "title": "The hungry winter",
+      "line": "1 October 1826 to 1 April 1827",
+      "text": "The valley in its third autumn, and a late wagon coming: the Ashbys, with little, too late in the year to lay anything by. From December to the end of February the snow lies too deep to hunt in and shuts the road, and the woods and the frozen creek give half what they did. What the valley eats until spring is what it has laid by. The Hales have nine pigs.",
+      "goal_text": "To come through: every Hale alive on 1 April 1827, and every family in the valley still in it, with nobody dead.",
+      "opening": "Autumn, 1826. The Hales' third autumn beside the creek. The geese went over early this year, and high.",
+      "start": {
+        "record": "res://data/scenarios/valley_1826.json"
+      },
+      "weather": {
+        "temp_shift_c_by_month": [
+          -3,
+          -3,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -1,
+          -3
+        ]
+      },
+      "living": {
+        "hunt_chance_factor_by_month": [
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0
+        ],
+        "forage_factor_by_month": [
+          0.5,
+          0.5,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.5
+        ],
+        "road_traffic_factor_by_month": [
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0
+        ]
+      },
+      "goal": {
+        "date": {
+          "year": 1827,
+          "month": 4,
+          "day": 1
+        },
+        "needs": [
+          "all_alive",
+          "valley_whole"
+        ]
+      }
     }
   ],
   "needs": {
@@ -141,6 +233,10 @@
     "harvest": {
       "met": "the harvest was brought in",
       "not": "the harvest fell short"
+    },
+    "valley_whole": {
+      "met": "every family in the valley came through whole",
+      "not": "not every family in the valley came through whole"
     }
   }
 }

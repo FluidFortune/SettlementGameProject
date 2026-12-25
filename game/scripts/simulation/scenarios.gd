@@ -58,7 +58,8 @@ static func fresh(sim, w: Dictionary) -> Dictionary:
 	var rec := {"id": str(w.get("id", "")), "title": str(w.get("title", "")), "began": sim.clock.date_text(), "began_day": today(sim),
 		"household": str(sim.household.id), "members": [], "came_with": {}, "state": "open", "frosts": 0, "beds_lost": 0, "harvest_kg": 0.0}
 	for m in sim.household.members:
-		(rec["members"] as Array).append(str(m.get("id", "")))
+		if Household.is_alive(m):
+			(rec["members"] as Array).append(str(m.get("id", "")))
 	var goal: Dictionary = w.get("goal", {})
 	var gd: Dictionary = goal.get("date", {})
 	if not gd.is_empty():
@@ -66,6 +67,24 @@ static func fresh(sim, w: Dictionary) -> Dictionary:
 		rec["goal_day"] = Clock.julian_day_number(int(gd["year"]), int(gd["month"]), int(gd["day"]))
 		rec["goal_date"] = Clock.format_date(int(gd["year"]), int(gd["month"]), int(gd["day"]))
 	return rec
+
+
+## What stands in the valley the first morning (step 59): the families there and how many of each are living, and
+## what had been counted before it, so that the measure tells only what has happened since. Called by new_world
+## once the valley is as it will begin (empty, or as a record left it), never before: it reads the world.
+static func take_stock(sim) -> void:
+	var rec: Dictionary = sim.scenario
+	if rec.is_empty():
+		return
+	rec["neighbors"] = {}
+	for n in sim.neighbors:
+		if not n.has("left") and not (Settlers.living(n) as Array).is_empty():
+			rec["neighbors"][str(n["id"])] = (Settlers.living(n) as Array).size()
+	rec["dealings_before"] = {}
+	for k in sim.dealings:
+		if typeof(sim.dealings[k]) in [TYPE_INT, TYPE_FLOAT]:
+			rec["dealings_before"][k] = int(sim.dealings[k])
+	rec["floods_before"] = (sim.flood_history as Array).size()
 
 
 ## What the way changes at the start, once new_world has made the plain valley: what the wagon carried, how deep the
@@ -132,6 +151,30 @@ static func temp_shift(sim) -> float:
 ## How much likelier a wet day is, a heavy one among the wet, and a great storm among the heavy.
 static func wet_factor(sim) -> float:
 	return _by_month(sim, "wet_chance_factor_by_month", 1.0)
+
+
+## A number a way sets for the valley's living, month by month (twelve numbers), while the way is in force: 1 where
+## it says nothing. (Step 59: the hungry winter is made of three of these.)
+static func _living_factor(sim, key: String) -> float:
+	if sim.scenario.is_empty() or not _in_force(sim):
+		return 1.0
+	var arr: Array = (now(sim).get("living", {}) as Dictionary).get(key, [])
+	return float(arr[sim.clock.month - 1]) if arr.size() >= 12 else 1.0
+
+
+## How much likelier (or less likely) a day's hunting is to bring a deer home, for every household.
+static func hunt_factor(sim) -> float:
+	return _living_factor(sim, "hunt_chance_factor_by_month")
+
+
+## And how much the woods and the creek give a day's foraging and fishing, for every household.
+static func forage_factor(sim) -> float:
+	return _living_factor(sim, "forage_factor_by_month")
+
+
+## And how many travellers the road brings (a winter that closes it brings none: nobody to trade with).
+static func traffic_factor(sim) -> float:
+	return _living_factor(sim, "road_traffic_factor_by_month")
 
 
 static func heavy_factor(sim) -> float:
@@ -205,6 +248,29 @@ static func _dead(sim, rec: Dictionary) -> Array:
 	return out
 
 
+## The neighbour families a way looks at (step 59): those in the valley its first morning, and those who have come
+## since. For each: its name, how many it was (that morning, or when it came), how many are living, who has died
+## since the way began, and whether it has left the valley.
+static func _families(sim, rec: Dictionary) -> Array:
+	var out: Array = []
+	var began := int(rec.get("began_day", 0))
+	var then: Dictionary = rec.get("neighbors", {})
+	for n in sim.neighbors:
+		var id := str(n.get("id", ""))
+		if not then.has(id) and int(n.get("arrived_no", 0)) < began:
+			continue  # gone, or all dead, before this began
+		var lost: Array = []
+		for p in n.get("members", []):
+			var d: Dictionary = p.get("died", {})
+			if not Household.is_alive(p) and not d.is_empty() and Clock.julian_day_number(int(d.get("year", 0)), int(d.get("month", 1)), int(d.get("day", 1))) >= began:
+				lost.append(str(Household.first_name(p)))
+		var gone: bool = n.has("left")
+		var living := (Settlers.living(n) as Array).size()
+		var were := maxi(int(then.get(id, living + lost.size())), living)
+		out.append({"name": str(Settlers.plural(n)), "living": were - lost.size() if gone else living, "of": were, "died": lost, "left": gone})
+	return out
+
+
 static func _need_met(sim, rec: Dictionary, need: String) -> bool:
 	match need:
 		"all_alive":
@@ -216,6 +282,12 @@ static func _need_met(sim, rec: Dictionary, need: String) -> bool:
 			return false
 		"harvest":
 			return float(rec.get("harvest_kg", 0.0)) >= float((way(sim, str(rec.get("id", ""))).get("goal", {}) as Dictionary).get("harvest_kg", 0.0))
+		"valley_whole":
+			# Every family in the valley, there that first morning or come since, is still in it, with nobody dead.
+			for f in _families(sim, rec):
+				if bool(f["left"]) or not (f["died"] as Array).is_empty():
+					return false
+			return true
 	return true
 
 
@@ -275,23 +347,16 @@ static func measure(sim) -> Dictionary:
 			if bool(a.get("alive", true)):
 				out["animals"][sp] = int(out["animals"].get(sp, 0)) + 1
 	var began := int(rec.get("began_day", 0))
-	out["floods"] = (sim.flood_history as Array).size()
+	out["floods"] = (sim.flood_history as Array).size() - int(rec.get("floods_before", 0))
 	for b in sim.buildings:
 		if str(b.get("id", "")) == str(sim.household.home):
 			out["home_flooded"] = 1 if int(b.get("flooded_in_event", 0)) > 0 else 0
-	for n in sim.neighbors:
-		if int(n.get("arrived_no", began)) < began:
-			continue
-		var gone: bool = n.has("left")
-		var lost: Array = []
-		for p in n.get("members", []):
-			if not Household.is_alive(p):
-				lost.append(str(p.get("name", "")))
-		(out["neighbors"] as Array).append({"name": str(Settlers.plural(n)), "living": (Settlers.living(n) as Array).size(),
-			"of": (n.get("members", []) as Array).size(), "died": lost, "left": gone})
+	out["neighbors"] = _families(sim, rec)
+	var before: Dictionary = rec.get("dealings_before", {})
 	for k in ["shared", "traded", "kept", "refused", "exploited", "earned"]:
-		if int(sim.dealings.get(k, 0)) > 0:
-			out["dealings"][k] = int(sim.dealings.get(k, 0))
+		var since := int(sim.dealings.get(k, 0)) - int(before.get(k, 0))
+		if since > 0:
+			out["dealings"][k] = since
 	return out
 
 
@@ -359,11 +424,16 @@ static func result_lines(sim) -> Array:
 		lines.append("The creek burst its banks %s." % _times(int(m.get("floods", 0))))
 	for n in m.get("neighbors", []):
 		var lost: Array = n.get("died", [])
+		var names := ", ".join(PackedStringArray(lost))
 		var t := "The %s: %s of %s living" % [str(n.get("name", "")), _n(int(n.get("living", 0))), _n(int(n.get("of", 0)))]
 		if bool(n.get("left", false)):
 			t = "The %s left the valley" % str(n.get("name", ""))
-		if not lost.is_empty():
-			t += " (%s died)" % ", ".join(PackedStringArray(lost))
+			if not lost.is_empty():
+				t += " (%s died first)" % names
+		elif int(n.get("living", 0)) == 0:
+			t = "The %s: none living (%s died)" % [str(n.get("name", "")), names]
+		elif not lost.is_empty():
+			t += " (%s died)" % names
 		lines.append(t + ".")
 	var deal: Dictionary = m.get("dealings", {})
 	if not deal.is_empty():
@@ -414,6 +484,12 @@ static func label(sim) -> String:
 ## A save's whole numbers come back as fractions: made whole again where they are counted with.
 static func loaded(sim) -> void:
 	var rec: Dictionary = sim.scenario
-	for k in ["began_day", "goal_day", "ended_day", "frosts", "beds_lost"]:
+	for k in ["began_day", "goal_day", "ended_day", "frosts", "beds_lost", "floods_before"]:
 		if rec.has(k):
 			rec[k] = int(rec[k])
+	var then: Dictionary = rec.get("neighbors", {})
+	for k in then:
+		then[k] = int(then[k])
+	var before: Dictionary = rec.get("dealings_before", {})
+	for k in before:
+		before[k] = int(before[k])

@@ -286,6 +286,23 @@ func _ensure_rules() -> void:
 func new_world(way_id := "") -> void:
 	_ensure_rules()
 	var way: Dictionary = Scenarios.way(self, way_id if way_id != "" else Scenarios.PLAIN)
+	# A way to play may start from a valley that has already been lived in (step 59): a game played forward and kept
+	# as a record (data/scenarios/). Then that game is the world, and the way begins in it.
+	var record_path := str((way.get("start", {}) as Dictionary).get("record", ""))
+	if record_path != "":
+		var kept: Dictionary = WorldData.load_json(record_path)
+		if not kept.is_empty() and from_dict(kept):
+			requests = requests.filter(func(r): return str(r.get("status", "")) != "pending")
+			scenario = Scenarios.fresh(self, way)
+			Scenarios.begin(self, way)
+			Scenarios.take_stock(self)
+			log_event(str(way.get("opening", "%s, %d." % [clock.season().capitalize(), clock.year])))
+			world_loaded.emit()
+			changed.emit()
+			Scenarios.announce_start(self, way)
+			return
+		push_error("The record a way to play starts from could not be read: %s" % record_path)
+		way = Scenarios.way(self, Scenarios.PLAIN)  # (the plain valley, rather than this way in an empty one)
 	clock = Clock.new()
 	var begins: Dictionary = Scenarios.start_date(self, way)
 	clock.from_dict(begins if not begins.is_empty() else rules.get("start_date", {}))
@@ -347,6 +364,7 @@ func new_world(way_id := "") -> void:
 	director = {}
 	chronicle = []
 	Scenarios.begin(self, way)  # what this way's wagon carried, the snow lying, who is on the road behind
+	Scenarios.take_stock(self)  # (the valley as it begins: nobody in it yet but the household)
 	# Three that a new world kept from the game played before it (found 24 Dec, when the same unattended run came out
 	# two ways): how foul the water was, and the days the animals were last tended and a pig last butchered.
 	water_conc = 0.0
@@ -912,7 +930,8 @@ func expected_amount(action_id: String) -> float:
 	var action: Dictionary = actions().get(action_id, {})
 	if action.has("amount_by_season"):
 		var by_season: Dictionary = action["amount_by_season"]
-		return float(by_season.get(clock.season(), 0))
+		# (A way to play may make the woods and the creek give less to everyone: step 59.)
+		return float(by_season.get(clock.season(), 0)) * (Scenarios.forage_factor(self) if action_id == "forage" else 1.0)
 	return float(action.get("amount", 0))
 
 
@@ -1140,7 +1159,7 @@ func _plan_hunt(urgent: bool) -> float:
 		return 0.0
 	if not urgent and capacity("food") - float(stock["food"]) < float(h.get("deer_meat_kg", 25)):
 		return 0.0  # no room for a deer: the larder's near full
-	var per_hunt := float(h.get("chance_by_season", {}).get(clock.season(), 0.3)) * float(h.get("deer_meat_kg", 25))
+	var per_hunt := float(h.get("chance_by_season", {}).get(clock.season(), 0.3)) * float(h.get("deer_meat_kg", 25)) * Scenarios.hunt_factor(self)
 	if per_hunt / float(hunt["hours"]) <= expected_amount("forage") / float(forage["hours"]):
 		return 0.0  # foraging pays better in this season
 	if hunted_on == clock.date_text() or tasks.any(func(t): return t["action"] == "hunt") or _free_people_for("hunt", urgent) <= 0:
@@ -3951,7 +3970,7 @@ func _complete_hunt(task: Dictionary, m: Dictionary) -> void:
 	tasks.erase(task)
 	m["task"] = 0
 	var h: Dictionary = animal_rules.get("hunting", {})
-	var chance := float(h.get("chance_by_season", {}).get(clock.season(), 0.3)) * (0.75 + 0.5 * Household.skill(m, "hunt"))
+	var chance := float(h.get("chance_by_season", {}).get(clock.season(), 0.3)) * (0.75 + 0.5 * Household.skill(m, "hunt")) * Scenarios.hunt_factor(self)
 	if rng.randf() < chance:
 		var meat := float(h.get("deer_meat_kg", 25))
 		var kept := add_food("fresh_meat", meat)

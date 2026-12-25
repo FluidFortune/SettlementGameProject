@@ -146,8 +146,8 @@ static func may_leave(sim, _n: Dictionary) -> bool:
 ## moving on; at the top, they go.
 
 static func _leaving_day(sim, n: Dictionary) -> void:
-	if not may_leave(sim, n):
-		return
+	if not may_leave(sim, n) or living(n).is_empty():
+		return  # (a family with nobody living does not pack its wagon: step 59)
 	var lr: Dictionary = sim.exchange_rules.get("leaving", {})
 	var r: float = sim.Exchange.regard(n)
 	var d := float(n.get("discontent", 0.0))
@@ -1132,7 +1132,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 			st["food"] = minf(float(st.get("food", 0)) + sim.expected_amount("forage") * rate, float(cap.get("food", 400)))
 		"hunt":
 			var h: Dictionary = sim.animal_rules.get("hunting", {})
-			if sim.rng.randf() < float(h.get("chance_by_season", {}).get(sim.clock.season(), 0.3)):
+			if sim.rng.randf() < float(h.get("chance_by_season", {}).get(sim.clock.season(), 0.3)) * float(sim.Scenarios.hunt_factor(sim)):
 				var meat := float(h.get("deer_meat_kg", 25))
 				st["food"] = minf(float(st.get("food", 0)) + meat, float(cap.get("food", 400)))
 				sim.log_event("%s shot a deer." % str(m["name"]))
@@ -1453,6 +1453,18 @@ static func day_end(sim) -> void:
 				Household.add_history(m, sim.clock.date_text(), "Died %s" % sim.DEATH_CAUSE_TEXT.get(cause, "of illness"))
 				sim.log_event("%s has died %s." % [str(m["name"]), sim.DEATH_CAUSE_TEXT.get(cause, "of illness")])
 		n["short"] = short
+		# Said once, the day a family first has nothing to put on the table (step 59: until then a neighbour's hunger
+		# went unsaid until someone died of it), and not again until they have been three days fed.
+		if short.has("food") and not bool(n.get("hungry_told", false)):
+			n["hungry_told"] = true
+			var left: Array = living(n)
+			if not left.is_empty():
+				var who := "%s is" % str(left[0].get("name", "")) if left.size() == 1 else "The %s are" % plural(n)
+				sim.log_event("%s out of food." % who)
+				sim.announce("%s out of food" % who, "Word comes up the creek: %s nothing left to eat." % (
+					"%s has" % str(left[0].get("name", "")) if left.size() == 1 else "the %s have" % plural(n)))
+		elif not short.has("food") and bool(n.get("hungry_told", false)) and float(st.get("food", 0.0)) >= use_per_day(sim, n, "food") * 3.0:
+			n.erase("hungry_told")
 		sim.Cattle.day_end(sim, n)
 		sim.Learning.day_end(sim, n)
 

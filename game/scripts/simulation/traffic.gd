@@ -160,6 +160,7 @@ static func day_start(sim) -> void:
 	var chance := float(c.get("chance_by_season", {}).get(season, 0.2))
 	var years := maxi(sim.clock.year - int(r.get("built_year", sim.clock.year)), 0)
 	chance *= 1.0 + float(c.get("growth_per_year", 0.15)) * years
+	chance *= float(sim.Scenarios.traffic_factor(sim))  # (a way to play may close the road: step 59)
 	if float(r["condition"]) < float(c.get("bad_below", 50)):
 		chance *= float(c.get("bad_traffic_factor", 0.7))
 	var rng: RandomNumberGenerator = _rng(sim)

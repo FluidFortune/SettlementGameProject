@@ -4500,8 +4500,15 @@ func _run_title() -> void:
 	main.open_title(false, true)
 	title.press("new")
 	await _frames(6)
-	ok.call(title.page() == "new" and title.rows() == ["way:0", "way:1", "way:2", "back"] and sim.clock.date_text() == date0,
-		"New game lists the ways to play (%s; %s; %s) and has done nothing yet" % [title.title_of("way:0"), title.title_of("way:1"), title.title_of("way:2")])
+	var listed: Array = sim.Scenarios.ways(sim)
+	var way_rows: Array = range(listed.size()).map(func(i): return "way:%d" % i)
+	ok.call(title.page() == "new" and title.rows() == way_rows + ["back"] and listed.size() == 5 and sim.clock.date_text() == date0,
+		"New game lists the ways to play (%s) and has done nothing yet" % "; ".join(PackedStringArray(way_rows.map(func(r): return title.title_of(r)))))
+	if windowed:
+		var view0: Vector2 = root.get_visible_rect().size
+		ok.call(title.said_beside() and title._aside.position.y + title._aside.size.y <= (title._rows["back"] as Button).global_position.y + (title._rows["back"] as Button).size.y
+			and title._aside.position.x + title._aside.size.x <= view0.x,
+			"what the first of them is, is said beside the list the moment the page comes up, in a well no taller than the list (%d px)" % roundi(title._aside.size.y))
 	await _shot("%s_3_a_new_game" % prefix)
 	title.press("way:0")
 	await _title_gone()
@@ -4522,7 +4529,15 @@ func _run_title() -> void:
 	else:
 		title._row_took_focus("way:1")
 	await _frames(4)
-	ok.call("To come through" in str(title._note.text), "under the list, what the way is and what it is to come through it: %s" % str(title._note.text).substr(0, 110))
+	# (With no window there is no width to lay it out in: then it is said under the list, as in a narrow window.)
+	ok.call("To come through" in title.said() and (not windowed or (title.said_beside()
+		and title._aside.position.x >= (title._rows["way:0"] as Button).global_position.x + (title._rows["way:0"] as Button).size.x)),
+		"%s the list, what the way is and what it is to come through it: %s" % ["beside" if title.said_beside() else "under", title.said().substr(0, 110)])
+	if windowed:
+		var view_size: Vector2 = root.get_visible_rect().size
+		ok.call(title._aside.position.x + title._aside.size.x <= view_size.x and title._aside.position.y + title._aside.size.y <= title._record.position.y,
+			"it is all on the screen, clear of the line along the bottom (to %d of %d across, %d of %d down)" % [
+				roundi(title._aside.position.x + title._aside.size.x), roundi(view_size.x), roundi(title._aside.position.y + title._aside.size.y), roundi(view_size.y)])
 	await _shot("%s_8_a_way_with_a_goal" % prefix)
 	title.press("way:1")
 	await _title_gone()
@@ -4541,6 +4556,55 @@ func _run_title() -> void:
 	main.open_title(false, true)
 	ok.call(title.detail("continue").begins_with("The flood year"), "and Continue names it: %s" % title.detail("continue"))
 	title.close(true)
+	# A way that starts in a valley already lived in (step 59): the hungry winter, from the New game page into the
+	# valley of 1826, which is a record kept with the game.
+	main.open_title(false, true)
+	title.press("new")
+	await _frames(4)
+	var hungry_row := "way:%d" % listed.find(sim.Scenarios.way(sim, "hungry_winter"))
+	if windowed:
+		(title._rows[hungry_row] as Button).grab_focus()
+	else:
+		title._row_took_focus(hungry_row)
+	await _frames(4)
+	ok.call(title.title_of(hungry_row) == "THE HUNGRY WINTER" and "nine pigs" in title.said() and "To come through" in title.said(),
+		"the hungry winter is on the list, with what it is and what it is to come through it beside it")
+	if windowed:
+		var view_size2: Vector2 = root.get_visible_rect().size
+		ok.call(title._aside.position.x + title._aside.size.x <= view_size2.x and title._aside.position.y + title._aside.size.y <= title._record.position.y,
+			"the longest of them is all on the screen too (%d of %d down)" % [roundi(title._aside.position.y + title._aside.size.y), roundi(view_size2.y)])
+	await _shot("%s_11_the_hungry_winter" % prefix)
+	title.press(hungry_row)
+	await _title_gone()
+	await _frames(6)
+	var cabin_home: Dictionary = sim.find_building(sim.household.home)
+	ok.call(str(sim.scenario.get("id", "")) == "hungry_winter" and sim.clock.date_text() == "1 October 1826" and str(cabin_home.get("type", "")) == "log_cabin"
+		and hud._announce.visible and "The hungry winter" in str(hud._announce_title.text),
+		"chosen: the game is the valley of 1826 on 1 October, the Hales in their cabin, and its first morning says what it is")
+	await _shot("%s_12_its_first_morning" % prefix)
+	while hud._announce.visible:
+		hud._close_announce()
+	var standing := 0
+	for n in sim.neighbors:
+		for b in n.get("buildings", []):
+			if str(b.get("type", "")) in ["log_cabin", "trading_post"] and main._building_views.has(str(b.get("id", ""))):
+				standing += 1
+	var now_home: Vector3 = main.homestead_position
+	ok.call(standing == 3 and Vector2(rig.position.x - now_home.x, rig.position.z - now_home.z).length() < 0.5
+		and Vector2(now_home.x - float(cabin_home["position"]["x"]), now_home.z - float(cabin_home["position"]["z"])).length() < 0.5,
+		"the scene is that valley: the three neighbours' houses stand in it, and the camera rests over the Hales' cabin")
+	for i in 4:  # (it begins at five, in the dark: on to nine, to see it)
+		sim.step_hour()
+	await _frames(8)
+	await _shot("%s_13_the_valley_of_1826" % prefix)
+	_only_section("Game")
+	await _frames(4)
+	ok.call(hud._way_label.visible and "every family in the valley" in str(hud._way_label.text) and "to go" in str(hud._sec_tile["Game"]["summary"].text),
+		"the Game section says what is asked and how long is left (%s)" % str(hud._sec_tile["Game"]["summary"].text))
+	_only_section("")
+	main.open_title(false, true)
+	ok.call(title.detail("continue").begins_with("The hungry winter"), "and Continue names it: %s" % title.detail("continue"))
+	title.close(true)
 	# How to play: a page to read.
 	main.open_title(false, true)
 	title.press("how")
@@ -4548,7 +4612,8 @@ func _run_title() -> void:
 	ok.call(title.page() == "how" and title.rows() == ["back"], "How to play: a page to read, and Back")
 	await _shot("%s_7_how_to_play" % prefix)
 	title.close(true)
-	# No game yet: Begin.
+	# No game yet: Begin. (As the game is when it is first started: the plain valley, made and waiting.)
+	sim.new_world()
 	await _settle()
 	main.open_title(true, true)
 	await _frames(8)

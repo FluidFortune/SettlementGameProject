@@ -33,6 +33,7 @@ var twin_hours := 0
 var round_trips := 0
 var told: Array = []  # tell=...: the journal lines asked for
 var play := ""        # play=...: what a player who knew the way to play would do (step 58), see _play_morning
+var watch := 0        # watch=N: every N days, what each household has in hand and how it stands (step 59)
 var play_state: Dictionary = {}
 
 
@@ -70,6 +71,21 @@ func _run() -> void:
 					st["date"] = {"year": int(parts[0]), "month": int(parts[1]), "day": int(parts[2]), "hour": 6}
 					for id in st.get("arrivals", {}):
 						st["arrivals"][id] = {"year": int(parts[0]), "month": int(parts[1]), "day": int(parts[2]) + 3}
+		if _arg("set", "") != "":
+			# set=hunt:0.2,forage:0.4,road:0 tries a way to play with other numbers for the valley's living, the same
+			# all through the year, without touching the rules file (step 59).
+			for w in sim.Scenarios.ways(sim):
+				if str(w.get("id", "")) == _arg("way", ""):
+					if not w.has("living"):
+						w["living"] = {}
+					for pair in _arg("set", "").split(","):
+						var kv := pair.split(":")
+						var key: String = {"hunt": "hunt_chance_factor_by_month", "forage": "forage_factor_by_month", "road": "road_traffic_factor_by_month"}.get(kv[0], "")
+						if key != "":
+							var all_year: Array = []
+							all_year.resize(12)
+							all_year.fill(float(kv[1]))
+							w["living"][key] = all_year
 		sim.new_world(_arg("way", ""))
 	sim.set_speed(0)
 	rng.seed = int(_arg("seed", "1"))
@@ -102,14 +118,19 @@ func _run() -> void:
 			learned_from[how] = int(learned_from.get(how, 0)) + 1)
 	player = OS.get_cmdline_user_args().has("player")
 	play = _arg("play", "")
-	if from == "":
+	watch = int(_arg("watch", "0"))
+	if from == "" and sim.buildings.size() <= 1:  # (a way to play that starts in a valley already lived in has its buildings)
 		_first_days()
 	var hours := int(years * 365.0 * 24.0)
 	var t0 := Time.get_ticks_usec()
 	var year_t0 := t0
 	var start := sim.clock.date_text()
 	print("soak from %s for %.1f years, seed %d%s%s" % [start, years, rng.seed, ", profiled" if profile else "", ", with round trips" if roundtrip else ""])
+	var until := _arg("until", "").split("-")
 	for h in hours:
+		# until=1826-11-01: stops at five that morning, an hour before the day begins (for a valley to start from).
+		if until.size() == 3 and sim.clock.year == int(until[0]) and sim.clock.month == int(until[1]) and sim.clock.day == int(until[2]) and sim.clock.hour == 5:
+			break
 		var a := Time.get_ticks_usec()
 		if profile:
 			_step_profiled()
@@ -132,8 +153,12 @@ func _run() -> void:
 			for s2 in ([sim, twin] if twin != null else [sim]):  # (the twin too, or it plays on with them alive)
 				for m in s2.household.living():
 					s2._die(m, "flux")  # a flux takes them all: the way the valley's families most often died
-		if play != "" and sim.clock.hour == 7:
+		if play != "" and sim.clock.hour == 7 and twin == null:  # (not while a round trip is being played out: the loaded copy has no player)
 			_play_morning()
+		if sim.clock.hour == 0 and watch > 0:
+			_watch_day()
+			if (h / 24) % watch == 0:
+				_watch_line()
 		if sim.clock.hour == 0:
 			_check_day()
 			if player and twin == null:
@@ -184,6 +209,12 @@ func _run() -> void:
 		print("where the time went:")
 		for k in keys:
 			print("  %-40s %6.1f s  %4.1f%%" % [k, int(spent[k]) / 1e6, 100.0 * int(spent[k]) / maxf(1.0, float(sum))])
+	if watch > 0:
+		var short_parts: Array = []
+		for name in fell_to:
+			short_parts.append("%s %d days short, lowest %d" % [name, int(went_short.get(name, 0)), roundi(float(fell_to[name]))])
+		print("the families' winter: %s" % "; ".join(PackedStringArray(short_parts)))
+		print("the %s' pigs living: %s" % [sim.household.plural(), ", ".join(PackedStringArray(sim.living_animals("pig").map(func(p): return "%s (%s)" % [str(p.get("name", "")), str(p.get("role", ""))])))])
 	var kinds := answered.keys()
 	kinds.sort()
 	print("requests answered: ", ", ".join(PackedStringArray(kinds.map(func(k): return "%s x%d" % [k, int(answered[k])]))))
@@ -204,6 +235,19 @@ func _run() -> void:
 	if _arg("save", "") != "":
 		sim.save_game(true, "user://%s.json" % _arg("save", ""))
 		print("saved as user://%s.json" % _arg("save", ""))
+	if _arg("record", "") != "":
+		# record=<name>: the game as it stands, kept as a valley to start a way to play from (step 59):
+		# data/scenarios/<name>.json. Plain text, with the hour of saving left out so that the same run writes the same file.
+		var d: Dictionary = sim.to_dict()
+		d["saved_at"] = ""
+		d["requests"] = (d.get("requests", []) as Array).filter(func(r): return str(r.get("status", "")) != "pending")
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://data/scenarios"))
+		var rf := FileAccess.open("res://data/scenarios/%s.json" % _arg("record", ""), FileAccess.WRITE)
+		rf.store_string(JSON.stringify(d, " "))
+		rf.close()
+		print("record written: data/scenarios/%s.json, %d KB, as of %s %02d:00; %d households beside the %s" % [_arg("record", ""),
+			FileAccess.get_file_as_bytes("res://data/scenarios/%s.json" % _arg("record", "")).size() / 1024, sim.clock.date_text(), sim.clock.hour,
+			sim.neighbors.filter(func(n): return not n.has("left")).size(), sim.household.plural()])
 	if roundtrip:
 		print("round trips played out: %d" % round_trips)
 	if not hay_deals.is_empty():
@@ -281,8 +325,63 @@ func _player_day() -> void:
 ##             and moves in the morning after it is finished
 ##   hardy     plants every bed with potatoes; on 5 March digs a second garden on the same high ground
 ##   turnips   from 15 July, puts turnips in any bed standing empty
+##   settle    what a household that meant to stay would have built by its third autumn: a root cellar (June 1824),
+##             a log cabin on high ground (March 1825) and the move into it, a second garden (May 1825), a barn
+##             (April 1826). For a valley to start a way to play from.
 func _play_morning() -> void:
 	var what := play.split(",", false)
+	if what.has("settle"):
+		var when := "%d-%02d-%02d" % [sim.clock.year, sim.clock.month, sim.clock.day]
+		for job in [["1824-06-01", "root_cellar", 3.0, 4.0], ["1825-05-01", "garden_plot", 8.0, 6.0], ["1826-04-01", "barn", 8.0, 6.0]]:
+			if when == str(job[0]) and not play_state.has(str(job[1])):
+				var at := _near_home(float(job[2]), float(job[3]), str(job[1]))
+				play_state[str(job[1])] = sim.place_structure(str(job[1]), at.x, at.z, 0.0) if at != Vector3.INF else ""
+				print("  play: %s staked on %s (%s)" % [str(job[1]), sim.clock.date_text(), str(play_state[str(job[1])])])
+		if not play_state.has("cabin") and when >= "1825-03-20":
+			var spot0 := _high_ground(6.0, 5.0)
+			play_state["cabin"] = sim.place_structure("log_cabin", spot0.x, spot0.z, -20.0)
+			print("  play: a cabin staked on %s, floor %.2f m above the banks" % [sim.clock.date_text(), float(play_state.get("margin", 0.0))])
+		elif play_state.has("cabin") and not play_state.has("moved"):
+			var cab0: Dictionary = sim.find_building(str(play_state["cabin"]))
+			if str(cab0.get("status", "")) == "complete" and sim.move_home(str(play_state["cabin"])):
+				play_state["moved"] = true
+				print("  play: moved into the cabin on %s" % sim.clock.date_text())
+	if what.has("feed") or what.has("kill"):
+		# What a player would do in the hungry winter (step 59). feed: keep the sow and one boar and mark the other
+		# pigs to be killed; kill one whenever the larder runs low or a family is nearly out and there is nothing to
+		# send; and send food to any family that is nearly out, from what the household has beyond a fortnight for
+		# itself. kill: the same without marking any (the Butcher button takes the pigs in the game's own order).
+		var pigs: Array = sim.living_animals("pig")
+		if what.has("feed") and not play_state.has("roles"):
+			play_state["roles"] = true
+			var boars: Array = pigs.filter(func(p): return str(p.get("role", "")) == "breeding" and str(p.get("sex", "")) == "male")
+			boars.sort_custom(func(x, y): return float(x.get("weight_kg", 0)) > float(y.get("weight_kg", 0)))
+			for i in range(1, boars.size()):
+				sim.set_animal_role(str(boars[i]["id"]), "fattening")
+			print("  play: %s: the sow and %s kept; %d other pigs to be killed as they are wanted" % [sim.clock.date_text(),
+				str(boars[0].get("name", "the boar")) if not boars.is_empty() else "no boar", pigs.filter(func(p): return str(p.get("role", "")) != "breeding").size()])
+		var ours: float = sim.Exchange.has(sim, sim.Exchange.HALES, "food")
+		var our_use: float = sim.Exchange.use_per_day(sim, sim.Exchange.HALES, "food")
+		var hungry: Array = sim.neighbors.filter(func(n): return not n.has("left") and not sim.Settlers.living(n).is_empty() \
+			and sim.Exchange.days_of(sim, str(n["id"]), "food") < 10.0)
+		var to_kill: Array = pigs.filter(func(p): return str(p.get("role", "")) != "breeding")
+		if what.has("kill"):
+			to_kill = pigs if sim.clock.month == 12 or sim.clock.month <= 2 else []
+		if not to_kill.is_empty() and sim.why_not("butcher") == "" and (ours < our_use * 25.0 or (not hungry.is_empty() and ours < our_use * 14.0 + 20.0)):
+			if sim.perform("butcher"):
+				play_state["killed"] = int(play_state.get("killed", 0)) + 1
+				print("  play: %s: a pig to be killed (%d kg in the larder, %d families nearly out)" % [sim.clock.date_text(), roundi(ours), hungry.size()])
+		for n in hungry:
+			var nid := str(n["id"])
+			var want: float = sim.Exchange.use_per_day(sim, nid, "food") * 20.0
+			var can: float = sim.Exchange.has(sim, sim.Exchange.HALES, "food") - our_use * 14.0
+			var kg: float = snappedf(minf(minf(want, can), sim.Exchange.room(sim, nid, "food")), 1.0)
+			if kg >= 5.0:
+				var deal: Dictionary = sim.Exchange.propose(sim, nid, {"food": kg}, {})
+				if bool(deal.get("ok", false)):
+					play_state["fed_kg"] = float(play_state.get("fed_kg", 0.0)) + kg
+					play_state["fed_times"] = int(play_state.get("fed_times", 0)) + 1
+					print("  play: %s: %d kg of food sent to the %s" % [sim.clock.date_text(), roundi(kg), sim.Settlers.plural(n)])
 	if what.has("hay") and sim.why_not("make_hay") == "":
 		for i in 2:
 			sim.perform("make_hay")
@@ -312,6 +411,57 @@ func _play_morning() -> void:
 			for i in beds.size():
 				if str(beds[i]["state"]) == "empty" and str(beds[i].get("plan", "")) != "turnips":
 					sim.set_bed_plan(str(b["id"]), i, "turnips")
+
+
+## A place for a building of this size within sixty metres of the house, the nearest that will do and stands at least
+## two metres above the banks (INF if none).
+## watch=N: counted every day: the days each neighbour family went short of food, and the lowest any of them fell.
+var went_short := {}
+var fell_to := {}
+
+func _watch_day() -> void:
+	for n in sim.neighbors:
+		if n.has("left") or sim.Settlers.living(n).is_empty():
+			continue
+		var name := str(n.get("family_name", "?"))
+		if (n.get("short", {}) as Dictionary).has("food"):
+			went_short[name] = int(went_short.get(name, 0)) + 1
+		for m in sim.Settlers.living(n):
+			fell_to[name] = minf(float(fell_to.get(name, 100.0)), float(m.get("health", 100.0)))
+
+
+## watch=N: a line every N days: each household's food (kg and days), its weakest member's health, and for a
+## neighbour what it thinks of the household and how near it is to leaving.
+func _watch_line() -> void:
+	var hl: Array = sim.household.living()
+	var low := 100.0
+	for m in hl:
+		low = minf(low, float(m.get("health", 100.0)))
+	var parts: Array = ["%s %d: food %d kg (%d d), weakest %d, pigs %d" % [sim.household.plural(), hl.size(), roundi(float(sim.stock.get("food", 0.0))),
+		roundi(sim.Exchange.days_of(sim, sim.Exchange.HALES, "food")), roundi(low), sim.household.animals.filter(func(a): return str(a.get("species", "")) == "pig" and bool(a.get("alive", true))).size()]]
+	for n in sim.neighbors:
+		if n.has("left"):
+			continue
+		var nl: Array = sim.Settlers.living(n)
+		var nlow := 100.0
+		for m in nl:
+			nlow = minf(nlow, float(m.get("health", 100.0)))
+		parts.append("%s %d: %d kg (%d d), weakest %d, regard %d, leaving %d" % [str(n.get("family_name", "?")), nl.size(), roundi(float(n["stock"].get("food", 0.0))),
+			roundi(sim.Exchange.days_of(sim, str(n["id"]), "food")), roundi(nlow), roundi(sim.Exchange.regard(n)), roundi(float(n.get("discontent", 0.0)))])
+	print("  watch %s | %s" % [sim.clock.date_text(), " | ".join(PackedStringArray(parts))])
+
+
+func _near_home(w: float, d: float, type_id: String) -> Vector3:
+	var home: Vector3 = main.homestead_position
+	for r in range(12, 60, 4):
+		for k in 24:
+			var a := TAU * k / 24.0
+			var p := home + Vector3(cos(a) * r, 0, sin(a) * r)
+			if main.placement_problem(p, w, d, 0.0, type_id) != "":
+				continue
+			if float(sim.floor_above_banks({"type": type_id, "position": {"x": p.x, "y": sim.terrain.height(p.x, p.z), "z": p.z}})) >= 2.0:
+				return p
+	return Vector3.INF
 
 
 ## The spot nearest the house, of those round it where a building of this size may stand, whose floor would be
@@ -344,6 +494,8 @@ func _first_days() -> void:
 
 
 func _answer_everything() -> void:
+	if ways == "none":
+		return  # ways=none: nobody answers anything, as when the family is left to itself (step 59)
 	for r in sim.requests.duplicate():
 		if str(r["status"]) != "pending":
 			continue

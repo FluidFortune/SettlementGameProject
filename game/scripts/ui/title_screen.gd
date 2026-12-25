@@ -63,6 +63,11 @@ var _root: Control
 var _column: VBoxContainer
 var _menu: VBoxContainer
 var _note: Label
+var _aside: PanelContainer     # the New game page: what the way on the gold line is, beside the list (step 59)
+var _aside_line: Label
+var _aside_text: Label
+var _aside_goal: Label
+var _aside_kept: Label
 var _record: Label
 var _keys: Label
 var _veil: ColorRect
@@ -367,6 +372,32 @@ func _build() -> void:
 	_note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_column.add_child(_note)
 
+	# Beside the list, on the New game page: what the way on the gold line is, and what it is to come through it.
+	# (Under the list there is no room for it once there are more than three or four ways: step 59.)
+	_aside = PanelContainer.new()
+	var well := _bar(Color(DARK, 0.8), Color(UiTheme.GOLD, 0.32))
+	well.content_margin_left = _px(22)
+	well.content_margin_right = _px(20)
+	well.content_margin_top = _px(14)
+	well.content_margin_bottom = _px(16)
+	_aside.add_theme_stylebox_override("panel", well)
+	_aside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_aside.visible = false
+	var said := VBoxContainer.new()
+	said.add_theme_constant_override("separation", _px(10))
+	said.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_aside_line = _text("", _spaced("IBMPlexSansCondensed-SemiBold", 2.5), 14, UiTheme.GOLD)
+	said.add_child(_aside_line)
+	_aside_text = _text("", _font("IBMPlexSans-Regular"), 15, CREAM)
+	_aside_goal = _text("", _font("IBMPlexSans-Regular"), 15, CREAM)
+	_aside_kept = _text("", _font("IBMPlexSans-Regular"), 13, QUIET)
+	for l in [_aside_text, _aside_goal, _aside_kept]:
+		l.label_settings.line_spacing = 2.0
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		said.add_child(l)
+	_aside.add_child(said)
+	_root.add_child(_aside)
+
 	# Along the bottom: the valley's record at the left, as the other Game Labs titles show a season's; the keys at the right.
 	var foot := Control.new()
 	foot.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -520,6 +551,7 @@ func _show_page(page: String) -> void:
 		_menu.remove_child(c)
 		c.queue_free()
 	_note.text = ""
+	_aside.visible = false
 	match page:
 		"new":
 			_page_new()
@@ -751,17 +783,54 @@ func _set_record() -> void:
 	_keys.visible = _record.position.x + _record.get_minimum_size().x + _px(40) < float(_keys.get_meta("left"))
 
 
-## Under the list: a line about the row that holds the keyboard, where there is something worth saying.
+## What is being said about the row that holds the keyboard: beside the list (the New game page) or under it.
+func said() -> String:
+	if _aside != null and _aside.visible:
+		return " ".join(PackedStringArray([_aside_text.text, _aside_goal.text, _aside_kept.text])).strip_edges()
+	return str(_note.text)
+
+
+## Is it said beside the list (true) or under it?
+func said_beside() -> bool:
+	return _aside != null and _aside.visible
+
+
+## A line about the row that holds the keyboard, where there is something worth saying: beside the list for a way to
+## play, which has a paragraph to itself; under the list for anything shorter.
 func _row_took_focus(id: String) -> void:
 	if _page == "new":
+		_aside.visible = false
+		_note.text = ""
 		if id.begins_with("way:"):
 			var way: Dictionary = (sim.Scenarios.ways(sim) as Array)[int(id.substr(4))]
-			var said := str(way.get("text", ""))
-			if str(way.get("goal_text", "")) != "":
-				said += " " + str(way["goal_text"])
-			_note.text = Units.render(said) + ("" if _fresh else " The game you are playing is kept first, among the saved ones.")
-		else:
-			_note.text = ""
+			var kept := "" if _fresh else "The game you are playing is kept first, among the saved ones."
+			var view: Vector2 = get_viewport().get_visible_rect().size
+			var left := float(_px(72.0 + ROW_W + 28.0))
+			var wide := view.x - left - float(_px(72))
+			if wide >= float(_px(300)) and _rows.has("way:0"):
+				# Beside the list, its top level with the first line's.
+				_aside_line.text = str(way.get("line", "")).to_upper()
+				_aside_text.text = Units.render(str(way.get("text", "")))
+				_aside_goal.text = Units.render(str(way.get("goal_text", "")))
+				_aside_goal.visible = _aside_goal.text != ""
+				_aside_kept.text = kept
+				_aside_kept.visible = kept != ""
+				# (A wrapped line knows its height only once it has its width: given here, and the well is drawn in to
+				# what it holds now and again once the lines have been laid out.)
+				var line_w := minf(wide, float(_px(548))) - float(_px(42))
+				for l in [_aside_text, _aside_goal, _aside_kept]:
+					l.custom_minimum_size = Vector2(line_w, 0)
+					l.size = Vector2(line_w, 0)
+				_aside.position = Vector2(left, (_rows["way:0"] as Button).global_position.y)
+				_aside.visible = true
+				_aside.reset_size()
+				_aside.reset_size.call_deferred()
+			else:
+				# (a window too narrow to have anything beside the list: under it, as before)
+				var said := str(way.get("text", ""))
+				if str(way.get("goal_text", "")) != "":
+					said += " " + str(way["goal_text"])
+				_note.text = Units.render(said) + ("" if kept == "" else " " + kept)
 	elif _page == "main":
 		_note.text = ""
 

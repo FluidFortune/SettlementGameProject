@@ -91,6 +91,7 @@ func _initialize() -> void:
 	test_director()
 	test_new_world_is_new()
 	test_scenarios()
+	test_peopled_valley()
 	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
@@ -4727,7 +4728,7 @@ func test_scenarios() -> void:
 	sim.set_speed(0)
 	sim.new_world()
 	var ways: Array = sim.Scenarios.ways(sim)
-	check(ways.size() == 3 and str(ways[0]["id"]) == "valley_1824", "three ways to play, the valley from 1824 first: %s" % ", ".join(PackedStringArray(ways.map(func(w): return str(w["title"])))))
+	check(ways.size() == 5 and str(ways[0]["id"]) == "valley_1824", "five ways to play, the valley from 1824 first: %s" % ", ".join(PackedStringArray(ways.map(func(w): return str(w["title"])))))
 	check(str(sim.scenario.get("state", "")) == "open" and sim.Scenarios.lines(sim).is_empty() and sim.Scenarios.label(sim) == "" and sim.announcements.is_empty(),
 		"the valley from 1824 has no goal and no end: nothing is said of it, and nothing is looked at")
 	check(is_equal_approx(sim.Scenarios.temp_shift(sim), 0.0) and is_equal_approx(sim.Scenarios.wet_factor(sim), 1.0) and not sim.Scenarios.frost_today(sim),
@@ -4832,6 +4833,154 @@ func test_scenarios() -> void:
 	_to_morning(sim, 11, 3, 1824)
 	check(str(sim.scenario["state"]) == "lost" and int(sim.scenario["result"]["living"]) == 0 and "did not come through" in str(sim.Scenarios.result_lines(sim)[0]),
 		"all four dead on 10 March: the next morning it is over, and said so: %s" % str(sim.Scenarios.result_lines(sim)[0]))
+	sim.queue_free()
+
+
+## Woods over the whole valley, as the scene gives them: a neighbour fells on its own claim or on common land, so a
+## family that comes needs trees where it settles (a ring round the first homestead is on the Hales' claim).
+func give_woods(sim: Simulation) -> void:
+	sim.trees = []
+	var i := 0
+	for gx in range(40, 400, 18):
+		for gz in range(-300, 400, 18):
+			sim.trees.append({"i": i, "x": float(gx) + 3.0 * sin(float(i)), "z": float(gz) + 3.0 * cos(float(i) * 1.7)})
+			i += 1
+
+
+func test_peopled_valley() -> void:
+	print("A valley with families in it to start from, and the hungry winter (step 59)")
+	var sim := Simulation.new()
+	root.add_child(sim)
+	sim.set_speed(0)
+
+	# --- The valley, 1826: a game played forward and kept as a record is the world a new game begins in.
+	sim.new_world("valley_1826")
+	var families: Array = sim.neighbors.filter(func(n): return not n.has("left") and not sim.Settlers.living(n).is_empty())
+	var home: Dictionary = sim.find_building(sim.household.home)
+	check(sim.clock.date_text() == "1 October 1826" and families.size() == 3 and str(home.get("type", "")) == "log_cabin" and sim.household.living().size() == 4,
+		"the valley of 1826 begins on 1 October 1826: the four Hales in their cabin, and %s below them" % ", ".join(PackedStringArray(families.map(func(n): return "the " + str(sim.Settlers.plural(n))))))
+	check(sim.buildings.any(func(b): return str(b.get("type", "")) == "barn" and str(b.get("status", "")) == "complete")
+		and sim.buildings.filter(func(b): return str(b.get("type", "")) == "garden_plot").size() == 2 and sim.living_animals("pig").size() == 9,
+		"with the barn, two gardens and nine pigs that its first years left it")
+	check(str(sim.scenario.get("state", "")) == "open" and sim.Scenarios.label(sim) == "" and sim.Scenarios.lines(sim).is_empty()
+		and not sim.requests.any(func(r): return str(r.get("status", "")) == "pending") and sim.tasks.is_empty(),
+		"it has no goal and no end, and nothing is waiting to be answered or done from before")
+	var then: Dictionary = sim.scenario.get("neighbors", {})
+	check(then.size() == 3 and then.values().all(func(v): return v is int and int(v) >= 1) and int(sim.scenario.get("floods_before", -1)) == sim.flood_history.size()
+		and str(sim.log_lines[-1]).ends_with("with neighbours below them now."),
+		"what stood in the valley that morning is kept (three families, %d people), and the journal goes on from the years before: %s" % [
+			then.values().reduce(func(a, b): return int(a) + int(b), 0), str(sim.log_lines[-1])])
+	check(is_equal_approx(sim.Scenarios.hunt_factor(sim), 1.0) and is_equal_approx(sim.Scenarios.forage_factor(sim), 1.0) and is_equal_approx(sim.Scenarios.traffic_factor(sim), 1.0)
+		and is_equal_approx(sim.Scenarios.temp_shift(sim), 0.0), "its weather and its living are the valley's own")
+	var first := JSON.stringify([sim.clock.to_dict(), sim.household.to_dict(), sim.neighbors, sim.stock, sim.food_lots])
+	sim.new_world("valley_1826")
+	check(JSON.stringify([sim.clock.to_dict(), sim.household.to_dict(), sim.neighbors, sim.stock, sim.food_lots]) == first, "begun twice, it is the same valley twice")
+	_to_morning(sim, 10, 10, 1826)
+	var ashbys: Array = sim.neighbors.filter(func(n): return str(n.get("family_name", "")) == "Ashby")
+	check(ashbys.size() == 1 and sim.requests.any(func(r): return str(r.get("kind", "")) == "lease_lodging" and str(r.get("status", "")) == "pending"),
+		"the game goes on as any other: on 9 October the Ashbys come up the road and ask for the old cabin")
+
+	# --- A new game begun after a peopled one takes nothing from it.
+	sim.new_world("flood_year")
+	check(sim.neighbors.is_empty() and (sim.scenario.get("neighbors", {}) as Dictionary).is_empty() and int(sim.scenario.get("floods_before", -1)) == 0
+		and (sim.scenario.get("dealings_before", {}) as Dictionary).is_empty() and sim.clock.date_text() == "1 March 1824",
+		"a new game begun after it starts in an empty valley, with nothing counted from the one before")
+
+	# --- The hungry winter, as the family plays it by itself: nobody answers the door, and the pigs are the Hales' own.
+	sim.new_world("hungry_winter")
+	give_woods(sim)
+	give_rocks(sim)
+	var way: Dictionary = sim.Scenarios.now(sim)
+	check(sim.clock.date_text() == "1 October 1826" and str(sim.scenario["state"]) == "running" and str(sim.scenario["goal_date"]) == "1 April 1827"
+		and str(sim.announcements[-1]["title"]) == "The hungry winter" and "nine pigs" in str(way["text"]) and sim.living_animals("pig").size() == 9,
+		"the hungry winter begins in the same valley, to be looked at on 1 April 1827; it says the Hales have nine pigs, and they have")
+	check(is_equal_approx(sim.Scenarios.hunt_factor(sim), 1.0) and is_equal_approx(sim.Scenarios.traffic_factor(sim), 1.0), "in October the woods and the road are as they always are")
+	var forage_rule := float(sim.actions()["forage"]["amount_by_season"]["winter"])
+	var said: Array = []
+	var hear := func(l: String):
+		if l.ends_with("out of food."):
+			said.append(l)
+	sim.logged.connect(hear)
+	_to_morning(sim, 2, 12, 1826)
+	check(is_equal_approx(sim.Scenarios.hunt_factor(sim), 0.0) and is_equal_approx(sim.Scenarios.traffic_factor(sim), 0.0) and is_equal_approx(sim.Scenarios.forage_factor(sim), 0.5)
+		and is_equal_approx(sim.expected_amount("forage"), forage_rule * 0.5) and is_equal_approx(sim.Scenarios.temp_shift(sim), -3.0),
+		"from December no deer are brought home and nobody passes on the road, a foraging trip gives half (%.2f kg), and it is 3 degrees colder" % sim.expected_amount("forage"))
+	check(sim.neighbors.any(func(n): return str(n.get("family_name", "")) == "Ashby") and not (sim.scenario["neighbors"] as Dictionary).has("household_000004"),
+		"the Ashbys have come since the first morning")
+	var mid: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var twin := Simulation.new()
+	root.add_child(twin)
+	twin.set_speed(0)
+	twin.from_dict(mid)
+	if JSON.stringify(twin.scenario) != JSON.stringify(sim.scenario):
+		print("        saved: ", JSON.stringify(sim.scenario).left(700))
+		print("        loaded: ", JSON.stringify(twin.scenario).left(700))
+	check(JSON.stringify(twin.scenario) == JSON.stringify(sim.scenario) and (twin.scenario["neighbors"] as Dictionary).values().all(func(v): return v is int)
+		and is_equal_approx(twin.Scenarios.hunt_factor(twin), 0.0), "saved and loaded in December, it is still the hungry winter, its families counted in whole numbers")
+	twin.queue_free()
+	_to_morning(sim, 1, 4, 1827)
+	var m: Dictionary = sim.scenario.get("result", {})
+	var lost: Array = (m.get("neighbors", []) as Array).filter(func(f): return not (f["died"] as Array).is_empty())
+	var dead := 0
+	for f in lost:
+		dead += (f["died"] as Array).size()
+	check(str(sim.scenario["state"]) == "in_part" and int(m.get("living", 0)) == 4 and dead >= 4
+		and (m["needs"] as Array).any(func(n): return str(n["id"]) == "valley_whole" and not bool(n["met"])),
+		"1 April 1827: the four Hales living, and %d of their neighbours dead of hunger in %d families: came through in part" % [dead, lost.size()])
+	check((m["neighbors"] as Array).any(func(f): return str(f["name"]) == "Ashbys" and int(f["of"]) == 4),
+		"the family that came after the first morning is looked at with the rest")
+	check(sim.living_animals("pig").size() >= 2 and int((m.get("animals", {}) as Dictionary).get("pig", 0)) == sim.living_animals("pig").size(),
+		"and the Hales still have %d of their nine pigs" % sim.living_animals("pig").size())
+	check(not sim.neighbors.any(func(n): return n.has("left") and sim.Settlers.living(n).is_empty() and (m["neighbors"] as Array).any(func(f): return str(f["name"]) == str(sim.Settlers.plural(n)) and not (f["died"] as Array).is_empty())),
+		"a family with nobody living has not packed its wagon and left")
+	sim.logged.disconnect(hear)
+	check(said.size() >= 2 and said.any(func(l): return "Ashbys" in str(l)) and said.any(func(l): return "Whitcombs" in str(l))
+		and sim.announcements.any(func(a): return str(a["title"]) == "The Ashbys are out of food" and "Word comes up the creek" in str(a["text"])),
+		"the day a family had nothing left to eat it was said, in the journal and as a notice: %s" % " / ".join(PackedStringArray(said)))
+	print("       ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	check(is_equal_approx(sim.Scenarios.hunt_factor(sim), 1.0) and is_equal_approx(sim.Scenarios.forage_factor(sim), 1.0), "after its morning the woods and the road are the valley's own again")
+
+	# --- The hungry winter again: the door answered open-handedly, and the pigs killed for the valley as they are wanted.
+	sim.new_world("hungry_winter")
+	give_woods(sim)
+	give_rocks(sim)
+	var killed := 0
+	var sent := 0.0
+	var guard := 0
+	while not (sim.clock.year == 1827 and sim.clock.month == 4 and sim.clock.day == 1 and sim.clock.hour == 7) and guard < 24 * 200:
+		sim.step_hour()
+		guard += 1
+		if sim.clock.hour != 7:
+			continue
+		for r in sim.requests.duplicate():
+			if str(r["status"]) != "pending":
+				continue
+			var ids: Array = (r.get("options", []) as Array).map(func(o): return str(o["id"]))
+			var pick := ""
+			for want in ["free", "give", "lend", "work", "fair", "help", "together", "up"]:
+				if pick == "" and ids.has(want):
+					pick = want
+			if pick == "":
+				for id in ids:
+					if pick == "" and not str(id) in ["decline", "refuse", "pass", "no"]:
+						pick = str(id)
+			sim.Exchange.answer(sim, str(r["id"]), pick if pick != "" else str(ids[0]))
+		var ours: float = sim.Exchange.has(sim, sim.Exchange.HALES, "food")
+		var our_use: float = sim.Exchange.use_per_day(sim, sim.Exchange.HALES, "food")
+		var hungry: Array = sim.neighbors.filter(func(n): return not n.has("left") and not sim.Settlers.living(n).is_empty() and sim.Exchange.days_of(sim, str(n["id"]), "food") < 10.0)
+		if (sim.clock.month == 12 or sim.clock.month <= 2) and not sim.living_animals("pig").is_empty() and sim.why_not("butcher") == "" \
+				and (ours < our_use * 25.0 or (not hungry.is_empty() and ours < our_use * 14.0 + 20.0)) and sim.perform("butcher"):
+			killed += 1
+		for n in hungry:
+			var nid := str(n["id"])
+			var kg: float = snappedf(minf(minf(sim.Exchange.use_per_day(sim, nid, "food") * 20.0, sim.Exchange.has(sim, sim.Exchange.HALES, "food") - our_use * 14.0), sim.Exchange.room(sim, nid, "food")), 1.0)
+			if kg >= 5.0 and bool(sim.Exchange.propose(sim, nid, {"food": kg}, {}).get("ok", false)):
+				sent += kg
+	m = sim.scenario.get("result", {})
+	check(str(sim.scenario["state"]) == "came_through" and int(m.get("living", 0)) == 4 and (m["neighbors"] as Array).all(func(f): return (f["died"] as Array).is_empty() and not bool(f["left"])),
+		"with the door answered and %d pigs killed in the winter as they were wanted (and %d kg sent besides), every family comes to 1 April whole: came through" % [killed, roundi(sent)])
+	check(sim.living_animals("pig").size() < 5, "at the price of the pigs: %d of the nine are living" % sim.living_animals("pig").size())
+	print("       ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
 	sim.queue_free()
 
 
