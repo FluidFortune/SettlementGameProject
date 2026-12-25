@@ -31,6 +31,9 @@ var worst_hour_when := ""
 var twin: Simulation  # the loaded copy, while a round trip is being played out
 var twin_hours := 0
 var round_trips := 0
+var told: Array = []  # tell=...: the journal lines asked for
+var play := ""        # play=...: what a player who knew the way to play would do (step 58), see _play_morning
+var play_state: Dictionary = {}
 
 
 func _arg(name: String, fallback: String) -> String:
@@ -57,7 +60,17 @@ func _run() -> void:
 			quit(1)
 			return
 	else:
-		sim.new_world()
+		if _arg("startdate", "") != "":
+			# For trying a way to play from another day (step 58): startdate=1824-09-08 moves its start, and the day
+			# anyone comes with it, without touching the rules file.
+			var parts := _arg("startdate", "").split("-")
+			for w in sim.Scenarios.ways(sim):
+				if str(w.get("id", "")) == _arg("way", ""):
+					var st: Dictionary = w.get("start", {})
+					st["date"] = {"year": int(parts[0]), "month": int(parts[1]), "day": int(parts[2]), "hour": 6}
+					for id in st.get("arrivals", {}):
+						st["arrivals"][id] = {"year": int(parts[0]), "month": int(parts[1]), "day": int(parts[2]) + 3}
+		sim.new_world(_arg("way", ""))
 	sim.set_speed(0)
 	rng.seed = int(_arg("seed", "1"))
 	var years := float(_arg("years", "2"))
@@ -67,7 +80,12 @@ func _run() -> void:
 	carry = _arg("carry", "family")
 	pasture = _arg("pasture", "up")
 	var roundtrip := OS.get_cmdline_user_args().has("roundtrip")
+	var tell := _arg("tell", "").replace("_", " ").split(",", false)
 	sim.logged.connect(func(l: String):
+		for word in tell:
+			if word.to_lower() in l.to_lower():
+				told.append("%s  %s" % [sim.clock.date_text(), l])
+				break
 		var k := ""
 		if "of hay from the" in l:
 			k = "between families, for coin"
@@ -83,6 +101,7 @@ func _run() -> void:
 			var how := l.substr(l.rfind(", ") + 2).trim_suffix(".")
 			learned_from[how] = int(learned_from.get(how, 0)) + 1)
 	player = OS.get_cmdline_user_args().has("player")
+	play = _arg("play", "")
 	if from == "":
 		_first_days()
 	var hours := int(years * 365.0 * 24.0)
@@ -113,6 +132,8 @@ func _run() -> void:
 			for s2 in ([sim, twin] if twin != null else [sim]):  # (the twin too, or it plays on with them alive)
 				for m in s2.household.living():
 					s2._die(m, "flux")  # a flux takes them all: the way the valley's families most often died
+		if play != "" and sim.clock.hour == 7:
+			_play_morning()
 		if sim.clock.hour == 0:
 			_check_day()
 			if player and twin == null:
@@ -192,6 +213,15 @@ func _run() -> void:
 		dlog.filter(func(e): return e.has("fell_away")).size(), str(sim.Director.marks(sim).map(func(m): return "%s %s (%s)" % [str(m["opening"]), str(m["choice"]), str(m["date"])])), sim.chronicle.size()])
 	for l in sim.Director.Openings.arrangement_lines(sim):
 		print("  bound to: %s" % str(l))
+	# Step 58: the way this game was played, and how it went (or where it stands).
+	if not sim.Scenarios.lines(sim).is_empty():
+		print("the way to play: %s (%s)" % [str(sim.scenario.get("id", "")), str(sim.scenario.get("state", ""))])
+		for l in sim.Scenarios.lines(sim):
+			print("  ", str(l))
+	if _arg("tell", "") != "":
+		# tell=<words,words>: the journal's lines that have any of the words in them (a way to play's own story)
+		for l in told:
+			print("  | ", l)
 	if not learned_from.is_empty():
 		print("learned by looking around: %s" % str(learned_from))
 	if player:
@@ -242,6 +272,66 @@ func _player_day() -> void:
 			if sim.Ways.stake(sim, k, pts) != "":
 				plotted += 1
 				break
+
+
+## play=<what,what>: the few things a player who knew the way to play would do, each morning at seven. Not a clever
+## player: one thing each, the same every run, so that a way to play can be shown to be come through by doing them.
+##   hay       asks for two more loads of hay every morning the grass can be cut
+##   cabin     on 20 March stakes a log cabin on the ground nearest the house that stands highest above the banks,
+##             and moves in the morning after it is finished
+##   hardy     plants every bed with potatoes; on 5 March digs a second garden on the same high ground
+##   turnips   from 15 July, puts turnips in any bed standing empty
+func _play_morning() -> void:
+	var what := play.split(",", false)
+	if what.has("hay") and sim.why_not("make_hay") == "":
+		for i in 2:
+			sim.perform("make_hay")
+	if what.has("cabin"):
+		if not play_state.has("cabin") and (sim.clock.month > 3 or (sim.clock.month == 3 and sim.clock.day >= 20)):
+			var spot := _high_ground(6.0, 5.0)
+			play_state["cabin"] = sim.place_structure("log_cabin", spot.x, spot.z, -20.0)
+			print("  play: a cabin staked on %s at %s, floor %.2f m above the banks" % [sim.clock.date_text(), str(spot), float(play_state.get("margin", 0.0))])
+		elif play_state.has("cabin") and not play_state.has("moved"):
+			var cab: Dictionary = sim.find_building(str(play_state["cabin"]))
+			if str(cab.get("status", "")) == "complete" and sim.move_home(str(play_state["cabin"])):
+				play_state["moved"] = true
+				print("  play: moved into the cabin on %s" % sim.clock.date_text())
+	if what.has("hardy"):
+		if not play_state.has("garden2") and sim.clock.month == 3 and sim.clock.day >= 5:
+			var spot2 := _high_ground(8.0, 6.0)
+			play_state["garden2"] = sim.place_structure("garden_plot", spot2.x, spot2.z, 0.0)
+			print("  play: a second garden staked on %s (%s)" % [sim.clock.date_text(), str(play_state["garden2"])])
+		for b in sim.gardens():
+			var beds: Array = b["garden"]["beds"]
+			for i in beds.size():
+				if str(beds[i].get("plan", "")) != "potatoes" and not (what.has("turnips") and str(beds[i].get("plan", "")) == "turnips"):
+					sim.set_bed_plan(str(b["id"]), i, "potatoes")
+	if what.has("turnips") and (sim.clock.month > 7 or (sim.clock.month == 7 and sim.clock.day >= 15)) and sim.clock.month <= 8:
+		for b in sim.gardens():
+			var beds: Array = b["garden"]["beds"]
+			for i in beds.size():
+				if str(beds[i]["state"]) == "empty" and str(beds[i].get("plan", "")) != "turnips":
+					sim.set_bed_plan(str(b["id"]), i, "turnips")
+
+
+## The spot nearest the house, of those round it where a building of this size may stand, whose floor would be
+## highest above the creek's banks (as the cabin run of the screenshots chooses one).
+func _high_ground(w: float, d: float) -> Vector3:
+	var home: Vector3 = main.homestead_position
+	var spot := home
+	var best := -INF
+	for r in range(25, 66, 4):
+		for k in 36:
+			var a := TAU * k / 36.0
+			var p := home + Vector3(cos(a) * r, 0, sin(a) * r)
+			if main.placement_problem(p, w, d, -20.0) != "":
+				continue
+			var margin: float = sim.floor_above_banks({"type": "log_cabin", "position": {"x": p.x, "y": sim.terrain.height(p.x, p.z), "z": p.z}})
+			if margin > best:
+				best = margin
+				spot = p
+	play_state["margin"] = best
+	return spot
 
 
 ## What a player does in the first week, so the run isn't a family that never builds: a garden and a woodshed.

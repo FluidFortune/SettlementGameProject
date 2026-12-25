@@ -11,8 +11,8 @@ extends CanvasLayer
 ##
 ## It is a view and nothing more. The game waits behind it (hud.hold_for_title); the camera is borrowed for a slow turn
 ## about the homestead and given back where it was; and everything it does is something the simulation already offers
-## (save_state, load_state, new_world, save_game). Nothing is listed that can't be played: one way to play so far,
-## and others are added to WAYS as they are built.
+## (save_state, load_state, new_world, save_game). Nothing is listed that can't be played: New game lists the ways to
+## play the simulation has (scripts/simulation/scenarios.gd, from data/rules/scenarios.json), and no others.
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Units = preload("res://scripts/ui/units.gd")
@@ -20,11 +20,6 @@ const UiTheme = preload("res://scripts/ui/ui_theme.gd")
 const Glyph = preload("res://scripts/ui/glyph.gd")
 const CameraRig = preload("res://scripts/camera/camera_rig.gd")
 
-## The ways to play, as New game lists them. One so far.
-const WAYS := [
-	{"id": "valley_1824", "title": "The valley, 1824", "begins": "begins 1 March 1824",
-		"text": "One family on an empty claim beside a creek, and everything after. The only way to play so far: others will be listed here as they are built."},
-]
 ## How to play, as its page says it. Kept to what a first hour needs; the rest is in the panels and the README.
 const HOW := [
 	"The family lives by itself. The Hales fetch water, find food, cut wood and mind their animals without being told, and keep in hand what you set them to keep.",
@@ -475,6 +470,9 @@ func _row(id: String, title: String, detail: String, action: Callable, plain := 
 	detail_l.offset_right = -_px(16)
 	detail_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	detail_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	detail_l.offset_left = _px(34) + name_l.get_minimum_size().x  # what a line holds never runs under its name
+	detail_l.clip_text = true
+	detail_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.add_child(detail_l)
 	b.set_meta("id", id)
 	b.set_meta("name", name_l)
@@ -541,9 +539,11 @@ func _page_main() -> void:
 	if _fresh:
 		_menu.add_child(_row("continue", "Begin", "%s · the %s' first morning in the valley" % [sim.clock.date_text(), us], func(): close()))
 	else:
-		_menu.add_child(_row("continue", "Continue", "%s · the %s, %s" % [sim.clock.date_text(), us,
+		var way_name: String = sim.Scenarios.label(sim)  # "" for the plain valley: a way with a goal is named
+		_menu.add_child(_row("continue", "Continue", "%s%s · the %s, %s" % [(way_name + " · ") if way_name != "" else "", sim.clock.date_text(), us,
 			("%d at home" % living) if living > 0 else "the homestead silent"], func(): close()))
-		_menu.add_child(_row("new", "New game", str(WAYS[0]["title"]) if WAYS.size() == 1 else "%d ways to play" % WAYS.size(),
+		var ways: Array = sim.Scenarios.ways(sim)
+		_menu.add_child(_row("new", "New game", str(ways[0]["title"]) if ways.size() == 1 else "%d ways to play" % ways.size(),
 			func(): _show_page("new")))
 	var counts := _save_counts()
 	if not _fresh or counts[0] + counts[1] > 0:
@@ -576,11 +576,13 @@ func _units_row() -> Button:
 
 
 ## A new game: the ways to play, each with what it is. Choosing one begins it; the game being played is kept first.
+## The first is the valley from 1824, which has no goal and no end; the others each have a morning they are looked at.
 func _page_new() -> void:
 	_menu.add_child(_heading("A new game"))
 	var i := 0
-	for way in WAYS:
-		_menu.add_child(_row("way:%d" % i, str(way["title"]), str(way["begins"]), func(): _begin(str(way["id"]))))
+	for way in sim.Scenarios.ways(sim):
+		var id := str(way["id"])
+		_menu.add_child(_row("way:%d" % i, str(way["title"]), str(way.get("line", "")), func(): _begin(id)))
 		i += 1
 	_menu.add_child(_row("back", "Back", "", func(): _show_page("main")))
 	_first = "way:0"
@@ -613,14 +615,14 @@ func _page_how() -> void:
 	_first = "back"
 
 
-func _begin(_way: String) -> void:
-	# One way to play so far, and new_world() is it. The game that was being played is kept first, among the saves.
+func _begin(way_id: String) -> void:
+	# The game that was being played is kept first, among the saves.
 	_recentre = true
 	if hud != null:
-		hud.start_new_world()
+		hud.start_new_world(way_id)
 	else:
 		sim.save_state("Before a new world", "before")
-		sim.new_world()
+		sim.new_world(way_id)
 		sim.save_game(true)
 	_fresh = false
 	close()
@@ -753,8 +755,11 @@ func _set_record() -> void:
 func _row_took_focus(id: String) -> void:
 	if _page == "new":
 		if id.begins_with("way:"):
-			var way: Dictionary = WAYS[int(id.substr(4))]
-			_note.text = str(way["text"]) + ("" if _fresh else " The game you are playing is kept first, among the saved ones.")
+			var way: Dictionary = (sim.Scenarios.ways(sim) as Array)[int(id.substr(4))]
+			var said := str(way.get("text", ""))
+			if str(way.get("goal_text", "")) != "":
+				said += " " + str(way["goal_text"])
+			_note.text = Units.render(said) + ("" if _fresh else " The game you are playing is kept first, among the saved ones.")
 		else:
 			_note.text = ""
 	elif _page == "main":

@@ -90,6 +90,7 @@ func _initialize() -> void:
 	test_valley_so_far()
 	test_director()
 	test_new_world_is_new()
+	test_scenarios()
 	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
@@ -4714,6 +4715,132 @@ func test_new_world_is_new() -> void:
 	check(JSON.stringify(strip_time(fresh.to_dict())) == JSON.stringify(strip_time(after.to_dict())), "and twenty days on the two have played the same")
 	fresh.queue_free()
 	after.queue_free()
+
+
+## Step 58: the ways to play. Each is a place and a year to start from, what happens there, a goal with a date, and
+## a measure. Two with goals so far, each played twice here: as the family plays it by itself, and with the one
+## thing done that the goal asks of the player.
+func test_scenarios() -> void:
+	print("Ways to play: where and when it starts, what happens there, a morning it is looked at, and the measure")
+	var sim := Simulation.new()
+	root.add_child(sim)
+	sim.set_speed(0)
+	sim.new_world()
+	var ways: Array = sim.Scenarios.ways(sim)
+	check(ways.size() == 3 and str(ways[0]["id"]) == "valley_1824", "three ways to play, the valley from 1824 first: %s" % ", ".join(PackedStringArray(ways.map(func(w): return str(w["title"])))))
+	check(str(sim.scenario.get("state", "")) == "open" and sim.Scenarios.lines(sim).is_empty() and sim.Scenarios.label(sim) == "" and sim.announcements.is_empty(),
+		"the valley from 1824 has no goal and no end: nothing is said of it, and nothing is looked at")
+	check(is_equal_approx(sim.Scenarios.temp_shift(sim), 0.0) and is_equal_approx(sim.Scenarios.wet_factor(sim), 1.0) and not sim.Scenarios.frost_today(sim),
+		"and its weather is the valley's own")
+	var known: Dictionary = sim.Scenarios.R(sim).get("needs", {})
+	var sound := true
+	for w in ways:
+		if not w.has("goal"):
+			continue
+		var gd: Dictionary = w["goal"].get("date", {})
+		sound = sound and gd.has("year") and str(w.get("goal_text", "")) != "" and str(w.get("text", "")) != "" and str(w.get("line", "")) != ""
+		for need in w["goal"].get("needs", []):
+			sound = sound and known.has(str(need))
+	check(sound, "every way with a goal says what it is, names its morning, and asks only for what the game knows how to look at")
+
+	# --- The flood year, as the family plays it by itself.
+	sim.new_world("flood_year")
+	check(sim.clock.date_text() == "1 March 1824" and is_equal_approx(float(sim.weather["snow_cm"]), 45.0) and str(sim.scenario["state"]) == "running"
+		and str(sim.scenario["goal_date"]) == "1 November 1824", "the flood year begins on 1 March 1824 with deep snow lying, to be looked at on 1 November")
+	check(sim.announcements.size() == 1 and str(sim.announcements[0]["title"]) == "The flood year" and "To come through" in str(sim.announcements[0]["text"]),
+		"what it is and what it is to come through it are said once, the first morning")
+	check(sim.Scenarios.wet_factor(sim) > 1.0 and sim.Scenarios.label(sim) == "The flood year" and (sim.Scenarios.lines(sim) as Array).size() == 2,
+		"a wet day is likelier than in the valley's own March (%.1f times); the panels can say which game this is and how many days are left: %s" % [
+			sim.Scenarios.wet_factor(sim), str(sim.Scenarios.lines(sim)[1])])
+	_to_morning(sim, 26, 5, 1824)
+	var home_rec: Dictionary = sim.find_building(sim.household.home)
+	check(sim.flood_history.size() >= 2 and int(home_rec.get("flooded_in_event", 0)) > 0,
+		"by 26 May the creek has burst its banks %d times and been into the house" % sim.flood_history.size())
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var back := Simulation.new()
+	root.add_child(back)
+	back.set_speed(0)
+	back.from_dict(saved)
+	check(JSON.stringify(back.scenario) == JSON.stringify(sim.scenario) and back.scenario["goal_day"] is int and back.Scenarios.wet_factor(back) > 1.0,
+		"saved and loaded, the game is still the flood year, its morning a whole number of days")
+	back.queue_free()
+	_to_morning(sim, 1, 11, 1824)
+	var m: Dictionary = sim.scenario.get("result", {})
+	check(str(sim.scenario["state"]) == "in_part" and int(m.get("living", 0)) == 4 and (m["needs"] as Array).any(func(n): return str(n["id"]) == "home_never_flooded" and not bool(n["met"])),
+		"1 November: all four living, but still in the house the creek came into: came through in part")
+	check(sim.announcements.size() == 2 and "came through in part" in str(sim.announcements[1]["title"]) and "The game goes on." in str(sim.announcements[1]["text"])
+		and sim.chronicle.any(func(c): return str(c["kind"]) == "way"), "said that morning, with the measure, and kept in the chronicle; the game goes on")
+	print("       ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	check(is_equal_approx(sim.Scenarios.wet_factor(sim), 1.0) and int(m.get("floods", 0)) == sim.flood_history.size(), "after its morning the weather is the valley's own again")
+	var after_state := JSON.stringify(sim.scenario)
+	_to_morning(sim, 5, 11, 1824)
+	check(JSON.stringify(sim.scenario) == after_state and sim.announcements.size() == 2, "and it is looked at once only")
+
+	# --- The flood year again: a cabin staked on high ground in March, and the family moved in before the water comes.
+	sim.new_world("flood_year")
+	give_trees(sim)  # (the scene tells the simulation where the trees and the field rocks are; here the check does)
+	give_rocks(sim)
+	var best := {}
+	for spot in [[150.0, 70.0], [175.0, 128.0], [160.0, 60.0], [140.0, 60.0], [185.0, 120.0]]:
+		var margin: float = sim.floor_above_banks({"type": "log_cabin", "position": {"x": spot[0], "y": sim.terrain.height(spot[0], spot[1]), "z": spot[1]}})
+		if best.is_empty() or margin > float(best["margin"]):
+			best = {"x": spot[0], "z": spot[1], "margin": margin}
+	_to_morning(sim, 20, 3, 1824)
+	var cabin_id := sim.place_structure("log_cabin", float(best["x"]), float(best["z"]), 0.0)
+	var moved := ""
+	for i in 24 * 120:
+		sim.step_hour()
+		if moved == "" and sim.clock.hour == 10 and str(sim.find_building(cabin_id).get("status", "")) == "complete" and sim.move_home(cabin_id):
+			moved = sim.clock.date_text()
+	check(moved != "" and float(best["margin"]) > 2.0, "a cabin staked on 20 March, its floor %.1f m above the banks, is finished and moved into on %s" % [float(best["margin"]), moved])
+	_to_morning(sim, 1, 11, 1824)
+	check(str(sim.scenario["state"]) == "came_through" and int(sim.scenario["result"]["living"]) == 4 and int(sim.scenario["result"]["floods"]) >= 2,
+		"1 November: all four living, in a house the creek has not been into: came through (the creek burst its banks %d times)" % int(sim.scenario["result"]["floods"]))
+
+	# --- A summer of frost, as the family plays it by itself (one garden, the plan it comes with).
+	sim.new_world("summer_of_frost")
+	sim.place_structure("garden_plot", 118.0, 100.0, 0.0)
+	_to_morning(sim, 8, 6, 1824)
+	check(is_equal_approx(sim.Scenarios.temp_shift(sim), -4.5) and int(sim.scenario["frosts"]) == 1 and int(sim.scenario["beds_lost"]) == 2
+		and sim.log_lines.any(func(l): return "The frost killed the corn" in str(l)),
+		"June is 4.5 degrees colder than the valley's own, and the frost of 7 June took the beans and the corn: 2 beds")
+	_to_morning(sim, 1, 4, 1825)
+	m = sim.scenario.get("result", {})
+	check(str(sim.scenario["state"]) == "in_part" and int(m.get("living", 0)) == 4 and int(m.get("frosts", 0)) == 4 and float(m.get("harvest_kg", 0.0)) < 200.0,
+		"1 April 1825: all four living, four frosts out of season, and %d kg from the garden where 200 were asked: came through in part" % roundi(float(m.get("harvest_kg", 0.0))))
+	print("       ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+
+	# --- A summer of frost again: two gardens, and every bed in potatoes.
+	sim.new_world("summer_of_frost")
+	var plots: Array = []
+	for spot in [[118.0, 100.0], [135.0, 100.0]]:
+		plots.append(sim.place_structure("garden_plot", spot[0], spot[1], 0.0))
+	_to_morning(sim, 10, 4, 1824)  # both dug by now; a garden's beds come with the usual plan, and the player changes it
+	for gid in plots:
+		for bed in 4:
+			sim.set_bed_plan(str(gid), bed, "potatoes")
+	_to_morning(sim, 1, 4, 1825)
+	m = sim.scenario.get("result", {})
+	check(str(sim.scenario["state"]) == "came_through" and int(m.get("beds_lost", -1)) == 0 and float(m.get("harvest_kg", 0.0)) >= 200.0,
+		"with two gardens all in potatoes the frosts take nothing, %d kg come in, and it is come through" % roundi(float(m.get("harvest_kg", 0.0))))
+
+	# --- If the household dies, that is the end of it, whatever the date.
+	sim.new_world("flood_year")
+	_to_morning(sim, 10, 3, 1824)
+	for person in sim.household.living():
+		sim._die(person, "flux")
+	_to_morning(sim, 11, 3, 1824)
+	check(str(sim.scenario["state"]) == "lost" and int(sim.scenario["result"]["living"]) == 0 and "did not come through" in str(sim.Scenarios.result_lines(sim)[0]),
+		"all four dead on 10 March: the next morning it is over, and said so: %s" % str(sim.Scenarios.result_lines(sim)[0]))
+	sim.queue_free()
+
+
+## Plays on to seven in the morning of a day (an hour after dawn, when the morning's looking has been done).
+func _to_morning(sim: Simulation, day: int, month: int, year: int) -> void:
+	var guard := 0
+	while not (sim.clock.year == year and sim.clock.month == month and sim.clock.day == day and sim.clock.hour == 7) and guard < 24 * 800:
+		sim.step_hour()
+		guard += 1
 
 
 ## The lines of one kind of trait on the page, as "date|text".

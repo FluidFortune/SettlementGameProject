@@ -88,6 +88,13 @@
   behind it, and it lists nothing that can't be played (`WAYS`). After a change to it:
   `godot --headless --path game -s res://tools/playthrough_shots.gd -- title dry` must end "0 failed"; look at the
   pictures too (`-- title` under xvfb) before showing the owner. He judges it by eye: show him before publishing.
+- Ways to play (owner, 24 Dec: "I'm considering scenarios. These were fun things in the earlier SimCity games"):
+  `data/rules/scenarios.json`, read by `scripts/simulation/scenarios.gd`. A way is where and when a game starts, what
+  happens, a goal with a date, and a measure. Nothing happens in one that the simulation has no rules for: it changes
+  numbers the simulation already uses and names a morning the household is looked at. The family comes through by
+  itself (step 45), so a goal asks for what is the player's to decide; before listing a way, show by unattended runs
+  that the family alone does not meet it and a player doing one plain thing does
+  (`soak.gd -- way=<id> [play=...] roundtrip`, "no problems" both times). A way that is no test is not listed.
 - The engine stays Godot for now (owner, 24 Dec: "I think I want to stay in GoDot for now"). Unreal is tried only for
   the look of the Los Angeles scenario, on his MacBook Pro; nothing of Settlement is ported.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).

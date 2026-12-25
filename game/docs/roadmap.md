@@ -199,7 +199,7 @@ a good supplementary piece"). Memory is step 54. Next, in the order proposed (hi
 first new openings; the link, off by default, its picks written into the save; then the country. The plan, for him to
 strike from and add to: `docs/plan-the-director.md`. See design-notes, Considering.
 
-## An opening screen, a choice of land, scenarios (owner, 24 Dec, evening) — the screen built (step 57); the rest ideas, not started
+## An opening screen, a choice of land, scenarios (owner, 24 Dec, evening) — the screen built (step 57); the first two scenarios built (step 58); the rest not started
 "An intro screen that gives you the game modes and load/save"; "real city terrain building option or play on a
 computer-generated landscape"; scenarios as in the early SimCity games, from a city's own troubles (growth, waste,
 traffic, new transport) to the worst (earthquakes, an eruption of Hood or Rainier, hurricanes, tornados, a strike).
@@ -209,11 +209,19 @@ Saved games, How to play, Units, Quit), the valley's record along the bottom. Ma
 Labs titles after the owner saw the first one, a card of buttons ("There has to be something like that for
 Settlement"). One way to play is listed, because one exists. **Known gaps:** no sound (the game has none); the valley
 behind the title stands still.
-**Proposed order for the rest:** the first scenarios on the valley, of its own time, carried by the director and
-measured by The valley so far (a hungry winter, a flood year, a fever, a summer of frost); the country; a made
+**Built (step 58): the first ways to play.** New game lists three: the valley from 1824 (no goal, as it was), the
+flood year (to 1 November 1824: everyone alive, and living in a house the creek has not been into) and a summer of
+frost (to 1 April 1825: everyone alive, and 200 kg brought in from the garden). A way changes only numbers the
+simulation already uses; on its morning the household is looked at, the measure is told and kept, and the game goes
+on. Each is not come through by the family itself and is by a player who does the one thing asked (a cabin on high
+ground; hardy crops, and more of them). **Known gaps:** two, not three; both are the first year alone, so the
+dealings and The valley so far say little in them; the same weather every time; the late start was tried and is no
+test (the family comes through by itself, and nothing saves the cow).
+**Proposed order for the rest:** a valley with families in it to start from (a start record made by playing the
+game forward), and with it the hungry winter and a fever, measured by The valley so far; the country; a made
 landscape (seeded, checked for what the simulation needs); real places; a city's scenarios when there is a city.
 **Known gaps they would meet:** no fire, drought or storm in the simulation; nothing at the scale of a town. See
-design-notes, "The title screen" and Considering.
+design-notes, "The title screen", "The first ways to play" and Considering.
 
 ## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the land not started
 The main game stands at step 53 (3 Dec); the three weeks since went to the scenarios. Back on it, the owner: the

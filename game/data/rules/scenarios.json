@@ -1,0 +1,146 @@
+{
+  "note": "The ways to play (step 58; owner, 24 Dec 2026: 'I'm considering scenarios. These were fun things in the earlier SimCity games.'). A way to play is a place and a year to start from, what happens there, a goal with a date, and a measure of how it went. Nothing happens in one that the simulation has no rules for: a way changes numbers the simulation already uses (the day the family comes and what it brings, the snow lying, the season's weather, the days of frost) and names a morning on which the household is looked at. The first, the valley from 1824, has no goal and no end. A goal is set where the family does not come through by itself: the Hales feed, warm and water themselves without being told (step 45), so a goal asks for something that is the player's to decide (where the family lives, what is planted and how much). start: date, food_lots, stock, snow_cm, arrivals {household id: date}. weather: by month, degrees added (temp_shift_c_by_month) and how much likelier a wet day, a heavy one and a great storm are; frost_days [month, day]. goal: date; needs (all_alive, home_never_flooded, harvest with harvest_kg). The title screen's New game page lists these in this order; scripts/simulation/scenarios.gd reads them.",
+  "ways": [
+    {
+      "id": "valley_1824",
+      "title": "The valley, 1824",
+      "line": "begins 1 March 1824",
+      "text": "One family on an empty claim beside a creek, and everything after. No goal is set and nothing ends: the game as it has been."
+    },
+    {
+      "id": "flood_year",
+      "title": "The flood year",
+      "line": "1 March to 1 November 1824",
+      "text": "A winter of deep snow has gone before, and a wet spring follows it. The house the Hales found stands a few steps from the creek.",
+      "goal_text": "To come through: every Hale alive on 1 November 1824, and living in a house the creek has not been into.",
+      "opening": "Spring, 1824. The Hale family settles beside the creek, with the snow still deep in the hills.",
+      "start": {
+        "snow_cm": 45
+      },
+      "weather": {
+        "wet_chance_factor_by_month": [
+          1,
+          1,
+          1.5,
+          1.6,
+          1.6,
+          1.4,
+          1.2,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "heavy_chance_factor_by_month": [
+          1,
+          1,
+          1.8,
+          2.2,
+          2.2,
+          1.8,
+          1.3,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "extreme_chance_factor_by_month": [
+          1,
+          1,
+          2,
+          3,
+          3,
+          2,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "goal": {
+        "date": {
+          "year": 1824,
+          "month": 11,
+          "day": 1
+        },
+        "needs": [
+          "all_alive",
+          "home_never_flooded"
+        ]
+      }
+    },
+    {
+      "id": "summer_of_frost",
+      "title": "A summer of frost",
+      "line": "1 March 1824 to 1 April 1825",
+      "text": "A year such as 1816 was, the year without a summer: cold from May to September, with a killing frost in June, in July, in August and in September. Some crops stand a frost and some do not.",
+      "goal_text": "To come through: every Hale alive on 1 April 1825, and [[kg:200]] brought in from the garden before then.",
+      "opening": "Spring, 1824. The Hale family settles beside the creek. The old people on the road said the birds were late.",
+      "start": {},
+      "weather": {
+        "temp_shift_c_by_month": [
+          0,
+          0,
+          -1,
+          -2,
+          -3.5,
+          -4.5,
+          -4,
+          -3.5,
+          -3,
+          -2,
+          -1,
+          0
+        ],
+        "frost_days": [
+          [
+            6,
+            7
+          ],
+          [
+            7,
+            9
+          ],
+          [
+            8,
+            21
+          ],
+          [
+            9,
+            27
+          ]
+        ]
+      },
+      "goal": {
+        "date": {
+          "year": 1825,
+          "month": 4,
+          "day": 1
+        },
+        "needs": [
+          "all_alive",
+          "harvest"
+        ],
+        "harvest_kg": 200
+      }
+    }
+  ],
+  "needs": {
+    "all_alive": {
+      "met": "everyone living",
+      "not": "not everyone living"
+    },
+    "home_never_flooded": {
+      "met": "living in a house the creek has not been into",
+      "not": "still living where the creek comes in"
+    },
+    "harvest": {
+      "met": "the harvest was brought in",
+      "not": "the harvest fell short"
+    }
+  }
+}

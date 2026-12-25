@@ -50,6 +50,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("title"):
 		await _run_title()
 		return
+	if OS.get_cmdline_user_args().has("ways"):
+		await _run_ways()
+		return
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
 		return
@@ -4497,8 +4500,8 @@ func _run_title() -> void:
 	main.open_title(false, true)
 	title.press("new")
 	await _frames(6)
-	ok.call(title.page() == "new" and title.rows() == ["way:0", "back"] and sim.clock.date_text() == date0,
-		"New game lists the ways to play (one so far: %s) and has done nothing yet" % title.title_of("way:0"))
+	ok.call(title.page() == "new" and title.rows() == ["way:0", "way:1", "way:2", "back"] and sim.clock.date_text() == date0,
+		"New game lists the ways to play (%s; %s; %s) and has done nothing yet" % [title.title_of("way:0"), title.title_of("way:1"), title.title_of("way:2")])
 	await _shot("%s_3_a_new_game" % prefix)
 	title.press("way:0")
 	await _title_gone()
@@ -4510,6 +4513,34 @@ func _run_title() -> void:
 	ok.call(sim.list_states().any(func(e): return str(e.get("label", "")) == "Before a new world" and str(e.get("date", "")) == date0),
 		"the game that was being played is kept first, among the saves (%s)" % date0)
 
+	# A way to play with a goal (step 58): the flood year, from the New game page into its first morning.
+	main.open_title(false, true)
+	title.press("new")
+	await _frames(4)
+	if windowed:
+		(title._rows["way:1"] as Button).grab_focus()
+	else:
+		title._row_took_focus("way:1")
+	await _frames(4)
+	ok.call("To come through" in str(title._note.text), "under the list, what the way is and what it is to come through it: %s" % str(title._note.text).substr(0, 110))
+	await _shot("%s_8_a_way_with_a_goal" % prefix)
+	title.press("way:1")
+	await _title_gone()
+	await _frames(6)
+	ok.call(str(sim.scenario.get("id", "")) == "flood_year" and hud._announce.visible and "The flood year" in str(hud._announce_title.text),
+		"chosen: the flood year begins, and its first morning says what it is")
+	await _shot("%s_9_its_first_morning" % prefix)
+	while hud._announce.visible:
+		hud._close_announce()
+	_only_section("Game")
+	await _frames(4)
+	ok.call(hud._way_label.visible and "from this morning" in str(hud._way_label.text) and "to go" in str(hud._sec_tile["Game"]["summary"].text),
+		"the Game section and its tile say which game this is and how long is left (%s)" % str(hud._sec_tile["Game"]["summary"].text))
+	await _shot("%s_10_this_game" % prefix)
+	_only_section("")
+	main.open_title(false, true)
+	ok.call(title.detail("continue").begins_with("The flood year"), "and Continue names it: %s" % title.detail("continue"))
+	title.close(true)
 	# How to play: a page to read.
 	main.open_title(false, true)
 	title.press("how")
@@ -4545,4 +4576,140 @@ func _title_gone() -> void:
 	while main._title.is_open() and n < 900:
 		await process_frame
 		n += 1
+
+
+## Step 58: the two ways to play that have a goal, each played twice: as the family plays it by itself, and with the
+## one thing done that its goal asks of the player (a cabin on high ground; two gardens all in potatoes). The only
+## player actions are those, and a garden and a woodshed in the first week, as in the unattended run. Requests are
+## answered the open-handed way. `-- ways [prefix=ways]`.
+func _run_ways() -> void:
+	var prefix := _arg_value("prefix", "ways")
+	var hud = main._hud
+	hud.set_panel_collapsed(false, false)
+	# The flood year, by itself.
+	await _way_begin("flood_year")
+	_ways_to(5, 25, 15)
+	var home: Vector3 = main.homestead_position
+	_only_section("Journal")
+	_look(home + Vector3(4, 0, 2), 46.0, -30.0, 205.0)
+	await _settle()
+	await _shot("%s_1_the_creek_in_the_house" % prefix)
+	_ways_to(11, 1, 7)
+	_only_section("")
+	await _settle()
+	print("flood year, by itself: ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	await _shot("%s_2_came_through_in_part" % prefix)
+	# The flood year again, with a cabin staked on high ground on 20 March.
+	await _way_begin("flood_year")
+	_ways_to(3, 20, 9)
+	var spot := home
+	var best := -INF
+	for r in range(25, 66, 4):
+		for k in 36:
+			var a := TAU * k / 36.0
+			var p := home + Vector3(cos(a) * r, 0, sin(a) * r)
+			if main.placement_problem(p, 6.0, 5.0, -20.0) != "":
+				continue
+			var margin: float = sim.floor_above_banks({"type": "log_cabin", "position": {"x": p.x, "y": sim.terrain.height(p.x, p.z), "z": p.z}})
+			if margin > best:
+				best = margin
+				spot = p
+	var cabin := sim.place_structure("log_cabin", spot.x, spot.z, -20.0)
+	print("cabin staked ", sim.clock.date_text(), " at ", spot, ", floor ", snappedf(best, 0.1), " m above the banks")
+	var guard := 0
+	while guard < 24 * 150:
+		_ways_hour()
+		guard += 1
+		if sim.clock.hour == 10 and str(sim.find_building(cabin).get("status", "")) == "complete" and sim.move_home(cabin):
+			print("moved in ", sim.clock.date_text())
+			break
+	_ways_to(5, 25, 15)
+	_only_section("Journal")
+	var cab_pos: Vector3 = main.homestead_position
+	_look(cab_pos.lerp(home, 0.25), 52.0, -24.0, rad_to_deg(atan2(cab_pos.x - home.x, cab_pos.z - home.z)))
+	await _settle()
+	await _shot("%s_3_from_the_cabin" % prefix)
+	_ways_to(11, 1, 7)
+	_only_section("")
+	await _settle()
+	print("flood year, with a cabin: ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	await _shot("%s_4_came_through" % prefix)
+	# A summer of frost, by itself.
+	await _way_begin("summer_of_frost")
+	_ways_to(6, 7, 12)
+	_only_section("Journal")
+	var garden: Dictionary = sim.gardens()[0]
+	var gp := WorldData.vec3(garden["position"])
+	_look(gp + Vector3(0, 0.5, 0), 22.0, -32.0, 150.0)
+	await _settle()
+	await _shot("%s_5_a_frost_in_june" % prefix)
+	_ways_to(4, 1, 7)
+	_only_section("")
+	await _settle()
+	print("summer of frost, by itself: ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	await _shot("%s_6_the_harvest_fell_short" % prefix)
+	# A summer of frost again: a second garden, and every bed in potatoes.
+	await _way_begin("summer_of_frost")
+	home = main.homestead_position
+	var second := sim.place_structure("garden_plot", home.x + 26.0, home.z - 6.0, 0.0)
+	_ways_to(4, 10, 9)
+	for g in sim.gardens():
+		for bed in (g["garden"]["beds"] as Array).size():
+			sim.set_bed_plan(str(g["id"]), bed, "potatoes")
+	print("a second garden (", second, "), and every bed in potatoes from ", sim.clock.date_text())
+	_ways_to(8, 19, 12)
+	_only_section("Journal")
+	gp = WorldData.vec3(sim.gardens()[0]["position"]).lerp(WorldData.vec3(sim.find_building(second)["position"]), 0.5)
+	_look(gp + Vector3(0, 0.5, 0), 30.0, -38.0, 330.0)
+	await _settle()
+	await _shot("%s_7_potatoes" % prefix)
+	_ways_to(4, 1, 7)
+	_only_section("")
+	await _settle()
+	print("summer of frost, two gardens of potatoes: ", " / ".join(PackedStringArray(sim.Scenarios.result_lines(sim))))
+	await _shot("%s_8_came_through" % prefix)
+	quit(0)
+
+
+## Begins a way to play as New game does, reads its first notice away, and does what the unattended run does in the
+## first week: a garden and a woodshed by the house.
+func _way_begin(id: String) -> void:
+	sim.new_world(id)
+	await _frames(6)
+	while main._hud._announce.visible:
+		main._hud._close_announce()
+	sim.set_speed(0)
+	for i in 26:
+		_ways_hour()
+	var home: Vector3 = main.homestead_position
+	sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+	sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+	print("--- ", id, " from ", sim.clock.date_text())
+
+
+## An hour of a way to play: requests answered the open-handed way, notices read away while the way is running (the
+## one that ends it is left up, to be seen).
+func _ways_hour() -> void:
+	sim.step_hour()
+	for r in sim.requests.duplicate():
+		if str(r["status"]) != "pending":
+			continue
+		var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+		var pick := str(ids[0])
+		for want in ["share", "give", "gift", "lend", "trade", "accept", "yes"]:
+			if ids.has(want):
+				pick = want
+				break
+		main._hud._answer_request(str(r["id"]), pick)
+	if str(sim.scenario.get("state", "")) == "running":
+		while main._hud._announce.visible:
+			main._hud._close_announce()
+	sim.set_speed(0)
+
+
+func _ways_to(month: int, d: int, hour: int) -> void:
+	var guard := 0
+	while not (sim.clock.month == month and sim.clock.day == d and sim.clock.hour == hour) and guard < 24 * 400:
+		_ways_hour()
+		guard += 1
 

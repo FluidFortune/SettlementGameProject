@@ -65,6 +65,7 @@ const Succession = preload("res://scripts/simulation/succession.gd")
 const Pasture = preload("res://scripts/simulation/pasture.gd")
 const Traits = preload("res://scripts/simulation/traits.gd")
 const Director = preload("res://scripts/simulation/director.gd")
+const Scenarios = preload("res://scripts/simulation/scenarios.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
@@ -179,6 +180,10 @@ var dealings: Dictionary = {}
 ## arrangements it is bound to. And the valley's chronicle: the few lines a year that never fall off the journal.
 var director: Dictionary = {}
 var chronicle: Array = []
+## The way this game is being played (step 58; scripts/simulation/scenarios.gd): which, since when, the morning it is
+## to be looked at, and how it went. {} in a game from before step 58: the plain valley.
+var scenario: Dictionary = {}
+var scenario_rules: Dictionary = {}  # data/rules/scenarios.json, loaded on first use
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -277,10 +282,13 @@ func _ensure_rules() -> void:
 		terrain.setup(zone())
 
 
-func new_world() -> void:
+## A new game. way_id: which way to play (data/rules/scenarios.json); "" is the valley from 1824, as it has been.
+func new_world(way_id := "") -> void:
 	_ensure_rules()
+	var way: Dictionary = Scenarios.way(self, way_id if way_id != "" else Scenarios.PLAIN)
 	clock = Clock.new()
-	clock.from_dict(rules.get("start_date", {}))
+	var begins: Dictionary = Scenarios.start_date(self, way)
+	clock.from_dict(begins if not begins.is_empty() else rules.get("start_date", {}))
 	var hh: Dictionary = WorldData.load_json(HOUSEHOLD_PATH)
 	household = Household.new()
 	household.from_dict(hh)
@@ -304,6 +312,7 @@ func new_world() -> void:
 	weather_enabled = true
 	weather_rng.seed = int(weather_rules.get("random_seed", 4242))
 	weather = {}
+	scenario = Scenarios.fresh(self, way)  # before the first day's weather, which is already the way's own
 	_new_weather_day(true)
 	creek = {}
 	flood_history = []
@@ -337,6 +346,7 @@ func new_world() -> void:
 	dealings = {}
 	director = {}
 	chronicle = []
+	Scenarios.begin(self, way)  # what this way's wagon carried, the snow lying, who is on the road behind
 	# Three that a new world kept from the game played before it (found 24 Dec, when the same unattended run came out
 	# two ways): how foul the water was, and the days the animals were last tended and a pig last butchered.
 	water_conc = 0.0
@@ -359,9 +369,10 @@ func new_world() -> void:
 		_add_birth_history(m)
 		Household.add_history(m, clock.date_text(), "Settled at the homestead beside the creek")
 	_update_activities()
-	log_event("Spring, %d. The %s family settles beside the creek." % [clock.year, household.family_name])
+	log_event(str(way.get("opening", "Spring, %d. The %s family settles beside the creek." % [clock.year, household.family_name])))
 	world_loaded.emit()
 	changed.emit()
+	Scenarios.announce_start(self, way)
 
 
 func _add_birth_history(m: Dictionary) -> void:
@@ -442,6 +453,7 @@ func step_hour() -> void:
 		Property.day_start(self)
 		Succession.day_start(self)
 		Director.day_start(self)  # last: it looks at the valley as the morning leaves it (step 55)
+		Scenarios.day_start(self)  # and then the way to play: is this the morning it is looked at? (step 58)
 		_hay_warning_day()
 	Settlers.hour(self)
 	if crossed["day"]:
@@ -2714,12 +2726,12 @@ func _new_weather_day(first: bool) -> void:
 	if not weather_enabled:
 		return
 	var w := weather_rules
-	var mean := float((w.get("monthly_mean_temp_c", []) as Array)[clock.month - 1])
+	var mean := float((w.get("monthly_mean_temp_c", []) as Array)[clock.month - 1]) + Scenarios.temp_shift(self)
 	var sd := float(w.get("daily_temp_sd_c", 4.0))
 	var persist := float(w.get("temp_persistence", 0.6))
 	var anomaly := persist * float(weather.get("anomaly", 0.0)) + sqrt(1.0 - persist * persist) * sd * weather_rng.randfn(0.0, 1.0)
 	var temp := mean + anomaly
-	var p := float((w.get("monthly_wet_day_chance", []) as Array)[clock.month - 1])
+	var p := minf(float((w.get("monthly_wet_day_chance", []) as Array)[clock.month - 1]) * Scenarios.wet_factor(self), 0.95)
 	var was_wet := float(weather.get("precip_mm", 0.0)) > 0.0
 	if was_wet:
 		p += float(w.get("wet_spell_persistence", 0.35)) * (1.0 - p)
@@ -2727,8 +2739,8 @@ func _new_weather_day(first: bool) -> void:
 	var kind := "clear"
 	var heavy := false
 	if weather_rng.randf() < p:
-		heavy = weather_rng.randf() < float(w.get("heavy_chance_on_wet_day", 0.15))
-		var extreme := heavy and weather_rng.randf() < float(w.get("extreme_chance_on_wet_day", 0.025)) / maxf(float(w.get("heavy_chance_on_wet_day", 0.15)), 0.01)
+		heavy = weather_rng.randf() < float(w.get("heavy_chance_on_wet_day", 0.15)) * Scenarios.heavy_factor(self)
+		var extreme := heavy and weather_rng.randf() < float(w.get("extreme_chance_on_wet_day", 0.025)) * Scenarios.extreme_factor(self) / maxf(float(w.get("heavy_chance_on_wet_day", 0.15)), 0.01)
 		if extreme:
 			# A great storm: a nor'easter, or the tail of a hurricane.
 			mm = float(w.get("extreme_mm", 65.0)) * weather_rng.randf_range(0.8, 1.5)
@@ -3426,6 +3438,7 @@ func _complete_garden_work(task: Dictionary, m: Dictionary) -> void:
 			var boost := 1.0 + (float(compost_rules().get("yield_boost", 0.2)) if bool(bed.get("composted", false)) else 0.0)
 			var amount := snappedf(area * float(crop.get("yield_kg_per_m2", 0)) * float(bed["condition"]) * boost, 0.1)
 			var kept := add_food(crop_id, amount)
+			Scenarios.harvested(self, kept)  # a way to play may count what the garden gave (step 58)
 			var text := "%s harvested %s of %s from bed %d" % [who, tok("kg", amount), str(crop.get("label", crop_id)).to_lower(), i + 1]
 			if kept < amount - 0.05:
 				text += " — no room for %s of it" % tok("kg", amount - kept)
@@ -3459,6 +3472,11 @@ func _garden_day() -> void:
 	var freeze := _date_is(frost.get("ground_freezes", [12, 1]))
 	if first_frost and not gardens().is_empty():
 		log_event("First frost.")
+	# A frost out of season, in a way to play that has them (step 58): it takes what the first frost of autumn takes.
+	var odd_frost := Scenarios.frost_today(self)
+	var odd_took := 0
+	if odd_frost:
+		log_event("A frost in %s." % Clock.MONTH_NAMES[clock.month - 1])
 	for b in gardens():
 		var beds: Array = b["garden"]["beds"]
 		for i in beds.size():
@@ -3468,9 +3486,11 @@ func _garden_day() -> void:
 				continue
 			var crop: Dictionary = crops().get(bed["crop"], {})
 			var label := str(crop.get("label", "crop")).to_lower()
-			if (first_frost and bool(crop.get("frost_tender", false))) or freeze:
-				log_event("%s killed the %s in bed %d." % ["The frost" if first_frost else "The hard freeze", label, i + 1])
-				b["history"].append({"date": clock.date_text(), "event": "Lost the %s to %s" % [label, "frost" if first_frost else "the freeze"]})
+			if ((first_frost or odd_frost) and bool(crop.get("frost_tender", false))) or freeze:
+				log_event("%s killed the %s in bed %d." % ["The frost" if first_frost or odd_frost else "The hard freeze", label, i + 1])
+				b["history"].append({"date": clock.date_text(), "event": "Lost the %s to %s" % [label, "frost" if first_frost or odd_frost else "the freeze"]})
+				if odd_frost:
+					odd_took += 1
 				bed["state"] = "empty"
 				bed["crop"] = ""
 				bed["condition"] = 1.0
@@ -3486,6 +3506,8 @@ func _garden_day() -> void:
 				bed["state"] = "empty"
 				bed["crop"] = ""
 				bed["condition"] = 1.0
+	if odd_frost:
+		Scenarios.frost_took(self, odd_took)
 	world_changed.emit()
 
 
@@ -5071,6 +5093,7 @@ func to_dict() -> Dictionary:
 		"dealings": dealings.duplicate(true),
 		"director": director.duplicate(true),
 		"chronicle": chronicle.duplicate(true),
+		"scenario": scenario.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -5193,6 +5216,8 @@ func from_dict(d: Dictionary) -> bool:
 	features = (d.get("features", {}) as Dictionary).duplicate(true)
 	director = (d.get("director", {}) as Dictionary).duplicate(true)
 	chronicle = (d.get("chronicle", []) as Array).duplicate(true)
+	scenario = (d.get("scenario", {}) as Dictionary).duplicate(true)
+	Scenarios.loaded(self)
 	Director.loaded(self)
 	dealings = (d.get("dealings", {}) as Dictionary).duplicate(true)
 	if not d.has("dealings"):

@@ -134,6 +134,8 @@ var _valley_scroll: ScrollContainer
 var _valley_sub: Label
 var _director_label: Label  # the Game section: the director's last looks (step 55)
 var _title_up := false  # the title screen (scripts/ui/title_screen.gd) is over everything: the game waits
+var _way_caps: Label
+var _way_label: Label
 var _unit_buttons: Array = []  # the Game section's two, as [system, button]
 ## The experimental link to a language model (step 56; scripts/link/director_link.gd), set by main before the panel is built.
 var link: Node
@@ -1915,6 +1917,12 @@ func _sec_journal(box: VBoxContainer) -> void:
 
 func _sec_game(box: VBoxContainer) -> void:
 	_unit_buttons = []
+	# The way this game is being played, where it has a goal (step 58): what it is to come through, and how it stands.
+	_way_caps = _caps("This game")
+	box.add_child(_way_caps)
+	_way_label = _wrapping_label(12)
+	_way_label.theme_type_variation = "Muted"
+	box.add_child(_way_label)
 	box.add_child(_caps("Units"))
 	var units_row := HBoxContainer.new()
 	var units_group := ButtonGroup.new()
@@ -2063,6 +2071,10 @@ func _on_link_status() -> void:
 func _refresh_game() -> void:
 	if _director_label == null:
 		return
+	var way_lines: Array = sim.Scenarios.lines(sim)
+	_way_caps.visible = not way_lines.is_empty()
+	_way_label.visible = not way_lines.is_empty()
+	_way_label.text = Units.render(sim.our("\n".join(PackedStringArray(way_lines))))
 	var looks: Array = sim.Director.lines(sim, 3)
 	var text := "It looks once a week for a path to put to the household. Nothing has come forward yet."
 	if not looks.is_empty():
@@ -2461,10 +2473,11 @@ func _on_new_world() -> void:
 	start_new_world()
 
 
-## A new world, the game that was being played kept first among the saves.
-func start_new_world() -> void:
+## A new world, the game that was being played kept first among the saves. way_id: which way to play
+## (data/rules/scenarios.json; "" is the valley from 1824).
+func start_new_world(way_id := "") -> void:
 	sim.save_state("Before a new world", "before")
-	sim.new_world()
+	sim.new_world(way_id)
 	sim.save_game(true)
 
 
@@ -2624,7 +2637,16 @@ func _refresh_summaries() -> void:
 	_summary("Projects", "none" if staked_n == 0 else ("%d staked%s" % [staked_n, (", %d aside" % aside) if aside > 0 else ""]), UiTheme.INK3)
 	var last := str(sim.log_lines[sim.log_lines.size() - 1]) if not sim.log_lines.is_empty() else ""
 	_summary("Journal", last.get_slice(" · ", 0) if last != "" else "empty", UiTheme.INK3)
-	_summary("Game", "US units" if Units.system == "us" else "metric", UiTheme.INK3)
+	# The Game tile says how a way to play with a goal stands; else the units, as it did.
+	var way_state := str(sim.scenario.get("state", ""))
+	if way_state == "running":
+		var to_go: int = int(sim.scenario.get("goal_day", 0)) - sim.Scenarios.today(sim)
+		_summary("Game", "%d day%s to go" % [to_go, "" if to_go == 1 else "s"], UiTheme.GOLD)
+	elif way_state in ["came_through", "in_part", "lost"]:
+		_summary("Game", {"came_through": "came through", "in_part": "through in part", "lost": "not come through"}[way_state],
+			UiTheme.GREEN if way_state == "came_through" else (UiTheme.AMBER if way_state == "in_part" else UiTheme.RED))
+	else:
+		_summary("Game", "US units" if Units.system == "us" else "metric", UiTheme.INK3)
 	# The valley's tile: read from the record once a game day (and when the households change), not every refresh.
 	var vk := "%s|%d|%s" % [sim.clock.date_text(), sim.neighbors.size(), sim.household.plural()]
 	if vk != _valley_word_key:

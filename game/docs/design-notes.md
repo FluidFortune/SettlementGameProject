@@ -1583,6 +1583,68 @@ Curling and Timber Rumble; Murder Hockey's and Cascades: World Wandering's are n
   title screens, which aren't public; whatever those have that the three seen don't is not here. The face of the
   name is the owner's to say. The first version's card is gone, not kept as a choice.
 
+## The first ways to play: the flood year, a summer of frost (24 Dec, step 58)
+
+Owner, 24 Dec: "I'm considering scenarios. These were fun things in the earlier SimCity games." Shown the title
+screen and asked whether to publish it: "Yes and build the next step." The next step in the order told him was the
+first scenarios on the valley, of its own time, with what the simulation has.
+
+- **What a way to play is.** A place and a year to start from, what happens there, a goal with a date, and a measure
+  of how it went (`data/rules/scenarios.json`, read by `scripts/simulation/scenarios.gd`). The first on the list is
+  the valley from 1824: no goal, no end, the game as it was. A game from before this step is that one.
+- **The rule that keeps it honest.** Nothing happens in a way to play that the simulation has no rules for. A way
+  changes numbers the simulation already uses (what the wagon carried, the snow lying, how much likelier a wet day
+  is, the degrees a month is colder, the days of frost) and names a morning on which the household is looked at. It
+  adds no event of its own. Its weather is its own only until that morning; then the valley's own again.
+- **What a goal can ask.** The family feeds, warms and waters itself without being told, and comes through a hard
+  winter by itself: that was built on purpose (step 45, "They should do SOMETHING"). So "everyone alive" is asked of
+  every way, and is not the test. The test is something that is the player's to decide: where the family lives,
+  what is planted and how much.
+- **The flood year** (1 March to 1 November 1824). Eighteen inches (45 cm) of snow lying on the first morning; from
+  March to July a wet day is up to 1.6 times likelier, a heavy one 2.2 times, a great storm 3 times. Goal: every Hale
+  alive, and living in a house the creek has not been into. Played by the family itself: the creek bursts its banks
+  five times (10 and 12 March, 11 April, 8 May, 25 May); on 25 May the water is in the house, the garden and the
+  woodshed; came through in part. With a cabin staked on 20 March on the ground that stands 8.6 m above the banks,
+  and the family moved in on 11 May: came through.
+- **A summer of frost** (1 March 1824 to 1 April 1825). A year such as 1816 was: each month from March to November
+  colder by 1 to 4.5 degrees C (June the most), and a frost on 7 June, 9 July, 21 August and 27 September, which
+  takes what the first frost of autumn takes (the tender crops: beans and corn). Goal: every Hale alive, and 200 kg
+  (440 lb) brought in from the garden. By itself, on the plan a garden comes with: the beans and corn are killed in
+  June, planted again, and killed in July; 60 kg of potatoes; came through in part. With a second garden and every
+  bed in potatoes: 240 kg, nothing lost to frost; came through. (Potatoes, then turnips in the same beds: 319 kg.)
+- **The measure**, taken once on that morning and kept in the save: who is living of those who began and who died
+  when; each thing asked, met or not; days of food, firewood and water in hand; of the animals they came with, which
+  are living; what came in from the garden; frosts out of season and the beds they took; how often the creek burst
+  its banks; any neighbours who came and how they fared; the count of dealings; and the line of The valley so far.
+  Three words for how it went: came through, came through in part, did not come through. It is said in a notice,
+  written in the journal and the chronicle, and stays in the Game section. Then the game goes on.
+- **Where it shows.** New game on the title screen lists the ways, each with its dates, and under the list what it
+  is and what it is to come through it; Continue names a way that has a goal. In the game: a notice the first
+  morning; "This game" at the head of the Game section; the Game tile counts the days to go.
+- **Tried and set aside: the late start** (the Hales reaching the claim in autumn, the Pratts three days behind).
+  It plays well: no hay, the pigs butchered, the Pratts shooting deer all winter. But it is no test. From 1 October
+  every Hale comes through by themselves and the cow starves on 28 December whatever is done (the grass is past
+  cutting, and nobody has hay to sell in 1824). From 1 September the family makes enough hay by itself. From
+  8 September it makes 1,038 kg and loses the cow; asked for two more loads every morning it makes 1,117 kg, loses
+  the cow all the same, and eats all four pigs. Nothing the player decides changes how it ends. Not listed.
+- **Not built, and why: the hungry winter.** In this valley a winter is only a test where there are neighbours in
+  want: whom the Hales feed, and what the valley is by April. That needs a valley with families in it to start from
+  (a start record, made by playing the game forward and kept as data), which is the next piece. A fever likewise
+  wants a peopled valley.
+- **Checked.** 19 new checks (1,166 in all): the list; the plain valley unchanged and unlooked at; each way played
+  both ways, as above, to its morning; saved and loaded mid-way; looked at once only; the household dying ends it.
+  Unattended runs with round trips, all "no problems": the owner's valley a year on from October 1827, and each way
+  played both ways (`soak.gd -- way=<id> [play=cabin | play=hardy,turnips]`). The title screen's checks are now 36
+  in a window, 34 without.
+- **Found on the way.** A bed's plan set before the garden is dug is lost when it is dug (the beds come with the
+  usual plan): the unattended player sets it every morning, and the check after the digging. A litter born during
+  the year made "seven of four pigs": the measure counts only the animals that came. The creek bursts its banks in
+  an ordinary year too (once or twice): what the flood year adds is the water reaching the house.
+- **Not done, and known.** Two ways with a goal, not three. Both are the Hales' first year alone, so the dealings
+  and the valley's record have little to say in them. The dates of the floods and frosts are the same every time
+  (the weather has its own seed): a second playing knows 25 May is coming. No way yet changes who the family is or
+  where the claim lies.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
@@ -2130,6 +2192,8 @@ hurricanes, tornados, even post-missle/nuclear strike) would be interesting chal
 - *The opening screen is the frame for the other two.* **Built, step 57.** New game there lists the ways to play;
   a choice of land and each scenario become lines of that page as they are built. (The director's link stays in the
   Game section: it is an experiment, not a thing to meet at the door.)
+- **The first two are built (step 58, "The first ways to play", above): the flood year and a summer of frost.** What
+  was said before them:
 - *A scenario* is a place and a year to start from, what happens there, a goal with a date, and a measure. Built on
   24 Dec and ready to carry it: the director brings what happens (an opening can be an event with no good answer),
   and The valley so far with the count of dealings is a measure. A new world is new now (step 55), which a scenario
@@ -2143,9 +2207,9 @@ hurricanes, tornados, even post-missle/nuclear strike) would be interesting chal
   terrain later (already so decided, 24 Dec): elevation and water from public surveys; the woods and grass of 1824
   by rule, since nobody mapped them; map data's terms (OpenStreetMap asks credit and share-alike) looked at before
   anything ships.
-- *Order proposed:* the opening screen (done, step 57); the first scenarios on the valley; the country; a made
-  landscape; real places; the city's scenarios when there is a city. His to change. *Open:* the first scenarios and
-  their goals.
+- *Order proposed:* the opening screen (done, step 57); the first scenarios on the valley (two done, step 58); a
+  peopled valley to start from, and with it the hungry winter and a fever; the country; a made landscape; real
+  places; the city's scenarios when there is a city. His to change.
 
 **Unreal for Settlement? Not for now (owner, 24 Dec).** "Also what would be the requirements if we moved this to
 Unreal Machine? I think I want to stay in GoDot for now. Licensing becomes more complicated once the game goes to
