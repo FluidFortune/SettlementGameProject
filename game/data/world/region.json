@@ -220,16 +220,16 @@
       "floor_share": 0.1
     },
     "creek": {
-      "name": "Hale's Creek",
+      "name": "the creek",
       "head_km_north": 6.0,
       "mouth_km_south": 7.0,
       "into": "the river",
       "watershed_km2": 32,
-      "note": "The creek's catchment above the valley is the 32 square kilometres that creek.json has always turned into flow. 'watershed' is its line, in kilometres east and south of the valley's middle. line_up and line_down are the creek beyond the nine squares, to its head and to the river, in the same measure.",
+      "note": "The creek's catchment above the valley is the 32 square kilometres that creek.json has always turned into flow. 'watershed' is its line, in kilometres east and south of the valley's middle. line_up and line_down are the creek beyond the nine squares, to its head and to the river, in the same measure. The creek has no name of its own in the game yet (the owner's to give, with the river's and the county's).",
       "line_up": [
         [
-          0.2,
-          -1.15
+          0.11,
+          -1.2
         ],
         [
           0.15,
@@ -250,7 +250,7 @@
       ],
       "line_down": [
         [
-          -0.05,
+          -0.16,
           1.4
         ],
         [
@@ -330,6 +330,10 @@
       "note": "The river the creek joins. Its name is wanted (the owner's to give). Its line, in kilometres east and south of the valley's middle.",
       "line": [
         [
+          -13.0,
+          5.7
+        ],
+        [
           -9.0,
           6.1
         ],
@@ -363,8 +367,8 @@
       "note": "The road comes up from the river and goes on past the valley, over the height of land to Carrow. In the valley it is the wagon trail of 1826 (roads.json); beyond the valley's edge it is drawn once that trail is cut. Its line beyond the nine squares, in kilometres east and south of the valley's middle.",
       "line_up": [
         [
-          0.25,
-          -1.15
+          0.2,
+          -1.2
         ],
         [
           0.35,
@@ -441,7 +445,7 @@
       },
       {
         "id": "hill_farms",
-        "name": "the hill farms to the north",
+        "name": "the hill farms",
         "kind": "farms",
         "x_km": 3.2,
         "z_km": -9.5,

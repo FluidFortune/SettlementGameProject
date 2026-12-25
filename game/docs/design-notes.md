@@ -1864,6 +1864,100 @@ written." And while it was being built: "We should probably make sickness a rule
   the door by the player's own answer while the household keeps to itself. The three ways with a goal start with it
   off; whether the hungry winter should have a fever in it is the owner's to say. In a tool's game (and so in the
   valley's record, the tests and the pictures of earlier steps) nothing is abroad before October 1830.
+- **How often it comes: the owner's answer** (25 Dec, asked whether it is too seldom, about right or too often):
+  "I think that's probably about right. Won't know without playing the scenario." So the numbers stand as built
+  until he has played it; the question stays open on the tree with his answer.
+
+## The country round the valley (25 Dec, step 61)
+
+Owner, 24 Dec, asked "Want me to start on the land round the valley next, from the 1828 plan?": "Yes." The plan
+(`docs/plan-1828-the-country.md`, section 9): "The country. The region record (nine zones and the sketch). The land
+drawn beyond the valley's edge, plainly: ground and woods. A map in the side panel. Nothing to do out there yet."
+And of the hills, the same day: "Yes make up the hills. However using real terrain should be a future feature and we
+have shown the path with Open Street Maps."
+
+- **What there was.** One zone, 768 m square, and the world ended at its edge: the view stopped there, and beyond
+  the last hillside was sky. The creek had 32 km² of hills above it as a number; people came "up from the river
+  towns" and wagons from Haldane, and none of it was anywhere.
+- **The region record** (`data/world/region.json`). Nine zones now: the valley (`status: settled`) and eight of
+  land round it (`unsettled`), each 768 m, with the ids the 1955 pack had already given them. And a new entry,
+  `country`: the numbers of the land's shape, the woods, and a sketch of what lies beyond the nine squares in
+  kilometres east and south of the valley's middle: the creek to its head (6 km north) and to the river (7 km
+  south), the line of its watershed (the 32 km² `creek.json` has always turned into flow: the line encloses
+  32.0), the river, the road's line to its two ends, and ten places the game already speaks of, each with a
+  distance and a way to it. `scripts/simulation/country.gd` reads it (static functions on the simulation).
+- **The land's shape** (`terrain.gd`, `setup_country`). Inside the zone nothing is used of it: the valley's ground is
+  what it was to the last digit (a check compares 3,721 points with a terrain that has no country, the edges among
+  them; the required soak ends at the fingerprint it had). Beyond the edge the same valley carries on, and over 150 m
+  the country's own shape takes hold:
+  - *The hills ease into uplands.* In the valley the hillsides climb at one slope for ever (9 in 100), which a
+    kilometre out would be a wall 127 m high. Beyond the edge the slope eases off (it has run its course in about
+    900 m) and broad hills and hollows come in over it (26 m either way), with the ground rising a little to the
+    north. A kilometre west of the creek the land stands at 96 m. The nine squares run from -12 m to 121 m.
+  - *The creek's general line bends*: 120 m east going north, 140 m west going south, each over the 768 m of a
+    square. Its windings go on as in the valley, and its bed keeps the same fall (23 m across the nine squares).
+    Far from the creek the land is measured from the general line, not from each winding (which in the valley
+    leaves ribs up the hillsides that would grow with distance).
+  - *The floor by the reach.* North of the valley a flat (the floor 78 m either side of the creek, against 34 in
+    the valley) and then the floor closing in toward the narrows (20 m). South, a narrow quick reach, and then the
+    meadows below: the floor 204 m either side, rising only 1 in 100, so that a hundred metres from the creek the
+    ground is a metre above the banks. These are the places the plan's later steps are for (the beaver meadow and
+    the ditch head above; the mill seat and the meadows below). Nothing is at any of them yet.
+- **Drawn plainly** (`scripts/world/country_view.gd`): the ground of the eight squares in 16 m squares, with 2 m
+  squares (the valley's own) in a ring round the valley, so the two meet with no gap, and along the creek, so its
+  channel and banks are drawn (the first try drew the far creek as a row of puddles: a channel 3.5 m wide does not
+  show on a 16 m grid). Where a fine square lies against a coarse one its edge is kept straight between the coarse
+  square's corners. 9,520 trees stand on the hillsides (24 to the hectare, one in ten on the floor), none in the
+  valley, which has its own, each one counted. The creek goes on above and below at the valley's level, frozen
+  when it is frozen; the road goes on from the two ends of the valley's own once that is cut, keeping to the foot
+  of the hill above the ground the creek floods, laid on the ground as it is drawn. Snow whitens it with the
+  valley. It is built once when the game starts (1.1 s on the workspace's two slow cores).
+- **And land beyond the nine squares, as far as the haze** (not in the plan). Drawing eight squares only moved the
+  world's edge 768 m further off: drawn back, the view showed the country as a table with sky beyond its rim. So the
+  ground goes on another 2.5 km each way in 64 m squares, with no trees (the hillsides a darker green for their
+  woods). Nothing is ever done out there. It is so that the view never comes to an edge.
+- **The view.** With the land drawn the view may move out over the eight squares and draw back to 950 m (460
+  before). Up to the old furthest view fair-weather haze is exactly as it was; past it the haze thins as the view
+  draws back, or the country would be lost in it. A box in the Game section, "Draw the land round the valley"
+  (kept with the settings), turns it off: then the view keeps to the valley as before.
+- **What it costs to draw.** 271,394 triangles and 5 draws more (108,144 of ground, the rest the trees). The plan
+  says "the frame time on the MacBook Air is measured before and after the land beyond is drawn": that can only be
+  done on the MacBook Air, so the Game section has a button, "Measure the drawing", which takes six seconds from
+  where the view is (three with the land hidden, three with it drawn, the frame rate let run free) and says both.
+  Here there is no graphics card: the workspace draws in software on two cores, half a second to a frame. Two
+  runs gave, without the land and with it: from the house 503 and 555 ms a frame, then 566 and 658; drawn back as
+  far as the view went before, 481 and 590, then 588 and 617; drawn back as far as it goes now, 281 and 413, then
+  289 and 520. The two runs differ from each other by as much as the land costs. They are no guide to a real
+  machine, and are not offered as one.
+- **The map** (`scripts/ui/country_map.gd`, in the Land section under the claim's own lines and buttons). Two
+  scales. *Round the valley*: the nine squares, the creek, the valley floor by the reach, the road, the houses
+  (the Hales' in gold), with what lies up the creek and down it. *To the river*: the watershed's line, the creek
+  from its head to the river, the road to Carrow and to Haldane (dashed until the valley's is cut), the nine squares
+  small. Under it, in words: the squares; the creek, where it rises and comes out and what it drains; the places
+  beyond the map. Nothing on it can be pressed yet.
+- **Names.** The creek has no name in the game and the record gives it none ("the creek"). The river's and the
+  county's are wanted too. Haldane and Carrow are still placeholders. All the owner's to give.
+- **Nothing happens out there, and nothing is saved of it.** No record is in any square but the valley. A save
+  holds nothing new: the country is in the region record, so a game saved before step 61 loads into it and plays
+  on from where it was.
+- **Checks.** 1,236 to 1,255 (`test_country`, 19). The required soak (from the 1827 save, a year, seed 3, round
+  trips): "no problems", fingerprint `fcf80f092a6cc8310e729f69c4a3708c`, as before step 61. And the drawing's own
+  checks, which need the scene: `playthrough_shots.gd -- country dry` (17, "0 failed"): no place in the far ground
+  has two heights; no fine edge hangs off a coarse one (the check fails when the straightening is taken out); the
+  ring has the valley's heights along its edge; the road lies on the drawn ground; the woods keep out of the
+  valley and the creek; the view's bounds with the land drawn and not; the map and the box.
+- **What looking caught.** (1) The far creek as a row of puddles, above. (2) The far road and the far trees drawn
+  inside out: the road could not be seen at all, and the trees were black. Wound the right way. (3) The far road
+  under the drawn ground wherever a coarse square stood above the true ground: laid on the ground as drawn. (4) The
+  edge of the nine squares, above. (5) Under snow at midday on a clear day the land is one white from the door to
+  the skyline and the hills cannot be made out. That is the valley's own snow, carried on; left as it is, and the
+  picture of the country under snow is taken at three in the afternoon. (6) The map did not fit the panel at the
+  pictures' size (the open section has 200 px of room at 1280 by 720): it is under the claim's lines, and scrolled
+  to; on a bigger window it is all there.
+- **Left for later.** Travellers still come into being at the valley's edge and go out of being at the other:
+  the road beyond is scenery. The far trees are not felled and nothing grows out there. The squares have names
+  and nothing in them: the sites come next (the plan's next step). Real ground instead of made-up hills is a
+  future feature (owner), and the region record made for these hills is the one real ground would fill.
 
 ## Considering (not built yet — shape later steps around these)
 
@@ -2465,6 +2559,10 @@ shown the path with Open Street Maps."
   have shown the path with Open Street Maps": the Los Angeles County map, whose streets, water and buildings are from
   OpenStreetMap and whose ground is the USGS 3DEP survey's. So the region record made for the invented hills has to be
   one that real ground can fill (plan §11).
+- *The country: built, 25 Dec (step 61).* The nine squares, the sketch beyond them, the land drawn, a map. See "The
+  country round the valley" above. Next in the plan's order: the sites in the land, and finding them. Still wanted
+  from him: the creek's name, the river's, the county's; and what the frame time is on the MacBook Air (the Game
+  section's button says).
 - *The meadows below: decided.* The families decide, the Hales' voice among them; if the Hales have turned out
   authoritarian, the Hales settle it alone. (29 Nov had it coming: each household's position from its circumstances,
   and Abel arguing for private ownership "may fit later if he turns out to be 'that guy'".) It would be the first thing

@@ -236,13 +236,22 @@ when a quarter are down. The switch is in the Game section and saved with the ga
 ways without a goal, off in older saves and in the three ways with a goal. Off, the game is as it was (measured).
 A game a person starts has its own luck with it. **Known gaps:** one sickness; the numbers are estimates; no way to
 play is built on it; neighbours watch only with the Hales; in an unattended game nothing is abroad before 1830.
-**Proposed order for the rest:** the country; a made landscape (seeded, checked for what the simulation needs);
-real places; a city's scenarios when there is a city; a way to play with a fever in it, now that there is a rule.
+**Built (step 61): the country round the valley** (the 1828 plan's first step; owner: "Yes make up the hills").
+The region is nine squares now, the valley and eight of land round it, with a sketch of what lies beyond: the creek
+from its head to the river, its watershed, the road's two ends, the places people speak of. The land is drawn
+beyond the valley's edge: ground, woods, the creek and the road going on, and land as far as the haze past the nine
+squares; the view moves out over it and draws back twice as far. A map in the Land section at two scales. A box to
+not draw it, and a button to measure what drawing it costs. Inside the valley not a digit of the ground is changed
+(measured). **Known gaps:** nothing can be done out there; travellers still appear at the valley's edge; the frame
+time on the MacBook Air is the owner's to measure (the button); the creek, the river and the county have no names.
+**Proposed order for the rest:** the sites in the land, and finding them (the plan's next step); the meadows below;
+a made landscape (seeded, checked for what the simulation needs); real places; a city's scenarios when there is a
+city; a way to play with a fever in it, now that there is a rule.
 **Known gaps they would meet:** no fire, drought or storm in the simulation; nothing at the scale of a town. See
 design-notes, "The title screen", "The first ways to play", "A valley with families in it to start from, and the
-hungry winter", "A rule for sickness, with its switch" and Considering.
+hungry winter", "A rule for sickness, with its switch", "The country round the valley" and Considering.
 
-## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the land not started
+## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the country drawn (step 61)
 The main game stands at step 53 (3 Dec); the three weeks since went to the scenarios. Back on it, the owner: the
 county map shows how far a development can be built out; settlements should take on traits as time passes; the
 water sources, the canyons that become reservoirs and the creeks that become flood channels "exist in 1824" and "serve

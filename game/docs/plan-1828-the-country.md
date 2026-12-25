@@ -1,7 +1,8 @@
 # The country round the valley: a plan for 1828
 
-**A plan for the owner to read (22 Dec 2026). Nothing in it is built.** Each part is his to take, change or set
-aside. It is how I read what he said that night about the region and traits that emerge (design-notes, Considering).
+**A plan for the owner to read (22 Dec 2026).** When it was written nothing in it was built. Since then two of its
+steps are: the valley so far (step 54, 24 Dec) and the country (step 61, 25 Dec; section 9 says what was built).
+The rest is not. Each part is his to take, change or set aside. It is how I read what he said that night about the region and traits that emerge (design-notes, Considering).
 Two corrections, 24 Dec: the sites are counted right (eight in the land, and the narrows beyond it), and the road's
 upper end has the name the game already gives it, Carrow. His answers of the same day are in section 13.
 
@@ -159,6 +160,14 @@ whatever numbers the build log gives them. The beaver meadow waits.
 
 - **54. The country.** The region record (nine zones and the sketch). The land drawn beyond the valley's edge,
   plainly: ground and woods. A map in the side panel. Nothing to do out there yet.
+  **Built, 25 Dec, as step 61.** As written, and with four things the plan did not say. The creek and the road are
+  drawn going on beyond the valley (the road once the valley's own is cut). Past the nine squares the land goes on
+  to the haze, because eight squares alone only moved the world's edge further off. The view moves out over the
+  eight squares and draws back to 950 m, and a box in the Game section turns the far land off. And the frame time:
+  it can only be measured on your MacBook Air, so the Game section has a button that measures it from where you
+  are looking and says both numbers. The land's shape gives the later steps their places: a flat above the valley
+  (the beaver meadow, the ditch head), a quick narrow reach below it (the mill seat) and wide low meadows below
+  that. Nothing is at any of them yet. The creek has no name in the game, and I gave it none.
 - **55. Sites, and finding them.** The eight sites in the land; the three levels of knowing; found by the way, by
   report and on purpose.
 - **56. The meadows below.** Hay and pasture off the home zone, and whose they are.

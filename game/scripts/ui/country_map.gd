@@ -110,7 +110,10 @@ func _draw_land() -> void:
 		var name: String = SHORT.get(str(zn.get("id", "")), str(zn.get("name", "")))
 		var home2: bool = str(zn.get("id", "")) == str(sim.active_zone)
 		var c: Vector2 = to.call(float(zo2.get("x", 0)), float(zo2.get("z", 0)))
-		_text(c + Vector2(4.0, 11.0), name, UiTheme.GOLD if home2 else UiTheme.INK3, 9)
+		# (the creek and the road run down the middle squares: their names are set in two lines, clear of them)
+		var parts: PackedStringArray = name.split(" ") if int(zn.get("grid", [0, 0])[0]) == 0 else PackedStringArray([name])
+		for n in parts.size():
+			_text(c + Vector2(4.0, 11.0 + 10.0 * n), parts[n], UiTheme.GOLD if home2 else UiTheme.INK3, 9)
 	# where the creek and the road go on to
 	var ends: Dictionary = sim.Country.road_ends(sim)
 	var narrows: Dictionary = sim.Country.place(sim, "narrows")
@@ -137,6 +140,10 @@ func _draw_country() -> void:
 	var hi := Vector2(7.4, 8.3)
 	var pad := 8.0
 	var k := minf((size.x - pad * 2.0) / (hi.x - lo.x), (size.y - pad * 2.0) / (hi.y - lo.y))
+	# (the panel is wider than the sketch is tall: more of the country is shown to east and west)
+	var half_w := maxf((size.x - pad * 2.0) / k / 2.0, hi.x)
+	lo.x = -half_w
+	hi.x = half_w
 	var o := Vector2((size.x - (hi.x - lo.x) * k) / 2.0, (size.y - (hi.y - lo.y) * k) / 2.0)
 	var to := func(p) -> Vector2: return o + (Vector2(float(p[0]), float(p[1])) - lo) * k
 	var frame := Rect2(o, (hi - lo) * k)
@@ -179,8 +186,11 @@ func _draw_country() -> void:
 	for p in road.get("line_down", []):
 		rl.append(to.call(p))
 	var cut: bool = not sim.Country.valley_road(sim).is_empty()
+	var shown_end := o + frame.size
 	if rl.size() >= 2:
 		var shown := _clip(rl, frame)
+		if shown.size() >= 1:
+			shown_end = shown[shown.size() - 1]
 		if cut:
 			draw_polyline(shown, ROAD, 1.3, true)
 		else:
@@ -202,14 +212,19 @@ func _draw_country() -> void:
 		_text(at + Vector2(5.0, 3.0), str(pl.get("name", "")), UiTheme.INK2, 9)
 	_text(sq.position + Vector2(sq.size.x + 5.0, sq.size.y / 2.0 + 3.0), "the valley", UiTheme.GOLD, 9)
 	if river.size() >= 2:
-		_text(to.call([-7.0, 7.45]), str((c.get("river", {}) as Dictionary).get("name", "the river")), Color(UiTheme.CYAN, 0.9), 9)
-	_text(to.call([2.3, -4.0]), "its watershed", Color(UiTheme.CYAN, 0.7), 9)
+		_text(to.call([lo.x + 0.4, 7.6]), str((c.get("river", {}) as Dictionary).get("name", "the river")), Color(UiTheme.CYAN, 0.9), 9)
+	_text(to.call([4.1, -3.3]), "its watershed", Color(UiTheme.CYAN, 0.7), 9)
 	var up_end: Dictionary = ends["up"]
 	var down_end: Dictionary = ends["down"]
 	var how := "" if cut else " (no road yet)"
 	_text(Vector2(o.x + 4.0, o.y + 12.0), "↖ %s %s%s" % [str(up_end.get("name", "")), _dist(float(up_end.get("km", 0.0))), how], ROAD, 10)
+	# (the road's lower end: named in the corner it makes for, to the right of where the road and the river leave)
 	var dn := "%s %s ↘" % [str(down_end.get("name", "")), _dist(float(down_end.get("km", 0.0)))]
-	_text(Vector2(o.x + frame.size.x - _text_width(dn) - 4.0, o.y + frame.size.y - 5.0), dn, ROAD, 10)
+	var dn_x := o.x + frame.size.x - _text_width(dn) - 6.0
+	var dn_y := o.y + frame.size.y - 6.0
+	if shown_end.x > dn_x - 8.0:
+		dn_y -= 30.0  # (a narrow panel: the name goes above the lines instead)
+	_text(Vector2(dn_x, dn_y), dn, ROAD, 10)
 	_scale_bar(Vector2(o.x + frame.size.x - 6.0, o.y + 16.0), k * (1.0 if Units.is_metric() else 1.609344), true)
 
 

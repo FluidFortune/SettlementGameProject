@@ -107,6 +107,11 @@ static func far_road(sim) -> Array:
 	return lines
 
 
+## A name as it begins a sentence ("the creek" → "The creek"; a proper name is left as it is).
+static func _cap(name: String) -> String:
+	return name.left(1).to_upper() + name.substr(1)
+
+
 ## "1.5 mi" or "2.4 km", by the units the game is shown in.
 static func distance_text(km: float, metric: bool) -> String:
 	var v := km if metric else km / KM_PER_MILE
@@ -126,13 +131,13 @@ static func lines(sim, metric: bool) -> Array:
 	out.append("Nine squares: the valley, and eight of land round it, %s across. Nobody lives out there, and nothing can be done there yet." % distance_text(side, metric))
 	var creek: Dictionary = c.get("creek", {})
 	var ws := watershed_km2(sim)
-	out.append("%s rises %s to the north and comes out into %s %s to the south. Above the valley it drains %s." % [str(creek.get("name", "The creek")),
+	out.append("%s rises %s to the north and comes out into %s %s to the south. Above the valley it drains %s." % [_cap(str(creek.get("name", "the creek"))),
 		distance_text(float(creek.get("head_km_north", 0.0)), metric), str(creek.get("into", "the river")), distance_text(float(creek.get("mouth_km_south", 0.0)), metric),
 		("%d km²" % roundi(ws)) if metric else ("%s sq mi" % str(snappedf(ws / (KM_PER_MILE * KM_PER_MILE), 0.1)))])
 	var far: Array = []
 	for p in places(sim):
 		if float(p.get("km", 0.0)) >= 10.0:
-			far.append("%s, %s %s" % [str(p.get("name", "")), distance_text(float(p.get("km", 0.0)), metric), str(p.get("way", ""))])
+			far.append("%s (%s, %s)" % [str(p.get("name", "")), distance_text(float(p.get("km", 0.0)), metric), str(p.get("way", ""))])
 	if not far.is_empty():
 		out.append("Further off: " + "; ".join(PackedStringArray(far)) + ".")
 	return out

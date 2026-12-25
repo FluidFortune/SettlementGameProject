@@ -115,6 +115,21 @@
   is given its own in `hud.gd`). To see it at work: `soak.gd -- way=valley_1826 years=2 seed=1 roundtrip sick=luck:9`
   ("no problems"; two outbreaks), and `playthrough_shots.gd -- sickness luck=97` for the pictures. A new sickness is
   a new entry in the rules file; nothing comes into the valley except with people who stop, while it is abroad.
+- The country round the valley (owner, 24 Dec: "Yes make up the hills. However using real terrain should be a future
+  feature"; plan in `game/docs/plan-1828-the-country.md`): `data/world/region.json` has nine zones (the valley, and
+  eight of land round it) and a `country` entry (the land's shape, the woods, and a sketch beyond the nine squares:
+  creek, watershed, river, road, places); `scripts/simulation/country.gd` reads it; `terrain.gd` carries the ground
+  on beyond the zone's edge. **Inside the zone the ground must stay what it was to the last digit**, and the valley
+  must play exactly as before until something out there is used: after a change to the land's shape or the region
+  record, `test_country` must pass and the required soak must end at the fingerprint it had. Nothing is worked out
+  hour by hour beyond the valley, and nothing of the country is in a save. It is drawn by
+  `scripts/world/country_view.gd` (coarse squares, fine ones round the valley and along the creek, land to the haze
+  beyond the nine) and mapped by `scripts/ui/country_map.gd` (Land section); after a change to either or to the
+  view's bounds: `godot --headless --path game -s res://tools/playthrough_shots.gd -- country dry` must end
+  "0 failed", and look at the pictures (`-- country` under xvfb, screen 1280x960). The frame time on the owner's
+  MacBook Air is his to measure (Game section, "Measure the drawing"): numbers from the workspace's software
+  drawing are no guide to it; say so wherever they are shown. The creek, the river and the county have no names
+  yet, and Haldane and Carrow are placeholders: all the owner's to give; do not invent any.
 - The engine stays Godot for now (owner, 24 Dec: "I think I want to stay in GoDot for now"). Unreal is tried only for
   the look of the Los Angeles scenario, on his MacBook Pro; nothing of Settlement is ported.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).

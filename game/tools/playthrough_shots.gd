@@ -4909,6 +4909,35 @@ func _run_country() -> void:
 	print("the land round the valley: %d triangles of ground, %d trees; road beyond the valley: %s" % [view.ground_triangles, view.trees,
 		"drawn" if not sim.Country.far_road(sim).is_empty() else "none yet"])
 	_only_section("")
+	if _arg_value("only", "") == "snow":
+		main.set_draw_country(true)
+		await _country_snow(prefix, mid)
+		quit(0)
+		return
+	if _arg_value("only", "") == "view":
+		# The Game section's part on the view: the box, the button, and what the button says when it has measured.
+		main.set_draw_country(true)
+		_look(home, 70.0, -18.0, 200.0)
+		_only_section("Game")
+		await _frames(6)
+		var scr: ScrollContainer = hud._pane_scroll
+		scr.scroll_vertical = maxi(int(hud._country_check.global_position.y - scr.global_position.y) + scr.scroll_vertical - 40, 0)
+		await _settle()
+		hud._measure_button.pressed.emit()
+		await _frames(3)
+		await _shot("%s_view_measuring" % prefix)
+		while hud._measure_button.disabled:
+			await process_frame
+		await _frames(4)
+		print("the Game section says: ", hud._measure_label.text)
+		await _shot("%s_view_measured" % prefix)
+		quit(0)
+		return
+	if _arg_value("only", "") == "maps":
+		main.set_draw_country(true)
+		await _country_maps(prefix, mid)
+		quit(0)
+		return
 	# 1. As far back as the view ever went, with the land beyond not drawn: the valley's edge, and nothing.
 	main.set_draw_country(false)
 	_look(mid, 460.0, -32.0, 0.0)
@@ -4935,19 +4964,7 @@ func _run_country() -> void:
 	_look(home, 70.0, -18.0, 200.0)
 	await _settle()
 	await _shot("%s_6_from_the_house" % prefix)
-	# 7, 8. The map, at its two scales.
-	_only_section("Land")
-	await _frames(4)
-	var scr: ScrollContainer = hud._pane_scroll
-	scr.scroll_vertical = maxi(int(hud._country_map.global_position.y - scr.global_position.y) + scr.scroll_vertical - 60, 0)
-	_look(mid, 950.0, -38.0, 0.0)
-	await _settle()
-	await _shot("%s_7_the_map" % prefix)
-	hud._country_far.button_pressed = true
-	hud._country_map.wide = true
-	hud._refresh_country()
-	await _frames(4)
-	await _shot("%s_8_the_map_to_the_river" % prefix)
+	await _country_maps(prefix, mid)
 	print("under the map of the squares: ", sim.Country.lines(sim, false)[0])
 	for l in sim.Country.lines(sim, false).slice(1):
 		print("under the map of the country: ", l)
@@ -4969,8 +4986,46 @@ func _run_country() -> void:
 			var b: Dictionary = got[0]["with"]
 			print("measured %s: without the land %.1f ms a frame (%d triangles, %d draws); with it %.1f ms (%d triangles, %d draws)" % [str(v[0]),
 				float(a["ms"]), int(a["triangles"]), int(a["draws"]), float(b["ms"]), int(b["triangles"]), int(b["draws"])])
-	# 9. Under snow, the creek frozen: the same country in January.
-	_hungry_to(false, 1, 20, 11)
+	await _country_snow(prefix, mid)
+	quit(0)
+
+
+func _country_maps(prefix: String, mid: Vector3) -> void:
+	var hud = main._hud
+	# 7, 8. The map, at its two scales. The window is made taller for these two (as on a screen bigger than the
+	# pictures' 1280 by 720, which the panel fills to the bottom): at 720 the map is there, and scrolled to.
+	var tall := Vector2i(1280, _arg_value("tall", "960").to_int())
+	var window0: Vector2i = root.size
+	if DisplayServer.screen_get_size().y >= tall.y:
+		root.size = tall
+		await _frames(8)
+	_only_section("Land")
+	await _frames(6)
+	hud._fit_pane()
+	await _frames(4)
+	var scr: ScrollContainer = hud._pane_scroll
+	scr.scroll_vertical = maxi(int(hud._country_map.global_position.y - scr.global_position.y) + scr.scroll_vertical - 64, 0)
+	_look(mid, 950.0, -38.0, 0.0)
+	await _settle()
+	await _shot("%s_7_the_map" % prefix)
+	hud._country_far.button_pressed = true
+	hud._country_far.pressed.emit()
+	await _frames(4)
+	scr.scroll_vertical = maxi(int(hud._country_map.global_position.y - scr.global_position.y) + scr.scroll_vertical - 64, 0)
+	await _frames(4)
+	await _shot("%s_8_the_map_to_the_river" % prefix)
+	hud._country_near.button_pressed = true
+	hud._country_near.pressed.emit()
+	if root.size != window0:
+		root.size = window0
+		await _frames(8)
+
+
+func _country_snow(prefix: String, mid: Vector3) -> void:
+	var hud = main._hud
+	# 9. Under snow, the creek frozen: the same country in January, in the afternoon (at midday, on a clear
+	# day, snow is one white from the door to the skyline and the hills are not to be made out).
+	_hungry_to(false, 1, 20, _arg_value("snowhour", "15").to_int())
 	_hungry_cards_away()
 	while hud._announce.visible:
 		hud._close_announce()
@@ -4979,7 +5034,6 @@ func _run_country() -> void:
 	await _settle()
 	print("on ", sim.clock.date_text(), ": snow ", sim.weather.get("snow_cm", 0.0), " cm; creek frozen: ", sim.creek.get("frozen", false))
 	await _shot("%s_9_under_snow" % prefix)
-	quit(0)
 
 
 ## The checks of the land round the valley as it is drawn (step 61): the ground has no gaps in it, the road lies
@@ -5075,6 +5129,13 @@ func _check_country() -> void:
 			wrong += 1
 	ok.call(mm.instance_count == view.trees and view.tree_places.size() == view.trees and view.trees > 5000 and wrong == 0, "%d trees stand in the far woods: none in the valley (it has its own, each one counted), none in the creek, each on the ground as drawn" % view.trees)
 	ok.call(sim.Country.far_road(sim).size() == 2, "the valley of 1826 has its road cut, so the road goes on from both ends")
+	# how long it takes to make, once, when the game starts
+	var again = load("res://scripts/world/country_view.gd").new()
+	var t0 := Time.get_ticks_msec()
+	again.build(t, (sim.region.get("country", {}) as Dictionary).get("woods", {}), StandardMaterial3D.new())
+	var took := Time.get_ticks_msec() - t0
+	again.free()
+	ok.call(took < 4000, "it is made once, when the game starts: %d ms on this machine" % took)
 	# --- The view: over the country while it is drawn, and back to the valley when it is not.
 	ok.call(rig.max_distance == main.COUNTRY_VIEW_M and rig.world_min.x < t.origin.x - 600.0 and rig.world_max.y > t.origin.z + t.size + 600.0 and view.visible,
 		"with the land drawn the view may draw back to %d m and move out over the eight squares" % int(main.COUNTRY_VIEW_M))

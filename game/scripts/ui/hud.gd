@@ -2066,8 +2066,9 @@ func show_drawing_measured(result: Dictionary) -> void:
 	_measure_button.disabled = false
 	var a: Dictionary = result.get("without", {})
 	var b: Dictionary = result.get("with", {})
-	_measure_label.text = "From this view: %d frames a second without it (%.1f ms a frame), %d with it (%.1f ms). It adds %.1f ms a frame: %s triangles and %d more draws." % [
-		roundi(float(a.get("fps", 0.0))), float(a.get("ms", 0.0)), roundi(float(b.get("fps", 0.0))), float(b.get("ms", 0.0)), float(b.get("ms", 0.0)) - float(a.get("ms", 0.0)),
+	var rate := func(fps: float) -> String: return str(roundi(fps)) if fps >= 20.0 else str(snappedf(fps, 0.1))
+	_measure_label.text = "From this view: %s frames a second without it (%.1f ms a frame), %s with it (%.1f ms). It adds %.1f ms a frame: %s triangles and %d more draws." % [
+		rate.call(float(a.get("fps", 0.0))), float(a.get("ms", 0.0)), rate.call(float(b.get("fps", 0.0))), float(b.get("ms", 0.0)), float(b.get("ms", 0.0)) - float(a.get("ms", 0.0)),
 		_thousands(int(b.get("triangles", 0)) - int(a.get("triangles", 0))), int(b.get("draws", 0)) - int(a.get("draws", 0))]
 
 

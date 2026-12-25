@@ -343,6 +343,15 @@ privy washes the pit into the creek for a few days.
   what they have had. **The switch** is in the Game section ("Sickness passes from person to person") and is saved
   with the game; a game saved before step 60 loads with it off. Every game a person starts has its own luck with
   it; "Let it go about below" (Game section) brings word of it at once, to try the rule.
+- **The country round the valley** (step 61; `data/world/region.json`, "country"). The valley is the middle one of
+  nine squares, 2.3 km across in all; the eight round it are land, with nobody on it: the hills easing into
+  uplands, the creek coming down from a flat above the valley and going out through a quick reach into wide
+  meadows below, the road going on at both ends once the valley's own is cut. It is drawn, and past the nine
+  squares the land goes on to the haze. The view moves out over it and draws back to 950 m. **Land → The country**
+  has a map at two scales: the nine squares, and the country from the creek's head to the river, with the road's
+  two ends and what lies beyond. Nothing can be done out there yet, and a save holds nothing of it. **Game → The
+  view**: "Draw the land round the valley" turns it off (the view then keeps to the valley, as before), and
+  "Measure the drawing" says what drawing it costs on this machine, in frames a second with and without.
 - A **dug well** (Build: 400 kg of stone, 50 h) gives clean water by the house and doesn't freeze over, as long as the
   privy and the barn are well away from it; the family uses it when its water is clean. Placing a privy or a well shows
   how much will seep in, or how clean the water would be. Numbers in `data/rules/water.json`.
@@ -555,8 +564,12 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (1,236 checks, about two and a half minutes: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, the ways to play each played both ways, the valley of 1826 and the hungry winter, the rule for sickness and its switch, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (1,255 checks, about two and a half minutes: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, the ways to play each played both ways, the valley of 1826 and the hungry winter, the rule for sickness and its switch, save/load).
 
+After a change to the land round the valley as it is drawn (`scripts/world/country_view.gd`, the map, the view's
+bounds): `godot --headless --path . -s res://tools/playthrough_shots.gd -- country dry` (17 checks: no gaps in the
+far ground, the road on it, the woods, the view, the map) must end "0 failed"; `-- country` under xvfb with a screen
+1280 by 960 for its pictures (the two of the map are taken in a taller window) and what the drawing costs.
 After a change to the title screen: `godot --headless --path . -s res://tools/playthrough_shots.gd -- title dry` (39
 checks, about ten seconds: every line of its list pressed, Esc both ways, the camera given back where it was, a new
 game and a saved one, the light behind it by night); it must end "0 failed". With a window (the xvfb line below, and
@@ -597,13 +610,13 @@ Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-sc
 ## Layout
 - `scenes/` — Godot scenes (main.tscn builds the world from code)
 - `scripts/simulation/terrain.gd` — the shape of the land (shared by simulation and world)
-- `scripts/world/` — world construction (terrain_view.gd, water_view.gd), build mode, and how people (person_view.gd), buildings (building_view.gd) footpaths (path_view.gd) and rain and snow (weather_view.gd) appear
+- `scripts/world/` — world construction (terrain_view.gd, water_view.gd; the land round the valley, country_view.gd), build mode, and how people (person_view.gd), buildings (building_view.gd) footpaths (path_view.gd) and rain and snow (weather_view.gd) appear
 - `scripts/camera/` — camera rig
 - `scripts/persistence/` — loading/saving world records
-- `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load); the ways to play (scenarios.gd); sickness that passes from person to person (sickness.gd)
-- `scripts/ui/` — on-screen panel (hud.gd), the title screen (title_screen.gd: a view only), and display units (units.gd)
+- `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load); the ways to play (scenarios.gd); sickness that passes from person to person (sickness.gd); the country round the valley as the region record has it (country.gd)
+- `scripts/ui/` — on-screen panel (hud.gd), the title screen (title_screen.gd: a view only), the map of the country (country_map.gd), and display units (units.gd)
 - `scripts/link/` — the experimental link between the director and a language model (director_link.gd); outside the simulation
-- `data/world/` — world records (JSON): the region and its zones (`region.json`), the homestead and the Hale household
+- `data/world/` — world records (JSON): the region, its nine zones and the country beyond them (`region.json`), the homestead and the Hale household
 - `data/rules/` — simulation rules and numbers (`survival.json`), buildable structures (`structures.json`), crops, frost and food kinds (`crops.json`), climate and weather (`weather.json`), the creek (`creek.json`)
 - `assets/`, `saves/`, `tests/`, `tools/`, `docs/`
 - `expansions/` — scenarios of their own, not part of the 1827 game: the Hill Valley Scenario (`larkin-hollow-1955/`), Los
