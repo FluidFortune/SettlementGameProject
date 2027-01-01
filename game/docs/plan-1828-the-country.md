@@ -1,8 +1,8 @@
 # The country round the valley: a plan for 1828
 
-**A plan for the owner to read (22 Dec 2026).** When it was written nothing in it was built. Since then two of its
-steps are: the valley so far (step 54, 24 Dec) and the country (step 61, 25 Dec; section 9 says what was built).
-The rest is not. Each part is his to take, change or set aside. It is how I read what he said that night about the region and traits that emerge (design-notes, Considering).
+**A plan for the owner to read (22 Dec 2026).** When it was written nothing in it was built. Since then three of
+its steps are: the valley so far (step 54, 24 Dec), the country (step 61, 25 Dec) and the sites and finding them
+(step 62, 31 Dec); section 9 says what was built. The rest is not. Each part is his to take, change or set aside. It is how I read what he said that night about the region and traits that emerge (design-notes, Considering).
 Two corrections, 24 Dec: the sites are counted right (eight in the land, and the narrows beyond it), and the road's
 upper end has the name the game already gives it, Carrow. His answers of the same day are in section 13.
 
@@ -170,6 +170,14 @@ whatever numbers the build log gives them. The beaver meadow waits.
   that. Nothing is at any of them yet. The creek has no name in the game, and I gave it none.
 - **55. Sites, and finding them.** The eight sites in the land; the three levels of knowing; found by the way, by
   report and on purpose.
+  **Built, 31 Dec, as step 62.** Seven sites in the land and the narrows, not eight: the beaver meadow waits on
+  your "Beavers...wait a little longer." The three levels and the three ways are as written. What the plan did not
+  say, and I decided: what is known is the valley's, not only your household's (a neighbour's child who comes on
+  the spring has found it for everybody); a day's looking one way finds everything that lies that way; the ditch
+  head is only an idea until the families have talked of a ditch; measuring is Ira Dunning's, a day of his work,
+  and you owe his family eight hours. And one thing the land said for itself: a ditch from the top of the next
+  square reaches your own ground and not the houses higher up; to water those it would have to be taken off at
+  the narrows. Finding by the way and by report leaves the rest of the game exactly as it was (measured).
 - **56. The meadows below.** Hay and pasture off the home zone, and whose they are.
 - **57. The beaver meadow.** The creek gets a store upstream. Trap or leave.
 - **58. The valley so far.** Traits. (It needs nothing new, so it could come first.)

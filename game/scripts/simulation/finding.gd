@@ -352,7 +352,7 @@ static func look_done(sim, task: Dictionary, m: Dictionary) -> void:
 	var parts: Array = []
 	for id in saw:
 		var s := site(sim, id)
-		parts.append("%s, %s. %s" % [_cap(str(s["name"])), str(s.get("where", "")), str(s.get("is", ""))])
+		parts.append("%s. %s" % [_cap(str(s["name"])), str(s.get("is", ""))])
 	sim.announce("%s is back from %s" % [who, label.trim_prefix("into ")], "%s went %s for the day, and the work of that day was not done. %s saw:\n\n%s\n\nNothing can be done with %s yet. %s on the map now (Land, The country)." % [
 		who, label, "He" if str(m.get("sex", "")) == "male" else "She", "\n\n".join(PackedStringArray(parts)), "them" if saw.size() > 1 else "it", "They are" if saw.size() > 1 else "It is"])
 	sim.changed.emit()

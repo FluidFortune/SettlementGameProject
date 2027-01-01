@@ -1962,6 +1962,106 @@ have shown the path with Open Street Maps."
   and nothing in them: the sites come next (the plan's next step). Real ground instead of made-up hills is a
   future feature (owner), and the region record made for these hills is the one real ground would fill.
 
+## The sites in the country, and finding them (31 Dec, step 62)
+
+Owner, 31 Dec, asked "Want me to go on to the next step of the plan, the sites in the land and how they're found?":
+"Yes." The plan (`docs/plan-1828-the-country.md`, sections 4 and 5; its step "Sites, and finding them. The eight
+sites in the land; the three levels of knowing; found by the way, by report and on purpose."). And from section 5:
+"Nothing is found for you, and nothing is on the map that no one has seen or heard of."
+
+- **The sites** (`data/world/region.json`, `country.sites`; read by `scripts/simulation/finding.gd`). Seven in the
+  land and one beyond it: the mill seat and the meadows below (down the creek), the spring and the pine stand (the
+  east hills), the ledge and the sugar bush (the west), the ditch head (up the creek), and beyond the nine squares
+  the narrows. Each has how it is spoken of before anyone has stood there (a rumour), what it is once seen, and
+  what it could become. **The plan's eighth in the land, the beaver meadow, is left out**: the owner, 24 Dec,
+  "Beavers...wait a little longer." The flat it would lie on is there (step 61), with nothing said of it.
+- **True to the ground.** The mill seat is the quick reach itself: the creek falls 3.0 m in its 300 m and the floor
+  is no wider than in the valley. The meadows below are the flats the land already has: 33.9 acres lie within 2 m
+  of the height of the banks (the plan: "thirty acres or so"). The spring stands 53 m above the first house. The
+  ledge is the steepest ground on the west ridge (38 in 100). A check holds each to its ground.
+- **The ditch head is not quite where the plan drew it for what it was to do.** The creek falls 1 in 100 and the
+  houses stand 8 to 18 m above its banks, so a ditch falling 1 in 1,000 has to start a long way up. From the top
+  of the next square up (where the site is put) it comes into the valley 8.4 m above the banks: it reaches the
+  Hales' ground and not the higher houses; for the highest it would have to be taken off another 1.25 km up, which
+  is at the narrows. So the measured ditch head gives what the plan asked of it, "a list of whose land it could
+  reach", and the list is short. That is the land's answer, not a number chosen.
+- **Three levels of knowing** (the plan's): heard of (a rumour with a direction), seen (somebody from the valley
+  has stood there), measured (only a measured site has figures). **What is known is the valley's, not the
+  household's**: a neighbour's child minding the herd who comes on the spring has found it for everybody. Claude's
+  call; the plan says "somebody from the valley".
+- **By the way.** Each time the work is done there is a chance of coming on a site within its reach: a turn
+  minding the herd (the spring), a day's hunting (any of the hill sites, the meadows, the mill seat), mowing within
+  320 m of the mill seat (the mill seat). One thing in a day. The households' own work and the neighbours' both
+  count. **The first numbers were far too generous**: at 2 in 100 a hunt, every place in the land had been come on
+  within fourteen months (162 hunts), and there was nothing left to send anybody for. They are about a seventh of
+  that now. Three years in the valley of 1826 with nobody sent: the mowers see the mill seat the first July, the
+  herd's minder the spring that August, hunters the pine stand, the meadows and the ledge over two winters, and the
+  sugar bush is still unseen (509 hunts, 471 turns with the herd, 1,325 mowings).
+- **By report.** A traveller who stops may speak of the country he came through: at Reed's (4 in 100), at the
+  household's table (15), taken in at the door (25), and a family come to settle (60). Who knows what: anybody
+  going up the road has come past the meadows and the quick reach; a drover looks at grass; a trapper knows the
+  hills; a party coming down from the pass knows nothing of the land below. The narrows is known of by report from
+  the first day: "a place people know".
+- **The ditch head is only an idea until the families have talked of a ditch.** From the day of that talk it is a
+  place heard of ("somewhere up the creek, a place high enough to take the ditch off"), and a day up the creek
+  finds it. Before the talk a day up the creek finds the narrows and no ditch head.
+- **On purpose.** Land, The country: "Send someone to look", four ways (up the creek, down it, the east hills,
+  the west). A grown member of the household, a whole day (ten hours: all of a grown person's day), and the work
+  that day doesn't do. Whoever is free first thing goes; it can be called off until somebody has set out. A day
+  that way finds everything that lies that way (Claude's call: the cost is the day). A wet day slows a walker as
+  it slows all work. The one gone is out in the land, where he can be seen.
+- **Measured.** Once a surveyor lives in the valley (Ira Dunning comes on 30 May 1827), a place that has been seen
+  can be measured: asked one day, done toward evening the next, one place at a time, and the household owes his
+  family eight hours of work (the debts the valley already keeps). The figures are worked out from the ground
+  wherever the ground can say (the fall of the reach, the meadows' acres, the spring's height above the house,
+  whose ground a ditch would reach) and are the record's where it can't (the ledge's face, the number of maples).
+  If he has left the valley before the day, it is not done and nothing is owed.
+- **Nothing is found for the player.** The list never says how many places there are, and ends "What else is out
+  there nobody in the valley knows" even when everything has been seen. The map shows a place seen as a mark with
+  its name, a measured one ringed, a rumour as a question mark in the middle of the square it is said to lie in,
+  and nothing of a place nobody has heard of. In the view a cairn stands where somebody has stood, and a
+  surveyor's stake beside it once it is measured.
+- **The valley plays as it did.** Finding by the way and by report goes by the world's seed and the day (as
+  visitors and sickness do), never by the simulation's own run of chances, and changes nothing but what is known
+  and what is written of it (the journal, the notices, a line in the life of one of the household who saw
+  something). Measured: four unattended games made at the commit before this step and again after it, with the
+  chances at nothing, end the same in every part but the new record (the valley of 1826 for 1.2 years; a new
+  world for 2; the hungry winter; a year from a save made before the step). With the chances on, the parts that
+  differ are the new record, the notices and the journal or the household's own histories, and nothing else.
+  Sending somebody is the player's own act and does change the day.
+- **A game saved before this step** begins knowing from the day it is loaded (the plan: "from the day the step
+  lands"): the narrows by report, and the ditch head the next morning if the families have talked.
+- **The valley so far** gains its lines under "What it knows, and from whom": each place, the day it was heard of,
+  first seen or measured.
+- **Checks.** 1,255 to 1,295 (`test_finding`, 40). The Land section's own, which need the scene:
+  `playthrough_shots.gd -- sites dry` (11, "0 failed"). `soak.gd` gains `finding=off|rate:N`, `look=up,down,east,west`,
+  `measure`, `label=` and `against=` (which parts of two runs' ends differ).
+- **The required soak's save is gone.** `pasture_1827.json` (the owner's game of 11 December 1826 played on to
+  October 1827) was in the workspace that was replaced, and the fingerprint `fcf80f09...` cannot be made again.
+  What replaces it can be made from the repository alone: the same command run at the commit before a change and
+  at the commit after (`git worktree`), and the parts compared (`label=`, `against=`). CLAUDE.md says so now.
+- **What looking caught.** (1) The pace, above. (2) The day the pictures' game first sent Abel out it rained hard:
+  the looking ran into the next morning. True to the rules; the picture is of a fair day four days later. (3)
+  The card said "just below the valley" twice over. (4) On the map the sites' names ran over the squares' names:
+  they stand on a dark ground now. (5) The journal's first wording had a freight wagon speaking. (6) **A correction
+  to step 61**: I wrote that the game had never named the creek. The valley's own record in `region.json` has
+  been called "Hale's Creek" since November; nothing shows it. So there is a name on file, and it is the owner's
+  to confirm or change.
+- **Two checks that leaned on the lost save.** The title's check (`playthrough_shots.gd -- title dry`) started
+  from `pasture_1827.json` and could not be run. With no saved game named it now makes a game of its own to stand
+  behind the title (the valley of 1826, three days in). Run over another saved game it failed once, at the step
+  before this one as well: it asked for a sun of 0.5 behind the title by night, and the title keeps the night's own
+  weather, so a wet night gives 0.45. It now asks for as much daylight as that night's weather gives. The link's
+  check (`link_check.gd`) passes over a save made by the soak tool (`from=`), 24 and none failed.
+- **Left for later, or the owner's.** Nothing can be done with a site (the plan's next step: the meadows below).
+  **The land itself is open to the eye from the first day**: a player can draw the view back and see the wide
+  flats below before anybody in the valley has heard of them, and the map's green band shows the floor widening.
+  Whether the land should be hidden until somebody has seen it is his to say. The valley of 1826's record begins
+  knowing nothing of the country though three years were lived in it: it could be made again to carry what those
+  years would have found. The sites are not drawn as things (the ledge is a steep hillside like any other; the
+  pine stand is the same trees). A report never says who among the families heard it. Only the household can
+  send somebody to look, and only the household can ask for measuring.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
@@ -2563,9 +2663,15 @@ shown the path with Open Street Maps."
   OpenStreetMap and whose ground is the USGS 3DEP survey's. So the region record made for the invented hills has to be
   one that real ground can fill (plan §11).
 - *The country: built, 25 Dec (step 61).* The nine squares, the sketch beyond them, the land drawn, a map. See "The
-  country round the valley" above. Next in the plan's order: the sites in the land, and finding them. Still wanted
-  from him: the creek's name, the river's, the county's; and what the frame time is on the MacBook Air (the Game
-  section's button says).
+  country round the valley" above. Still wanted from him: the creek's name (the valley's record has been called
+  "Hale's Creek" since November, shown nowhere), the river's, the county's; and what the frame time is on the
+  MacBook Air (the Game section's button says).
+- *The sites, and finding them: built, 31 Dec (step 62).* Seven in the land and the narrows; heard of, seen,
+  measured; by the way, by report, on purpose. See "The sites in the country, and finding them" above. Next in the
+  plan's order: the meadows below (hay and pasture off the home zone, and whose they are: his answer of 24 Dec,
+  "a community decision unless the Hales turn out to be authoritarian"). The beaver meadow still waits on him.
+  New for him: should the land be hidden until somebody has seen it; should the valley of 1826 be made again
+  knowing what three years would have found.
 - *The meadows below: decided.* The families decide, the Hales' voice among them; if the Hales have turned out
   authoritarian, the Hales settle it alone. (29 Nov had it coming: each household's position from its circumstances,
   and Abel arguing for private ownership "may fit later if he turns out to be 'that guy'".) It would be the first thing

@@ -266,6 +266,7 @@ func _draw_sites(to: Callable, frame: Rect2, near: bool) -> void:
 			var label := name + ("?" if lvl == "heard" else "")
 			var w := _text_width(label, 9)
 			var lx := at.x + 7.0 if at.x + 9.0 + w < frame.end.x else at.x - 7.0 - w
+			draw_rect(Rect2(lx - 2.0, at.y - 5.5, w + 4.0, 11.0), Color(UiTheme.SUNK, 0.82))
 			_text(Vector2(lx, at.y + 3.0), label, color if lvl != "heard" else Color(color, 0.9), 9)
 
 

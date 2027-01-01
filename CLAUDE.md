@@ -67,6 +67,13 @@
 - Tests: `godot --headless --path game -s res://tests/run_tests.gd` — run before every commit; all must pass.
 - After a change to the simulation, also a long unattended run: `godot --headless --path game -s res://tools/soak.gd --
   from=<a saved game> years=1 seed=3 roundtrip` (and `profile` to see where the time goes). It must end "no problems".
+  A saved game to start from can be made by the tool (`soak.gd -- way=valley_1826 years=0.7 seed=3 save=<name>`); saves
+  are not in the repository, and the workspace does not keep them (the save the earlier steps' fingerprints came from,
+  `pasture_1827.json`, was lost with a workspace on 31 Dec). To show that a change leaves the valley playing as it did,
+  run the same command at the commit before it (`git worktree add /tmp/before <commit>`, `--import` there once, then
+  `... label=before`) and at the commit after (`... against=before`): it says which parts of the two ends differ.
+  The other tools that start from a saved game (`link_check.gd`; `playthrough_shots.gd -- sofar`, `director`, `barn`)
+  take `from=<name>.json`; the title's run makes a game of its own when none is named.
 - The scene and the side panel are brought up to date once a frame, not once a simulated hour (step 43). Keep it so:
   connect a view to `changed` through a flag, never straight to a redraw.
 - Before each build, check `game/docs/roadmap.md` (the original roadmap with status and known gaps) and the
@@ -129,8 +136,21 @@
   view's bounds: `godot --headless --path game -s res://tools/playthrough_shots.gd -- country dry` must end
   "0 failed", and look at the pictures (`-- country` under xvfb, screen 1280x960). The frame time on the owner's
   MacBook Air is his to measure (Game section, "Measure the drawing"): numbers from the workspace's software
-  drawing are no guide to it; say so wherever they are shown. The creek, the river and the county have no names
-  yet, and Haldane and Carrow are placeholders: all the owner's to give; do not invent any.
+  drawing are no guide to it; say so wherever they are shown. The river and the county have no names
+  yet, and Haldane and Carrow are placeholders: all the owner's to give; do not invent any. (The creek: the valley's
+  own record in `region.json` has been named "Hale's Creek" since November and nothing shows it; whether that is the
+  creek's name is his to say.)
+- The sites in the country (owner, 31 Dec: "Yes." to the plan's next step; plan sections 4 and 5): `region.json`,
+  `country.sites` and `country.finding`, read by `scripts/simulation/finding.gd`; what the valley knows of them is
+  `sim.country_known` (in the save). Heard of, seen, measured; found by the way, by report, on purpose. **Finding by the
+  way and by report must never draw on the simulation's own run of chances, and must change nothing but what is known
+  and what is written of it** (the journal, the notices, a line in the life of one of the household): its chances go by
+  the world's seed and the day. After a change to it, `test_finding` must pass, `playthrough_shots.gd -- sites dry`
+  must end "0 failed", and a run with `finding=off` must differ from the same run at the commit before in
+  `country_known` only (see the soak line above). Nothing is found for the player: the list never says how much is
+  left, and the map shows nothing that no one has seen or heard of. A site is true to the ground it sits on (the
+  checks hold each to it): change the land's shape and the sites' checks say what moved. The beaver meadow is not
+  among the sites (owner, 24 Dec: "Beavers...wait a little longer."): do not add it until he says.
 - The engine stays Godot for now (owner, 24 Dec: "I think I want to stay in GoDot for now"). Unreal is tried only for
   the look of the Los Angeles scenario, on his MacBook Pro; nothing of Settlement is ported.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).

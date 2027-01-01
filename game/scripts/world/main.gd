@@ -270,6 +270,7 @@ func _process(_delta: float) -> void:
 	if _scene_stale:
 		_scene_stale = false
 		_sync_far_road()
+		_sync_site_marks()
 		_sync_buildings()
 		_sync_people()
 		_sync_animals()
@@ -1692,6 +1693,26 @@ func set_draw_country(on: bool) -> void:
 
 
 ## The road beyond the valley's edge: drawn once the valley's own is cut (country.gd says where it runs).
+## A cairn at each site of the country that somebody from the valley has stood on, and a surveyor's stake beside it
+## once it is measured (step 62). Only for sites in the eight squares; nothing marks one that is only heard of.
+func _sync_site_marks() -> void:
+	if _country_view == null:
+		return
+	var marks: Array = []
+	var key := ""
+	for s in sim.Finding.known(sim, "seen"):
+		if s.has("place"):
+			continue
+		var at: Vector2 = sim.Finding.position(sim, s)
+		var lvl: String = sim.Finding.level(sim, str(s["id"]))
+		# (beside the creek, not in it: a site on the creek has its cairn on the bank)
+		if bool(s.get("on_creek", false)) or sim.terrain.distance_to_creek(at.x, at.y) < sim.terrain.channel_half_width + 3.0:
+			at.x = sim.terrain.creek_x(at.y) + sim.terrain.channel_half_width + 4.0
+		marks.append({"x": at.x, "z": at.y, "measured": lvl == "measured"})
+		key += "%s:%s," % [str(s["id"]), lvl]
+	_country_view.show_marks(marks, key)
+
+
 func _sync_far_road() -> void:
 	if _country_view == null:
 		return

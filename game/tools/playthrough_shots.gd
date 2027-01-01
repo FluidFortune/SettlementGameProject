@@ -4331,7 +4331,8 @@ func _run_director() -> void:
 	quit()
 
 
-## Step 57: the title screen. `-- title [from=pasture_1827.json] [prefix=title]` brings it up over a saved game and
+## Step 57: the title screen. `-- title [from=<a saved game>.json] [prefix=title]` brings it up over a saved game
+## (with none named, over a game of its own: the valley of 1826 three days in) and
 ## presses each line of its list as a click would, saying what followed (ok / FAIL): Continue, Esc both ways, the
 ## saved games (keep this moment under a name; go back to it three days on), a new game, the first morning with no
 ## game yet, the units, and Space while it is up. Shots of each page. (How it comes up when the game itself is
@@ -4345,9 +4346,17 @@ func _run_title() -> void:
 	var units0: String = Units.system
 	var windowed := DisplayServer.get_name() != "headless"
 	if not sim.load_game("user://" + from):
-		push_error("no save " + from)
-		quit(1)
-		return
+		if _arg_value("from", "") != "":
+			push_error("no save " + from)
+			quit(1)
+			return
+		# No saved game was named and the usual one is not there (saves are not in the repository, and the one this
+		# run was written against went with a workspace on 31 Dec): the run makes a game of its own to stand behind
+		# the title, the valley of 1826 three days in.
+		sim.new_world("valley_1826")
+		for i in 24 * 3 + 7:
+			sim.step_hour()
+		print("  (no saved game named: the valley of 1826, played on to %s)" % sim.clock.date_text())
 	await _frames(10)
 	var k := 0
 	while main._hud._announce.visible and k < 12:
@@ -4465,7 +4474,11 @@ func _run_title() -> void:
 	await _shot("%s_5_eleven_at_night" % prefix)
 	main.open_title(false, true)
 	await _frames(4)
-	ok.call(dark < 0.05 and main._sun.light_energy > 0.5, "at eleven at night the game is dark (sun %.2f); behind the title the valley is in daylight (sun %.2f)" % [dark, main._sun.light_energy])
+	# (The title keeps the night's own weather, and cloud dims the sun: daylight here is the most that weather gives.
+	# Until step 62 this asked for 0.5 outright, which a wet night in another saved game does not reach.)
+	var cloud: float = float(sim.weather_type().get("light", 1.0)) if sim.weather_enabled else 1.0
+	ok.call(dark < 0.05 and main._sun.light_energy > 0.2 and main._sun.light_energy > 0.95 * cloud,
+		"at eleven at night the game is dark (sun %.2f); behind the title the valley is in daylight, as much as that night's weather gives (sun %.2f of %.2f)" % [dark, main._sun.light_energy, cloud])
 	await _shot("%s_6_the_title_at_night" % prefix)
 	title.close(true)
 	await _frames(3)
@@ -4938,7 +4951,12 @@ func _run_sites() -> void:
 		await _frames(8)
 	# 3, 4. Somebody is sent down the creek: at midday out in the meadows, and the card when he is back.
 	_sites_to(sim.clock.year, sim.clock.month, sim.clock.day + 1, 5)
-	print("the player sends somebody down the creek: ", F.send_look(sim, "down"))
+	# (a fair morning: nobody is sent out to look over the country in the rain)
+	var waited := 0
+	while not str(sim.weather.get("type", "clear")) in ["clear", "cloudy", "overcast", "partly_cloudy"] and waited < 14:
+		_sites_to_next_morning(5)
+		waited += 1
+	print("the player sends somebody down the creek on ", sim.clock.date_text(), " (", str(sim.weather.get("type", "")), "): ", F.send_look(sim, "down"))
 	var seen_out := false
 	var guard := 0
 	while not F.look_task(sim).is_empty() and guard < 24 * 5:
@@ -4952,7 +4970,7 @@ func _run_sites() -> void:
 			var who: Dictionary = sim.find_person(str(lt["person"]))
 			var at := Vector3(float(lt["site"]["x"]), 0.0, float(lt["site"]["z"]))
 			print(sim.clock.date_text(), " midday: ", who.get("name", ""), " · ", who.get("activity", ""))
-			_look(at, 150.0, -24.0, 200.0)
+			_look(at, 46.0, -16.0, 150.0)
 			await _settle()
 			await _shot("%s_3_gone_down_the_creek" % prefix)
 	_only_section("")
@@ -5178,6 +5196,12 @@ func _check_sites() -> void:
 	var t3: String = texts.call()
 	ok.call("Measured · the mill seat" in t3 and ("The creek falls 9.8 ft in 328 yd" in t3 or "The creek falls 3 m in 300 m" in t3) and not "[[" in t3 and not (buttons.call() as Dictionary).has("Ask Ira Dunning to measure it"),
 		"measured, it has figures in the units the game is shown in, and the button is gone")
+	# in the view: a cairn where somebody has stood, and the surveyor's stake beside it
+	F.see(sim, "ledge", "Abel", "out hunting", {}, true)
+	main._sync_site_marks()
+	var view = main._country_view
+	ok.call(view._cairns != null and view._cairns.multimesh.instance_count == 2 and view._stakes != null and view._stakes.multimesh.instance_count == 1,
+		"in the view a cairn stands at each of the two places somebody has stood on, and a surveyor's stake at the one measured; nothing marks the spring, which is only heard of")
 	print("%d failed" % fails[0])
 	quit(1 if fails[0] > 0 else 0)
 

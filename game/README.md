@@ -160,8 +160,9 @@ With the box ticked, each time the director looks the model is sent the valley s
 the rules found; it answers with one of them and how it might be put to the family. Its choice is written into the
 save; with no answer in twenty seconds, or a bad one, the rules choose. The link is outside the simulation
 (`scripts/link/director_link.gd`). Check it with `python3 tools/ollama_stand_in.py --port 18434 &` and then
-`godot --headless --path . -s res://tools/link_check.gd` (24 checks against a stand-in; it has not been tried with a
-real model).
+`godot --headless --path . -s res://tools/link_check.gd -- from=<a saved game>.json` (24 checks against a stand-in; it
+has not been tried with a real model; a saved game to play on can be made with `soak.gd -- way=valley_1826 years=0.7
+seed=3 save=<name>`).
 
 **The valley so far (step 54).** A wide tile above the twelve sections says what the valley has become in a few words
 ("since 1824 · 16 households · decides together") and opens a page that reads the valley's own record back: how it
@@ -352,6 +353,20 @@ privy washes the pit into the creek for a few days.
   two ends and what lies beyond. Nothing can be done out there yet, and a save holds nothing of it. **Game → The
   view**: "Draw the land round the valley" turns it off (the view then keeps to the valley, as before), and
   "Measure the drawing" says what drawing it costs on this machine, in frames a second with and without.
+- **The sites in the country, and finding them** (step 62; `region.json`, "country": sites and finding;
+  `scripts/simulation/finding.gd`). In the land round the valley are places that are there from the first day,
+  whether or not anyone has seen them: the mill seat and the meadows below down the creek, the spring and the pine
+  stand in the east hills, the ledge and the sugar bush in the west, the ditch head up the creek, and further up
+  the narrows. A place is **heard of** (a traveller at Reed's, at the table or the door, a family come to settle:
+  a rumour with a direction), **seen** (somebody from the valley has stood there) or **measured** (only then has
+  it figures). People come on them **by the way**: minding the herd on the high ground, hunting, mowing at the
+  valley's edge. Or you send somebody **on purpose**: **Land → The country → Send someone to look**, one of four
+  ways, a grown person for a whole day, and the work that day doesn't do. Once a surveyor lives in the valley
+  (Ira Dunning, from 30 May 1827), a place that has been seen can be measured: a day of his work, and the household
+  owes his family eight hours. The list under the map says what is known, by whom and since when, and never how
+  much is left to find; the map shows a place seen as a mark, a rumour as a question mark in the square it is
+  said to lie in, and nothing else. In the view a cairn stands where somebody has stood. Nothing can be done with
+  a site yet. (The ditch head is only an idea until the families have talked of a ditch.)
 - A **dug well** (Build: 400 kg of stone, 50 h) gives clean water by the house and doesn't freeze over, as long as the
   privy and the barn are well away from it; the family uses it when its water is clean. Placing a privy or a well shows
   how much will seep in, or how clean the water would be. Numbers in `data/rules/water.json`.
@@ -564,16 +579,22 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (1,255 checks, about two and a half minutes: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, the ways to play each played both ways, the valley of 1826 and the hungry winter, the rule for sickness and its switch, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (1,295 checks, about three minutes: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, the ways to play each played both ways, the valley of 1826 and the hungry winter, the rule for sickness and its switch, save/load).
 
 After a change to the land round the valley as it is drawn (`scripts/world/country_view.gd`, the map, the view's
 bounds): `godot --headless --path . -s res://tools/playthrough_shots.gd -- country dry` (17 checks: no gaps in the
 far ground, the road on it, the woods, the view, the map) must end "0 failed"; `-- country` under xvfb with a screen
 1280 by 960 for its pictures (the two of the map are taken in a taller window) and what the drawing costs.
+After a change to the sites or how they are found (`finding.gd`, `region.json`'s sites and finding, the Land
+section's list and buttons, the map's marks): `test_finding` in the checks above, and
+`godot --headless --path . -s res://tools/playthrough_shots.gd -- sites dry` (11 checks) must end "0 failed";
+`-- sites` under xvfb with a screen 1280 by 960 plays the valley of 1826 to June 1827, sends somebody each way and
+has the mill seat measured, for its pictures.
 After a change to the title screen: `godot --headless --path . -s res://tools/playthrough_shots.gd -- title dry` (39
 checks, about ten seconds: every line of its list pressed, Esc both ways, the camera given back where it was, a new
-game and a saved one, the light behind it by night); it must end "0 failed". With a window (the xvfb line below, and
-`-- title` without `dry`) it also tries the mouse itself and takes the pictures. To see it come up as the game starts:
+game and a saved one, the light behind it by night); it must end "0 failed". It stands over a saved game
+(`from=<name>.json`), or with none named over a game of its own, the valley of 1826 three days in. With a window (the
+xvfb line below, and `-- title` without `dry`) it also tries the mouse itself and takes the pictures. To see it come up as the game starts:
 `godot --path . --write-movie <dir>/start.png --fixed-fps 12 --quit-after 60`.
 
 A long unattended run finds what the short checks can't (slow hours, growing saves, stores that go wrong, a save
@@ -581,6 +602,12 @@ that doesn't hold everything): `godot --headless --path . -s res://tools/soak.gd
 `from=<save in user://>` to start from a saved game, and `profile` to time each part of the hour. It answers every
 request with a seeded random pick, checks the stores, debts and claims every midnight, and (with `roundtrip`) every 90
 days loads a save into a second simulation and plays both for three days. It ends with "no problems" or a list.
+`finding=off` sets the chances of coming on the country's sites and of hearing of them to nothing, and
+`finding=rate:20` multiplies them; `look=up,down,east,west` sends somebody each of those ways for a day, one after
+another, and `measure` asks the surveyor to measure each place seen (step 62). `label=<name>` keeps the parts of the
+fingerprint, and `against=<name>` says which parts of this run's end differ from that run's: to show a change leaves
+the valley playing as it did, run the same command at the commit before (a `git worktree`) with `label=`, and at the
+commit after with `against=`.
 `ways=open` or `ways=hard` answers every request the open-handed or the hard way where there is one (instead of
 by the seeded pick), `ways=none` answers nothing (the family left to itself), and `save=<name>` keeps the game it
 ends with in `user://`. `way=<id>` begins a way to play (`flood_year`, `summer_of_frost`, `valley_1826`,
@@ -613,7 +640,7 @@ Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-sc
 - `scripts/world/` — world construction (terrain_view.gd, water_view.gd; the land round the valley, country_view.gd), build mode, and how people (person_view.gd), buildings (building_view.gd) footpaths (path_view.gd) and rain and snow (weather_view.gd) appear
 - `scripts/camera/` — camera rig
 - `scripts/persistence/` — loading/saving world records
-- `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load); the ways to play (scenarios.gd); sickness that passes from person to person (sickness.gd); the country round the valley as the region record has it (country.gd)
+- `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load); the ways to play (scenarios.gd); sickness that passes from person to person (sickness.gd); the country round the valley as the region record has it (country.gd), and what the valley knows of its sites (finding.gd)
 - `scripts/ui/` — on-screen panel (hud.gd), the title screen (title_screen.gd: a view only), the map of the country (country_map.gd), and display units (units.gd)
 - `scripts/link/` — the experimental link between the director and a language model (director_link.gd); outside the simulation
 - `data/world/` — world records (JSON): the region, its nine zones and the country beyond them (`region.json`), the homestead and the Hale household

@@ -244,14 +244,24 @@ squares; the view moves out over it and draws back twice as far. A map in the La
 not draw it, and a button to measure what drawing it costs. Inside the valley not a digit of the ground is changed
 (measured). **Known gaps:** nothing can be done out there; travellers still appear at the valley's edge; the frame
 time on the MacBook Air is the owner's to measure (the button); the creek, the river and the county have no names.
-**Proposed order for the rest:** the sites in the land, and finding them (the plan's next step); the meadows below;
-a made landscape (seeded, checked for what the simulation needs); real places; a city's scenarios when there is a
-city; a way to play with a fever in it, now that there is a rule.
+**Built (step 62): the sites in the country, and finding them** (the plan's next step; owner: "Yes."). Seven
+sites in the land and the narrows beyond it, each true to the ground it sits on (the beaver meadow waits on the
+owner). Heard of, seen, measured. Found by the way (minding the herd, hunting, mowing at the valley's edge), by
+report (travellers who stop, newcomers), or on purpose (a grown person sent one way for a day: Land, The country).
+Measured by a surveyor living in the valley, a day of his work owed back. The map shows what has been seen or heard
+of and nothing else; a cairn stands in the view where somebody has stood. Finding by the way and by report changes
+nothing else in the game (measured). **Known gaps:** nothing can be done with a site; the land itself is open to
+the eye from the first day; the valley of 1826's record begins knowing nothing of the country; the sites are not
+drawn as things; the required soak's old save is gone (see design-notes).
+**Proposed order for the rest:** the meadows below (hay and pasture off the home zone, and whose they are); the
+beaver meadow when the owner says; a made landscape (seeded, checked for what the simulation needs); real places; a
+city's scenarios when there is a city; a way to play with a fever in it, now that there is a rule.
 **Known gaps they would meet:** no fire, drought or storm in the simulation; nothing at the scale of a town. See
 design-notes, "The title screen", "The first ways to play", "A valley with families in it to start from, and the
-hungry winter", "A rule for sickness, with its switch", "The country round the valley" and Considering.
+hungry winter", "A rule for sickness, with its switch", "The country round the valley", "The sites in the country,
+and finding them" and Considering.
 
-## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the country drawn (step 61)
+## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the country drawn (step 61); its sites found (step 62)
 The main game stands at step 53 (3 Dec); the three weeks since went to the scenarios. Back on it, the owner: the
 county map shows how far a development can be built out; settlements should take on traits as time passes; the
 water sources, the canyons that become reservoirs and the creeks that become flood channels "exist in 1824" and "serve

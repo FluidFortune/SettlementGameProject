@@ -59,6 +59,9 @@ var _road_mat: StandardMaterial3D
 var _stage := -1.0
 var _frozen := false
 var _road_key := ""
+var _cairns: MultiMeshInstance3D  # a cairn at each site somebody from the valley has stood on (step 62)
+var _stakes: MultiMeshInstance3D  # and a surveyor's stake beside it once it is measured
+var _marks_key := ""
 ## How many trees stand in the far woods, and how many triangles the ground is (for the write-up, and the checks).
 var trees := 0
 var ground_triangles := 0
@@ -451,6 +454,60 @@ func _edge(cx: float, z: float, level: float, side: float) -> float:
 
 
 # --- The road beyond the valley --------------------------------------------------------------
+
+## The marks people have left in the country (step 62): a cairn where somebody from the valley has stood on a site,
+## and a surveyor's stake beside it once it is measured. marks: [{"x", "z", "measured"}], for sites in the eight
+## squares. Nothing marks a site that has only been heard of. key: made again only when it changes.
+func show_marks(marks: Array, key: String) -> void:
+	if key == _marks_key:
+		return
+	_marks_key = key
+	for old in [_cairns, _stakes]:
+		if old != null:
+			remove_child(old)
+			old.queue_free()
+	_cairns = null
+	_stakes = null
+	if marks.is_empty():
+		return
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.56, 0.55, 0.52)
+	stone.roughness = 1.0
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.82, 0.74, 0.55)
+	wood.roughness = 1.0
+	var cairn := CylinderMesh.new()
+	cairn.top_radius = 0.18
+	cairn.bottom_radius = 0.75
+	cairn.height = 1.3
+	cairn.radial_segments = 7
+	cairn.rings = 1
+	cairn.material = stone
+	var stake := BoxMesh.new()
+	stake.size = Vector3(0.12, 1.9, 0.12)
+	stake.material = wood
+	var measured: Array = marks.filter(func(m): return bool(m.get("measured", false)))
+	for pair in [[cairn, marks, 0.65, Vector3.ZERO], [stake, measured, 0.95, Vector3(1.1, 0.0, 0.4)]]:
+		var list: Array = pair[1]
+		if list.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = pair[0]
+		mm.instance_count = list.size()
+		for i in list.size():
+			var x := float(list[i]["x"]) + (pair[3] as Vector3).x
+			var z := float(list[i]["z"]) + (pair[3] as Vector3).z
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, surface_height(x, z) + float(pair[2]), z)))
+		var inst := MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(inst)
+		if pair[0] == cairn:
+			_cairns = inst
+		else:
+			_stakes = inst
+
 
 ## The road going on from the two ends of the valley's own (lines: arrays of Vector2, x and z, each beginning at
 ## the valley's edge). Nothing is drawn until the valley's road is cut. key: redrawn only when it changes.
