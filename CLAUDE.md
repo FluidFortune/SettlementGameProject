@@ -27,7 +27,9 @@
 - No page longer than about eight tablet screens (owner, 1 Dec: "pages are too long"). sitegen/paginate.py cuts each
   long part of a design document into a contents page (which keeps the "Where the game stands" box) and chapter pages,
   and points every link at the page that now holds its anchor; old addresses are sent on by the map each contents page
-  carries (script.js). sitegen/check_site.py fails on any page over nine screens at 600 px.
+  carries (script.js). sitegen/check_site.py fails on any page over nine screens at 600 px. A page of the decision
+  tree or of a plan that grows past it is split in its generator (step 62: the sites got a decisions page of their
+  own, and section 5 of the plan for 1828 went to its first page).
 - Design docs (29 Nov): design.html (index of design documents plus the "Where each idea stands" tracker),
   design/handoff.html + design/handoff-1..6.html (the owner and Peter's design handoff, one page per part, each ending
   with "Where the game stands"), design/first-agreement.html (Peter's response to the first agreement), design/early-game.html +
@@ -40,8 +42,8 @@
   plan-the-director-2.html (Claude's plan for memory, paths, the director and the link to a language model, put with
   the design documents at the owner's word, 24 Dec; plan_director.py builds it from game/docs/plan-the-director.md),
   and design-tracker.html + design-tracker-2.html (the idea
-  tracker, on two pages since step 61, the ideas in their order, half on each; design_extra.py; each page is near
-  eight screens, so a longer note may need the split moved). The generators are in
+  tracker, on two pages since step 61, the ideas in their order, half on each; design_extra.py; each page is about
+  five screens). The generators are in
   sitegen/ in this repo; the PDFs they read are not. Run order:
   the generators, then paginate.py, then footer.py, then check_site.py. Don't call the handoff "Volume II" (that's
   Peter's label; the original site was Volume I). Images by others stay in, credited with a source link (owner's call).

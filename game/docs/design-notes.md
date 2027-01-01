@@ -1995,7 +1995,7 @@ sites in the land; the three levels of knowing; found by the way, by report and 
   count. **The first numbers were far too generous**: at 2 in 100 a hunt, every place in the land had been come on
   within fourteen months (162 hunts), and there was nothing left to send anybody for. They are about a seventh of
   that now. Three years in the valley of 1826 with nobody sent: the mowers see the mill seat the first July, the
-  herd's minder the spring that August, hunters the pine stand, the meadows and the ledge over two winters, and the
+  herd's minder the spring that August, hunters the pine stand, the meadows and the ledge in the winter after (November to February), and the
   sugar bush is still unseen (509 hunts, 471 turns with the herd, 1,325 mowings).
 - **By report.** A traveller who stops may speak of the country he came through: at Reed's (4 in 100), at the
   household's table (15), taken in at the door (25), and a family come to settle (60). Who knows what: anybody
@@ -2053,6 +2053,14 @@ sites in the land; the three levels of knowing; found by the way, by report and 
   before this one as well: it asked for a sun of 0.5 behind the title by night, and the title keeps the night's own
   weather, so a wet night gives 0.45. It now asks for as much daylight as that night's weather gives. The link's
   check (`link_check.gd`) passes over a save made by the soak tool (`from=`), 24 and none failed.
+- **On the site.** `log/step-62.html`, with six pictures from `playthrough_shots.gd -- sites` (shots 271 to 276:
+  the map by June with nobody sent; the map after four days of looking; Abel out in the land below the valley;
+  the card when he is back; the list; the mill seat measured). The picture of Abel was taken again from another
+  side: in the first a tree of the far land stood against the lens and leaned half across the frame (a near tree
+  under a camera tipped down; the trees themselves stand straight). The decision tree's page for the land had
+  grown to 10.7 tablet screens, so the sites have a page of their own (`decisions/the-sites-in-the-country.html`);
+  the plan's second page had reached 9.0, so its section 5 went to the first. On the home page two lines that had
+  stood twice since step 58 are single again. 195 pages, `check_site.py` 0 problems.
 - **Left for later, or the owner's.** Nothing can be done with a site (the plan's next step: the meadows below).
   **The land itself is open to the eye from the first day**: a player can draw the view back and see the wide
   flats below before anybody in the valley has heard of them, and the map's green band shows the floor widening.

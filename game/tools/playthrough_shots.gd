@@ -4970,7 +4970,9 @@ func _run_sites() -> void:
 			var who: Dictionary = sim.find_person(str(lt["person"]))
 			var at := Vector3(float(lt["site"]["x"]), 0.0, float(lt["site"]["z"]))
 			print(sim.clock.date_text(), " midday: ", who.get("name", ""), " · ", who.get("activity", ""))
-			_look(at, 46.0, -16.0, 150.0)
+			# (looking up the creek from the south-south-west, with him a little left of the middle: the road and the
+			# creek behind him, and no tree of the far land standing against the lens)
+			_look_beside(at, 28.0, -12.0, 330.0, 5.0, 0.0)
 			await _settle()
 			await _shot("%s_3_gone_down_the_creek" % prefix)
 	_only_section("")

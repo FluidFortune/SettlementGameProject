@@ -254,8 +254,8 @@ S14 = [  # the document's "Persistent data" list against the game
     ('Seasonal flow characteristics', 'done', 'In the game', 'Base flow by month, runoff, snowmelt, floods, low water and ice, from the weather.'),
     ('Soil and geological characteristics', 'todo', 'Not yet', 'A garden grows the same anywhere it fits.'),
     ('Water rights records', 'part', 'Partly', 'Public ways to the water are dated records. Rights to take or divert water are not.'),
-    ('Historical wetlands', 'todo', 'Not yet', 'The floodplain floods, but no ground is recorded as wetland.'),
-    ('Diversion and storage infrastructure', 'todo', 'Not yet', 'A dug well, and talk of a ditch.'),
+    ('Historical wetlands', 'todo', 'Not yet', 'The floodplain floods. Since step 62 the meadows below the valley are a place on record: low flats the creek floods most springs. No ground is recorded as wetland.'),
+    ('Diversion and storage infrastructure', 'todo', 'Not yet', 'A dug well, and talk of a ditch. Since step 62 the place a ditch would be taken off the creek, and the narrows where a dam could stand, are places that can be found and measured. Nothing is built at either.'),
     ('Water-use history', 'part', 'Partly', 'Where each family draws its drinking water and how clean it is; floods in each building\'s history. No record of quantities taken.'),
 ]
 
