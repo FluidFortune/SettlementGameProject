@@ -128,7 +128,7 @@ static func lines(sim, metric: bool) -> Array:
 		return []
 	var out: Array = []
 	var side := float(c.get("size_m", 2304)) / 1000.0
-	out.append("Nine squares: the valley, and eight of land round it, %s across. Nobody lives out there, and nothing can be done there yet." % distance_text(side, metric))
+	out.append("Nine squares: the valley, and eight of land round it, %s across. Nobody lives out there. The land is open to the eye; what is in it has to be found." % distance_text(side, metric))
 	var creek: Dictionary = c.get("creek", {})
 	var ws := watershed_km2(sim)
 	out.append("%s rises %s to the north and comes out into %s %s to the south. Above the valley it drains %s." % [_cap(str(creek.get("name", "the creek"))),

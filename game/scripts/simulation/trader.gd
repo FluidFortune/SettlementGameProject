@@ -492,6 +492,8 @@ static func passer(sim, p: Dictionary) -> void:
 	till_add(sim, c)
 	_takings(sim, n, c)
 	sim.Sickness.at_the_post(sim, p, n)  # they stopped: what they carry up the road may stay behind (step 60)
+	if sim.Finding.passer_knows(p) != "":  # and may speak of the country they came through (step 62)
+		sim.Finding.told(sim, "at_the_post", "%s at Reed's" % sim.Finding.speaker(str(p.get("kind", ""))), sim.Finding.passer_knows(p), "post-%d-%s" % [int(p.get("start", 0)), str(p.get("kind", ""))])
 
 
 # --- His month: restock, trade with the families, the Hales' share ----------------------------

@@ -592,5 +592,7 @@ static func answer(sim, req: Dictionary, option_id: String) -> void:
 		sim.Sickness.stranger(sim, "rider" if str(v["kind"]) in ["merchant", "trapper"] else "walker", sim.household.living(), among,
 			"lodged" if among >= 8.0 else "door", str(v["id"]),
 			sim.our("It came with %s, who %s the Hales'.") % [display_name(v), "was taken in at" if among >= 8.0 else "stopped at"])
+		# And he may speak of the country he came through: a trapper of the hills, the rest of the road below (step 62).
+		sim.Finding.told(sim, "at_the_door", "%s, %s" % [display_name(v), "by the fire" if among >= 8.0 else "at the door"], "hills" if str(v["kind"]) == "trapper" else "up", "door-%s" % str(v["id"]))
 	sim.changed.emit()
 	sim.world_changed.emit()

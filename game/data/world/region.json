@@ -523,6 +523,243 @@
         "way": "down the river to the sea",
         "note": "Where the Merrows and the Orcutts came from."
       }
-    ]
+    ],
+    "sites_note": "Places in the land that are there from the first day, whether or not anyone in the valley has seen them (step 62; plan, sections 4 and 5). Seven in the nine squares and one beyond them, the narrows. (The plan's eighth in the land, the beaver meadow, waits on the owner's word: 'Beavers...wait a little longer.') x, z: where it is, in region metres (the narrows, beyond the squares, takes its place from 'places'). way: which way a person goes to look for it. rumour: how it is spoken of before anyone from the valley has stood there. is: what it is, once seen. could: what it could become (nothing can be done with it yet). by_the_way: the chance that someone at that work comes on it, each time the work is done (herd: a turn minding the valley's herd; hunt: a day's hunting; hay: mowing within hay_within_m of it). told_by: who may speak of it (up: travellers who came up the road from below; hills: trappers; drover: drovers). figures: numbers that only a surveyor's measuring gives; the rest of a measured site's figures are worked out from the ground itself (sites.gd).",
+    "sites": [
+      {
+        "id": "mill_seat",
+        "name": "the mill seat",
+        "zone": "zone_0_1",
+        "x": 90.0,
+        "z": 662.0,
+        "way": "down",
+        "reach_m": 300,
+        "where": "down the creek, just below the valley",
+        "rumour": "a quick, narrow reach just below the valley, where the creek falls fast between close banks",
+        "is": "A narrow reach of the creek just below the valley, falling fast between firm banks, with the hills close on both sides.",
+        "could": "A saw and grist mill. There is water enough in spring and autumn and not in August, which is why mills have ponds.",
+        "by_the_way": {
+          "hay": 0.02,
+          "hunt": 0.003
+        },
+        "hay_within_m": 320,
+        "told_by": {
+          "up": 1,
+          "drover": 1
+        }
+      },
+      {
+        "id": "meadows_below",
+        "name": "the meadows below",
+        "zone": "zone_0_1",
+        "x": 60.0,
+        "z": 1100.0,
+        "way": "down",
+        "low_m": 2.0,
+        "where": "down the creek, below the quick reach",
+        "rumour": "wide meadows down the creek, under water most springs",
+        "is": "Wide, low flats on both sides of the creek below the quick reach. The creek floods them most springs, and the grass stands thick.",
+        "could": "Hay, and pasture. In time the valley's farmland. A flood plain for good.",
+        "by_the_way": {
+          "hunt": 0.002
+        },
+        "told_by": {
+          "up": 3,
+          "drover": 3
+        }
+      },
+      {
+        "id": "spring",
+        "name": "the spring",
+        "zone": "zone_1_0",
+        "x": 560.0,
+        "z": -40.0,
+        "way": "east",
+        "where": "on the east hillside, above the high ground",
+        "rumour": "a spring on the east hillside that never fails",
+        "is": "Clean water coming out of the east hillside, above the high ground. It runs in a dry August and does not freeze.",
+        "could": "A walk for good water when the creek is foul. Piped down to the houses one day.",
+        "by_the_way": {
+          "herd": 0.012,
+          "hunt": 0.003
+        },
+        "told_by": {
+          "hills": 2
+        },
+        "figures": {
+          "litres_a_minute": 20
+        }
+      },
+      {
+        "id": "ditch_head",
+        "name": "the ditch head",
+        "zone": "zone_0_-1",
+        "x": 0.0,
+        "z": -960.0,
+        "on_creek": true,
+        "way": "up",
+        "needs": "ditch_talk",
+        "where": "up the creek, where the floor closes in above the flat",
+        "rumour": "somewhere up the creek, a place high enough to take the ditch off",
+        "is": "A place on the creek above the flat where the bank is low and the water could be turned out into a ditch.",
+        "could": "The ditch the families talked of gets a place to start, and a list of whose ground it could reach.",
+        "by_the_way": {},
+        "told_by": {}
+      },
+      {
+        "id": "ledge",
+        "name": "the ledge",
+        "zone": "zone_-1_0",
+        "x": -472.0,
+        "z": 440.0,
+        "way": "west",
+        "where": "on the west ridge, across the creek",
+        "rumour": "a ledge of sound stone on the west ridge",
+        "is": "A face of sound grey stone standing out of the west ridge, lying in beds a man can split.",
+        "could": "Building stone: foundations, chimneys, a bridge's piers.",
+        "by_the_way": {
+          "hunt": 0.003
+        },
+        "told_by": {
+          "hills": 1
+        },
+        "figures": {
+          "face_m": 45,
+          "height_m": 3.5
+        }
+      },
+      {
+        "id": "sugar_bush",
+        "name": "the sugar bush",
+        "zone": "zone_-1_-1",
+        "x": -560.0,
+        "z": -640.0,
+        "way": "west",
+        "where": "on the heights north-west of the valley",
+        "rumour": "a stand of sugar maples on the heights to the north-west",
+        "is": "A stand of old sugar maples on the heights north-west of the valley.",
+        "could": "Sugar in March, when the sap runs.",
+        "by_the_way": {
+          "hunt": 0.003
+        },
+        "told_by": {
+          "hills": 1
+        },
+        "figures": {
+          "trees": 260,
+          "m2": 52000
+        }
+      },
+      {
+        "id": "pine_stand",
+        "name": "the pine stand",
+        "zone": "zone_1_1",
+        "x": 900.0,
+        "z": 760.0,
+        "way": "east",
+        "where": "on the heights south-east of the valley",
+        "rumour": "tall pine on the heights to the south-east",
+        "is": "A stand of tall white pine on the heights south-east of the valley, straight and clear of limbs a long way up.",
+        "could": "Boards, beams and shingles, once there is a saw to cut them.",
+        "by_the_way": {
+          "hunt": 0.003
+        },
+        "told_by": {
+          "hills": 1
+        },
+        "figures": {
+          "trees": 180,
+          "m2": 40000
+        }
+      },
+      {
+        "id": "narrows",
+        "name": "the narrows",
+        "place": "narrows",
+        "way": "up",
+        "known_from_the_first": "heard",
+        "where": "up the creek, beyond the land round the valley",
+        "rumour": "the narrows, up the creek, where rock closes in on both sides",
+        "is": "Rock on both sides and the creek between.",
+        "could": "Where a dam would stand: a mill pond first, a reservoir generations on.",
+        "by_the_way": {},
+        "told_by": {},
+        "figures": {
+          "between_m": 22,
+          "rock_height_m": 9
+        }
+      }
+    ],
+    "finding": {
+      "note": "How the sites are found (plan, section 5), and the three levels of knowing one: heard of, seen, measured. By the way and by report go by chances fixed by the world's seed and the day: the simulation's own run of chances is not touched, and nothing else in the game is changed by them. On purpose: a grown member of the household is sent one way for a day (look: hours of work, and the squares and places that way). Measured: by a surveyor living in the valley, a day of his work, owed back in hours.",
+      "report": {
+        "at_the_post": 0.04,
+        "at_the_door": 0.25,
+        "at_the_table": 0.15,
+        "newcomers": 0.6,
+        "note": "The chance that a traveller who stops speaks of the country he came through. Then which place, by told_by's weights, among those not yet seen. A family come to settle has looked at the land on its way up: newcomers."
+      },
+      "look": {
+        "hours": 10,
+        "min_age": 16,
+        "ways": {
+          "up": {
+            "label": "up the creek",
+            "zones": [
+              "zone_0_-1"
+            ],
+            "to": {
+              "x": 190.0,
+              "z": -640.0
+            }
+          },
+          "down": {
+            "label": "down the creek",
+            "zones": [
+              "zone_0_1"
+            ],
+            "to": {
+              "x": 120.0,
+              "z": 940.0
+            }
+          },
+          "east": {
+            "label": "into the east hills",
+            "zones": [
+              "zone_1_-1",
+              "zone_1_0",
+              "zone_1_1"
+            ],
+            "to": {
+              "x": 700.0,
+              "z": 260.0
+            }
+          },
+          "west": {
+            "label": "into the west hills",
+            "zones": [
+              "zone_-1_-1",
+              "zone_-1_0",
+              "zone_-1_1"
+            ],
+            "to": {
+              "x": -520.0,
+              "z": -80.0
+            }
+          }
+        }
+      },
+      "measure": {
+        "trade": "surveyor",
+        "hours": 8,
+        "due_days": 120,
+        "done_at_hour": 17
+      },
+      "ditch": {
+        "grade": 0.001,
+        "water_depth_m": 0.3,
+        "note": "A ditch falls one in a thousand and carries a foot of water: what ground it reaches from a head is worked out from these and the land."
+      }
+    }
   }
 }

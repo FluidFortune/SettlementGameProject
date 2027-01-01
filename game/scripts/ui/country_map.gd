@@ -118,13 +118,14 @@ func _draw_land() -> void:
 	var ends: Dictionary = sim.Country.road_ends(sim)
 	var narrows: Dictionary = sim.Country.place(sim, "narrows")
 	var river: Dictionary = sim.Country.place(sim, "river")
-	var top := "↑ %s %s" % [str(narrows.get("name", "the creek's head")), _dist(float(narrows.get("km", 0.0)))]
+	var top := "↑ %s %s" % [str(narrows.get("name", "the creek's head")) + ("" if sim.Finding.at_least(sim, "narrows", "seen") else ", by report,"), _dist(float(narrows.get("km", 0.0)))]
 	var bottom := "↓ %s %s" % [str(river.get("name", "the river")), _dist(float(river.get("km", 0.0)))]
 	if not road.is_empty():
 		top += "  ·  %s %s" % [str((ends["up"] as Dictionary).get("name", "")), _dist(float((ends["up"] as Dictionary).get("km", 0.0)))]
 		bottom += "  ·  %s %s" % [str((ends["down"] as Dictionary).get("name", "")), _dist(float((ends["down"] as Dictionary).get("km", 0.0)))]
 	_text(Vector2(o.x, 13.0), top, UiTheme.INK2, 10)
 	_text(Vector2(o.x, o.y + side + 15.0), bottom, UiTheme.INK2, 10)
+	_draw_sites(func(p: Vector2) -> Vector2: return to.call(p.x, p.y), Rect2(o, Vector2(side, side)), true)
 	_scale_bar(Vector2(o.x + side - 6.0, o.y + side - 8.0), k * 1000.0)
 	_north(Vector2(o.x + side - 12.0, o.y + 16.0))
 
@@ -201,15 +202,16 @@ func _draw_country() -> void:
 	draw_rect(sq, UiTheme.RULE, false, 1.0)
 	var third := sq.size / 3.0
 	draw_rect(Rect2(sq.position + third, third), UiTheme.GOLD)
-	# names
+	# names (the narrows is one of the country's sites: it is drawn with them, as well as it is known)
 	var ends: Dictionary = sim.Country.road_ends(sim)
-	for id in ["narrows", "creek_head"]:
+	for id in ["creek_head"]:
 		var pl: Dictionary = sim.Country.place(sim, id)
 		if pl.is_empty():
 			continue
 		var at: Vector2 = to.call([pl.get("x_km", 0.0), pl.get("z_km", 0.0)])
 		draw_circle(at, 1.8, UiTheme.INK2)
 		_text(at + Vector2(5.0, 3.0), str(pl.get("name", "")), UiTheme.INK2, 9)
+	_draw_sites(func(p: Vector2) -> Vector2: return to.call([(p.x - mid.x) / 1000.0, (p.y - mid.y) / 1000.0]), frame, false)
 	_text(sq.position + Vector2(sq.size.x + 5.0, sq.size.y / 2.0 + 3.0), "the valley", UiTheme.GOLD, 9)
 	if river.size() >= 2:
 		_text(to.call([lo.x + 0.4, 7.6]), str((c.get("river", {}) as Dictionary).get("name", "the river")), Color(UiTheme.CYAN, 0.9), 9)
@@ -226,6 +228,45 @@ func _draw_country() -> void:
 		dn_y -= 30.0  # (a narrow panel: the name goes above the lines instead)
 	_text(Vector2(dn_x, dn_y), dn, ROAD, 10)
 	_scale_bar(Vector2(o.x + frame.size.x - 6.0, o.y + 16.0), k * (1.0 if Units.is_metric() else 1.609344), true)
+
+
+## The country's sites, as well as the valley knows them (step 62). One seen is a mark at its place with its name;
+## one measured has a ring round the mark; one only heard of is a question mark in the middle of the square it is
+## said to lie in (a rumour has a direction, not a place). Nothing is drawn of a site nobody has heard of.
+## near: the map of the nine squares (names are written); far: the country to the river (marks only, but for the
+## narrows, which is beyond the squares).
+func _draw_sites(to: Callable, frame: Rect2, near: bool) -> void:
+	var F = sim.Finding
+	for s in F.all(sim):
+		var lvl: String = F.level(sim, str(s["id"]))
+		if lvl == "":
+			continue
+		var beyond_squares: bool = s.has("place")
+		var name := str(s.get("name", "")).trim_prefix("the ")
+		var at: Vector2 = to.call(F.position(sim, s))
+		if lvl == "heard" and not beyond_squares:
+			# the middle of its square, a little off so that two rumours in one square don't sit on each other
+			for zn in sim.Country.zones(sim):
+				if str(zn.get("id", "")) == str(s.get("zone", "")):
+					var zo: Dictionary = zn.get("origin", {})
+					var half := float(zn.get("size_m", 768)) / 2.0
+					var nudge := Vector2(0.0, 90.0 if str(s["id"]).hash() % 2 == 0 else -90.0)
+					at = to.call(Vector2(float(zo.get("x", 0)) + half, float(zo.get("z", 0)) + half) + nudge)
+		if not frame.grow(2.0).has_point(at):
+			continue
+		var color: Color = UiTheme.INK2 if lvl == "heard" else UiTheme.INK
+		if lvl == "heard":
+			draw_arc(at, 4.0, 0.0, TAU, 16, Color(color, 0.8), 1.0, true)
+			_text(at + Vector2(-2.5, 3.5), "?", color, 9)
+		else:
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -3.5), at + Vector2(3.5, 0), at + Vector2(0, 3.5), at + Vector2(-3.5, 0)]), color)
+			if lvl == "measured":
+				draw_arc(at, 6.0, 0.0, TAU, 20, color, 1.0, true)
+		if near or beyond_squares:
+			var label := name + ("?" if lvl == "heard" else "")
+			var w := _text_width(label, 9)
+			var lx := at.x + 7.0 if at.x + 9.0 + w < frame.end.x else at.x - 7.0 - w
+			_text(Vector2(lx, at.y + 3.0), label, color if lvl != "heard" else Color(color, 0.9), 9)
 
 
 ## A polyline kept to the points inside a frame (the sketch's lines run on past its edge).

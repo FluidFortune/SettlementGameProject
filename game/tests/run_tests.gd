@@ -94,6 +94,7 @@ func _initialize() -> void:
 	test_peopled_valley()
 	test_sickness()
 	test_country()
+	test_finding()
 	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
@@ -6558,8 +6559,8 @@ func test_country() -> void:
 	var everything_home := true
 	for b in sim.all_buildings():
 		everything_home = everything_home and str(b.get("zone", "")) == "zone_0_0"
-	check(not saved.has("country") and str(saved.get("active_zone", "")) == "zone_0_0" and everything_home,
-		"a save holds nothing of the country (it is in the region record), and everything that stands is in the valley")
+	check(not saved.has("country") and saved.has("country_known") and not JSON.stringify(saved["country_known"]).contains("\"x\"") and str(saved.get("active_zone", "")) == "zone_0_0" and everything_home,
+		"a save holds nothing of the land itself (it is in the region record), only what the valley knows of it; and everything that stands is in the valley")
 	sim.new_world("valley_1826")
 	var road: Array = C.valley_road(sim)
 	var far: Array = C.far_road(sim)
@@ -6598,4 +6599,315 @@ func _find_cities(d) -> Dictionary:
 			if not got2.is_empty():
 				return got2
 	return {}
+
+
+func test_finding() -> void:
+	print("The sites in the country, and finding them (step 62)")
+	var sim := Simulation.new()
+	root.add_child(sim)
+	sim.set_speed(0)
+	sim.new_world()
+	var t: Terrain = sim.terrain
+	var F = sim.Finding
+	var C = sim.Country
+
+	# --- The record: seven in the land and the narrows beyond it, each where it says it is.
+	var sites: Array = F.all(sim)
+	var in_land := 0
+	var placed := true
+	var worded := true
+	for s in sites:
+		worded = worded and str(s.get("name", "")) != "" and str(s.get("rumour", "")) != "" and str(s.get("is", "")) != "" and str(s.get("could", "")) != "" and F.ways(sim).has(str(s.get("way", "")))
+		var at: Vector2 = F.position(sim, s)
+		if s.has("place"):
+			placed = placed and C.zone_at(sim, at.x, at.y).is_empty()
+		else:
+			in_land += 1
+			placed = placed and str(C.zone_at(sim, at.x, at.y).get("id", "")) == str(s.get("zone", "")) and str(s.get("zone", "")) != "zone_0_0" \
+				and ((F.ways(sim)[str(s["way"])] as Dictionary).get("zones", []) as Array).has(str(s.get("zone", "")))
+	check(sites.size() == 8 and in_land == 7 and placed and worded and F.site(sim, "beaver_meadow").is_empty(),
+		"eight sites: seven in the land round the valley, each in the square it says and on the way it is looked for, and the narrows beyond the nine squares (the beaver meadow waits)")
+
+	# --- Each is true to the ground it sits on.
+	var mill: Dictionary = F.site(sim, "mill_seat")
+	var mp: Vector2 = F.position(sim, mill)
+	var reach := float(mill["reach_m"])
+	check(t.distance_to_creek(mp.x, mp.y) < 30.0 and mp.y - reach / 2.0 >= t.origin.z + t.size and absf((t.bed(mp.y - reach / 2.0) - t.bed(mp.y + reach / 2.0)) - 3.0) < 0.01
+		and t.floor_width(mp.x, mp.y - reach / 2.0) <= t.terrace_at + 0.5 and t.floor_width(mp.x, mp.y + reach / 2.0) <= t.terrace_at + 0.5,
+		"the mill seat is the quick reach just below the valley: the creek falls 3 m in its 300 m, and the floor is no wider there than in the valley")
+	var mead: Dictionary = F.site(sim, "meadows_below")
+	var dp: Vector2 = F.position(sim, mead)
+	var acres: float = F.meadow_m2(sim, mead) / 4046.86
+	check(t.floor_width(dp.x, dp.y) > t.terrace_at + 150.0 and t.height(dp.x, dp.y) - t.bank_top(dp.y) < 2.0 and acres > 25.0 and acres < 45.0,
+		"the meadows below are wide, low flats: %.1f acres within 2 m of the height of the banks, as the plan said thirty or so" % acres)
+	var sp: Vector2 = F.position(sim, F.site(sim, "spring"))
+	var house: Vector2 = F._home(sim)
+	check(t.beyond(sp.x, sp.y) > 0.0 and sp.x > t.creek_x(sp.y) and t.height(sp.x, sp.y) > t.height(house.x, house.y) + 20.0 and t.height(sp.x, sp.y) > t.bank_top(sp.y) + 30.0,
+		"the spring is on the east hillside beyond the valley, %.0f m above the house: water would run down to it" % (t.height(sp.x, sp.y) - t.height(house.x, house.y)))
+	var dh: Vector2 = F.position(sim, F.site(sim, "ditch_head"))
+	check(t.distance_to_creek(dh.x, dh.y) < 0.5 and dh.y < t.origin.z and dh.y > t.country_min.y and t.bed(dh.y) - t.bed(t.origin.z) > 6.0,
+		"the ditch head is on the creek above the valley, its bed %.1f m higher than where the creek comes in" % (t.bed(dh.y) - t.bed(t.origin.z)))
+	var lp: Vector2 = F.position(sim, F.site(sim, "ledge"))
+	var steep := Vector2(t.height(lp.x + 8.0, lp.y) - t.height(lp.x - 8.0, lp.y), t.height(lp.x, lp.y + 8.0) - t.height(lp.x, lp.y - 8.0)).length() / 16.0
+	var sb: Vector2 = F.position(sim, F.site(sim, "sugar_bush"))
+	var pn: Vector2 = F.position(sim, F.site(sim, "pine_stand"))
+	check(steep > 0.3 and lp.x < t.creek_x(lp.y) and t.height(sb.x, sb.y) - t.bank_top(sb.y) > 40.0 and t.height(pn.x, pn.y) - t.bank_top(pn.y) > 40.0,
+		"the ledge stands on steep ground across the creek (a slope of %d in 100); the sugar bush and the pine stand are up on the heights" % roundi(steep * 100.0))
+	var np: Vector2 = F.position(sim, F.site(sim, "narrows"))
+	check(np.y < t.country_min.y and absf(np.distance_to(C.middle(sim)) / 1000.0 - float(C.place(sim, "narrows").get("km", 0.0))) < 0.1,
+		"the narrows is up the creek beyond the nine squares, where the country's sketch has it")
+
+	# --- A new game: nothing is known but what everybody knew coming up the valley.
+	check(F.known(sim, "seen").is_empty() and F.known(sim).size() == 1 and F.level(sim, "narrows") == "heard" and F.level(sim, "spring") == "" and F.entries(sim).size() == 1
+		and str(sim.country_known.get("since", "")) == sim.clock.date_text(),
+		"a new game knows of the narrows, by report, and of nothing else: nothing is listed that no one has seen or heard of")
+
+	# --- Hearing, then seeing.
+	var journal := sim.log_lines.size()
+	var notices := sim.announcements.size()
+	check(F.hear(sim, "meadows_below", "a freighter at Reed's") and not F.hear(sim, "meadows_below", "another") and F.level(sim, "meadows_below") == "heard"
+		and sim.log_lines.size() == journal + 1 and "wide meadows down the creek" in str(sim.log_lines[-1]) and sim.announcements.size() == notices,
+		"a place heard of is a rumour with who told it, a line in the journal and no more: \"%s\"" % str(sim.log_lines[-1]).get_slice(" · ", 1))
+	var abel := _person_named(sim, "Abel Hale")
+	var hist := (abel["history"] as Array).size()
+	check(F.see(sim, "meadows_below", "Abel", "out hunting", abel) and not F.see(sim, "meadows_below", "Abel", "out hunting", abel) and F.level(sim, "meadows_below") == "seen"
+		and (abel["history"] as Array).size() == hist + 1 and sim.announcements.size() == notices + 1 and "the place the valley had heard of" in str(sim.announcements[-1]["text"])
+		and not F.hear(sim, "meadows_below", "a drover"),
+		"seen, it is told to the household, written in the life of the one who saw it, and no later report is news")
+	var e0: Dictionary = F.entries(sim)[0]
+	check(str(e0["id"]) == "meadows_below" and str(e0["level"]) == "seen" and "Abel, out hunting" in str(e0["by"]) and not e0.has("figures") and F.entries(sim).size() == 2,
+		"the list has the place seen first, with who saw it and how, and no figures: only a measured place has figures")
+
+	# --- By the way: the work's own chances, by the world's seed, and nothing else touched.
+	var rng_state := sim.rng.state
+	F.R(sim)["rate"] = 0.0
+	for i in 200:
+		F.by_the_way(sim, "herd", "Thomas", "hales", Vector2.ZERO, _person_named(sim, "Thomas Hale"))
+		F.by_the_way(sim, "hunt", "Abel", "hales", Vector2.ZERO, abel)
+	check(F.known(sim, "seen").size() == 1, "with the chances at nothing, two hundred turns with the herd and two hundred hunts come on nothing")
+	F.R(sim)["rate"] = 1000.0
+	F.by_the_way(sim, "herd", "Thomas", "hales", Vector2.ZERO, _person_named(sim, "Thomas Hale"))
+	check(F.level(sim, "spring") == "seen" and "minding the herd on the high ground" in str(sim.country_known["sites"]["spring"]["seen"]["how"]) and F.known(sim, "seen").size() == 2,
+		"a hand minding the herd can come on the spring, and on nothing a herd does not go near")
+	var before := F.known(sim, "seen").size()
+	F.by_the_way(sim, "hunt", "Abel", "hales", Vector2.ZERO, abel)
+	check(F.known(sim, "seen").size() == before + 1, "a hunter comes home with one thing seen in a day, not the whole country")
+	var far_from_edge := Vector2(170.0, 100.0)
+	var known_mill: bool = F.at_least(sim, "mill_seat", "seen")
+	if known_mill:
+		sim.country_known["sites"].erase("mill_seat")
+	F.by_the_way(sim, "hay", "Martha", "hales", far_from_edge, _person_named(sim, "Martha Hale"))
+	var from_the_middle: bool = F.at_least(sim, "mill_seat", "seen")
+	F.by_the_way(sim, "hay", "Martha", "hales", Vector2(140.0, 470.0), _person_named(sim, "Martha Hale"))
+	check(not from_the_middle and F.level(sim, "mill_seat") == "seen" and sim.rng.state == rng_state,
+		"mowing in the middle of the valley shows nothing; mowing at its lower edge, the mill seat. None of it drew on the simulation's own run of chances")
+	# the same world, the same day, the same work: the same answer
+	var twin := Simulation.new()
+	root.add_child(twin)
+	twin.set_speed(0)
+	twin.new_world()
+	F.R(sim)["rate"] = 1.0
+	var same := true
+	for i in 40:
+		same = same and F._roll(sim, "way-hunt-ledge-%d-Abel" % i) == F._roll(twin, "way-hunt-ledge-%d-Abel" % i)
+	twin.rng.seed = 99
+	var other := false
+	for i in 40:
+		other = other or F._roll(sim, "way-hunt-ledge-%d-Abel" % i) != F._roll(twin, "way-hunt-ledge-%d-Abel" % i)
+	check(same and other, "the chances are fixed by the world's seed and the day: the same game finds the same things, another world others")
+	twin.queue_free()
+
+	# --- By report: who stopped, and what they can know of.
+	sim.new_world()
+	F.R(sim)["rate"] = 1000.0
+	rng_state = sim.rng.state
+	check(F.passer_knows({"kind": "wagon", "dir": "up"}) == "up" and F.passer_knows({"kind": "rider", "dir": "down"}) == "" and F.passer_knows({"kind": "drover", "dir": "down"}) == "drover",
+		"a traveller going up the road has come past what lies below; one coming down from the pass has not; a drover looks at grass wherever he is bound")
+	check(F.speaker("wagon") == "a freighter" and F.told(sim, "at_the_post", "a freighter at Reed's", "up", "one") and F.known(sim).size() == 2 and (F.level(sim, "meadows_below") == "heard" or F.level(sim, "mill_seat") == "heard")
+		and F.level(sim, "spring") == "" and F.level(sim, "ledge") == "",
+		"a freighter who stops at Reed's may speak of the meadows or the quick reach below, and of nothing up in the hills")
+	check(F.told(sim, "at_the_door", "Silas Merrow, by the fire", "hills", "two") and F.known(sim).size() == 3 and F.level(sim, "ditch_head") == "" \
+		and (F.level(sim, "spring") == "heard" or F.level(sim, "ledge") == "heard" or F.level(sim, "sugar_bush") == "heard" or F.level(sim, "pine_stand") == "heard"),
+		"a trapper taken in at the door speaks of the hills: the spring, the ledge, the maples or the pine")
+	for i in 12:
+		F.told(sim, "at_the_table", "a drover at the household's table", "drover", "d%d" % i)
+		F.told(sim, "at_the_post", "a freighter at Reed's", "up", "u%d" % i)
+	check(F.level(sim, "meadows_below") == "heard" and F.level(sim, "mill_seat") == "heard" and not F.told(sim, "at_the_post", "another", "up", "again") and sim.rng.state == rng_state,
+		"when the valley has heard of everything a traveller could tell, he has nothing to add; and none of it drew on the simulation's run of chances")
+	sim.new_world()
+	F.R(sim)["rate"] = 1000.0
+	F.family_came(sim, {"id": "household_x", "family_name": "Hollis"}, "from the hill farms to the north")
+	var from_above := F.known(sim).size()
+	F.family_came(sim, {"id": "household_y", "family_name": "Carter"}, "from the river towns")
+	check(from_above == 1 and F.known(sim).size() == 2 and "from the Carters, who came up past it" in str(sim.log_lines[-1]),
+		"a family come up from the river towns has looked at the land below on its way; one come down over the hills has not seen it")
+	F.R(sim)["rate"] = 1.0
+
+	# --- On purpose: a grown person, one way, for a day.
+	sim.new_world()
+	sim.weather_enabled = false  # (a wet day slows a walker as it slows all work: here the day is a fair one)
+	sim.home_door = {"x": house.x, "z": house.y}
+	check(F.why_not_look(sim, "nowhere") != "" and F.why_not_look(sim, "down") == "" and F.ways(sim).size() == 4, "somebody can be sent four ways: up the creek, down it, into the east hills, into the west")
+	_to_morning(sim, 2, 3, 1824)
+	var tasks_before := sim.tasks.size()
+	check(F.send_look(sim, "down") and not F.send_look(sim, "east") and F.why_not_look(sim, "east") == "Somebody is already going." and sim.tasks.size() == tasks_before + 1
+		and float(F.look_task(sim)["hours"]) == 10.0 and F.cancel_look(sim) and F.look_task(sim).is_empty() and not F.cancel_look(sim),
+		"one at a time; and it can be called off until somebody has set out")
+	F.send_look(sim, "down")
+	var guard := 0
+	var gone := {}
+	var other_work := 0
+	while not F.look_task(sim).is_empty() and guard < 24 * 6:
+		sim.step_hour()
+		guard += 1
+		var lt: Dictionary = F.look_task(sim)
+		if not lt.is_empty() and str(lt.get("person", "")) != "":
+			gone = sim.find_person(str(lt["person"]))
+	var looker: Dictionary = gone
+	var look: Dictionary = (sim.country_known["looks"] as Array)[-1] if not (sim.country_known["looks"] as Array).is_empty() else {}
+	check(not looker.is_empty() and Household.age_of(looker, sim.clock) >= 16 and str(look.get("way", "")) == "down" and (look.get("saw", []) as Array) == ["mill_seat", "meadows_below"]
+		and F.level(sim, "mill_seat") == "seen" and F.level(sim, "meadows_below") == "seen" and F.level(sim, "spring") == "" and float(looker["labor_used_today"]) >= 10.0
+		and float(looker["labor_used_today"]) < 11.5 and sim.household.person_labor_left(looker, sim.clock, sim.rules) == 0.0,
+		"%s went down the creek for the day: ten hours of looking and %d minutes of walking, which is all of a grown person's day. He came back having seen the mill seat and the meadows below, and nothing that lies another way" % [
+			Household.first_name(looker), roundi((float(looker.get("labor_used_today", 0.0)) - 10.0) * 60.0)])
+	check("is back from down the creek" in str(sim.announcements[-1]["title"]) and "the work of that day was not done" in str(sim.announcements[-1]["text"])
+		and (looker["history"] as Array).any(func(h): return "Came on the mill seat, sent to look over the country" in str(h.get("event", ""))),
+		"the household is told what was seen, and it is in the life of the one who went")
+	_to_morning(sim, sim.clock.day + 1, sim.clock.month, sim.clock.year)
+	F.send_look(sim, "down")
+	guard = 0
+	while not F.look_task(sim).is_empty() and guard < 24 * 6:
+		sim.step_hour()
+		guard += 1
+	check(((sim.country_known["looks"] as Array)[-1]["saw"] as Array).is_empty() and "seen nothing that was not known already" in str(sim.log_lines[-1]) ,
+		"a second day the same way finds nothing more, and says so")
+
+	# --- The ditch head is only an idea until the families have talked of a ditch.
+	_to_morning(sim, sim.clock.day + 1, sim.clock.month, sim.clock.year)
+	F.send_look(sim, "up")
+	guard = 0
+	while not F.look_task(sim).is_empty() and guard < 24 * 6:
+		sim.step_hour()
+		guard += 1
+	var first_up: Array = (sim.country_known["looks"] as Array)[-1]["saw"]
+	sim.township["irrigation"] = {"choice": "shared", "talked": sim.clock.date_text(), "history": []}
+	journal = sim.log_lines.size()
+	F.day_start(sim)
+	var idea: String = F.level(sim, "ditch_head")
+	var quiet := sim.log_lines.size() == journal
+	_to_morning(sim, sim.clock.day + 1, sim.clock.month, sim.clock.year)
+	F.send_look(sim, "up")
+	guard = 0
+	while not F.look_task(sim).is_empty() and guard < 24 * 6:
+		sim.step_hour()
+		guard += 1
+	check(first_up == ["narrows"] and idea == "heard" and quiet and F.level(sim, "ditch_head") == "seen" and F.level(sim, "narrows") == "seen",
+		"before the talk of a ditch a day up the creek finds the narrows and no ditch head; the talk makes it a place to look for, and the next day up the creek finds it")
+
+	# --- Measured: a surveyor, a day of his work, owed back.
+	check(F.why_not_measure(sim, "spring") == "Nobody from the valley has stood there yet." and F.why_not_measure(sim, "mill_seat") == "There is no surveyor in the valley." and not F.ask_measure(sim, "mill_seat"),
+		"nothing is measured that nobody has stood on, nor without a surveyor in the valley")
+	sim.Settlers._arrive(sim, _arrival(sim, "Dunning"))
+	var dunnings: Dictionary = sim.neighbors[-1]
+	check(str(F.surveyor(sim).get("id", "")) == str(dunnings["id"]) and F.surveyor_name(sim) == "Ira Dunning" and F.why_not_measure(sim, "mill_seat") == "",
+		"Ira Dunning came with chain and compass: a place that has been seen can be measured")
+	_to_morning(sim, sim.clock.day + 1, sim.clock.month, sim.clock.year)
+	var asked_day: int = F.today(sim)
+	check(F.ask_measure(sim, "mill_seat") and not F.ask_measure(sim, "meadows_below") and "He is measuring the mill seat" in F.why_not_measure(sim, "meadows_below"), "one place at a time")
+	var half: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	guard = 0
+	while F.level(sim, "mill_seat") != "measured" and guard < 24 * 4:
+		sim.step_hour()
+		guard += 1
+	var figs: Array = F.figures(sim, "mill_seat")
+	check(F.level(sim, "mill_seat") == "measured" and F.today(sim) == asked_day + 1 and sim.clock.hour == 17 and sim.Exchange.hours_owed(sim, "hales", str(dunnings["id"])) == 8.0
+		and not sim.country_known.has("measuring") and "[[ft:3.0]] in [[m:300.0]]" in str(figs[0]) and figs.size() == 3 and "measured" in str(sim.announcements[-1]["title"]),
+		"the next day toward evening it is measured, the household owes the Dunnings eight hours, and it has figures: \"%s\"" % Units.render(str(figs[0])))
+	var listed: Dictionary = F.entries(sim)[0]
+	check(str(listed["id"]) == "mill_seat" and (listed.get("figures", []) as Array).size() == 3 and "measured by Ira Dunning" in str(listed["by"]), "and the list has it first, with its figures and who measured it")
+	# a save made while he was asked and had not yet gone plays on to the same
+	var again := Simulation.new()
+	root.add_child(again)
+	again.set_speed(0)
+	again.from_dict(half)
+	again.home_door = sim.home_door
+	again.sites = sim.sites
+	check(int(again.country_known["measuring"]["day"]) == asked_day + 1 and typeof(again.country_known["measuring"]["day"]) == TYPE_INT and again.Finding.level(again, "mill_seat") == "seen",
+		"a game saved while the measuring is asked for keeps it, with the day a whole number")
+	# if he has left the valley, it is not done and nothing is owed
+	again.neighbors[-1]["left"] = {"date": again.clock.date_text()}
+	guard = 0
+	while again.country_known.has("measuring") and guard < 24 * 4:
+		again.Finding.hour(again)
+		again.clock.advance_hour()
+		guard += 1
+	check(again.Finding.level(again, "mill_seat") == "seen" and again.Exchange.hours_owed(again, "hales", str(dunnings["id"])) == 0.0, "if the surveyor has left the valley before the day, it is not measured and nothing is owed")
+	again.queue_free()
+
+	# --- The figures are the ground's own.
+	F.ask_measure(sim, "meadows_below")
+	guard = 0
+	while F.level(sim, "meadows_below") != "measured" and guard < 24 * 4:
+		sim.step_hour()
+		guard += 1
+	var mf: Array = F.figures(sim, "meadows_below")
+	check("[[land:%s]]" % str(snappedf(F.meadow_m2(sim, mead), 0.01)) in str(mf[0]) and "acres" in Units.render(str(mf[0])) or "ha" in Units.render(str(mf[0])),
+		"the meadows' measure is the ground's own: \"%s\"" % Units.render(str(mf[0])))
+	var dr: Dictionary = F.ditch_reach(sim, F.site(sim, "ditch_head"))
+	var everyone: int = 1 + sim.neighbors.filter(func(n): return not n.has("left") and not sim.Settlers.living(n).is_empty()).size()
+	check((dr["reaches"] as Array).size() + (dr["misses"] as Array).size() == everyone and (dr["reaches"] as Array).has("the Hales") and float(dr["from_home_m"]) > 900.0 and float(dr["above_banks_m"]) > 5.0
+		and ((dr["misses"] as Array).is_empty() or float(dr["further_m"]) > 0.0),
+		"a ditch from the ditch head comes into the valley %.1f m above the creek's banks: it reaches %s%s" % [float(dr["above_banks_m"]), ", ".join(PackedStringArray(dr["reaches"])),
+			("; not " + ", ".join(PackedStringArray(dr["misses"])) + " (%d m further up for the highest)" % roundi(float(dr["further_m"]))) if not (dr["misses"] as Array).is_empty() else ""])
+	for id in ["spring", "ledge", "sugar_bush", "pine_stand", "narrows", "ditch_head"]:
+		worded = worded and F.figures(sim, id).size() >= 2 and not Units.render("\n".join(PackedStringArray(F.figures(sim, id)))).contains("[[")
+	check(worded, "every site has figures for the day it is measured, in the units the game is shown in")
+
+	# --- Saved and loaded; and a game saved before there were sites.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	var back := Simulation.new()
+	root.add_child(back)
+	back.set_speed(0)
+	back.from_dict(saved)
+	check(JSON.stringify(back.country_known) == JSON.stringify(JSON.parse_string(JSON.stringify(sim.country_known))) and back.Finding.level(back, "mill_seat") == "measured" and (back.country_known["looks"] as Array).size() == 4,
+		"what is known is kept in the save: the levels, who saw what and when, and the days somebody was sent")
+	saved.erase("country_known")
+	back.from_dict(saved)
+	check(back.Finding.known(back).size() == 1 and back.Finding.level(back, "narrows") == "heard" and str(back.country_known["since"]) == back.clock.date_text(),
+		"a game saved before there were sites loads knowing nothing but the narrows, from that day")
+	back.queue_free()
+	sim.queue_free()
+
+	# --- The valley plays as it did: finding by the way and by report changes nothing else.
+	var runs: Array = []
+	for rate in [0.0, 1000.0]:
+		var v := Simulation.new()
+		root.add_child(v)
+		v.set_speed(0)
+		v.new_world("valley_1826")
+		v.Finding.R(v)["rate"] = rate
+		for h in 24 * 45:
+			v.step_hour()
+		runs.append(v)
+	var quiet_run: Simulation = runs[0]
+	var busy_run: Simulation = runs[1]
+	var found: int = busy_run.Finding.known(busy_run).size()
+	var diffs := _drift_apart(_but_finding(quiet_run), _but_finding(busy_run), "")
+	busy_run.Finding.R(busy_run)["rate"] = 1.0
+	check(quiet_run.Finding.known(quiet_run).size() == 1 and found >= 3 and diffs.is_empty() and quiet_run.rng.state == busy_run.rng.state,
+		"forty-five days in the valley of 1826, once with nothing found and once with %d places found by the way and by report: but for what is known and what is written of it, the two games are the same%s" % [
+			found, "" if diffs.is_empty() else " (differ at: %s)" % ", ".join(PackedStringArray(diffs.slice(0, 5)))])
+	quiet_run.queue_free()
+	busy_run.queue_free()
+
+
+## A game but for what is known of the country and what is written of it: the journal, the notices, and the lines in
+## people's lives.
+func _but_finding(sim: Simulation) -> Dictionary:
+	var d: Dictionary = JSON.parse_string(JSON.stringify(strip_time(sim.to_dict())))
+	for k in ["country_known", "log", "announcements"]:
+		d.erase(k)
+	for m in d["household"]["members"]:
+		m["history"] = (m["history"] as Array).filter(func(h): return not str(h.get("event", "")).begins_with("Came on "))
+	return d
 

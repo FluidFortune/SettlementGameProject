@@ -399,6 +399,7 @@ static func _arrive(sim, a: Dictionary) -> void:
 		n["trade"] = str(a["trade"])
 	sim.neighbors.append(n)
 	sim.Sickness.family_came(sim, n)  # who of them has had what; and one may have taken a sickness on the road (step 60)
+	sim.Finding.family_came(sim, n, str(a.get("from", "")))  # they looked at the land on their way: they may speak of it (step 62)
 	sim.settler_pending.erase(str(a["id"]))
 	if bool(a.get("lot", false)) and sim.Township.take_lot(sim, n):
 		# The township's newcomers take its lots, first come nearest the creek (step 38).
@@ -1186,6 +1187,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 		"forage":
 			st["food"] = minf(float(st.get("food", 0)) + sim.expected_amount("forage") * rate, float(cap.get("food", 400)))
 		"hunt":
+			sim.Finding.by_the_way(sim, "hunt", str(m.get("name", "")), str(n["id"]), Vector2.ZERO)  # a hunter ranges beyond the valley (step 62)
 			var h: Dictionary = sim.animal_rules.get("hunting", {})
 			if sim.rng.randf() < float(h.get("chance_by_season", {}).get(sim.clock.season(), 0.3)) * float(sim.Scenarios.hunt_factor(sim)):
 				var meat := float(h.get("deer_meat_kg", 25))
@@ -1237,6 +1239,8 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 			_deliver_party_help(sim, n, j, m)
 		"hay", "browse":
 			sim.Cattle.deliver(sim, n, j, m)
+			if str(j["kind"]) == "hay":  # mowing at the valley's edge, a mower may see what lies beyond it (step 62)
+				sim.Finding.by_the_way(sim, "hay", str(m.get("name", "")), str(n["id"]), Vector2(float(j["site"]["x"]), float(j["site"]["z"])))
 		"trail":
 			var rd: Dictionary = sim.Roads.trail(sim)
 			if not rd.is_empty():

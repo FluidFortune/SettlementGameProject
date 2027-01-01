@@ -159,6 +159,8 @@ var _animal_checks := {}
 var _land_label: Label
 var _country_map: Control   # the map of the land round the valley, and of the country (step 61)
 var _country_label: Label
+var _sites_box: VBoxContainer  # what the valley knows of the country, and the buttons to send somebody to look (step 62)
+var _sites_sig := ""
 var _country_near: Button
 var _country_far: Button
 var _country_check: CheckBox
@@ -1753,6 +1755,9 @@ func _sec_country(box: VBoxContainer) -> void:
 	_country_label = _wrapping_label(12)
 	_country_label.theme_type_variation = "Muted"
 	box.add_child(_country_label)
+	_sites_box = VBoxContainer.new()
+	_sites_box.add_theme_constant_override("separation", 4)
+	box.add_child(_sites_box)
 	units_changed.connect(_refresh_country)
 
 
@@ -1763,6 +1768,87 @@ func _refresh_country() -> void:
 	# By the map of the squares: what they are. By the map of the country: the creek, and the places beyond it.
 	_country_label.text = str(lines[0]) if not _country_map.wide and not lines.is_empty() else "\n".join(PackedStringArray(lines.slice(1)))
 	_country_map.queue_redraw()
+	_refresh_sites()
+
+
+## What the valley knows of the country (step 62): each place heard of, seen or measured, with who and when; then
+## the four ways somebody can be sent to look for a day. Made again only when something in it has changed.
+func _refresh_sites() -> void:
+	if _sites_box == null:
+		return
+	var F = sim.Finding
+	var task: Dictionary = F.look_task(sim)
+	var sig := "%s|%s|%s|%s|%s|%s" % [JSON.stringify(sim.country_known.get("sites", {})).md5_text(), str(task.get("id", "")), str(task.get("person", "")),
+		str(task.get("done", "")), F.surveyor_name(sim) + str(sim.country_known.get("measuring", {})), str(Units.is_metric()) + F.why_not_look(sim, "up")]
+	if sig == _sites_sig:
+		return
+	_sites_sig = sig
+	for c in _sites_box.get_children():
+		_sites_box.remove_child(c)
+		c.queue_free()
+	_sites_box.add_child(_caps("What is known of it"))
+	var sum := _wrapping_label(12)
+	sum.theme_type_variation = "Muted"
+	sum.text = F.summary(sim)
+	_sites_box.add_child(sum)
+	var level_word := {"heard": "Heard of", "seen": "Seen", "measured": "Measured"}
+	for e in F.entries(sim):
+		var l := _wrapping_label(12)
+		var body := "%s · %s\n%s" % [str(level_word.get(str(e["level"]), "")), (str(e["name"]) if str(e["level"]) != "heard" else str(e["where"])), str(e["text"])]
+		for fl in e.get("figures", []):
+			body += "\n" + str(fl)
+		if str(e["level"]) != "heard":
+			body += "\nIt could become: " + str(e["could"]).left(1).to_lower() + str(e["could"]).substr(1)
+		l.text = Units.render(body)
+		_sites_box.add_child(l)
+		var by := _wrapping_label(11)
+		by.theme_type_variation = "Muted"
+		by.text = str(e["by"]).left(1).to_upper() + str(e["by"]).substr(1) + "."
+		_sites_box.add_child(by)
+		if str(e["level"]) == "seen" and F.surveyor_name(sim) != "":
+			var why: String = F.why_not_measure(sim, str(e["id"]))
+			var hours := int((F.R(sim).get("measure", {}) as Dictionary).get("hours", 8))
+			var mb := _button("Ask %s to measure it" % F.surveyor_name(sim))
+			mb.add_theme_font_size_override("font_size", 12)
+			mb.disabled = why != ""
+			mb.tooltip_text = why if why != "" else "A day of his work with chain and compass, tomorrow. The household owes his family %d hours of work for it.\nOnly a measured place has figures." % hours
+			var id := str(e["id"])
+			mb.pressed.connect(func(): F.ask_measure(sim, id))
+			_sites_box.add_child(mb)
+	_sites_box.add_child(_caps("Send someone to look"))
+	var how := _wrapping_label(12)
+	how.theme_type_variation = "Muted"
+	var hours_l := int((F.R(sim).get("look", {}) as Dictionary).get("hours", 10))
+	how.text = "A grown member of the household, one way, for a whole day (%d hours): the work that day doesn't do. What is out there is only found by going, or by somebody happening on it." % hours_l
+	_sites_box.add_child(how)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 4)
+	for way in F.ways(sim):
+		var w: Dictionary = F.ways(sim)[way]
+		var label := str(w.get("label", way)).trim_prefix("into the ")
+		var b := _button(label.left(1).to_upper() + label.substr(1))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 12)
+		var why2: String = F.why_not_look(sim, str(way))
+		b.disabled = why2 != ""
+		b.tooltip_text = why2 if why2 != "" else "Send somebody %s for a day. Whoever is free first thing in the morning goes." % str(w.get("label", way))
+		var way_id := str(way)
+		b.pressed.connect(func(): F.send_look(sim, way_id))
+		grid.add_child(b)
+	_sites_box.add_child(grid)
+	if not task.is_empty():
+		var st := _wrapping_label(12)
+		var label2 := str((F.ways(sim).get(str(task.get("way", "")), {}) as Dictionary).get("label", ""))
+		var who: Dictionary = sim.find_person(str(task.get("person", "")))
+		st.text = ("%s is gone %s for the day." % [Household.first_name(who), label2]) if not who.is_empty() else "Somebody goes %s as soon as a grown person has a whole day free: first thing in the morning." % label2
+		_sites_box.add_child(st)
+		if float(task.get("done", 0.0)) <= 0.0:
+			var cb := _button("Call it off")
+			cb.add_theme_font_size_override("font_size", 12)
+			cb.pressed.connect(func(): F.cancel_look(sim))
+			_sites_box.add_child(cb)
 
 
 func _sec_water(box: VBoxContainer) -> void:

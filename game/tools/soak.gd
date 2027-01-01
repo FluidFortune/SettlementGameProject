@@ -23,6 +23,13 @@ extends SceneTree
 ##               sickness, as a new game started by a person has: another number, another history of it);
 ##               abroad:1826-11-01 (it begins to go about in the towns below that morning, for 120 days).
 ##               door=shut|open answers the card about keeping to ourselves (else as ways= or the seed has it).
+##   finding=... the sites in the country (step 62), comma-separated: off (nobody comes on anything by the way and
+##               no traveller speaks of the country: the chances are nothing); rate:20 (twenty times the chances,
+##               to see findings in a short run). look=up,down,east,west sends somebody each of those ways for a
+##               day, one after another from the first morning (what a player would do on purpose); measure
+##               asks the surveyor, once one lives in the valley, to measure each place seen.
+##   label=name  writes the fingerprint's parts to user://soak_<name>.json; against=name says which parts of this
+##               run's end differ from that run's (for two builds, or two ways of playing, side by side).
 
 const Simulation = preload("res://scripts/simulation/simulation.gd")
 
@@ -43,6 +50,7 @@ var play := ""        # play=...: what a player who knew the way to play would d
 var watch := 0        # watch=N: every N days, what each household has in hand and how it stands (step 59)
 var play_state: Dictionary = {}
 var sick_give: Array = []  # sick=give:Name@YYYY-MM-DD: who takes the canker rash, and the morning they do (step 60)
+var look_ways: Array = []  # look=up,down,...: the ways somebody is still to be sent to look over the country (step 62)
 
 
 func _arg(name: String, fallback: String) -> String:
@@ -97,6 +105,10 @@ func _run() -> void:
 		_sick_before()
 		sim.new_world(_arg("way", ""))
 	_sick_after()
+	for a in _arg("finding", "").split(",", false):
+		# (the chances' rate is read each time one is taken, so it can be set once the world is made)
+		sim.Finding.R(sim)["rate"] = 0.0 if a == "off" else (float(a.substr(5)) if a.begins_with("rate:") else 1.0)
+	look_ways = Array(_arg("look", "").split(",", false))
 	sim.set_speed(0)
 	rng.seed = int(_arg("seed", "1"))
 	var years := float(_arg("years", "2"))
@@ -165,6 +177,8 @@ func _run() -> void:
 					s2._die(m, "flux")  # a flux takes them all: the way the valley's families most often died
 		if play != "" and sim.clock.hour == 7 and twin == null:  # (not while a round trip is being played out: the loaded copy has no player)
 			_play_morning()
+		if sim.clock.hour == 5 and twin == null and (not look_ways.is_empty() or OS.get_cmdline_user_args().has("measure")):
+			_finding_morning()
 		if sim.clock.hour == 5 and not sick_give.is_empty():
 			_sick_give()
 		if sim.clock.hour == 0 and watch > 0:
@@ -246,6 +260,30 @@ func _run() -> void:
 		f.store_string(JSON.stringify(parts, "  "))
 		f.close()
 	print("fingerprint: ", JSON.stringify(parts).md5_text())
+	# The same but for what the valley knows of the country and what is written of it (step 62): finding by the
+	# way and by report add to the journal, the notices and people's histories, and must change nothing else.
+	var but := parts.duplicate()
+	for k in ["country_known", "log", "announcements"]:
+		but.erase(k)
+	print("fingerprint but for the country known, the journal and the notices: ", JSON.stringify(but).md5_text())
+	_finding_report()
+	if _arg("against", "") != "":
+		var other: Dictionary = {}
+		var of := FileAccess.open("user://soak_%s.json" % _arg("against", ""), FileAccess.READ)
+		if of != null:
+			other = JSON.parse_string(of.get_as_text())
+			of.close()
+		var differing: Array = []
+		for k in parts:
+			if not other.has(k):
+				differing.append("%s (new)" % k)
+			elif str(other[k]) != str(parts[k]):
+				differing.append(k)
+		for k in other:
+			if not parts.has(k):
+				differing.append("%s (gone)" % k)
+		differing.sort()
+		print("against %s: %s" % [_arg("against", ""), ("the same in every part" if differing.is_empty() else "these parts differ: " + ", ".join(PackedStringArray(differing))) if not other.is_empty() else "no such run kept"])
 	if _arg("save", "") != "":
 		sim.save_game(true, "user://%s.json" % _arg("save", ""))
 		print("saved as user://%s.json" % _arg("save", ""))
@@ -542,6 +580,42 @@ func _answer_everything() -> void:
 	sim.set_speed(0)
 
 
+# --- The sites in the country (step 62) -------------------------------------------------------
+
+## Before the day begins: what a player would do on purpose. Somebody is sent each way asked for, one after another;
+## and each place seen is measured, once a surveyor lives in the valley.
+func _finding_morning() -> void:
+	var F = sim.Finding
+	if not look_ways.is_empty() and F.look_task(sim).is_empty():
+		var way := str(look_ways[0])
+		if F.send_look(sim, way):
+			look_ways.pop_front()
+			print("  look: on %s somebody is sent %s" % [sim.clock.date_text(), str((F.ways(sim).get(way, {}) as Dictionary).get("label", way))])
+		elif not F.ways(sim).has(way):
+			look_ways.pop_front()
+	if OS.get_cmdline_user_args().has("measure"):
+		for s in F.known(sim, "seen"):
+			if F.why_not_measure(sim, str(s["id"])) == "":
+				F.ask_measure(sim, str(s["id"]))
+				print("  measure: on %s the surveyor is asked to measure %s" % [sim.clock.date_text(), str(s["name"])])
+				break
+
+
+## At the end: what the valley knows of the country, and how it came to.
+func _finding_report() -> void:
+	var F = sim.Finding
+	if not sim.country_known.has("sites"):
+		return
+	print("the country, known since %s: %s" % [str(sim.country_known.get("since", "")), F.summary(sim)])
+	print("  chances that came up (work done at the valley's edge or beyond it; travellers who stopped): %s" % str(F.chances_taken))
+	for e in F.entries(sim):
+		print("  %-9s %-18s %s" % [str(e["level"]), str(e["name"]), str(e["by"])])
+		for fl in e.get("figures", []):
+			print("            %s" % str(fl))
+	for l in sim.country_known.get("looks", []):
+		print("  looked %s on %s (%s): %s" % [str(l["way"]), str(l["date"]), str(l["by"]), ", ".join(PackedStringArray(l["saw"])) if not (l["saw"] as Array).is_empty() else "nothing new"])
+
+
 # --- The rule for sickness (step 60) ---------------------------------------------------------
 
 func _sick_args() -> PackedStringArray:
@@ -819,6 +893,7 @@ func _round_trip() -> void:
 		twin.free()
 		twin = null
 		return
+	twin.Finding.R(twin)["rate"] = float(sim.Finding.R(sim).get("rate", 1.0))  # (the tool's own setting, finding=...: the copy plays by it too)
 	var again: Dictionary = JSON.parse_string(JSON.stringify(twin.to_dict()))
 	var diff := _differences(d, again, "")
 	if not diff.is_empty():

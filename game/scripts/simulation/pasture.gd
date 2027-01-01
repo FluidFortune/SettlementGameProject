@@ -497,6 +497,8 @@ static func turn_done(sim, party: String, m: Dictionary) -> void:
 	tr["served"] = served
 	if party == HALES and not (m.get("history", []) as Array).any(func(h): return str(h.get("event", "")).begins_with("Minded the valley's herd")):
 		Household.add_history(m, sim.clock.date_text(), "Minded the valley's herd on the high ground, on the household's turn")
+	# Up with the herd, a hand may come on what lies beyond the high ground (step 62: its own chances, nothing else touched).
+	sim.Finding.by_the_way(sim, "herd", str(m.get("name", "")) if party != HALES else Household.first_name(m), party, Vector2.ZERO, m)
 
 
 ## The end of the day: a turn nobody took is missed. The household's is remembered by the families with cattle up.

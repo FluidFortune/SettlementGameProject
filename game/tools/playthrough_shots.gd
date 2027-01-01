@@ -62,6 +62,9 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("country"):
 		await _run_country()
 		return
+	if OS.get_cmdline_user_args().has("sites"):
+		await _run_sites()
+		return
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
 		return
@@ -4876,6 +4879,307 @@ func _run_hungry() -> void:
 	await _settle()
 	await _shot("%s_10_the_measure" % prefix)
 	quit(0)
+
+
+## The sites in the country, and finding them (step 62). The valley of 1826, played on with every request answered
+## open-handedly each morning. The player's own actions are these and no others: on a morning in June 1827 somebody
+## is sent down the creek for a day, and on the three mornings after up the creek, into the east hills and into the
+## west; then Ira Dunning is asked to measure the mill seat. Before that nothing is done on purpose: what the valley
+## knows by June it has heard from travellers or come on at its work.
+##   xvfb-run -s "-screen 0 1280x960x24" godot --path game -s res://tools/playthrough_shots.gd -- sites [until=1827-06-14]
+##   godot --headless --path game -s res://tools/playthrough_shots.gd -- sites dry     (the checks alone: "0 failed")
+func _run_sites() -> void:
+	var prefix := _arg_value("prefix", "sites")
+	var hud = main._hud
+	var F = sim.Finding
+	if OS.get_cmdline_user_args().has("dry"):
+		await _check_sites()
+		return
+	hud.set_panel_collapsed(false, false)
+	sim.new_world("valley_1826")
+	await _frames(6)
+	sim.set_speed(0)
+	while hud._announce.visible:
+		hud._close_announce()
+	var said: Array = []
+	sim.logged.connect(func(l: String):
+		if "Word of the country" in l or "came on " in l or "to look over the country" in l or "went " in l and "for the day" in l or "measure" in l:
+			said.append(l)
+			print("    | ", l.left(230)))
+	var mid := Vector3(128.0, 0.0, 128.0)
+	var tall := Vector2i(1280, _arg_value("tall", "960").to_int())
+	var window0: Vector2i = root.size
+	var taller := DisplayServer.screen_get_size().y >= tall.y
+	# 1. The second morning: what the valley knows of the country round it.
+	_sites_to(1826, 10, 2, 9)
+	_hungry_cards_away()
+	if taller:
+		root.size = tall
+		await _frames(8)
+	await _sites_panel(mid, false)
+	await _shot("%s_1_what_is_known_at_first" % prefix)
+	if taller:
+		root.size = window0
+		await _frames(8)
+	# On to June 1827, nobody sent anywhere: what is heard and what is come on by the way.
+	var until := _arg_value("until", "1827-06-14").split("-")
+	_sites_to(int(until[0]), int(until[1]), int(until[2]), 9)
+	_hungry_cards_away()
+	print("by ", sim.clock.date_text(), ": ", F.summary(sim))
+	for e in F.entries(sim):
+		print("    ", e["level"], "  ", e["name"], "  (", e["by"], ")")
+	if taller:
+		root.size = tall
+		await _frames(8)
+	await _sites_panel(mid, false)
+	await _shot("%s_2_by_june_with_nobody_sent" % prefix)
+	if taller:
+		root.size = window0
+		await _frames(8)
+	# 3, 4. Somebody is sent down the creek: at midday out in the meadows, and the card when he is back.
+	_sites_to(sim.clock.year, sim.clock.month, sim.clock.day + 1, 5)
+	print("the player sends somebody down the creek: ", F.send_look(sim, "down"))
+	var seen_out := false
+	var guard := 0
+	while not F.look_task(sim).is_empty() and guard < 24 * 5:
+		_sites_hour("is back from")
+		guard += 1
+		var lt: Dictionary = F.look_task(sim)
+		if not seen_out and not lt.is_empty() and str(lt.get("person", "")) != "" and sim.clock.hour == 12:
+			seen_out = true
+			_only_section("Household")
+			await _settle()
+			var who: Dictionary = sim.find_person(str(lt["person"]))
+			var at := Vector3(float(lt["site"]["x"]), 0.0, float(lt["site"]["z"]))
+			print(sim.clock.date_text(), " midday: ", who.get("name", ""), " · ", who.get("activity", ""))
+			_look(at, 150.0, -24.0, 200.0)
+			await _settle()
+			await _shot("%s_3_gone_down_the_creek" % prefix)
+	_only_section("")
+	_look(mid, 620.0, -40.0, 0.0)
+	await _settle()
+	print("the card: ", hud._announce_title.text, " | ", hud._announce_text.text.left(400).replace("\n", " / "))
+	await _shot("%s_4_back_from_down_the_creek" % prefix)
+	while hud._announce.visible:
+		hud._close_announce()
+	# The three mornings after: up the creek, the east hills, the west.
+	for way in ["up", "east", "west"]:
+		_sites_to_next_morning(5)
+		print("the player sends somebody ", F.ways(sim)[way]["label"], ": ", F.send_look(sim, way))
+		guard = 0
+		while not F.look_task(sim).is_empty() and guard < 24 * 6:
+			_sites_hour("")
+			guard += 1
+	_sites_to_next_morning(9)
+	_hungry_cards_away()
+	print("by ", sim.clock.date_text(), ": ", F.summary(sim))
+	# 5, 6. The map and the list with what was found.
+	if taller:
+		root.size = tall
+		await _frames(8)
+	await _sites_panel(mid, false)
+	await _shot("%s_5_the_map_with_what_was_found" % prefix)
+	var scr: ScrollContainer = hud._pane_scroll
+	scr.scroll_vertical = maxi(int(hud._sites_box.global_position.y - scr.global_position.y) + scr.scroll_vertical - 8, 0)
+	await _frames(6)
+	await _shot("%s_6_the_list" % prefix)
+	hud._country_far.button_pressed = true
+	hud._country_far.pressed.emit()
+	await _frames(4)
+	scr.scroll_vertical = maxi(int(hud._country_map.global_position.y - scr.global_position.y) + scr.scroll_vertical - 64, 0)
+	await _frames(6)
+	await _shot("%s_7_the_map_to_the_river" % prefix)
+	hud._country_near.button_pressed = true
+	hud._country_near.pressed.emit()
+	if taller:
+		root.size = window0
+		await _frames(8)
+	# 8, 9. Ira Dunning is asked to measure the mill seat: the card the next evening, and the list with its figures.
+	if F.surveyor_name(sim) != "":
+		print("the player asks ", F.surveyor_name(sim), " to measure the mill seat: ", F.ask_measure(sim, "mill_seat"))
+		guard = 0
+		while F.level(sim, "mill_seat") != "measured" and guard < 24 * 4:
+			_sites_hour(", measured")
+			guard += 1
+		_only_section("")
+		_look(mid, 620.0, -40.0, 0.0)
+		await _settle()
+		print("the card: ", hud._announce_title.text, " | ", hud._announce_text.text.left(600).replace("\n", " / "))
+		await _shot("%s_8_the_mill_seat_measured" % prefix)
+		while hud._announce.visible:
+			hud._close_announce()
+		_hungry_cards_away()
+		if taller:
+			root.size = tall
+			await _frames(8)
+		await _sites_panel(mid, false)
+		scr.scroll_vertical = maxi(int(hud._sites_box.global_position.y - scr.global_position.y) + scr.scroll_vertical - 8, 0)
+		await _frames(6)
+		await _shot("%s_9_the_list_with_figures" % prefix)
+		if taller:
+			root.size = window0
+			await _frames(8)
+	else:
+		print("no surveyor lives in the valley on ", sim.clock.date_text(), ": nothing is measured")
+	for e in F.entries(sim):
+		print("    ", e["level"], "  ", e["name"], "  (", e["by"], ")")
+		for fl in e.get("figures", []):
+			print("        ", Units.render(str(fl)))
+	var f := FileAccess.open(out_dir + "/journal_sites.txt", FileAccess.WRITE)
+	f.store_string("\n".join(PackedStringArray(said)))
+	f.close()
+	quit(0)
+
+
+## The Land section open on the map of the nine squares, the valley seen from far back behind it.
+func _sites_panel(mid: Vector3, wide: bool) -> void:
+	var hud = main._hud
+	_only_section("Land")
+	await _frames(6)
+	hud._fit_pane()
+	hud._refresh()
+	await _frames(4)
+	if wide != hud._country_map.wide:
+		(hud._country_far if wide else hud._country_near).button_pressed = true
+		(hud._country_far if wide else hud._country_near).pressed.emit()
+		await _frames(3)
+	var scr: ScrollContainer = hud._pane_scroll
+	scr.scroll_vertical = maxi(int(hud._country_map.global_position.y - scr.global_position.y) + scr.scroll_vertical - 64, 0)
+	_look(mid, 950.0, -38.0, 0.0)
+	await _settle()
+
+
+## An hour of the game. Each morning every request waiting is answered the open-handed way. Notices are read away
+## as they come, but one whose title has `keep` in it, which is left up to be looked at.
+func _sites_hour(keep: String) -> void:
+	sim.step_hour()
+	var hud = main._hud
+	if sim.clock.hour == 7:
+		for r in sim.requests.duplicate():
+			if str(r["status"]) != "pending":
+				continue
+			var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+			var pick := str(ids[0])
+			for want in ["share", "give", "gift", "lend", "trade", "accept", "yes"]:
+				if ids.has(want):
+					pick = want
+					break
+			hud._answer_request(str(r["id"]), pick)
+	var tries := 0
+	while hud._announce.visible and tries < 12 and not (keep != "" and keep in str(hud._announce_title.text)):
+		hud._close_announce()
+		tries += 1
+	sim.set_speed(0)
+
+
+func _sites_to(year: int, month: int, day: int, hour: int) -> void:
+	var guard := 0
+	while not (sim.clock.year == year and sim.clock.month == month and sim.clock.day == day and sim.clock.hour == hour) and guard < 24 * 500:
+		_sites_hour("")
+		guard += 1
+
+
+func _sites_to_next_morning(hour: int) -> void:
+	var guard := 0
+	_sites_hour("")
+	while sim.clock.hour != hour and guard < 48:
+		_sites_hour("")
+		guard += 1
+
+
+## The checks of the Land section's part on the country's sites (step 62): what it lists, the four ways, a look
+## sent and called off, the surveyor's button. Ends "0 failed".
+func _check_sites() -> void:
+	var hud = main._hud
+	var F = sim.Finding
+	var fails := [0]
+	var ok := func(cond: bool, what: String):
+		print("  ", "ok   " if cond else "FAIL ", what)
+		if not cond:
+			fails[0] += 1
+	sim.new_world("valley_1826")
+	await _frames(6)
+	sim.set_speed(0)
+	while hud._announce.visible:
+		hud._close_announce()
+	hud.set_panel_collapsed(false, false)
+	_only_section("Land")
+	await _frames(6)
+	hud._refresh()
+	await _frames(3)
+	print("the Land section's part on the country's sites")
+	var texts := func() -> String:
+		var out: Array = []
+		for c in hud._sites_box.get_children():
+			if c is Label:
+				out.append((c as Label).text)
+		return "\n".join(PackedStringArray(out))
+	var buttons := func() -> Dictionary:
+		var out := {}
+		var stack: Array = hud._sites_box.get_children()
+		while not stack.is_empty():
+			var c = stack.pop_back()
+			if c is Button:
+				out[(c as Button).text] = c
+			stack.append_array(c.get_children())
+		return out
+	var t0: String = texts.call()
+	ok.call(hud._sites_box.is_visible_in_tree() and "1 heard of" in t0 and "Heard of · up the creek" in t0 and "The narrows" in t0 and not "mill seat" in t0 and not "spring" in t0,
+		"at first it lists the narrows, by report, and nothing else of the country")
+	var b0: Dictionary = buttons.call()
+	ok.call(b0.has("Up the creek") and b0.has("Down the creek") and b0.has("East hills") and b0.has("West hills") and not (b0["Down the creek"] as Button).disabled and b0.size() == 4,
+		"four ways to send somebody, and no other button")
+	ok.call(hud._sites_box.size.x <= hud._pane_scroll.size.x, "it keeps within the panel's width (%d of %d px)" % [int(hud._sites_box.size.x), int(hud._pane_scroll.size.x)])
+	(b0["Down the creek"] as Button).pressed.emit()
+	await _frames(3)
+	hud._refresh()
+	await _frames(3)
+	var b1: Dictionary = buttons.call()
+	ok.call(not F.look_task(sim).is_empty() and str(F.look_task(sim)["way"]) == "down" and (b1["Up the creek"] as Button).disabled and b1.has("Call it off") and "goes down the creek" in str(texts.call()),
+		"pressing one puts the day's looking on the list: the other ways wait, and it can be called off")
+	(b1["Call it off"] as Button).pressed.emit()
+	await _frames(3)
+	hud._refresh()
+	await _frames(3)
+	ok.call(F.look_task(sim).is_empty() and not (buttons.call() as Dictionary).has("Call it off") and not ((buttons.call() as Dictionary)["Up the creek"] as Button).disabled, "called off, the four ways are open again")
+	F.see(sim, "mill_seat", "Abel", "sent to look over the country", {}, true)
+	F.hear(sim, "spring", "a trapper by the fire", true)
+	hud._refresh()
+	await _frames(3)
+	var t2: String = texts.call()
+	ok.call("Seen · the mill seat" in t2 and "It could become: a saw and grist mill" in t2 and "Heard of · on the east hillside" in t2 and "1 place seen and 2 heard of" in t2 and not (buttons.call() as Dictionary).keys().any(func(k): return "measure" in str(k)),
+		"a place seen is listed with what it is and could become, one heard of as a rumour; with no surveyor in the valley there is nothing to press")
+	var map = hud._country_map
+	ok.call(map != null and map.is_visible_in_tree() and "has to be found" in hud._country_label.text, "the map's words say the land's contents have to be found")
+	# the surveyor comes
+	var arrival: Dictionary = {}
+	for a in sim.Settlers.data(sim).get("arrivals", []):
+		if str(a.get("family_name", "")) == "Dunning":
+			arrival = a
+	if not arrival.is_empty() and F.surveyor(sim).is_empty():
+		sim.Settlers._arrive(sim, arrival)
+	hud._refresh()
+	await _frames(3)
+	var b3: Dictionary = buttons.call()
+	ok.call(b3.has("Ask Ira Dunning to measure it") and not (b3["Ask Ira Dunning to measure it"] as Button).disabled and b3.size() == 5, "with Ira Dunning in the valley, the place that has been seen can be measured: one button, on it")
+	(b3["Ask Ira Dunning to measure it"] as Button).pressed.emit()
+	await _frames(3)
+	hud._refresh()
+	await _frames(3)
+	ok.call(sim.country_known.has("measuring") and ((buttons.call() as Dictionary)["Ask Ira Dunning to measure it"] as Button).disabled, "asked, it waits for its day and cannot be asked twice")
+	var guard := 0
+	while F.level(sim, "mill_seat") != "measured" and guard < 24 * 3:
+		sim.step_hour()
+		guard += 1
+	while hud._announce.visible:
+		hud._close_announce()
+	hud._refresh()
+	await _frames(3)
+	var t3: String = texts.call()
+	ok.call("Measured · the mill seat" in t3 and ("The creek falls 9.8 ft in 328 yd" in t3 or "The creek falls 3 m in 300 m" in t3) and not "[[" in t3 and not (buttons.call() as Dictionary).has("Ask Ira Dunning to measure it"),
+		"measured, it has figures in the units the game is shown in, and the button is gone")
+	print("%d failed" % fails[0])
+	quit(1 if fails[0] > 0 else 0)
 
 
 ## The land round the valley (step 61): the valley of 1826 looked at from further off than it ever could be, up

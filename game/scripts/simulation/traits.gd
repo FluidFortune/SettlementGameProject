@@ -646,6 +646,18 @@ static func _knows(sim) -> Array:
 	for k in sim.knowledge:
 		var e: Dictionary = sim.knowledge[k]
 		lines.append(_line(str(e.get("date", "")), "%s: the %s had it from %s." % [str(KNOWLEDGE_TEXT.get(str(k), str(k).capitalize().replace("_", " "))), us, _who(sim, str(e.get("from", "")))]))
+	# What the valley knows of the country round it (step 62): each place, the day it was first heard of, seen or
+	# measured. (What everybody knew from the first, coming up the valley, is not news.)
+	for s in sim.Finding.all(sim):
+		var st: Dictionary = (sim.country_known.get("sites", {}) as Dictionary).get(str(s["id"]), {})
+		if st.is_empty() or s.has("known_from_the_first") and not st.has("seen"):
+			continue
+		if st.has("measured"):
+			lines.append(_line(str(st["measured"].get("date", "")), "%s was measured by %s." % [_cap(str(s["name"])), str(st["measured"].get("by", ""))]))
+		if st.has("seen"):
+			lines.append(_line(str(st["seen"].get("date", "")), "%s, %s: first seen by %s, %s." % [_cap(str(s["name"])), str(s.get("where", "")), str(st["seen"].get("by", "")), str(st["seen"].get("how", ""))]))
+		elif st.has("heard"):
+			lines.append(_line(str(st["heard"].get("date", "")), "Word of the country, from %s: %s. Nobody from the valley has seen it." % [str(st["heard"].get("by", "")), str(s.get("rumour", ""))]))
 	lines = _in_order(lines)
 	# What the families have learned here, and how.
 	var hard := 0

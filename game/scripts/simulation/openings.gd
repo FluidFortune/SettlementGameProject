@@ -519,6 +519,9 @@ static func table_served(sim, task: Dictionary, m: Dictionary) -> void:
 	# They ate in the house, among the family: what they carry up the road may stay behind (step 60).
 	sim.Sickness.stranger(sim, str(task.get("traveller", "wagon")), sim.household.living(), float(task.get("hours", 1.0)), "table",
 		"%d-%s" % [int(task.get("start", 0)), str(task.get("party", ""))], sim.our("It came with travellers fed at the Hales' table: %s.") % str(task.get("party", "travellers")))
+	# And over the meal they may speak of the country they came through (step 62).
+	sim.Finding.told(sim, "at_the_table", "%s at the household's table" % sim.Finding.speaker(str(task.get("traveller", ""))), "drover" if str(task.get("traveller", "")) == "drover" else "up",
+		"table-%d-%s" % [int(task.get("start", 0)), str(task.get("party", ""))])
 
 
 ## Each dawn: yesterday's parties that nobody had an hour for have gone on. On the 1st: what the children saw of it.
