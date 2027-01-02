@@ -2180,7 +2180,7 @@ none failed.
   was short on 1 October; five families had been in 1827. The herd was brought down on 16 September and grazed
   4.3 t. On 14 June a stint in the meadows brought 133 kg, and one on the nearest grass by a house 48 to 88: the
   walk is 0.3 to 0.8 hours there and back.
-- *A valley from 1824 in which the household refuses or sets hard terms whenever it is asked (seed 1).* By March
+- *A valley from 1824 in which the household gives the hard answer wherever a request has one (seed 1).* By March
   1828 it has the say. Its word for staking, and nobody sent: seven families marked eight pieces in eight days and
   2.2 acres were left. Sending somebody on the first three mornings: the Hales 11.9 acres, the Fosses 7.9, three
   families 4 each, the Kembles the 2.2 that were left, all gone by 8 March; two families that had a piece in the
@@ -2200,6 +2200,16 @@ none failed.
   herd, whose terms are still the owner's.
 - The land is open to the eye from the first day (step 62's question, still his).
 - What can't be measured here: whether a player would rather have the say than ask.
+
+**On the site, the same day.** Step 63's page (eight pictures from two games: the valley of 1826 played
+open-handedly, and a game from 1824 played hard, since in the first the families hold the meadows in common whatever
+the Hales say and staking could not be shown there). The meadows have a page of their own in the decision tree
+(`decisions/the-meadows-below.html`): eight decided, two open (should one voice in sixteen be able to carry it;
+should a household alone in the valley be able to mow there), three later (carting, letting a piece, farmland).
+"Should the valley of 1826 begin knowing what three years would have found?" is decided there. The plan for 1828 is
+on three pages now (`plan-1828-3.html` has sections 10 to 13 and the box of where the game stands): its second page
+had passed nine screens, and the two things that grow with every step built, section 9 and the box, are on
+different pages. The fieldnotes index is at 8.3 screens: the next step will need it split again.
 
 ## Considering (not built yet — shape later steps around these)
 

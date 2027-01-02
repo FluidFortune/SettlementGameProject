@@ -1,9 +1,9 @@
 """A plan for 1828: the country round the valley (Claude for the owner, 22 Dec 2026; put with the design documents at
 the owner's request, 24 Dec).
 
-Writes design/plan-1828.html (part 1, sections 1 to 5) and design/plan-1828-2.html (part 2, sections 6 to 13: the
-last is the owner's answers so far; and the "Where the game stands" box), straight from the plan as it stands in the
-game's docs:
+Writes design/plan-1828.html (part 1, sections 1 to 5), design/plan-1828-2.html (part 2, sections 6 to 9) and
+design/plan-1828-3.html (part 3, sections 10 to 13: the last is the owner's answers so far; and the "Where the game
+stands" box), straight from the plan as it stands in the game's docs:
 
     game/docs/plan-1828-the-country.md
 
@@ -13,7 +13,7 @@ this repository, so this can be run again in any session; when the plan changes,
 
     python3 sitegen/plan_1828.py        then footer.py, then check_site.py
 """
-import html, re, sys
+import html, json, re, sys
 sys.path.insert(0, '/home/claude/sitegen')
 ROOT = '/home/claude/projectsettlement'
 SRC = '/home/claude/settlementgameproject/game/docs/plan-1828-the-country.md'
@@ -24,14 +24,18 @@ page = ns['page']
 L = lambda n: f'<a href="../log/step-{n:02d}.html">step {n}</a>'
 
 SHORT = 'A plan for 1828'
-CREDIT = 'Written by Claude for the owner · 22 December 2026 · a plan: of it, the page of traits (step 54), the country (step 61) and the sites (step 62) are built'
+CREDIT = 'Written by Claude for the owner · 22 December 2026 · a plan: of it, the page of traits (step 54), the country (step 61), the sites (step 62) and the meadows below (step 63) are built'
 TREE = '../decisions/the-land-round-the-valley.html'       # the plan's own page of the decision tree
 LAST = 13                                                  # the last section: the owner's answers so far
-# The two pages: (file, what the part is called, its sections)
+# The pages: (file, what the part is called, its sections)
 # (Section 5 went to the first page at step 62: the second, with the box of where the game stands, had reached nine
-# tablet screens, and the sites and the finding of them are one step's work.)
+# tablet screens, and the sites and the finding of them are one step's work. At step 63 the second passed nine
+# again, and the two things on it that grow with every step built, section 9 and the box, were put on pages of their
+# own: three pages. Each page carries a map of the sections that are on another, for links made before.)
 PARTS = [('plan-1828.html', 'the country, its sites, and finding them', range(1, 6)),
-         ('plan-1828-2.html', 'using the sites, traits, and the steps', range(6, LAST + 1))]
+         ('plan-1828-2.html', 'using the sites, traits, and the steps', range(6, 10)),
+         ('plan-1828-3.html', 'what it must not break, and your answers', range(10, LAST + 1))]
+PAGE_OF = {n: f for f, _, r in PARTS for n in r}
 # Phrases made into links: (section, the words as they stand in the document, where they go)
 LINKS = [
     (2, 'talked of since October 1826', '../log/step-37.html'),
@@ -232,51 +236,58 @@ def slug(t):
 Q = lambda words, question: f'<a href="{TREE}#{slug(question)}">{words}</a>'
 SITES = '../decisions/the-sites-in-the-country.html'        # the sites' own page of the decision tree
 QS = lambda words, question: f'<a href="{SITES}#{slug(question)}">{words}</a>'
+MEADOWS = '../decisions/the-meadows-below.html'             # and the meadows'
+Q_VOICE = "Where does a family's voice come from?"
+QM = lambda words, question: f'<a href="{MEADOWS}#{slug(question)}">{words}</a>'
 STANDS = (f'<aside class="dstands" aria-labelledby="stands-h"><h3 id="stands-h">Where the game stands</h3>'
-          f'<p>Against this plan, as of step 62 (31 December 2026), the latest build, and the owner\'s answers of 24 December. Of the plan, the page of traits, the country and the sites in it are built. This is what the rest would start from, what is agreed, and what is waiting.</p><ul>'
+          f'<p>Against this plan, as of step 63 (1 January 2027), the latest build, and the owner\'s answers of 24 December. Of the plan, the page of traits, the country, the sites in it and the meadows below are built. This is what the rest would start from, what is agreed, and what is waiting.</p><ul>'
           f'<li><span class="badge done">Built</span> {Q("The country", "What is the land round the valley?")}, as section 3 has it: nine squares in the region record, the valley and eight of land round it; the land drawn past the valley\'s edge, with the creek and the road going on; a map at two scales ({L(61)}). {Q("The valley itself is not changed", "Does the valley itself change?")}, as section 10 asks.</li>'
-          f'<li><span class="badge done">Built</span> {QS("The sites and the finding of them", "The sites in the land, and finding them?")}, as sections 4 and 5 have them: seven places in the land and the narrows beyond it, {QS("heard of, seen or measured", "How many levels of knowing?")}; found {QS("at the valley\'s work and from travellers", "What is found with nobody sent?")}, or {QS("by sending somebody for a day", "What does a day\'s looking find?")} ({L(62)}). The beaver meadow is left out. Nothing can be done with a site yet.</li>'
+          f'<li><span class="badge done">Built</span> {QS("The sites and the finding of them", "The sites in the land, and finding them?")}, as sections 4 and 5 have them: seven places in the land and the narrows beyond it, {QS("heard of, seen or measured", "How many levels of knowing?")}; found {QS("at the valley\'s work and from travellers", "What is found with nobody sent?")}, or {QS("by sending somebody for a day", "What does a day\'s looking find?")} ({L(62)}). The beaver meadow is left out. The valley of 1826 was {QS("made again", "Should the valley of 1826 begin knowing what three years would have found?")}, and begins knowing what its three years found ({L(63)}).</li>'
+          f'<li><span class="badge done">Built</span> {QM("The meadows below", "The meadows below: how is it built?")}, the first of section 6: the valley is {QM("asked whose they are", "When is the valley asked?")} once somebody has stood in them; the families settle it, {QM("each voice from its circumstances", Q_VOICE)}, or {QM("the Hales alone where they have the say", "What if the Hales have the say?")}; {QM("in common, in shares, or first to stake", "What does each way of holding them mean?")}; and {QM("hay from them", "How is the hay worked out?")} that summer ({L(63)}).</li>'
           f'<li><span class="badge done">In the game</span> The creek\'s watershed: 32 km² of hills that turn rain and snowmelt into its flow, its floods and its low water ({L(11)}). Its line is in the region record and on the map now ({L(61)}); the ground inside it is not made.</li>'
           f'<li><span class="badge done">In the game</span> The reason for 1828: with the herd on the summer pasture, the valley of 1827 makes 14.9 tons of wild hay in 1828 against 17.2 without it ({L(53)}).</li>'
           f'<li><span class="badge done">In the game</span> The world outside: Haldane down the valley and Carrow over the pass, both placeholder names ({L(31)}); Jonas Reed\'s wagon up from Haldane each month ({L(36)}); the first talk of a ditch ({L(37)}). The places people speak of now have a distance and a way to them, and stand under the map ({L(61)}).</li>'
-          f'<li><span class="badge done">In the game</span> The record of the Hales\' ways: every answer they have given a neighbor, what each family thinks of them for it, and the tally the children watch ({L(20)}). Nothing acts on the tally yet.</li>'
+          f'<li><span class="badge done">In the game</span> The record of the Hales\' ways: every answer they have given a neighbor, what each family thinks of them for it, and the tally the children watch ({L(20)}). The meadows are the first thing to act on it ({L(63)}).</li>'
           f'<li><span class="badge done">Built</span> {Q("The page of traits", "Traits first?")}, The valley so far, with {Q("the seven kinds", "Which traits?")} of section 7, each line read from the record with its date; and a count of every answer the household has given ({L(54)}).</li>'
           f'<li><span class="badge done">Agreed</span> {Q("The land round the valley is invented", "Invented land, or real ground from the start?")}: "make up the hills" (owner, 24 December). {Q("Real terrain", "Real terrain as a feature?")} is a feature for later.</li>'
-          f'<li><span class="badge done">Agreed</span> {Q("The meadows below are for the families to decide", "The meadows below: who decides whose they are?")}, unless the Hales have turned out authoritarian (owner, 24 December).</li>'
+          f'<li><span class="badge done">Agreed</span> {Q("The meadows below are for the families to decide", "The meadows below: who decides whose they are?")}, unless the Hales have turned out authoritarian (owner, 24 December). Built so.</li>'
           f'<li><span class="badge done">Agreed</span> <a href="../decisions/the-summer-pasture.html#who-minds-the-herd">Clark Beddows eventually takes over the herd</a> (owner, 24 December). Until then the families take turns, as they do today ({L(53)}).</li>'
           f'<li><span class="badge todo">Later</span> {Q("The beavers", "The beavers: in for 1828?")}: "wait a little longer" (owner, 24 December).</li>'
-          f'<li><span class="badge todo">Not built</span> The meadows below, which come next (section 6), and everything after them. Built in between the plan\'s steps, from the owner\'s messages: <a href="../decisions/memory-paths-and-a-director.html">a director, and the first two paths for the family</a> ({L(55)}, {L(56)}), a title screen, ways to play, and a rule for sickness ({L(57)} to {L(60)}).</li>'
+          f'<li><span class="badge todo">Not built</span> The rest of section 6: nothing is done yet with the mill seat, the spring or any other site, and the beaver meadow waits. Built in between the plan\'s steps, from the owner\'s messages: <a href="../decisions/memory-paths-and-a-director.html">a director, and the first two paths for the family</a> ({L(55)}, {L(56)}), a title screen, ways to play, and a rule for sickness ({L(57)} to {L(60)}).</li>'
           f'<li><span class="badge next">Open</span> {Q("How the game tells that the Hales have turned out authoritarian", "How does the game tell that the Hales have turned out authoritarian?")}: a test is built and put to the owner ({L(54)}); '
-          f'<a href="../decisions/the-summer-pasture.html#when-does-clark-take-over-and-on-what-terms">when Clark takes over, and on what terms</a>; {Q("what the far land costs to draw on the MacBook Air", "What does it cost to draw on the MacBook Air?")}; {QS("whether the land should be hidden until somebody has seen it", "Should the land be hidden until somebody has seen it?")}; {QS("whether the valley of 1826 should begin knowing what three years would have found", "Should the valley of 1826 begin knowing what three years would have found?")}. And {Q("names are wanted", "What are the creek, the river and the county called?")} for the river and the county; the creek has "Hale\'s Creek" on file, his to confirm or change.</li>'
+          f'<a href="../decisions/the-summer-pasture.html#when-does-clark-take-over-and-on-what-terms">when Clark takes over, and on what terms</a>; {Q("what the far land costs to draw on the MacBook Air", "What does it cost to draw on the MacBook Air?")}; {QS("whether the land should be hidden until somebody has seen it", "Should the land be hidden until somebody has seen it?")}; {QM("whether one voice in sixteen should be able to carry the meadows", "Should one voice in sixteen be able to carry it?")}; {QM("whether a household alone in the valley should be able to mow there", "Should a household alone in the valley be able to mow there?")}. And {Q("names are wanted", "What are the creek, the river and the county called?")} for the river and the county; the creek has "Hale\'s Creek" on file, his to confirm or change.</li>'
           '</ul></aside>')
 
+N = len(PARTS)
 for p, (fname, what, rng) in enumerate(PARTS, 1):
-    other = PARTS[2 - p]
-    if p == 1:
-        crumb = SHORT
-        pager = f'<nav class="pager" aria-label="Parts"><a href="../design.html">← Design docs</a><a href="{other[0]}">Part 2: {other[1]} →</a></nav>'
-    else:
-        crumb = f'<a href="{PARTS[0][0]}">{SHORT}</a> / Part 2'
-        pager = (f'<nav class="pager" aria-label="Parts"><a href="{other[0]}">← Part 1: {other[1]}</a>'
-                 f'<a href="{TREE}">Its questions, in the decision tree →</a></nav>')
+    before = PARTS[p - 2] if p > 1 else None
+    after = PARTS[p] if p < N else None
+    left = f'<a href="{before[0]}">← Part {p - 1}: {before[1]}</a>' if before else '<a href="../design.html">← Design docs</a>'
+    right = f'<a href="{after[0]}">Part {p + 1}: {after[1]} →</a>' if after else f'<a href="{TREE}">Its questions, in the decision tree →</a>'
+    pager = f'<nav class="pager" aria-label="Parts">{left}{right}</nav>'
+    crumb = SHORT if p == 1 else f'<a href="{PARTS[0][0]}">{SHORT}</a> / Part {p}'
     body = (f'<section class="section narrow dhandoff dplan"><p class="eyebrow"><a href="../design.html">Design docs</a> / {crumb}</p>{pager}'
-            f'<h2>{html.escape(name)}<br><span class="dpart-title">{html.escape(sub.strip().capitalize())} · part {p} of 2: {what}</span></h2>'
+            f'<h2>{html.escape(name)}<br><span class="dpart-title">{html.escape(sub.strip().capitalize())} · part {p} of {N}: {what}</span></h2>'
             f'<p class="dcredit">{CREDIT}</p>')
     if p == 1:
         body += (f'<p class="lead">{inline(intro[0][1])}</p>'
                  '<div class="why"><strong>How this document is used.</strong> Claude wrote it on 22 December, from what the owner said that night about the '
                  'region and about traits that emerge as time passes, and the owner asked for it to be kept here with the design documents. "You" in it is '
-                 'the owner. It is a plan: of it the page of traits (step 54), the country (step 61) and the sites (step 62) are built, and each part is his to take, change or set aside. Its questions for him are in the '
-                 f'<a href="{TREE}">decision tree</a>, and his answers so far are in <a href="{PARTS[1][0]}#s{LAST}">section {LAST}</a>. The text is the '
+                 'the owner. It is a plan: of it the page of traits (step 54), the country (step 61), the sites (step 62) and the meadows below (step 63) are built, and each part is his to take, change or set aside. Its questions for him are in the '
+                 f'<a href="{TREE}">decision tree</a>, and his answers so far are in <a href="{PAGE_OF[LAST]}#s{LAST}">section {LAST}</a>. The text is the '
                  'plan as it stands in the project; the map was redrawn for the web from the sketch in it.</div>')
     body += '<p class="dsections">' + ' · '.join(f'<a href="#s{n}">{n}. {html.escape(sec[n][0])}</a>' for n in rng) + '</p>'
     for n in rng:
         body += f'<article class="dsection" id="s{n}"><h3>{n}. {html.escape(sec[n][0])}</h3>{render(n, sec[n][1])}</article>'
-    if p == 2:
+    if p == N:
         body += STANDS
-    body += pager + '</section>'
-    title = f'Settlement — {SHORT}: {name.lower()}' + ('' if p == 1 else ', part 2')
-    desc = (f'{SHORT}, part {p} of 2: {what}. Claude\'s reading of the owner\'s thinking on the region and on traits that emerge as time passes. A plan: of it, the page of traits, the country and the sites are built.')
+    # Sections that are on another page, for a link made when they were on this one (script.js sends it on).
+    moved = {f's{n}': PAGE_OF[n] for n in sorted(PAGE_OF) if PAGE_OF[n] != fname}
+    if p != N:
+        moved['stands-h'] = PARTS[-1][0]
+    body += pager + f'<script type="application/json" id="moved">{json.dumps(moved, separators=(",", ":"))}</script></section>'
+    title = f'Settlement — {SHORT}: {name.lower()}' + ('' if p == 1 else f', part {p}')
+    desc = (f'{SHORT}, part {p} of {N}: {what}. Claude\'s reading of the owner\'s thinking on the region and on traits that emerge as time passes. A plan: of it, the page of traits, the country, the sites and the meadows below are built.')
     open(f'{ROOT}/design/{fname}', 'w').write(page(title, desc, body, foot=SHORT))
 
 # its block in style.css: put in at the end the first time, replaced in place after that

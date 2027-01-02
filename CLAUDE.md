@@ -29,14 +29,15 @@
   and points every link at the page that now holds its anchor; old addresses are sent on by the map each contents page
   carries (script.js). sitegen/check_site.py fails on any page over nine screens at 600 px. A page of the decision
   tree or of a plan that grows past it is split in its generator (step 62: the sites got a decisions page of their
-  own, and section 5 of the plan for 1828 went to its first page; step 63: so did the meadows).
+  own, and section 5 of the plan for 1828 went to its first page; step 63: so did the meadows, and the plan went to
+  three pages).
 - Design docs (29 Nov): design.html (index of design documents plus the "Where each idea stands" tracker),
   design/handoff.html + design/handoff-1..6.html (the owner and Peter's design handoff, one page per part, each ending
   with "Where the game stands"), design/first-agreement.html (Peter's response to the first agreement), design/early-game.html +
   design/early-game-1..5.html (the owner and Peter's Early-Game Expansion document; sitegen/early_game.py builds it
   straight from the PDF, tables and diagrams rebuilt as HTML), design/thinking-forward*.html (the owner's
   transportation study; thinking_forward.py with tf_early_routes.py and tf_new_sections.py), design/water*.html (its
-  companion volume on water; water.py), design/thomas-hale*.html, design/plan-1828.html + plan-1828-2.html (Claude's
+  companion volume on water; water.py), design/thomas-hale*.html, design/plan-1828.html + plan-1828-2.html + plan-1828-3.html (Claude's
   plan for 1828, put with the design documents at the owner's request, 24 Dec; plan_1828.py builds it from
   game/docs/plan-1828-the-country.md, so change the plan there and run it again), design/plan-the-director.html +
   plan-the-director-2.html (Claude's plan for memory, paths, the director and the link to a language model, put with
@@ -166,8 +167,8 @@
   `playthrough_shots.gd -- meadows dry` must end "0 failed", and a run with `meadows=off` must end as the same run
   did at the commit before (see the soak line above). Its pictures: `-- meadows` (the valley of 1826 played
   open-handedly; there the families hold them in common whatever the household says) and
-  `-- meadows hard answer=stake stake=2 prefix=meadows_hard` (a game from 1824 played hard, where the household
-  settles it alone). The numbers are mine and the owner's to change, in the rules file: friendly (15) to go with
+  `-- meadows hard answer=stake stake=2 prefix=meadows_hard` (a game from 1824 in which the household gives the
+  hard answer wherever a request has one, and so settles it alone). The numbers are mine and the owner's to change, in the rules file: friendly (15) to go with
   the household, a piece of 4 acres and a day to mark, the families' two days' grace, what it costs in regard.
   Clark Beddows's offer for the herd is not built: its terms are the owner's.
 - The engine stays Godot for now (owner, 24 Dec: "I think I want to stay in GoDot for now"). Unreal is tried only for

@@ -613,7 +613,7 @@ entry): `test_meadows` in the checks above, and
 `-- meadows` under xvfb with a screen 1280 by 960 plays the valley of 1826 open-handedly to November 1828, with
 somebody sent down the creek on the first fair morning, for its pictures (`answer=common|shares|stake|out` is the
 household's voice); `-- meadows hard answer=stake stake=2 prefix=meadows_hard` plays a game from March 1824 in
-which the household refuses or sets hard terms whenever it is asked, to show the meadows settled by the household
+which the household gives the hard answer wherever a request has one, to show the meadows settled by the household
 alone, and staked.
 After a change to the title screen: `godot --headless --path . -s res://tools/playthrough_shots.gd -- title dry` (39
 checks, about ten seconds: every line of its list pressed, Esc both ways, the camera given back where it was, a new
