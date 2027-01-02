@@ -1780,6 +1780,11 @@ func _refresh_sites() -> void:
 	var task: Dictionary = F.look_task(sim)
 	var sig := "%s|%s|%s|%s|%s|%s" % [JSON.stringify(sim.country_known.get("sites", {})).md5_text(), str(task.get("id", "")), str(task.get("person", "")),
 		str(task.get("done", "")), F.surveyor_name(sim) + str(sim.country_known.get("measuring", {})), str(Units.is_metric()) + F.why_not_look(sim, "up")]
+	var M = sim.Meadows
+	if M.asked(sim):
+		# (the meadows below, once there is something to say of them: what stands there changes by the day: step 63)
+		var stake_t: Dictionary = M.stake_task(sim)
+		sig += "|%s|%s|%s%s" % [JSON.stringify(sim.meadows).md5_text(), sim.clock.date_text(), str(stake_t.get("person", "")), str(stake_t.get("done", ""))]
 	if sig == _sites_sig:
 		return
 	_sites_sig = sig
@@ -1815,6 +1820,8 @@ func _refresh_sites() -> void:
 			var id := str(e["id"])
 			mb.pressed.connect(func(): F.ask_measure(sim, id))
 			_sites_box.add_child(mb)
+		if str(e["id"]) == M.site_id(sim) and str(e["level"]) != "heard":
+			_meadows_lines(M)
 	_sites_box.add_child(_caps("Send someone to look"))
 	var how := _wrapping_label(12)
 	how.theme_type_variation = "Muted"
@@ -1848,6 +1855,36 @@ func _refresh_sites() -> void:
 			var cb := _button("Call it off")
 			cb.add_theme_font_size_override("font_size", 12)
 			cb.pressed.connect(func(): F.cancel_look(sim))
+			_sites_box.add_child(cb)
+
+
+## Under the meadows below in the list of the country (step 63): whose they are and how that was settled, the
+## summer's account, and, where they go to whoever stakes them, the household's own staking.
+func _meadows_lines(M) -> void:
+	for line in M.land_lines(sim):
+		var l := _wrapping_label(12)
+		l.text = Units.render(str(line))
+		_sites_box.add_child(l)
+	if M.holding(sim) != "stake":
+		return
+	var t: Dictionary = M.stake_task(sim)
+	var why: String = M.why_not_stake(sim)
+	if t.is_empty() and M.unstaked_m2(sim) > 0.0:
+		var sb := _button("Stake a piece for the household")
+		sb.add_theme_font_size_override("font_size", 12)
+		sb.disabled = why != ""
+		sb.tooltip_text = why if why != "" else Units.render("A grown member of the household goes down for the day and marks about %s: the work that day doesn't do. Whoever marks a piece holds it." % sim.tok("land", minf(M.piece_m2(sim), M.unstaked_m2(sim))))
+		sb.pressed.connect(func(): M.send_stake(sim))
+		_sites_box.add_child(sb)
+	elif not t.is_empty():
+		var st := _wrapping_label(12)
+		var who: Dictionary = sim.find_person(str(t.get("person", "")))
+		st.text = ("%s is gone down to the meadows for the day, to stake a piece." % Household.first_name(who)) if not who.is_empty() else "Somebody goes down to stake a piece as soon as a grown person has a whole day free: first thing in the morning."
+		_sites_box.add_child(st)
+		if float(t.get("done", 0.0)) <= 0.0:
+			var cb := _button("Call off the staking")
+			cb.add_theme_font_size_override("font_size", 12)
+			cb.pressed.connect(func(): M.cancel_stake(sim))
 			_sites_box.add_child(cb)
 
 

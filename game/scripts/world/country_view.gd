@@ -486,8 +486,11 @@ func show_marks(marks: Array, key: String) -> void:
 	var stake := BoxMesh.new()
 	stake.size = Vector3(0.12, 1.9, 0.12)
 	stake.material = wood
-	var measured: Array = marks.filter(func(m): return bool(m.get("measured", false)))
-	for pair in [[cairn, marks, 0.65, Vector3.ZERO], [stake, measured, 0.95, Vector3(1.1, 0.0, 0.4)]]:
+	# (a cairn at each site seen, a surveyor's stake beside it once it is measured; and, since step 63, a stake by
+	# itself where each piece of the meadows below was marked)
+	var cairns: Array = marks.filter(func(m): return not bool(m.get("piece", false)))
+	var measured: Array = marks.filter(func(m): return bool(m.get("measured", false)) or bool(m.get("piece", false)))
+	for pair in [[cairn, cairns, 0.65, Vector3.ZERO], [stake, measured, 0.95, Vector3(1.1, 0.0, 0.4)]]:
 		var list: Array = pair[1]
 		if list.is_empty():
 			continue

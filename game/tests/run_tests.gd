@@ -95,6 +95,7 @@ func _initialize() -> void:
 	test_sickness()
 	test_country()
 	test_finding()
+	test_meadows()
 	test_expansion_1955()
 	test_calf_on_the_way()
 	test_hay_planning()
@@ -6918,6 +6919,371 @@ func test_finding() -> void:
 	check(not kept26.has("sickness") and not people26.any(func(m): return (m as Dictionary).has("had")) and kept26.has("country_known"),
 		"its record carries what is known of the country and nothing of the rule for sickness, which is each game's own")
 	v26.queue_free()
+
+
+# --- The meadows below (step 63) ------------------------------------------------------------------------------
+
+## A valley of 1826 for the meadows' checks, on a given day: with the meadows seen, and (need) the herd having had
+## a summer on the high ground, as the question wants.
+func _meadows_valley(y: int, mo: int, d: int, seen := true, need := true) -> Simulation:
+	var sim := Simulation.new()
+	root.add_child(sim)
+	sim.set_speed(0)
+	sim.new_world("valley_1826")
+	sim.weather_enabled = false
+	for r in sim.requests:
+		if str(r["status"]) == "pending":
+			r["status"] = "lapsed"
+	if seen:
+		sim.Finding.see(sim, "meadows_below", "Abel", "sent to look over the country", {}, true)
+	if need:
+		sim.pasture = {"status": "agreed", "years": [{"year": y - 1, "head": 9}], "history": [], "cells": [], "season": {}, "turns": {}}
+	sim.clock.from_dict({"year": y, "month": mo, "day": d, "hour": 5, "total_hours": sim.clock.total_hours})
+	return sim
+
+
+func _meadows_request(sim: Simulation) -> Dictionary:
+	for r in sim.requests:
+		if str(r.get("kind", "")) == "meadows_below" and str(r.get("status", "")) == "pending":
+			return r
+	return {}
+
+
+func _family(sim: Simulation, name: String) -> Dictionary:
+	for n in sim.neighbors:
+		if str(n.get("family_name", "")) == name:
+			return n
+	return {}
+
+
+func test_meadows() -> void:
+	print("The meadows below (step 63)")
+	# --- Nothing is said of them until it is time.
+	var quiet := Simulation.new()
+	root.add_child(quiet)
+	quiet.set_speed(0)
+	quiet.new_world("valley_1826")
+	for h in 24 * 20:
+		quiet.step_hour()
+	var MQ = quiet.Meadows
+	check(quiet.meadows.is_empty() and not MQ.asked(quiet) and (quiet.to_dict() as Dictionary).has("meadows") and not quiet.requests.any(func(r): return str(r.get("kind", "")) == "meadows_below")
+		and MQ.site_for(quiet, MQ.us(quiet), quiet.hay_home()).is_empty() and MQ.standing_for(quiet, MQ.us(quiet)) == 0.0,
+		"twenty days in the valley of 1826: nothing is said of the meadows, nobody has any right in them, and a save has an empty place for them")
+	quiet.queue_free()
+
+	var sim := _meadows_valley(1828, 3, 2, false)
+	var M = sim.Meadows
+	M.day_start(sim)
+	M.day_start(sim)
+	check(not M.asked(sim) and int(sim.meadows.get("hinted", 0)) == 1828 and sim.log_lines.filter(func(l): return "Nobody from the valley has stood in them" in str(l)).size() == 1
+		and _meadows_request(sim).is_empty(),
+		"heard of and never seen: the families' talk of hay says so, once that year, and nothing is put to the valley")
+	sim.queue_free()
+
+	sim = _meadows_valley(1828, 3, 2, true, false)
+	M = sim.Meadows
+	M.day_start(sim)
+	check(not M.asked(sim) and not M.need(sim), "seen, but the herd has had no summer on the high ground and no family has run short of hay: it is not asked")
+	sim.requests.append({"id": "request_900", "kind": "hay_short", "from": "household_000003", "status": "give", "day": 1})
+	check(M.need(sim) and M.ran_short(sim, _family(sim, "Whitcomb")) and not M.ran_short(sim, _family(sim, "Pratt")), "a family that has asked the household for hay has run short; that is reason enough")
+	sim.queue_free()
+
+	for md in [[2, 20], [10, 1]]:
+		sim = _meadows_valley(1828, int(md[0]), int(md[1]))
+		sim.Meadows.day_start(sim)
+		check(not sim.Meadows.asked(sim), "it is not asked on %d/%d: only between the first of March and the end of haying" % [int(md[1]), int(md[0])])
+		sim.queue_free()
+
+	sim = _meadows_valley(1828, 3, 2)
+	for n in sim.neighbors:
+		if str(n.get("family_name", "")) != "Pratt":
+			n["left"] = "1 January 1828"
+	sim.Meadows.day_start(sim)
+	check(not sim.Meadows.asked(sim), "with one other family in the valley there is nobody to settle it with: it is not asked")
+	sim.queue_free()
+
+	# --- The question, put to the families.
+	sim = _meadows_valley(1828, 3, 2)
+	M = sim.Meadows
+	M.day_start(sim)
+	var req := _meadows_request(sim)
+	var ids: Array = (req.get("options", []) as Array).map(func(o): return str(o["id"]))
+	var acres: float = M.m2(sim) / 4046.86
+	check(M.asked(sim) and not M.held(sim) and not req.is_empty() and ids == ["common", "shares", "stake", "out"] and str(sim.meadows.get("by", "")) == "families"
+		and "Each household has one voice" in str(req["text"]) and "nobody has measured" in str(req["text"]) and not "[[land:" in str(req["text"]) and acres > 30.0 and acres < 38.0,
+		"seen, the herd a summer on the high ground, three other families, the second of March: it is put to the families, four answers, and unmeasured ground is given no acres (%.1f acres on the land itself)" % acres)
+	M.day_start(sim)
+	check(sim.requests.filter(func(r): return str(r.get("kind", "")) == "meadows_below").size() == 1, "it is asked once")
+
+	# --- Each family's voice, from its circumstances.
+	var pratts := _family(sim, "Pratt")
+	var whit := _family(sim, "Whitcomb")
+	var reed := _family(sim, "Reed")
+	var v_p: Dictionary = M.voice_of(sim, pratts)
+	var v_w: Dictionary = M.voice_of(sim, whit)
+	var v_r: Dictionary = M.voice_of(sim, reed)
+	check(str(v_p["voice"]) == "common" and not bool(v_p["firm"]) and (v_p["never"] as Array).has("stake") and str(v_r["voice"]) == "common",
+		"a family with no cattle would keep the meadows open, and is never talked into staking (the Pratts; Reed)")
+	check(str(v_w["voice"]) == "stake" and bool(v_w["firm"]) and M.mowers(sim, sim.Settlers.living(whit)) >= 3 and "three head" in str(v_w["why"]),
+		"three head to winter and three who can mow: first to stake, and firm (the Whitcombs: %s)" % str(v_w["why"]))
+	var spare: Array = (whit["animals"] as Array).duplicate(true)
+	for a in spare:
+		a["id"] = str(a.get("id", "")) + "_p"
+	var one_more: Dictionary = (whit["animals"] as Array)[1].duplicate(true)
+	one_more["id"] = str(one_more.get("id", "")) + "_q"
+	pratts["animals"] = spare + (whit["animals"] as Array).duplicate(true) + [one_more]
+	var v_p2: Dictionary = M.voice_of(sim, pratts)
+	check(str(v_p2["voice"]) == "shares" and bool(v_p2["firm"]) and "seven head" in str(v_p2["why"]) and M.mowers(sim, sim.Settlers.living(pratts)) == 3,
+		"more than two head for each of a family's people who can mow: shares, and firm (the Pratts with seven: %s)" % str(v_p2["why"]))
+	pratts["animals"] = []
+	sim.requests.append({"id": "request_901", "kind": "hay_short", "from": str(whit["id"]), "status": "give", "day": 1})
+	check(str(M.voice_of(sim, whit)["voice"]) == "shares" and "run short of hay here before" in str(M.voice_of(sim, whit)["why"]),
+		"a family with cattle that has run short of hay here wants a piece that is surely its own, whatever its hands")
+	sim.requests.pop_back()
+	var cow: Dictionary = (whit["animals"] as Array)[1].duplicate(true)
+	pratts["animals"] = [cow]
+	check(str(M.voice_of(sim, pratts)["voice"]) == "stake", "one cow and three who can mow is still a strong house: first to stake")
+	pratts["animals"] = []
+	reed["animals"] = [cow]
+	var way_word: String = str(sim.Traits.rule(sim).get("way", ""))
+	var expect: String = {"together": "common", "apart": "stake"}.get(way_word, "shares")
+	check(str(M.voice_of(sim, reed)["voice"]) == expect and not bool(M.voice_of(sim, reed)["firm"]) and (M.voice_of(sim, reed)["never"] as Array).is_empty(),
+		"a house with a cow, one pair of hands and no pressing reason goes as the valley has gone before (here: %s)" % expect)
+	reed["animals"] = []
+
+	# --- The household's voice, and who goes with it.
+	reed["regard"]["value"] = 20.0
+	pratts["regard"]["value"] = 20.0
+	var vs_sh: Array = M.voices(sim, "shares")
+	var vs_st: Array = M.voices(sim, "stake")
+	var of := func(vs: Array, fam: Dictionary) -> Dictionary:
+		for e in vs:
+			if str(e["party"]) == str(fam["id"]):
+				return e
+		return {}
+	check(vs_sh.size() == 4 and str(vs_sh[0]["party"]) == M.us(sim) and str((of.call(vs_sh, reed) as Dictionary)["voice"]) == "shares" and bool((of.call(vs_sh, reed) as Dictionary)["with_us"])
+		and str((of.call(vs_sh, whit) as Dictionary)["voice"]) == "stake",
+		"friendly with the household, a family with no strong reason of its own goes with its voice; a firm one does not (the Whitcombs)")
+	check(str((of.call(vs_st, reed) as Dictionary)["voice"]) == "common" and str((of.call(vs_st, pratts) as Dictionary)["voice"]) == "common",
+		"but no friendship talks a family with no cattle into staking, which would leave it nothing")
+	reed["regard"]["value"] = 6.0
+	pratts["regard"]["value"] = -9.0
+	check(str((of.call(M.voices(sim, "shares"), reed) as Dictionary)["voice"]) == "common" and M.voices(sim, "out").size() == 3,
+		"a family that is only neutral keeps its own voice; and a household that keeps out of it has no voice counted")
+
+	# --- Most voices carry it.
+	var mk := func(list: Array) -> Array:
+		var out: Array = []
+		for i in list.size():
+			out.append({"party": "p%d" % i, "name": "p%d" % i, "voice": str(list[i]), "why": "", "with_us": false})
+		return out
+	var c1: Dictionary = M.carry(sim, mk.call(["common", "common", "stake", "shares"]), "stake")
+	var c2: Dictionary = M.carry(sim, mk.call(["common", "stake", "stake", "common"]), "stake")
+	var c3: Dictionary = M.carry(sim, mk.call(["common", "stake", "shares"]), "out")
+	check(str(c1["holding"]) == "common" and not bool(c1["even"]) and int(c1["count"]["common"]) == 2 and str(c2["holding"]) == "stake" and bool(c2["even"]) and str(c3["holding"]) == expect,
+		"most voices carry it; standing even, the household's voice carries it if it is one of those even, else the way the valley has gone before")
+
+	# --- Settled by the families.
+	var regard_before: float = sim.Exchange.regard(reed)
+	var notices: int = sim.announcements.size()
+	check(sim.Exchange.answer(sim, str(req["id"]), "common"), "the household's answer is taken")
+	var thomas: Dictionary = {}
+	for m in sim.household.living():
+		if str(m["name"]).begins_with("Thomas"):
+			thomas = m
+	check(M.held(sim) and M.holding(sim) == "common" and str(sim.meadows["by"]) == "families" and str(sim.meadows["voice"]) == "common" and int(sim.meadows["count"]["common"]) == 3
+		and (sim.meadows["voices"] as Array).size() == 4 and sim.announcements.size() == notices + 1 and "held in common" in str(sim.announcements[-1]["title"])
+		and "3 of 4 voices" in str(sim.announcements[-1]["text"]) and "In common (3)" in str(sim.announcements[-1]["text"]) and "First to stake (1): the Whitcombs" in str(sim.announcements[-1]["text"]),
+		"the Hales for holding them in common, the Pratts and Reed of the same mind, the Whitcombs for staking: held in common by three voices of four, and the card says who spoke how")
+	check(sim.Exchange.regard(reed) == regard_before + 1.0 and (thomas.get("history", []) as Array).any(func(h): return str(h.get("event", "")).begins_with("Heard how the meadows below were settled"))
+		and (sim.country_known["sites"]["meadows_below"]["lines"] as Array).any(func(l): return "settled by the families" in str(l["text"])),
+		"a family the household spoke with thinks a little better of it; the children heard it settled; the site's own record has the line")
+	var matter: Dictionary = M.matter(sim)
+	check(str(matter.get("way", "")) == "together" and (sim.Traits.matters(sim) as Array).any(func(m): return str(m["what"]) == "the meadows below") and not M.common_line(sim).is_empty()
+		and (sim.Traits.read(sim) as Array).any(func(k): return (k.get("lines", []) as Array).any(func(l): return "meadows below the valley" in str(l.get("text", "")))),
+		"The valley so far: settled together, and the meadows are among what the valley holds in common")
+
+	# --- Mowing there: the year's account.
+	var home: Vector2 = sim.hay_home()
+	var us: String = M.us(sim)
+	check(M.site_for(sim, us, home).is_empty() and M.grown(sim) == 0.0, "in March nothing stands there and haying is not open: nobody goes down")
+	sim.clock.from_dict({"year": 1828, "month": 7, "day": 12, "hour": 6, "total_hours": sim.clock.total_hours})
+	var spot: Dictionary = M.site_for(sim, us, home)
+	var zone_below: Dictionary = sim.Country.zone_at(sim, float(spot.get("x", 0.0)), float(spot.get("z", 0.0)))
+	check(not spot.is_empty() and spot.has("meadows") and str(zone_below.get("id", "")) == "zone_0_1" and absf(M.grown(sim) - M.full_kg(sim)) < 0.01 and absf(M.full_kg(sim) - M.m2(sim) * 0.25) < 0.01
+		and absf(M.stint_kg(sim, us) - 150.0) < 0.01 and sim.terrain.distance_to_creek(float(spot["x"]), float(spot["z"])) > 15.0,
+		"in July the whole summer's grass stands (%.1f t, a ton to the acre); a household's place to mow is in the square below the valley, clear of the creek, and a stint there brings what one brings on the best ground by the house" % (M.full_kg(sim) / 1000.0))
+	var walk: float = M.walk_hours(sim, home)
+	check(walk > 0.5 and walk < 1.5 and not M.better(sim, us, home, 150.0, 6.0) and M.better(sim, us, home, 72.0, 6.0),
+		"the walk there and back is %.1f hours: it is not worth it while a stint by the house brings as much, and is once the near grass is the hillside's" % walk)
+	var got: float = M.mow(sim, us, 150.0)
+	var got_w: float = M.mow(sim, str(whit["id"]), 120.0)
+	check(got == 150.0 and got_w == 120.0 and absf(M.standing(sim) - (M.full_kg(sim) - 270.0)) < 0.01 and float(M.year(sim)["cut"][us]) == 150.0
+		and (sim.meadows["history"] as Array).any(func(h): return str(h["event"]).begins_with("The first hay of 1828 cut in the meadows below, by the Hales")),
+		"a stint mown there is hay made and is off what stands, for every household alike in a common; the first cut of the year is a line in the record")
+	sim.tasks.clear()
+	sim._queue("make_hay", true, {"site": M.site_for(sim, us, home)})
+	var task: Dictionary = sim.tasks[-1]
+	var abel: Dictionary = sim.household.living()[0]
+	var hay_before := float(sim.stock["hay"])
+	sim._complete(task, abel)
+	check(float(sim.stock["hay"]) > hay_before + 100.0 and float(M.year(sim)["cut"][us]) > 250.0, "the household's own stint of haying done there brings its hay home and is written to the meadows' account")
+	# all of it cut: nothing is left to go down for
+	var guard := 0
+	while M.mow(sim, str(whit["id"]), 150.0) > 0.0 and guard < 400:
+		guard += 1
+	check(M.standing(sim) < 1.0 and M.site_for(sim, us, home).is_empty() and guard > 200 and guard < 260, "mown out (%d stints more), nothing stands and nobody goes down" % guard)
+
+	# --- The herd on the aftermath, and a flood.
+	check(not M.aftermath_open(sim) and M.graze(sim, 100.0) == 0.0, "while haying is open the herd has no part in them")
+	sim.clock.from_dict({"year": 1828, "month": 9, "day": 20, "hour": 6, "total_hours": sim.clock.total_hours})
+	var rowen: float = M.rowen(sim)
+	var eaten: float = M.graze(sim, 200.0)
+	check(M.aftermath_open(sim) and rowen > 0.0 and absf(rowen - 0.3 * M._sum(M.year(sim)["early"])) < 0.01 and eaten == 200.0 and float(M.year(sim)["grazed"]) == 200.0
+		and (sim.meadows["history"] as Array).any(func(h): return "brought down to the aftermath" in str(h["event"])),
+		"haying closed, a common's aftermath is the herd's: what was left standing and the second growth of what was cut before August (%.1f t)" % (rowen / 1000.0))
+	sim.queue_free()
+
+	sim = _meadows_valley(1828, 3, 2)
+	M = sim.Meadows
+	M.day_start(sim)
+	sim.Exchange.answer(sim, str(_meadows_request(sim)["id"]), "common")
+	sim.clock.from_dict({"year": 1828, "month": 7, "day": 12, "hour": 23, "total_hours": sim.clock.total_hours})
+	sim.creek["flooding"] = true
+	sim.flood_history.append({"date": "12 July 1828", "stage": 1.5})
+	var stood: float = M.standing(sim)
+	M.day_end(sim)
+	M.day_end(sim)
+	check(absf(M.standing(sim) - stood * 0.5) < 1.0 and float(M.year(sim)["lost"]["all"]) > 0.0 and (sim.meadows["history"] as Array).any(func(h): return "went over its banks" in str(h["event"])),
+		"the creek over its banks in July lays half of what stands in the meadows flat, once for that flood")
+	# the year put away
+	M.mow(sim, M.us(sim), 150.0)
+	sim.clock.from_dict({"year": 1829, "month": 3, "day": 1, "hour": 5, "total_hours": sim.clock.total_hours})
+	sim.creek["flooding"] = false
+	M.day_start(sim)
+	var years: Array = sim.meadows.get("years", [])
+	check(years.size() == 1 and int(years[0]["year"]) == 1828 and float(years[0]["total"]) == 150.0 and int(M.year(sim)["year"]) == 1829 and (M.year(sim)["cut"] as Dictionary).is_empty()
+		and (sim.meadows["history"] as Array).any(func(h): return str(h["date"]) == "31 October 1828" and "In 1828 the meadows gave" in str(h["event"])),
+		"a new year: last year's account is one line of the record, and the new one begins empty")
+	# saved and loaded
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict(), "", true, true))
+	var back := Simulation.new()
+	root.add_child(back)
+	back.set_speed(0)
+	back.from_dict(saved)
+	check(JSON.stringify(back.to_dict()["meadows"]) == JSON.stringify(sim.to_dict()["meadows"]) and typeof(back.meadows["decided_no"]) == TYPE_INT and typeof(back.meadows["year"]["year"]) == TYPE_INT
+		and back.Meadows.holding(back) == "common",
+		"all of it is kept in the save, and the whole numbers come back whole")
+	back.queue_free()
+	sim.queue_free()
+
+	# --- In shares.
+	sim = _meadows_valley(1828, 3, 2)
+	M = sim.Meadows
+	M.day_start(sim)
+	_family(sim, "Reed")["regard"]["value"] = 20.0
+	_family(sim, "Pratt")["regard"]["value"] = 20.0
+	sim.Exchange.answer(sim, str(_meadows_request(sim)["id"]), "shares")
+	us = M.us(sim)
+	whit = _family(sim, "Whitcomb")
+	check(M.holding(sim) == "shares" and (sim.meadows["shares"] as Dictionary).size() == 4 and absf(M.part_of(sim, us) - 0.25) < 0.0001 and int(sim.meadows["dealt"]) == 1828
+		and int(sim.meadows["count"]["shares"]) == 3,
+		"the Hales for shares and two friendly families with them: divided in shares, dealt the same day, a quarter to each of the four households")
+	sim.clock.from_dict({"year": 1828, "month": 7, "day": 12, "hour": 6, "total_hours": sim.clock.total_hours})
+	var share_kg: float = M.standing_for(sim, us)
+	guard = 0
+	while M.mow(sim, us, 150.0) > 0.0 and guard < 400:
+		guard += 1
+	check(absf(share_kg - M.full_kg(sim) / 4.0) < 0.01 and absf(float(M.year(sim)["cut"][us]) - share_kg) < 0.11 and M.site_for(sim, us, sim.hay_home()).is_empty()
+		and absf(M.standing_for(sim, str(whit["id"])) - share_kg) < 0.01 and not M.aftermath_open(sim),
+		"a household mows its own share and no more (%.1f t); the others' stand, whoever mows or does not; and a meadow in shares is not the herd's" % (share_kg / 1000.0))
+	var newcomer: Dictionary = (whit as Dictionary).duplicate(true)
+	newcomer["id"] = "household_000099"
+	newcomer["family_name"] = "Newcome"
+	sim.neighbors.append(newcomer)
+	check(M.part_of(sim, "household_000099") == 0.0 and M.site_for(sim, "household_000099", sim.hay_home()).is_empty(), "a family come since the dealing has no share this year")
+	sim.clock.from_dict({"year": 1829, "month": 6, "day": 1, "hour": 5, "total_hours": sim.clock.total_hours})
+	M.day_start(sim)
+	check((sim.meadows["shares"] as Dictionary).size() == 5 and absf(M.part_of(sim, "household_000099") - 0.2) < 0.0001 and int(sim.meadows["dealt"]) == 1829,
+		"on the first of June they are dealt again, a fifth to each of five")
+	sim.queue_free()
+
+	# --- First to stake.
+	sim = _meadows_valley(1828, 3, 2)
+	M = sim.Meadows
+	M.day_start(sim)
+	sim.township["irrigation"] = {"choice": "each", "talked": "20 October 1826", "history": []}
+	sim.Exchange.answer(sim, str(_meadows_request(sim)["id"]), "stake")
+	us = M.us(sim)
+	whit = _family(sim, "Whitcomb")
+	pratts = _family(sim, "Pratt")
+	check(M.holding(sim) == "stake" and M.unstaked_m2(sim) == M.m2(sim) and M.part_of(sim, us) == 0.0 and M.staking_family(sim).is_empty()
+		and M.pieces_wanted(sim, pratts) == 0 and M.pieces_wanted(sim, whit) >= 1 and M.pieces_wanted(sim, whit) <= 6,
+		"the Hales and the Whitcombs for staking, the two without cattle for a common, and the valley each to its own so far: they go to whoever stakes them. Nobody holds any yet; a family with no cattle wants none, and the Whitcombs want %d pieces" % M.pieces_wanted(sim, whit))
+	check(M.why_not_stake(sim) == "" and M.send_stake(sim) and not M.stake_task(sim).is_empty() and M.why_not_stake(sim) != "" and str(sim.tasks[-1]["action"]) == "stake_meadow"
+		and float(sim.tasks[-1]["hours"]) == 8.0 and float(sim.tasks[-1]["site"]["z"]) > sim.terrain.origin.z + sim.terrain.size,
+		"the household sends somebody down for a day to mark a piece: one at a time, eight hours, in the land below the valley")
+	var st_task: Dictionary = M.stake_task(sim)
+	M.stake_done(sim, st_task, sim.household.living()[0])
+	check(M.pieces_of(sim, us) == 1 and absf(M.staked_m2(sim, us) - 16000.0) < 0.1 and absf(M.part_of(sim, us) - 16000.0 / M.m2(sim)) < 0.0001 and M.stake_task(sim).is_empty()
+		and (sim.household.living()[0]["history"] as Array).any(func(h): return str(h["event"]).begins_with("Staked a piece of the meadows below")),
+		"the day's marking done, the household holds a piece of about four acres, and it is in the life of the one who marked it")
+	sim.clock.from_dict({"year": 1828, "month": 3, "day": 4, "hour": 5, "total_hours": sim.clock.total_hours})
+	check(str(M.staking_family(sim).get("id", "")) == str(whit["id"]), "from the second morning the families stake, one a morning: the one shortest of what it wants (the Whitcombs)")
+	M.day_start(sim)
+	var jobs: Array = []
+	var add := func(kind: String, hours: float, min_age: int, site: Dictionary, label: String, extra := {}) -> bool:
+		jobs.append({"kind": kind, "hours": hours, "min_age": min_age, "site": site, "label": label})
+		return true
+	M.plan_neighbor(sim, whit, add)
+	M.plan_neighbor(sim, pratts, add)
+	check(jobs.size() == 1 and str(jobs[0]["kind"]) == "stake" and float(jobs[0]["hours"]) == 8.0 and int(jobs[0]["min_age"]) == 16, "that family's grown hand has the day's marking in its plan, and no other family's")
+	M.neighbor_staked(sim, whit, sim.Settlers.living(whit)[0])
+	check(M.pieces_of(sim, str(whit["id"])) == 1 and "the Whitcombs" in M.holders_text(sim) and "the Hales" in M.holders_text(sim), "done, the piece is the family's")
+	guard = 0
+	while M.stake(sim, us, "Abel") > 0.0 and guard < 20:
+		guard += 1
+	check(M.unstaked_m2(sim) == 0.0 and absf(M.staked_m2(sim) - M.m2(sim)) < 1.0 and M.stake(sim, str(whit["id"])) == 0.0 and M.why_not_stake(sim) != "" and M.staking_family(sim).is_empty()
+		and (sim.meadows["history"] as Array).any(func(h): return str(h["event"]).begins_with("All staked")),
+		"a household that keeps sending somebody takes the rest (%d pieces more): then none is left, for anybody" % guard)
+	sim.clock.from_dict({"year": 1828, "month": 7, "day": 12, "hour": 6, "total_hours": sim.clock.total_hours})
+	check(M.site_for(sim, str(pratts["id"]), sim.hay_home()).is_empty() and M.standing_for(sim, str(pratts["id"])) == 0.0 and not M.site_for(sim, us, sim.hay_home()).is_empty()
+		and absf(M.standing_for(sim, str(whit["id"])) - 16000.0 * 0.25) < 0.01,
+		"in July a household mows what it staked (the Whitcombs' piece: 4 t), and one that staked nothing has nowhere there to mow")
+	sim.queue_free()
+
+	# --- Where the household has the say.
+	sim = _meadows_valley(1828, 3, 2)
+	M = sim.Meadows
+	sim.dealings = {"since": "5 May 1824", "refused": 5, "exploited": 1, "shared": 2, "traded": 1}
+	check(bool(sim.Traits.rule(sim)["authoritarian"]), "(a household that has refused or set hard terms six times and shared or traded fairly three: it has the say)")
+	M.day_start(sim)
+	req = _meadows_request(sim)
+	var r_before := {}
+	for n in sim.neighbors:
+		r_before[str(n["id"])] = sim.Exchange.regard(n)
+	check(str(sim.meadows["by"]) == "household" and "Nobody has called them together" in str(req["text"]) and not "one voice" in str(req["text"])
+		and str((req["options"] as Array)[3]["label"]) == "Put it to the families",
+		"there nobody calls a meeting: the families wait to hear it, and the fourth answer is to put it to them")
+	sim.Exchange.answer(sim, str(req["id"]), "stake")
+	pratts = _family(sim, "Pratt")
+	whit = _family(sim, "Whitcomb")
+	check(M.holding(sim) == "stake" and str(sim.meadows["by"]) == "household" and int(sim.meadows["count"]["common"]) == 2 and "nobody was asked" in str(sim.announcements[-1]["text"])
+		and sim.Exchange.regard(pratts) == float(r_before[str(pratts["id"])]) - 3.0 and sim.Exchange.regard(whit) == float(r_before[str(whit["id"])]) + 1.0
+		and str(M.matter(sim)["way"]) == "" and "nobody was asked" in str(M.matter(sim)["text"]),
+		"its word is how it is, though two of three families would have had it otherwise: they think the worse of it, the one that wanted the same a little better, and The valley so far says nobody was asked")
+	sim.queue_free()
+	sim = _meadows_valley(1828, 3, 2)
+	M = sim.Meadows
+	sim.dealings = {"since": "5 May 1824", "refused": 5, "exploited": 1, "shared": 2, "traded": 1}
+	M.day_start(sim)
+	reed = _family(sim, "Reed")
+	var reed_before: float = sim.Exchange.regard(reed)
+	sim.Exchange.answer(sim, str(_meadows_request(sim)["id"]), "out")
+	check(M.holding(sim) == "common" and str(sim.meadows["by"]) == "families" and bool(sim.meadows["left_to_families"]) and sim.Exchange.regard(reed) == reed_before + 2.0
+		and str(M.matter(sim)["way"]) == "together" and "put it to the families" in str(M.matter(sim)["text"]),
+		"or it puts it to the families, who settle it among themselves (two of three for a common) and think the better of it")
+	sim.queue_free()
 
 
 ## A game but for what is known of the country and what is written of it: the journal, the notices, and the lines in

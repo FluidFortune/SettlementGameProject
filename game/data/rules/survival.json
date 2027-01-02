@@ -165,6 +165,11 @@
       "hours": 10, "min_age": 16, "resource": "land", "amount": 0, "trips": 1,
       "note": "Step 62: sent one way for a day (the Land section), to see what is out there. A grown person's whole day: the work that day doesn't do. The hours and the ways are in region.json, country.finding.look."
     },
+    "stake_meadow": {
+      "label": "Stake a piece of the meadows", "doing": "Gone down to stake a piece of the meadows", "kind": "stake", "manual": false,
+      "hours": 8, "min_age": 16, "resource": "land", "amount": 0, "trips": 1,
+      "note": "Step 63: where the meadows below are held by whoever staked them first, a grown person's day marks a piece (the Land section). The hours and the size of a piece are in town.json, meadows.stake."
+    },
     "forage": {
       "label": "Forage & fish", "doing": "Foraging and fishing",
       "hours": 4, "min_age": 8, "resource": "food",

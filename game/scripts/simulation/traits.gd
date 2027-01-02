@@ -265,6 +265,9 @@ static func matters(sim) -> Array:
 		var hands: int = (sim.school.get("builders", []) as Array).size()
 		out.append({"what": "the schoolroom", "date": str(sim.school["completed"]), "way": "together",
 			"text": "The schoolroom was raised by the families together%s." % ((": %d pairs of hands" % hands) if hands > 1 else "")})
+	var meadows: Dictionary = sim.Meadows.matter(sim)  # whose the meadows below are, and who settled it (step 63)
+	if not meadows.is_empty():
+		out.append(meadows)
 	return out
 
 
@@ -576,6 +579,9 @@ static func _common(sim) -> Array:
 		lines.append(_line(str(sim.school["completed"]), "The schoolroom, where school keeps from November to March."))
 	if str((sim.township.get("irrigation", {}) as Dictionary).get("choice", "")) == "shared":
 		lines.append(_line(str(sim.township["irrigation"].get("talked", "")), "A shared ditch, planned and not yet dug."))
+	var common_meadows: Dictionary = sim.Meadows.common_line(sim)  # the meadows below, where they are held in common (step 63)
+	if not common_meadows.is_empty():
+		lines.append(_line(str(common_meadows["date"]), str(common_meadows["text"])))
 	return _in_order(lines)
 
 

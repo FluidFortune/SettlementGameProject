@@ -100,7 +100,14 @@ static func hay_site(sim, n: Dictionary) -> Dictionary:
 		var sp: Dictionary = sim.meadow_spot(mb)
 		return {"x": float(sp["x"]), "z": float(sp["z"]), "meadow": str(mb["id"])}
 	var d: Dictionary = Settlers.door_of(n)
-	return Grass.site(sim, str(n["id"]), Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))))
+	var home := Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0)))
+	var near := Grass.site(sim, str(n["id"]), home)
+	# The meadows below (step 63), where the family may mow there: when nothing stands in its reach, or a stint down
+	# there, less the walk, would bring more than one on the nearest grass by its house.
+	var below: Dictionary = sim.Meadows.site_for(sim, str(n["id"]), home)
+	if not below.is_empty() and (near.is_empty() or sim.Meadows.better(sim, str(n["id"]), home, sim.stint_here(near), float(C(sim).get("hay_job_hours", 6)))):
+		return below
+	return near
 
 
 static func meadow_spot(n: Dictionary) -> Dictionary:
@@ -124,7 +131,9 @@ static func hay_jobs_today(sim, n: Dictionary) -> int:
 	# reckoned at 150 kg a stint where the hillside gave 70, they started too slowly and stopped at the window's end
 	# with grass still standing in reach).
 	var per_job := float(c.get("hay_job_kg", 150))
-	if at.has("grass"):
+	if at.has("meadows"):
+		per_job = clampf(sim.Meadows.stint_kg(sim, str(n["id"]), per_job), float(c.get("min_job_kg", 30)), per_job)  # (step 63)
+	elif at.has("grass"):
 		var g: Dictionary = sim.animal_rules.get("grass", {})
 		var cell := float(g.get("cell_m", 8.0))
 		per_job = clampf(Grass.standing(sim, int(at["grass"])) / (cell * cell) * float(g.get("stint_m2", 600.0)), float(c.get("min_job_kg", 30)), per_job)
@@ -147,7 +156,17 @@ static func plan(sim, n: Dictionary, add: Callable) -> void:
 		add.call("browse", float(c.get("browse_hours", 3)), 14, meadow_spot(n), "Cutting browse for the cattle", {"skill": "chop_firewood"})
 	for i in hay_jobs_today(sim, n):
 		var site := hay_site(sim, n)
-		if site.is_empty() or not add.call("hay", float(c.get("hay_job_hours", 6)), 14, site, "Cutting and stacking hay", {"skill": "make_hay", "prefer_skill": "make_hay"}):
+		if site.is_empty():
+			break
+		if site.has("meadows"):
+			# A day in the meadows below (step 63): the stint, and the walk there and back.
+			var d: Dictionary = Settlers.door_of(n)
+			var mow_h := float(c.get("hay_job_hours", 6))
+			var walk: float = sim.Meadows.walk_hours(sim, Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))))
+			if not add.call("hay", mow_h + snappedf(walk, 0.5), 14, site, "Mowing in the meadows below", {"skill": "make_hay", "prefer_skill": "make_hay", "mow_hours": mow_h}):
+				break
+			continue
+		if not add.call("hay", float(c.get("hay_job_hours", 6)), 14, site, "Cutting and stacking hay", {"skill": "make_hay", "prefer_skill": "make_hay"}):
 			break
 
 
@@ -155,10 +174,12 @@ static func deliver(sim, n: Dictionary, j: Dictionary, m: Dictionary) -> void:
 	var c := C(sim)
 	match str(j["kind"]):
 		"hay":
-			var kg := float(c.get("hay_job_kg", 150)) * float(j["hours"]) / float(c.get("hay_job_hours", 6))
+			var kg := float(c.get("hay_job_kg", 150)) * float(j.get("mow_hours", j["hours"])) / float(c.get("hay_job_hours", 6))
 			kg *= sim.weather_work_rate() * (0.75 + 0.5 * Household.skill(m, "make_hay"))
 			var at: Dictionary = j.get("site", {})
-			if at.has("grass"):
+			if at.has("meadows"):
+				kg = sim.Meadows.mow(sim, str(n["id"]), kg)  # in the meadows below: what stands there for them (step 63)
+			elif at.has("grass"):
 				kg = Grass.mow(sim, str(n["id"]), at, kg)  # what the ground there has standing (step 49)
 			else:
 				kg = sim.meadow_yield(meadow(n), kg)  # half as much again on their meadow, while it lasts (step 48)

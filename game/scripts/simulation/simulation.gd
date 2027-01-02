@@ -69,6 +69,7 @@ const Scenarios = preload("res://scripts/simulation/scenarios.gd")
 const Sickness = preload("res://scripts/simulation/sickness.gd")
 const Country = preload("res://scripts/simulation/country.gd")
 const Finding = preload("res://scripts/simulation/finding.gd")
+const Meadows = preload("res://scripts/simulation/meadows.gd")
 const HOUSEHOLD_PATH := "res://data/world/household_000001.json"
 const BUILDING_PATHS := ["res://data/world/building_000001.json"]
 const REGION_PATH := "res://data/world/region.json"
@@ -194,6 +195,9 @@ var sickness_rules: Dictionary = {}  # data/rules/sickness.json, loaded on first
 ## What the valley knows of the country round it (step 62): which of its sites have been heard of, seen or
 ## measured, and who looked. See finding.gd. The land itself is in the region record, not here.
 var country_known: Dictionary = {}
+## The meadows below the valley (step 63): whose they are, how that was settled, and the year's account of what
+## they grew and who cut it. See meadows.gd. Empty until there is something to say of them.
+var meadows: Dictionary = {}
 ## Features the game was started with (a save from before a feature existed lacks its key).
 var features: Dictionary = {}
 ## The compost heap: {"fresh_kg", "ready_kg"}. Ready compost raises a bed's yield.
@@ -372,6 +376,7 @@ func new_world(way_id := "") -> void:
 	township = {}
 	school = {}
 	pasture = {}
+	meadows = {}
 	dealings = {}
 	director = {}
 	chronicle = []
@@ -475,6 +480,7 @@ func step_hour() -> void:
 		Pasture.day_start(self)  # before the families plan their day: whose turn it is to mind the herd (step 53)
 		Sickness.day_start(self)  # and who is down this morning, who nurses them, who was up watching (step 60)
 		Finding.day_start(self)  # what the valley knows of the country: it touches nothing else (step 62)
+		Meadows.day_start(self)  # the meadows below: the question when it is time, the year's dealing, who stakes today (step 63)
 		Settlers.day_start(self)
 		Exchange.day_start(self)
 		Visitors.day_start(self)
@@ -493,6 +499,7 @@ func step_hour() -> void:
 	Finding.hour(self)  # a site the surveyor was asked to measure is measured toward evening on its day (step 62)
 	if crossed["day"]:
 		Pasture.day_end(self)  # the herd on the high ground grazes before the cattle by the houses (step 53)
+		Meadows.day_end(self)  # a flood over the meadows below in the hay season (step 63)
 		Settlers.day_end(self)
 		School.day_end(self)
 		_check_birthdays()
@@ -655,7 +662,18 @@ func hay_home() -> Vector2:
 
 ## Is there hay to make: a meadow with hay to cut, or standing grass in reach (step 49)?
 func hay_ground_left() -> bool:
-	return not meadow_to_cut().is_empty() or not Grass.site(self, household.id, hay_home(), reachable_now).is_empty()
+	return not meadow_to_cut().is_empty() or not Grass.site(self, household.id, hay_home(), reachable_now).is_empty() \
+		or not Meadows.site_for(self, str(household.id), hay_home()).is_empty()  # (and the meadows below, where the household may mow: step 63)
+
+
+## What a stint of mowing would bring at a spot on the valley's own grass: what stands there over the ground a
+## stint mows, and no more than a stint makes.
+func stint_here(at: Dictionary) -> float:
+	var g: Dictionary = animal_rules.get("grass", {})
+	if not at.has("grass"):
+		return float(g.get("stint_kg", 150.0))
+	var cell := float(g.get("cell_m", 8.0))
+	return minf(Grass.standing(self, int(at["grass"])) / (cell * cell) * float(g.get("stint_m2", 600.0)), float(g.get("stint_kg", 150.0)))
 
 
 ## Once a summer: the grass in reach is all cut.
@@ -1259,7 +1277,13 @@ func _pick_site(resource: String) -> Dictionary:
 		var mb := meadow_to_cut()
 		if not mb.is_empty():
 			return meadow_spot(mb)
-		return Grass.site(self, household.id, hay_home(), reachable_now)
+		var near := Grass.site(self, household.id, hay_home(), reachable_now)
+		# The meadows below (step 63), where the household may mow there: when nothing stands in reach of the house,
+		# or a stint down there, less the walk, would bring more than one on the nearest grass here.
+		var below := Meadows.site_for(self, str(household.id), hay_home())
+		if not below.is_empty() and (near.is_empty() or Meadows.better(self, str(household.id), hay_home(), stint_here(near), float(actions().get("make_hay", {}).get("hours", 6)))):
+			return below
+		return near
 	if resource == "water":
 		var w := water_source(true)
 		if not w.is_empty():
@@ -1390,6 +1414,9 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 		"look":
 			Finding.look_done(self, task, m)  # a day spent looking over the country one way (step 62)
 			return
+		"stake":
+			Meadows.stake_done(self, task, m)  # a day spent marking a piece of the meadows below (step 63)
+			return
 		"help":
 			tasks.erase(task)
 			m["task"] = 0
@@ -1414,9 +1441,11 @@ func _complete(task: Dictionary, m: Dictionary) -> void:
 		amount *= 0.75 + 0.5 * Household.skill(m, task["action"])
 	if r == "hay" and str(task.get("site", {}).get("meadow", "")) != "":
 		amount = meadow_yield(find_building(str(task["site"]["meadow"])), amount)
+	elif r == "hay" and task.get("site", {}).has("meadows"):
+		amount = Meadows.mow(self, str(household.id), amount)  # in the meadows below: what stands there for the household (step 63)
 	elif r == "hay" and task.get("site", {}).has("grass"):
 		amount = Grass.mow(self, household.id, task["site"], amount)  # what the ground around it has standing (step 49)
-	if r == "hay" and task.get("site", {}).has("x"):
+	if r == "hay" and task.get("site", {}).has("x") and not task.get("site", {}).has("meadows"):
 		# Mowing at the valley's edge, a mower may see what lies beyond it (step 62: its own chances, nothing else touched).
 		Finding.by_the_way(self, "hay", Household.first_name(m), Exchange.HALES, Vector2(float(task["site"]["x"]), float(task["site"]["z"])), m)
 	amount = snappedf(amount, 0.1)
@@ -2912,7 +2941,7 @@ func _walk(m: Dictionary, task: Dictionary, action: Dictionary) -> void:
 	var hours := 0.0
 	var grass_hours := 0.0
 	var wear_per := float(path_rules().get("wear_per_pass", 1.0)) * passes
-	if str(task.get("action", "")) in ["make_hay", "mind_herd", "look_country"]:
+	if str(task.get("action", "")) in ["make_hay", "mind_herd", "look_country", "stake_meadow"]:
 		wear_per = 0.0  # out to wherever the grass stands (or the herd grazes), a different place each day: no path wears in (step 49)
 	var seen := {}
 	# Wet ground slows everyone, except on a stone walk (step 47).
@@ -5024,6 +5053,8 @@ func _update_activities() -> void:
 				activity = str(Ways.kind(str(wy.get("kind", ""))).get("doing", "Cutting a path"))
 			elif task["action"] == "look_country":
 				activity = "Gone %s for the day, to look over the country" % str((Finding.ways(self).get(str(task.get("way", "")), {}) as Dictionary).get("label", "out"))
+			elif task["action"] == "make_hay" and task.get("site", {}).has("meadows"):
+				activity = "Mowing in the meadows below"  # (step 63)
 			elif task["action"] == "help_neighbor" and str(task.get("purpose", "")) == "volunteer":
 				var nb: Dictionary = Settlers.find(self, str(task.get("for", "")))
 				var hb: Dictionary = find_any_building(str(task.get("help_building", "")))
@@ -5158,6 +5189,7 @@ func to_dict() -> Dictionary:
 		"scenario": scenario.duplicate(true),
 		"sickness": sickness.duplicate(true),
 		"country_known": country_known.duplicate(true),
+		"meadows": meadows.duplicate(true),
 		"features": features.duplicate(true),
 		"compost": compost.duplicate(true),
 		"water_pulses": water_pulses.duplicate(true),
@@ -5283,6 +5315,7 @@ func from_dict(d: Dictionary) -> bool:
 	scenario = (d.get("scenario", {}) as Dictionary).duplicate(true)
 	sickness = (d.get("sickness", {}) as Dictionary).duplicate(true)  # (none in a game saved before step 60: the rule is off)
 	country_known = (d.get("country_known", {}) as Dictionary).duplicate(true)  # (none in a game saved before step 62)
+	meadows = (d.get("meadows", {}) as Dictionary).duplicate(true)  # (none in a game saved before step 63)
 	Scenarios.loaded(self)
 	Director.loaded(self)
 	dealings = (d.get("dealings", {}) as Dictionary).duplicate(true)
@@ -5399,6 +5432,7 @@ func from_dict(d: Dictionary) -> bool:
 	_update_activities()
 	Sickness.loaded(self)  # (whole numbers made whole again, on the rule's record and on the people: step 60)
 	Finding.loaded(self)  # what the valley knows of the country; a game saved before step 62 begins knowing today
+	Meadows.loaded(self)
 	return true
 
 

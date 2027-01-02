@@ -1176,6 +1176,9 @@ static func answer(sim, request_id: String, option_id: String) -> bool:
 	if str(req["kind"]) == "summer_pasture":
 		sim.Pasture.answer(sim, req, option_id)
 		return true
+	if str(req["kind"]) == "meadows_below":
+		sim.Meadows.answer(sim, req, option_id)  # whose the meadows below are to be: the household's voice, or its word (step 63)
+		return true
 	if str(req["kind"]) == "opening":
 		sim.Director.answer(sim, req, option_id)  # a path the director brought forward (step 55)
 		return true

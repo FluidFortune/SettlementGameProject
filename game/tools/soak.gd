@@ -28,6 +28,9 @@ extends SceneTree
 ##               to see findings in a short run). look=up,down,east,west sends somebody each of those ways for a
 ##               day, one after another from the first morning (what a player would do on purpose); measure
 ##               asks the surveyor, once one lives in the valley, to measure each place seen.
+##   meadows=off the question of the meadows below (step 63) never comes up. meadow=common|shares|stake|out is the
+##               household's answer when it does (else as ways= or the seed has it); stake=3 has the household
+##               mark that many pieces, one a morning, where the meadows go to whoever stakes them first.
 ##   label=name  writes the fingerprint's parts to user://soak_<name>.json; against=name says which parts of this
 ##               run's end differ from that run's (for two builds, or two ways of playing, side by side).
 
@@ -109,6 +112,8 @@ func _run() -> void:
 		# (the chances' rate is read each time one is taken, so it can be set once the world is made)
 		sim.Finding.R(sim)["rate"] = 0.0 if a == "off" else (float(a.substr(5)) if a.begins_with("rate:") else 1.0)
 	look_ways = Array(_arg("look", "").split(",", false))
+	if _arg("meadows", "") == "off":
+		sim.Meadows.R(sim)["off"] = true  # (read each morning, so it can be set once the world is made)
 	sim.set_speed(0)
 	rng.seed = int(_arg("seed", "1"))
 	var years := float(_arg("years", "2"))
@@ -179,6 +184,8 @@ func _run() -> void:
 			_play_morning()
 		if sim.clock.hour == 5 and twin == null and (not look_ways.is_empty() or OS.get_cmdline_user_args().has("measure")):
 			_finding_morning()
+		if sim.clock.hour == 5 and twin == null and int(_arg("stake", "0")) > 0:
+			_meadows_morning()
 		if sim.clock.hour == 5 and not sick_give.is_empty():
 			_sick_give()
 		if sim.clock.hour == 0 and watch > 0:
@@ -267,6 +274,7 @@ func _run() -> void:
 		but.erase(k)
 	print("fingerprint but for the country known, the journal and the notices: ", JSON.stringify(but).md5_text())
 	_finding_report()
+	_meadows_report()
 	if _arg("against", "") != "":
 		var other: Dictionary = {}
 		var of := FileAccess.open("user://soak_%s.json" % _arg("against", ""), FileAccess.READ)
@@ -576,6 +584,11 @@ func _answer_everything() -> void:
 			pick = pasture  # step 53: "-- pasture=home" keeps the household's cattle by the house
 		if kind == "sickness_door" and _arg("door", "") != "":
 			pick = _arg("door", "")  # step 60: "-- door=shut" keeps the household to itself when a sickness comes
+		if kind == "meadows_below":
+			# Step 63: "-- meadow=shares" is the household's voice over the meadows below; else open-handed ways hold
+			# them in common, hard ways let them be staked, and otherwise the seed says.
+			pick = _arg("meadow", "common" if ways == "open" else ("stake" if ways == "hard" else pick))
+			print("  %s: the meadows below are put to the valley; the %s say: %s" % [sim.clock.date_text(), sim.household.plural(), pick])
 		if kind == "carry_on":
 			# Step 51: carry on as a family (the first offered), to play the game on with them; or watch.
 			pick = str(opts[0]["id"]) if carry == "family" and str(opts[0]["id"]).begins_with("family:") else "watch"
@@ -626,6 +639,48 @@ func _finding_report() -> void:
 			print("            %s" % str(fl))
 	for l in sim.country_known.get("looks", []):
 		print("  looked %s on %s (%s): %s" % [str(l["way"]), str(l["date"]), str(l["by"]), ", ".join(PackedStringArray(l["saw"])) if not (l["saw"] as Array).is_empty() else "nothing new"])
+
+
+# --- The meadows below (step 63) ------------------------------------------------------------
+
+## Before the day begins, where the meadows go to whoever stakes them first: the household sends somebody down to
+## mark a piece, until it holds as many as asked for (stake=N).
+func _meadows_morning() -> void:
+	var M = sim.Meadows
+	if M.holding(sim) != "stake" or M.pieces_of(sim, M.us(sim)) >= int(_arg("stake", "0")):
+		return
+	if M.send_stake(sim):
+		print("  stake: on %s somebody is sent down to mark a piece of the meadows" % sim.clock.date_text())
+
+
+## At the end: whose the meadows are, how it was settled, and each year's hay from them.
+func _meadows_report() -> void:
+	var M = sim.Meadows
+	if not M.asked(sim):
+		if sim.meadows.has("hinted"):
+			print("the meadows below: heard of and not seen; the families' talk of hay said so in %d" % int(sim.meadows["hinted"]))
+		return
+	if not M.held(sim):
+		print("the meadows below: put to the valley on %s, and not answered" % str(sim.meadows.get("asked", "")))
+		return
+	print("the meadows below (%.1f acres, %.1f t in a full summer): %s since %s, settled by %s; the household said: %s" % [M.m2(sim) / 4046.86, M.full_kg(sim) / 1000.0,
+		str(M.WORD[M.holding(sim)]), str(sim.meadows.get("decided", "")), "the household alone" if str(sim.meadows.get("by", "")) == "household" else "the families", str(sim.meadows.get("voice", ""))])
+	for e in sim.meadows.get("voices", []):
+		print("    %-16s %-7s %s" % [str(e["name"]), str(e["voice"]), str(e["why"])])
+	if M.holding(sim) == "stake":
+		print("  staked: %s; unstaked %.1f acres" % [M.holders_text(sim), M.unstaked_m2(sim) / 4046.86])
+	var years: Array = (sim.meadows.get("years", []) as Array).duplicate()
+	var y: Dictionary = M.year(sim)
+	if M._sum(y.get("cut", {})) > 0.0 or float(y.get("grazed", 0.0)) > 0.0:
+		years.append({"year": int(y["year"]), "cut": y["cut"], "total": M._sum(y["cut"]), "grazed": float(y.get("grazed", 0.0)), "lost": M._sum(y.get("lost", {})), "so_far": true})
+	for ys in years:
+		var parts: Array = []
+		for pid in ys["cut"]:
+			parts.append("%s %.1f t" % [M._name(sim, str(pid)), float(ys["cut"][pid]) / 1000.0])
+		print("  %d%s: %.1f t of hay cut (%s); the herd grazed %.1f t; lost to the creek %.1f t" % [int(ys["year"]), " so far" if bool(ys.get("so_far", false)) else "", float(ys["total"]) / 1000.0,
+			", ".join(PackedStringArray(parts)), float(ys.get("grazed", 0.0)) / 1000.0, float(ys.get("lost", 0.0)) / 1000.0])
+	for hl in sim.meadows.get("history", []):
+		print("    %s: %s" % [str(hl["date"]), str(hl["event"])])
 
 
 # --- The rule for sickness (step 60) ---------------------------------------------------------
@@ -906,6 +961,8 @@ func _round_trip() -> void:
 		twin = null
 		return
 	twin.Finding.R(twin)["rate"] = float(sim.Finding.R(sim).get("rate", 1.0))  # (the tool's own setting, finding=...: the copy plays by it too)
+	if bool(sim.Meadows.R(sim).get("off", false)):
+		twin.Meadows.R(twin)["off"] = true  # (and meadows=off)
 	var again: Dictionary = JSON.parse_string(JSON.stringify(twin.to_dict()))
 	var diff := _differences(d, again, "")
 	if not diff.is_empty():

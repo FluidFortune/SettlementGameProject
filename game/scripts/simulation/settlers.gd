@@ -750,6 +750,8 @@ static func _plan_day(sim, n: Dictionary) -> void:
 	sim.School.plan_neighbor(sim, n, add)
 	# Their turn minding the valley's herd on the summer pasture (step 53).
 	sim.Pasture.plan_neighbor(sim, n, add)
+	# Their morning to stake a piece of the meadows below, where those go to whoever stakes them first (step 63).
+	sim.Meadows.plan_neighbor(sim, n, add)
 	# A party member's raising, before their own work (owner, 1 Dec: families who came together co-op).
 	_plan_party_help(sim, n, add)
 	# The garden: dug in spring, tended through the summer, lifted in autumn.
@@ -1175,11 +1177,13 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 	var cap: Dictionary = n["capacity"]
 	var rate: float = sim.weather_work_rate()
 	var door := door_of(n)
-	if not str(j["kind"]) in ["hay", "herd"]:  # out to wherever the grass stands (or the herd grazes), a different place each day: no path (step 49)
+	if not str(j["kind"]) in ["hay", "herd", "stake"]:  # out to wherever the grass stands (or the herd grazes), a different place each day: no path (step 49)
 		sim.wear_between(Vector2(float(door["x"]), float(door["z"])), Vector2(float(j["site"]["x"]), float(j["site"]["z"])), 2)
 	match str(j["kind"]):
 		"herd":
 			sim.Pasture.turn_done(sim, str(n["id"]), m)  # their turn minding the valley's herd (step 53)
+		"stake":
+			sim.Meadows.neighbor_staked(sim, n, m)  # a piece of the meadows below marked for the family (step 63)
 		"water":
 			st["water"] = minf(float(st.get("water", 0)) + 60.0, float(cap.get("water", 160)))
 		"wood":
@@ -1239,7 +1243,7 @@ static func _deliver(sim, n: Dictionary, j: Dictionary) -> void:
 			_deliver_party_help(sim, n, j, m)
 		"hay", "browse":
 			sim.Cattle.deliver(sim, n, j, m)
-			if str(j["kind"]) == "hay":  # mowing at the valley's edge, a mower may see what lies beyond it (step 62)
+			if str(j["kind"]) == "hay" and not (j.get("site", {}) as Dictionary).has("meadows"):  # mowing at the valley's edge, a mower may see what lies beyond it (step 62)
 				sim.Finding.by_the_way(sim, "hay", str(m.get("name", "")), str(n["id"]), Vector2(float(j["site"]["x"]), float(j["site"]["z"])))
 		"trail":
 			var rd: Dictionary = sim.Roads.trail(sim)

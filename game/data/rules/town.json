@@ -363,5 +363,67 @@
         }
       }
     }
+  },
+  "meadows": {
+    "note": "Step 63. The owner, 1 Jan 2027: \"yeah add the meadows\". The meadows below the valley (a site in the region record, data/world/region.json) are hay and pasture off the home ground, and whose they are is the valley's first political question (owner, 29 Nov; the plan for 1828, section 6: \"common, shares, or first to stake\"). His answer of 24 Dec: \"The meadows below should be a community decision unless the Hales turn out to be authoritarian.\" So the families settle it, each household one voice, the household's among them; where the household has the say (scripts/simulation/traits.gd rule(): the test put to him at step 54) it settles it alone. scripts/simulation/meadows.gd reads all of this. Nothing is asked before somebody from the valley has stood in the meadows (step 62), before there are min_families other households, or before the herd has had a summer on the high ground (so that the grass by the houses has to make all the hay); then it is asked between ask_from and ask_until, once. Where the meadows are only heard of, the families' talk of hay says so once a year (hint) and no more.",
+    "site": "meadows_below",
+    "min_families": 2,
+    "ask_from": [
+      3,
+      1
+    ],
+    "ask_until": [
+      9,
+      15
+    ],
+    "hint": true,
+    "voices": {
+      "note": "Each family's voice comes from its circumstances, in this order. (1) Cattle to winter and it has run short of hay in the valley before, or more than cattle_per_mower head for each of its people who can mow: shares (a piece that is surely theirs). (2) Cattle, and strong_mowers or more who can mow: first to stake (they can mow what they mark). (3) No cattle: in common (nothing to mow for yet; they would keep it open). (4) Otherwise as the valley has settled its common matters so far: together, in common; each to its own, first to stake; neither, shares. The first two are firm. A family whose own reason is one of the last two, and that is friendly with the household or better (regard of pull_regard or more, the exchange rules' own word for it), goes with the household's voice when it gives one; but a family with no cattle is never talked into staking, which would leave it nothing. Most voices carry it; when they stand even the household's voice carries it if it is one of those even, else the valley's way so far, else shares.",
+      "strong_mowers": 3,
+      "cattle_per_mower": 2.0,
+      "pull_regard": 15.0
+    },
+    "regard": {
+      "note": "What the families think of it afterwards. Settled together: a family the household spoke with thinks a little better of it. Settled by the household alone: a family that wanted otherwise thinks worse of it, and one that wanted the same a little better. The household that has the say and puts it to the families instead is thought better of by all of them.",
+      "spoke_with_us": 1.0,
+      "over_our_heads": -3.0,
+      "as_we_wanted": 1.0,
+      "left_to_us": 2.0
+    },
+    "hay": {
+      "note": "The flats grow what the creek flats in the valley do (data/rules/animals.json grass.kg_per_m2.flat, about a ton an acre), by the same calendar, and a stint mows what it mows by the houses. Nothing out there is worked hour by hour: the meadows keep one account for the year, of what has grown, what each household has cut, what the herd has eaten and what a flood has spoiled. A household goes down to mow when a stint there, less the walk, would bring more than a stint on the nearest grass by its house (worth_share of it or better counts as no better: the near ground first). A spot with less than min_stint_kg standing for the household is not worth the walk. The walk is at walk_kmh, there and back.",
+      "min_stint_kg": 30,
+      "worth_share": 1.0,
+      "walk_kmh": 3.0
+    },
+    "shares": {
+      "note": "Divided in shares: on the day it is settled, and again each year on the day named, the meadows are dealt in equal shares, one to every household then living in the valley. Each mows its own share and no more; what a household does not mow stands.",
+      "dealt": [
+        6,
+        1
+      ]
+    },
+    "stake": {
+      "note": "First to stake: a household holds the piece it has marked (piece_m2, about four acres; a day's work for one grown person, mark_hours). The household stakes when the player sends somebody. The families begin on the second morning after it is settled, one piece a morning between them, the family that is shortest of what it wants first: each wants enough to winter its cattle, and no more than pieces_per_mower for each of its people who can mow. A family with no cattle stakes nothing.",
+      "piece_m2": 16000,
+      "mark_hours": 8,
+      "pieces_per_mower": 2,
+      "families_begin_after_days": 2
+    },
+    "aftermath": {
+      "note": "Held in common, the meadows are the herd's once the hay is off: from the day haying closes, while the valley's herd is up and the high ground no longer gives it what it wants, it is brought down to what stands uncut and to the second growth (the grass rules' rowen_share of what was cut before rowen_before).",
+      "rowen_before": [
+        8,
+        1
+      ]
+    },
+    "flood": {
+      "note": "A flood plain: when the creek goes over its banks between the day named and the end of haying, a share of what stands in the meadows is laid flat and silted, and lost.",
+      "from": [
+        6,
+        1
+      ],
+      "spoils": 0.5
+    }
   }
 }

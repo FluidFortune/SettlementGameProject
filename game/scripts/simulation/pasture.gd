@@ -164,6 +164,17 @@ static func day_end(sim) -> void:
 	season["days"] = int(season.get("days", 0)) + 1
 	if got.has("x"):
 		sim.pasture["herd_at"] = {"x": float(got["x"]), "z": float(got["z"])}
+	if found < want * 0.95 and sim.Meadows.aftermath_open(sim):
+		# The high ground no longer carries the herd, the hay is off the meadows below and they are held in common: the
+		# herd is brought down to what is left there (step 63). What it eats there is the meadows' account, not the
+		# high ground's; the day counts as short only if the two together did not feed it.
+		var below: float = sim.Meadows.graze(sim, want - found)
+		if below > 0.0:
+			season["below"] = snappedf(float(season.get("below", 0.0)) + below, 0.1)
+			found += below
+			sim.pasture["today"] = {"want": snappedf(want, 0.1), "found": snappedf(found, 0.1)}
+	if sim.Meadows.aftermath_open(sim) and bool(sim.Meadows.year(sim).get("herd_down", false)):
+		sim.pasture["herd_at"] = sim.Meadows.herd_spot(sim)  # once down, the herd stays down there to the fall
 	if found < want * 0.95:
 		season["short_days"] = int(season.get("short_days", 0)) + 1
 		if str(season.get("short_from", "")) == "":
@@ -405,8 +416,14 @@ static func _come_down(sim) -> void:
 	(sim.pasture["history"] as Array).append({"date": sim.clock.date_text(), "event": "The herd came down: it ate %d%% of what it needed from the pasture%s" % [roundi(100.0 * grazed / maxf(wanted, 1.0)), (", eaten down from %s" % short) if short != "" else ""]})
 	var text := "The herd came down from the summer pasture: %d head. The high ground gave them %s of grass, %d%% of what they ate" % [
 		int(summary["head"]), sim.tok("kg", snappedf(grazed, 1.0)), roundi(100.0 * grazed / maxf(wanted, 1.0))]
+	var below := float(season.get("below", 0.0))
+	if below > 0.0:
+		summary["below"] = snappedf(below, 1.0)
+		text += ", and the aftermath of the meadows below %s more" % sim.tok("kg", snappedf(below, 1.0))
 	if short != "":
 		text += "; it ran short on %d of %d days, from %s, and they ranged the woods for the rest." % [int(summary["short_days"]), int(summary["days"]), short]
+	elif below > 0.0:
+		text += "; between them they carried the herd to the fall."
 	else:
 		text += "; it carried them all summer."
 	sim.log_event(text)

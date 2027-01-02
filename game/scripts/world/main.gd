@@ -1710,6 +1710,10 @@ func _sync_site_marks() -> void:
 			at.x = sim.terrain.creek_x(at.y) + sim.terrain.channel_half_width + 4.0
 		marks.append({"x": at.x, "z": at.y, "measured": lvl == "measured"})
 		key += "%s:%s," % [str(s["id"]), lvl]
+	# A stake where each piece of the meadows below was marked, where they go to whoever stakes them (step 63).
+	for st in sim.Meadows.stake_marks(sim):
+		marks.append({"x": float(st["x"]), "z": float(st["z"]), "piece": true})
+		key += "p%.0f,%.0f;" % [float(st["x"]), float(st["z"])]
 	_country_view.show_marks(marks, key)
 
 
