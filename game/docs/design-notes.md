@@ -2097,6 +2097,110 @@ have to remake." (And of the old road map of Los Angeles he had sent the night b
   New: the valley of 1826 begins knowing what its three years found; its record carries that and nothing of the
   rule for sickness. 1,295 to 1,297.
 
+### The meadows below
+
+From the plan for 1828, section 6: "Mow or pasture the meadows below. This is the hay answer. Whose they are is your
+first political question (29 Nov): common, shares, or first to stake." And the owner's answer of 24 Dec: "The meadows
+below should be a community decision unless the Hales turn out to be authoritarian." The plan gave the step one
+line ("Hay and pasture off the home zone, and whose they are"), so most of what follows is my reading, and his to
+change. The rules and numbers are in `data/rules/town.json`, `meadows`; the code is `scripts/simulation/meadows.gd`.
+
+- **When the question comes.** Once somebody from the valley has stood in the meadows (seen, not only heard of);
+  there are at least two other families; and the valley has a reason to want hay ground: the herd has had a summer
+  on the high ground (so the grass by the houses has to make all the hay), or a family has run short. Between
+  1 March and 15 September, once. *Why seen:* nothing is found for the player (step 62). A question about ground
+  nobody has stood in would find it for him. While the meadows are only heard of, the families' talk of hay says so
+  in the journal, once a year, and ends "Nobody from the valley has stood in them."
+- **Running short is not the same as knowing better.** The first run asked in May 1827, a year early, because
+  Clark Beddows *brings* the lesson of laying in more hay from where he drove cattle. A family has run short when it
+  has asked the household for hay, or learned that lesson "from running short of hay" here.
+- **Who decides.** The families, each household one voice, the household's own among them, and most voices carry
+  it. Unless the household has the say: the test is the one built with The valley so far (step 54) and put to the
+  owner then, and the meadows are the first thing in the game to act on it. Then nobody is called together. The
+  card says so ("here it is the Hales who say how such things go, and the families are waiting to hear it"), the
+  household's word is how it is, and the fourth answer is to put it to the families after all.
+- **Where a family's voice comes from.** Its circumstances, so that the count can be read and argued with.
+  Cattle, and it has run short here or has more than two head to each pair of hands that can mow: shares, "a piece
+  that is surely theirs". Cattle, and three or more who can mow (fourteen and up): first to stake, "they can mow
+  what they mark". No cattle: in common, "they would keep it open". Otherwise the way the valley has settled its
+  common matters so far. The first two are firm. Each voice is kept with its reason, and shown.
+- **What the household's voice is worth.** One voice, and the families that think well of it: a family with no firm
+  reason of its own that is "friendly" with the household or better (regard 15, the game's own line) goes with it.
+  A family with no cattle is never talked into staking. *Why 15:* at the first number (4) every family without a
+  firm reason went with the household, and its voice carried all three answers; that was a decision of the Hales'
+  with a count written under it.
+- **Standing even.** The household's voice carries it if it is among those even; else the way the valley has gone
+  before; else shares.
+- **What it does to how the families think of the household.** Spoke as a family did: +1. Where the household has
+  the say: −3 with each family that would have had it otherwise, +1 with each that would have said the same, and
+  +2 with every family if it puts the thing to them instead.
+- **In common.** Nobody holds any part. Any household mows there once haying opens (15 June), and what it cuts is
+  its own. When haying closes (15 September) the valley's herd is brought down to what is left, if the high ground
+  no longer feeds it: what stands uncut, and a second growth of three tenths of what was cut before 1 August.
+- **In shares.** A share to every household living in the valley, all the same size, dealt when it is settled and
+  again each 1 June (so a family that comes later has one the next year). Each mows its own and no more.
+- **First to stake.** A piece is 4 acres (16,000 m²) and a day's work for a grown person to mark. The household
+  stakes when the player sends somebody (Land section, under the meadows: "Stake a piece for the household"). The
+  families begin on the second morning, one family a morning, the one furthest short of what it wants first; a
+  family wants two pieces to each pair of hands that can mow and none if it has no cattle. A family that leaves the
+  valley leaves its piece open again.
+- **The hay.** Nothing out there is worked hour by hour (the plan, section 10). The meadows keep one account a
+  year: what has grown (a ton to the acre at the valley's own grass calendar), what each household has cut, what
+  the herd has eaten, what the creek has spoiled. A stint of mowing there is the valley's own stint, and the walk
+  comes off it: a household goes down when a stint there, less the walk, brings more than one on the nearest grass
+  by its house. To compare the two honestly the near stint is reckoned as the mowing itself goes and nothing cut
+  (`Grass.mow(..., reckon)`); a first version looked at one cell and sent everybody.
+- **The creek.** Over its banks between 1 June and the end of haying, it lays half of what stands flat, once for
+  each flood.
+- **What is shown.** The Land section, under the meadows' entry: how they are held and who settled it, this
+  summer's account, how the households spoke, the last lines of the record, and the button to stake. The valley so
+  far: a line under how it decides, the meadows among what it holds in common, and their hay with what the valley
+  lives on. In the land: a stake where each piece was marked. The Animals section and the cows' own lines say the
+  herd is "down on the aftermath of the meadows below" once it is.
+- **Numbers that are mine, and his to change:** friendly at 15 to go with the household; a piece of 4 acres, a day
+  to mark, two pieces to a pair of hands; the families' two days' grace; the second growth at three tenths; a
+  flood's half; the −3, +1 and +2.
+
+**Measured.** Checks: the meadows below (54, new); 1,351 in all. The Land section's own, which need the scene: 15,
+none failed.
+
+- *The valley plays as it did.* Six unattended games at the build before the step, and the same six after it with
+  the meadows switched off (`soak.gd -- meadows=off`): each ends the same in every part but the new, empty record.
+  With the switch left alone, the four in which the question never comes still end so; the two that reach March
+  1828 with the meadows seen go on differently from that morning, as they should.
+- *The valley of 1826, played open-handedly, somebody sent down the creek on 2 October 1826.* Asked on 1 March
+  1828. **Whatever the Hales say, the families hold them in common:** by 12 of 16 voices when the Hales say so;
+  by 7, against 6 for shares and 3 for staking, when they speak for shares (four families went with them); by 9,
+  against 6 and 1, when they speak for staking (two went with them); by 11 of 15 when they keep out of it. Nine of
+  the fifteen families have no cattle. On 1 March four of the eleven families without a firm reason of their own
+  were friendly with the Hales; by 14 June, in the game where the Hales spoke for a common, nine were. So it is
+  close, and it turns on how the household has dealt with its neighbours and on when it is asked.
+- *What a common did there in 1828.* The meadows gave 34.3 t, all that grew (the Whitcombs 9.2 t, the Fosses 6.4,
+  the Hales 5.6, four more 3.3 each). The valley's own grass gave 4.4 t, against 32.5 t the year before. Nobody
+  was short on 1 October; five families had been in 1827. The herd was brought down on 16 September and grazed
+  4.3 t. On 14 June a stint in the meadows brought 133 kg, and one on the nearest grass by a house 48 to 88: the
+  walk is 0.3 to 0.8 hours there and back.
+- *A valley from 1824 in which the household refuses or sets hard terms whenever it is asked (seed 1).* By March
+  1828 it has the say. Its word for staking, and nobody sent: seven families marked eight pieces in eight days and
+  2.2 acres were left. Sending somebody on the first three mornings: the Hales 11.9 acres, the Fosses 7.9, three
+  families 4 each, the Kembles the 2.2 that were left, all gone by 8 March; two families that had a piece in the
+  other game had none. The Hales mowed 2.6 t of the 12 their pieces grew. Its word for shares: fourteen shares of
+  2.4 acres; seven households mowed theirs out, 2.4 t each, and the other seven left theirs standing (six of them
+  have no cattle). Its word for a common: 28.2 t cut. Put to the families: in common, 6 of 13 voices.
+- Every one of those games ends "no problems", saved and loaded along the way (9 round trips in the games of
+  2.3 years, 19 in those of 4.7).
+
+**Not done, and known.**
+
+- Until the valley has settled whose they are, nobody mows there. A household alone in the valley cannot use them.
+- The hay comes home with the mowers. Carting it a mile is not worked out; only the walk costs.
+- Under shares and staking nothing grazes the aftermath.
+- A piece has no shape on the ground: a stake stands where each was marked, and the map shows no holding.
+- Letting a piece, or mowing another household's "on halves", is not built. Nor is Clark Beddows's offer to take the
+  herd, whose terms are still the owner's.
+- The land is open to the eye from the first day (step 62's question, still his).
+- What can't be measured here: whether a player would rather have the say than ask.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
@@ -2706,7 +2810,13 @@ shown the path with Open Street Maps."
   plan's order: the meadows below (hay and pasture off the home zone, and whose they are: his answer of 24 Dec,
   "a community decision unless the Hales turn out to be authoritarian"). The beaver meadow still waits on him.
   New for him: should the land be hidden until somebody has seen it; should the valley of 1826 be made again
-  knowing what three years would have found.
+  knowing what three years would have found. (The second answered, 1 Jan: "I think we have to remake." Done, step
+  63. The first is still his.)
+- *The meadows below: built, 1 Jan 2027 (step 63).* On his "yeah add the meadows". See "The meadows below" above:
+  asked once somebody has stood in them; settled by the families, or by the household alone where it has the say;
+  in common, in shares or first to stake; hay from them, and the herd on the aftermath of a common. Left with him:
+  the numbers (above); whether a household alone in the valley should be able to mow there before there is anybody
+  to settle it with; and Clark Beddows's offer for the herd, still not built, its terms still his.
 - *The meadows below: decided.* The families decide, the Hales' voice among them; if the Hales have turned out
   authoritarian, the Hales settle it alone. (29 Nov had it coming: each household's position from its circumstances,
   and Abel arguing for private ownership "may fit later if he turns out to be 'that guy'".) It would be the first thing

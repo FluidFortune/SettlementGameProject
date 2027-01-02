@@ -1,8 +1,8 @@
 # The country round the valley: a plan for 1828
 
-**A plan for the owner to read (22 Dec 2026).** When it was written nothing in it was built. Since then three of
-its steps are: the valley so far (step 54, 24 Dec), the country (step 61, 25 Dec) and the sites and finding them
-(step 62, 31 Dec); section 9 says what was built. The rest is not. Each part is his to take, change or set aside. It is how I read what he said that night about the region and traits that emerge (design-notes, Considering).
+**A plan for the owner to read (22 Dec 2026).** When it was written nothing in it was built. Since then four of
+its steps are: the valley so far (step 54, 24 Dec), the country (step 61, 25 Dec), the sites and finding them
+(step 62, 31 Dec) and the meadows below (step 63, 1 Jan 2027); section 9 says what was built. The rest is not. Each part is his to take, change or set aside. It is how I read what he said that night about the region and traits that emerge (design-notes, Considering).
 Two corrections, 24 Dec: the sites are counted right (eight in the land, and the narrows beyond it), and the road's
 upper end has the name the game already gives it, Carrow. His answers of the same day are in section 13.
 
@@ -179,6 +179,17 @@ whatever numbers the build log gives them. The beaver meadow waits.
   square reaches your own ground and not the houses higher up; to water those it would have to be taken off at
   the narrows. Finding by the way and by report leaves the rest of the game exactly as it was (measured).
 - **56. The meadows below.** Hay and pasture off the home zone, and whose they are.
+  **Built, 1 Jan 2027, as step 63.** On your "yeah add the meadows". The valley is asked once somebody has stood
+  in the meadows and it has reason to want hay ground: the herd has had a summer on the high ground, or a family
+  has run short. The families settle it, your household's voice among them, unless your household has the say
+  (the test put to you with step 54): then your word is how it is, or you put it to them. What the plan did not
+  say, and I decided: a family's voice comes from its cattle, its hands and whether it has run short, and each is
+  shown with its reason; a family with no firm reason that is friendly with you goes with you, and one with no
+  cattle is never talked into staking; in common the herd has the aftermath when the hay is off; shares are dealt
+  again each June; a staked piece is 4 acres and a day's work, and the families begin on the second morning.
+  Nothing is worked hour by hour out there: the meadows keep one account a year. In the valley of 1826 the
+  families hold them in common whatever you say, closely when you speak for shares (7 voices to 6 and 3), and that
+  summer nobody is short of hay. With the meadows switched off, the game plays exactly as it did (measured).
 - **57. The beaver meadow.** The creek gets a store upstream. Trap or leave.
 - **58. The valley so far.** Traits. (It needs nothing new, so it could come first.)
 

@@ -173,7 +173,7 @@ static func day_end(sim) -> void:
 			season["below"] = snappedf(float(season.get("below", 0.0)) + below, 0.1)
 			found += below
 			sim.pasture["today"] = {"want": snappedf(want, 0.1), "found": snappedf(found, 0.1)}
-	if sim.Meadows.aftermath_open(sim) and bool(sim.Meadows.year(sim).get("herd_down", false)):
+	if sim.Meadows.herd_down(sim):
 		sim.pasture["herd_at"] = sim.Meadows.herd_spot(sim)  # once down, the herd stays down there to the fall
 	if found < want * 0.95:
 		season["short_days"] = int(season.get("short_days", 0)) + 1
@@ -589,7 +589,12 @@ static func animal_lines(sim) -> Array:
 		var standing := _standing(sim)
 		var t := "Summer pasture: the valley's herd is up on %s (%s), %d head%s. Its grass: %s standing" % [str(sim.pasture["where"]), dates,
 			int(season.get("head", 0)), (sim.our(", the Hales' among them") if ours_up(sim) else ""), sim.tok("kg", snappedf(standing, 10.0))]
-		if str(season.get("short_from", "")) != "":
+		if sim.Meadows.herd_down(sim):
+			# The high ground eaten down and the hay off: the herd is on the aftermath of the meadows below (step 63).
+			t = "The valley's herd is down on the aftermath of the meadows below until %d %s, %d head%s: the high ground is eaten down (%s standing). Left for it in the meadows: %s" % [
+				int(down_md[1]), _month(int(down_md[0])), int(season.get("head", 0)), (sim.our(", the Hales' among them") if ours_up(sim) else ""),
+				sim.tok("kg", snappedf(standing, 10.0)), sim.tok("kg", snappedf(sim.Meadows.aftermath_kg(sim), 10.0))]
+		elif str(season.get("short_from", "")) != "":
 			t += "; eaten down since %s, so the herd ranges the woods for the rest" % str(season["short_from"])
 		lines.append(t + ".")
 		var tr: Dictionary = sim.pasture.get("turns", {})
@@ -620,9 +625,14 @@ static func toggle_label(sim) -> String:
 	return "Bring ours home from the pasture" if str(sim.pasture.get("hales", "")) == "up" else "Put ours up with the herd"
 
 
+## Where the herd is, in a few words: up on the high ground, or (step 63) down on the aftermath of the meadows below.
+static func where_now(sim) -> String:
+	return "down on the aftermath of the meadows below" if sim.Meadows.herd_down(sim) else "up on the summer pasture"
+
+
 ## A family's card: their cattle up with the herd.
 static func family_line(sim, n: Dictionary) -> String:
-	return "up on the summer pasture with the valley's herd" if up_for(sim, n) else ""
+	return (where_now(sim) + " with the valley's herd") if up_for(sim, n) else ""
 
 
 ## The pasture's edge, cell side by cell side: [x1, z1, x2, z2] each (for the world view's dashed line).

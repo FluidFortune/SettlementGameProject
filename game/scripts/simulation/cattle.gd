@@ -105,7 +105,7 @@ static func hay_site(sim, n: Dictionary) -> Dictionary:
 	# The meadows below (step 63), where the family may mow there: when nothing stands in its reach, or a stint down
 	# there, less the walk, would bring more than one on the nearest grass by its house.
 	var below: Dictionary = sim.Meadows.site_for(sim, str(n["id"]), home)
-	if not below.is_empty() and (near.is_empty() or sim.Meadows.better(sim, str(n["id"]), home, sim.stint_here(near), float(C(sim).get("hay_job_hours", 6)))):
+	if not below.is_empty() and (near.is_empty() or sim.Meadows.better(sim, str(n["id"]), home, sim.stint_here(near, str(n["id"])), float(C(sim).get("hay_job_hours", 6)))):
 		return below
 	return near
 
@@ -239,7 +239,7 @@ static func card_lines(sim, n: Dictionary) -> Array:
 	var names: Array = cows.map(func(a): return "%s (%s)" % [str(a["name"]), "bull" if str(a.get("role", "")) == "bull" else ("calf" if str(a.get("role", "")) == "calf" else "cow")])
 	var where := "in for the winter" if sim.is_housed("cow") else "out at grass"
 	if sim.Pasture.up_for(sim, n):
-		where = "up on the summer pasture with the valley's herd"
+		where = sim.Pasture.where_now(sim) + " with the valley's herd"
 	var lines: Array = ["Cattle: %s, %s." % [", ".join(PackedStringArray(names)), where]]
 	var have := float(n["stock"].get("hay", 0.0))
 	var want: float = winter_take(sim, n)

@@ -3017,7 +3017,7 @@ func _refresh_stores() -> void:
 					var left := (float(hs["roof_capacity"]) - float(hs["roof"])) if float(hs["roof_capacity"]) > 0.0 else (float(hs["stack_capacity"]) - float(hs["stack"]))
 					where += "; the ricks stand empty until the %s is full (%s more)" % [first, Units.q("kg", maxf(left, 0.0))]
 			detail = ("%s · %s" % [detail, where]) if sim.daily_use("hay") > 0.0 else "%s · %s %s" % [where, "the cow is" if sim.cows_word() == "the cow" else "the cows are",
-				"up on the summer pasture" if sim.Pasture.ours_up(sim) else "out at pasture"]
+				sim.Pasture.where_now(sim) if sim.Pasture.ours_up(sim) else "out at pasture"]
 			var ho: Dictionary = sim.hay_outlook()
 			if not ho.is_empty():
 				detail += (" · won't last the winter: %d days short" % int(ho["short_days"])) if int(ho["short_days"]) > 0 else " · enough to the spring grass"
@@ -3795,9 +3795,10 @@ func _refresh_animal_card() -> void:
 				if not housed and bool(sim.grazing.get("up", false)):
 					# Up with the valley's herd on the summer pasture (step 53).
 					var sh := float(sim.grazing.get("found", 0.0)) / maxf(float(sim.grazing.get("want", 1.0)), 0.01)
-					out_now = "up on the summer pasture with the valley's herd" + ("" if sh >= 0.95 else ", ranging the woods beyond it: its grass is eaten down")
+					var below: bool = sim.Meadows.herd_down(sim)
+					out_now = sim.Pasture.where_now(sim) + " with the valley's herd" + ("" if sh >= 0.95 else (": that is eaten down too, and the herd ranges for the rest" if below else ", ranging the woods beyond it: its grass is eaten down"))
 					if str(a.get("role", "")) != "calf" and a.has("calved") and sim.cow_lactation(a) > 0.0:
-						out_now += "; down each evening to be milked"
+						out_now += "; home each evening to be milked" if below else "; down each evening to be milked"
 				elif not housed and not sim.grazing.is_empty():
 					# Where the grass is (step 49): the near ground, or the woods once it's eaten down.
 					var share := float(sim.grazing.get("found", 0.0)) / maxf(float(sim.grazing.get("want", 1.0)), 0.01)

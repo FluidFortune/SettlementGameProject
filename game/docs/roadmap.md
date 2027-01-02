@@ -250,18 +250,28 @@ owner). Heard of, seen, measured. Found by the way (minding the herd, hunting, m
 report (travellers who stop, newcomers), or on purpose (a grown person sent one way for a day: Land, The country).
 Measured by a surveyor living in the valley, a day of his work owed back. The map shows what has been seen or heard
 of and nothing else; a cairn stands in the view where somebody has stood. Finding by the way and by report changes
-nothing else in the game (measured). **Known gaps:** nothing can be done with a site; the land itself is open to
-the eye from the first day; the valley of 1826's record begins knowing nothing of the country; the sites are not
-drawn as things; the required soak's old save is gone (see design-notes).
-**Proposed order for the rest:** the meadows below (hay and pasture off the home zone, and whose they are); the
-beaver meadow when the owner says; a made landscape (seeded, checked for what the simulation needs); real places; a
-city's scenarios when there is a city; a way to play with a fever in it, now that there is a rule.
+nothing else in the game (measured). **Known gaps:** the land itself is open to the eye from the first day; the
+sites are not drawn as things; the required soak's old save is gone (see design-notes).
+**Built (step 63): the valley of 1826 made again, and the meadows below** (owner, 1 Jan 2027: "yeah add the meadows
+and I think we have to remake."). The record the peopled valley and the hungry winter start from now begins
+knowing what its three years found of the country: two rumours, nothing seen. The meadows below are the first site
+something is done with. Once somebody has stood in them, and the valley has reason to want hay ground, it is asked
+whose they are to be: the families settle it, the household's voice among them, unless the household has the say
+(the test of step 54), and then its word is how it is. In common (any household mows; the herd has the aftermath),
+in shares (dealt each June), or first to stake (a piece a day's work; the families begin on the second morning).
+One account a year, nothing worked hour by hour out there. With the meadows off, the game plays as it did
+(measured). **Known gaps:** a household alone in the valley cannot use them; carting the hay home is not worked
+out; no grazing of the aftermath under shares or staking; a piece has no shape on the ground and the map shows no
+holding; letting a piece is not built; Clark Beddows's offer for the herd is not built.
+**Proposed order for the rest:** the beaver meadow when the owner says; Clark Beddows's offer to take the herd, when
+its terms are his; a made landscape (seeded, checked for what the simulation needs); real places; a city's
+scenarios when there is a city; a way to play with a fever in it, now that there is a rule.
 **Known gaps they would meet:** no fire, drought or storm in the simulation; nothing at the scale of a town. See
 design-notes, "The title screen", "The first ways to play", "A valley with families in it to start from, and the
 hungry winter", "A rule for sickness, with its switch", "The country round the valley", "The sites in the country,
-and finding them" and Considering.
+and finding them", "The valley of 1826 made again, and the meadows below" and Considering.
 
-## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the country drawn (step 61); its sites found (step 62)
+## The region, and traits that emerge (owner, 22 Dec) — the traits built (step 54); the country drawn (step 61); its sites found (step 62); the meadows below settled and mown (step 63)
 The main game stands at step 53 (3 Dec); the three weeks since went to the scenarios. Back on it, the owner: the
 county map shows how far a development can be built out; settlements should take on traits as time passes; the
 water sources, the canyons that become reservoirs and the creeks that become flood channels "exist in 1824" and "serve

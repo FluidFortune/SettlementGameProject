@@ -14,6 +14,7 @@ const Simulation = preload("res://scripts/simulation/simulation.gd")
 const Clock = preload("res://scripts/simulation/clock.gd")
 const WorldData = preload("res://scripts/persistence/world_data.gd")
 const Units = preload("res://scripts/ui/units.gd")
+const Household = preload("res://scripts/simulation/household.gd")
 
 var main: Node3D
 var sim: Simulation
@@ -64,6 +65,9 @@ func _run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("sites"):
 		await _run_sites()
+		return
+	if OS.get_cmdline_user_args().has("meadows"):
+		await _run_meadows()
 		return
 	if OS.get_cmdline_user_args().has("cabin"):
 		await _run_cabin()
@@ -5837,3 +5841,458 @@ func _ways_to(month: int, d: int, hour: int) -> void:
 		_ways_hour()
 		guard += 1
 
+
+# --- Step 63: the meadows below -------------------------------------------------------------------------------
+
+## `-- meadows [answer=common|shares|stake|out] [stake=2] [prefix=meadows] [dry]`: the valley of 1826 played on,
+## every other request answered open-handedly. The player's acts: on the first fair morning somebody is sent down
+## the creek, and sees the meadows; when the valley is asked whose they are to be, the household gives `answer`;
+## where they go to whoever stakes them, it sends somebody to mark `stake` pieces, one a morning. Pictures: the
+## card that asks; the card that says how it was settled; (staking) the one sent down and the list with the
+## pieces; mowers in the meadows in July; the Land section's account of the summer; the herd on the aftermath in
+## September, where they are held in common; and the line on The valley so far. With `dry`, no game is played:
+## the Land section's part on the meadows is checked (see _check_meadows) and it ends "0 failed".
+func _run_meadows() -> void:
+	var prefix := _arg_value("prefix", "meadows")
+	var answer := _arg_value("answer", "common")
+	var to_stake := _arg_value("stake", "2").to_int()
+	var hud = main._hud
+	var F = sim.Finding
+	var M = sim.Meadows
+	if OS.get_cmdline_user_args().has("dry"):
+		await _check_meadows()
+		return
+	# "hard": a game from March 1824 in which the household refuses, or sets hard terms, whenever it is asked
+	# anything, to the morning the valley would have been asked (the owner, 24 Dec: "unless the Hales turn out to be
+	# authoritarian"). Otherwise the valley of 1826, every request answered open-handedly.
+	_meadows_hard = OS.get_cmdline_user_args().has("hard")
+	hud.set_panel_collapsed(false, false)
+	sim.new_world("" if _meadows_hard else "valley_1826")
+	await _frames(6)
+	sim.set_speed(0)
+	while hud._announce.visible:
+		hud._close_announce()
+	sim.logged.connect(func(l: String):
+		if "meadows" in l or "herd is brought down" in l or "herd came down" in l:
+			print("    | ", l.left(260)))
+	var mid := Vector3(128.0, 0.0, 128.0)
+	var tall := Vector2i(1280, _arg_value("tall", "960").to_int())
+	var window0: Vector2i = root.size
+	var taller := DisplayServer.screen_get_size().y >= tall.y
+	# The player's first act: somebody is sent down the creek, on the first fair morning.
+	if _meadows_hard:
+		# The first days as the unattended games have them: a garden and a woodshed by the house.
+		for i in 26:
+			_meadows_hour()
+		var home: Vector3 = main.homestead_position
+		sim.place_structure("garden_plot", home.x + 14.0, home.z - 6.0, 0.0)
+		sim.place_structure("woodshed", home.x + 6.0, home.z - 9.0, 0.0)
+		_meadows_next_morning(5)
+	else:
+		_meadows_to(1826, 10, 2, 5)
+	var waited := 0
+	while not str(sim.weather.get("type", "clear")) in ["clear", "cloudy", "overcast", "partly_cloudy"] and waited < 14:
+		_meadows_next_morning(5)
+		waited += 1
+	print("the player sends somebody down the creek on ", sim.clock.date_text(), ": ", F.send_look(sim, "down"))
+	# On to the morning the valley is asked.
+	var guard := 0
+	while _meadows_card().is_empty() and guard < 24 * (1700 if _meadows_hard else 700):
+		_meadows_hour()
+		guard += 1
+	var req := _meadows_card()
+	if req.is_empty():
+		push_error("the valley was never asked about the meadows")
+		quit(1)
+		return
+	print("asked on ", sim.clock.date_text(), " at ", sim.clock.hour, ":00; the meadows: ", F.level(sim, "meadows_below"), "; households: ", sim.Traits.households(sim).size(),
+		"; the valley decides: ", str(sim.Traits.rule(sim).get("word", "")), "; the household's answers so far: ", sim.dealings)
+	hud.show_request(str(req["id"]))
+	_only_section("")
+	_look(mid, 620.0, -40.0, 0.0)
+	await _settle()
+	await _frames(8)
+	print("the card: ", hud._request_title.text, " | ", hud._request_text.text.replace("\n", " / "))
+	for o in req["options"]:
+		print("    [", o["label"], "] ", Units.render(str(o["detail"])))
+	await _shot("%s_1_the_valley_is_asked" % prefix)
+	hud._answer_request(str(req["id"]), answer)
+	await _frames(8)
+	_meadows_notice("meadows below")
+	await _frames(6)
+	print("the card: ", hud._announce_title.text, " | ", hud._announce_text.text.replace("\n", " / "))
+	await _shot("%s_2_how_it_was_settled" % prefix)
+	while hud._announce.visible:
+		hud._close_announce()
+	for e in sim.meadows.get("voices", []):
+		print("    ", e["name"], ": ", e["voice"], "  (", e["why"], ")")
+	# First to stake: the household sends somebody down, a piece a morning.
+	if M.holding(sim) == "stake" and to_stake > 0:
+		var shot_out := false
+		var tries := 0
+		while M.pieces_of(sim, M.us(sim)) < to_stake and M.unstaked_m2(sim) > 0.0 and tries < 30:
+			tries += 1
+			_meadows_next_morning(5)
+			print("the player sends somebody to stake a piece on ", sim.clock.date_text(), ": ", M.send_stake(sim))
+			guard = 0
+			while not M.stake_task(sim).is_empty() and guard < 24 * 4:
+				_meadows_hour()
+				guard += 1
+				var st: Dictionary = M.stake_task(sim)
+				if not shot_out and not st.is_empty() and str(st.get("person", "")) != "" and sim.clock.hour == 12:
+					shot_out = true
+					_only_section("Household")
+					await _settle()
+					var who: Dictionary = sim.find_person(str(st["person"]))
+					print(sim.clock.date_text(), " midday: ", who.get("name", ""), " · ", who.get("activity", ""))
+					_look_beside(Vector3(float(st["site"]["x"]), 0.0, float(st["site"]["z"])), 28.0, -12.0, 330.0, 5.0, 0.0)
+					await _settle()
+					await _shot("%s_3_gone_down_to_stake" % prefix)
+		# on until the meadows are all staked, or ten days have gone
+		guard = 0
+		while M.unstaked_m2(sim) > 0.0 and guard < 24 * 14:
+			_meadows_hour()
+			guard += 1
+		_meadows_next_morning(9)
+		_hungry_cards_away()
+		print("staked by ", sim.clock.date_text(), ": ", Units.render(M.holders_text(sim)), "; left: ", Units.render(sim.tok("land", M.unstaked_m2(sim))))
+		# One of the household's own stakes, from near by, with the others' beyond it.
+		for st2 in sim.meadows.get("stakes", []):
+			if str(st2.get("party", "")) == M.us(sim) and st2.has("x"):
+				_only_section("")
+				_look(Vector3(float(st2["x"]), 0.0, float(st2["z"])), 34.0, -14.0, 330.0)
+				await _settle()
+				await _shot("%s_4b_a_stake_in_the_meadows" % prefix)
+				break
+		if taller:
+			root.size = tall
+			await _frames(8)
+		await _meadows_panel(mid)
+		await _shot("%s_4_who_holds_what" % prefix)
+		if taller:
+			root.size = window0
+			await _frames(8)
+	# July: mowers in the meadows, on a fair day.
+	_meadows_to(1828, 7, 8, 5)
+	var found := false
+	var days := 0
+	while not found and days < 40:
+		_meadows_next_morning(11)
+		days += 1
+		var there: Array = _meadows_mowers()
+		if there.size() >= 2 and str(sim.weather.get("type", "clear")) in ["clear", "cloudy", "partly_cloudy"]:
+			found = true
+			_only_section("Household")
+			await _settle()
+			var c := Vector3.ZERO
+			for p in there:
+				c += p
+			c /= float(there.size())
+			print(sim.clock.date_text(), " 11:00: ", there.size(), " mowing in the meadows below; the Hales: ", ", ".join(PackedStringArray(sim.household.living().map(func(m): return "%s (%s)" % [Household.first_name(m), str(m.get("activity", ""))]))))
+			# Close on the household's own mowers where it has any down there, the families' beyond them.
+			var near: Vector3 = c
+			for t in sim.tasks:
+				if str(t.get("action", "")) == "make_hay" and (t.get("site", {}) as Dictionary).has("meadows") and str(t.get("person", "")) != "":
+					near = Vector3(float(t["site"]["x"]), 0.0, float(t["site"]["z"]))
+					break
+			_look(near, 46.0, -15.0, 330.0)
+			await _settle()
+			await _shot("%s_5_mowing_in_the_meadows" % prefix)
+			_look(Vector3(c.x, 0.0, c.z), 260.0, -30.0, 0.0)
+			await _settle()
+			await _shot("%s_6_the_meadows_from_above" % prefix)
+	if not found:
+		print("no fair morning with two mowers in the meadows was found in forty days")
+	_hungry_cards_away()
+	if taller:
+		root.size = tall
+		await _frames(8)
+	await _meadows_panel(mid)
+	await _shot("%s_7_the_summer_s_account" % prefix)
+	if taller:
+		root.size = window0
+		await _frames(8)
+	# September: held in common, the herd on the aftermath.
+	_meadows_to(1828, 9, 20, 5)
+	var down := false
+	days = 0
+	while not down and days < 24 and M.holding(sim) == "common":
+		_meadows_next_morning(12)
+		days += 1
+		if bool(M.year(sim).get("herd_down", false)) and str(sim.weather.get("type", "clear")) in ["clear", "cloudy", "partly_cloudy"]:
+			down = true
+			var h: Dictionary = sim.Pasture.herd_at(sim)
+			print(sim.clock.date_text(), " midday: the herd is at ", h, "; the meadows' account: ", M.year(sim))
+			_only_section("Animals")
+			await _settle()
+			_look(Vector3(float(h.get("x", 0.0)), 0.0, float(h.get("z", 0.0))), 70.0, -18.0, 330.0)
+			await _settle()
+			await _shot("%s_8_the_herd_on_the_aftermath" % prefix)
+	# The end of October: the year's line, and the page of the valley so far.
+	_meadows_to(1828, 11, 2, 9)
+	_hungry_cards_away()
+	while hud._announce.visible:
+		hud._close_announce()
+	print("by ", sim.clock.date_text(), ":")
+	for line in M.land_lines(sim):
+		print("    ", Units.render(str(line)).replace("\n", "\n      "))
+	_only_section("")
+	_look(mid, 620.0, -40.0, 0.0)
+	await _settle()
+	hud.open_valley()
+	await _frames(14)
+	var bar: VScrollBar = hud._valley_scroll.get_v_scroll_bar()
+	for sec in sim.Traits.read(sim):
+		for l in sec["lines"]:
+			if "meadows" in str(l["text"]):
+				print("  the valley so far, ", str(sec["title"]), ": [", l["date"], "] ", Units.render(str(l["text"])))
+	await _shot("%s_9_the_valley_so_far" % prefix)
+	if bar.max_value - bar.page > 2.0:
+		hud._valley_scroll.scroll_vertical = mini(int(hud._valley_scroll.scroll_vertical) + maxi(int(bar.page) - 40, 80), int(bar.max_value - bar.page))
+		await _frames(8)
+		await _shot("%s_10_further_down" % prefix)
+	hud.open_valley(false)
+	print("hay in the stacks on ", sim.clock.date_text(), ": the Hales ", roundi(float(sim.stock.get("hay", 0.0))), " kg; ",
+		", ".join(PackedStringArray(sim.Traits.families(sim).filter(func(n): return not sim.Cattle.herd(n).is_empty()).map(func(n): return "%s %d of %d" % [
+			str(n["family_name"]), roundi(float(n["stock"].get("hay", 0.0))), roundi(sim.Cattle.winter_take(sim, n))]))))
+	quit()
+
+
+## The meadows' run plays the household hard (see _run_meadows).
+var _meadows_hard := false
+
+
+## The pending card about the meadows, or {}.
+func _meadows_card() -> Dictionary:
+	for r in sim.requests:
+		if str(r.get("kind", "")) == "meadows_below" and str(r.get("status", "")) == "pending":
+			return r
+	return {}
+
+
+## An hour of the meadows' run: every request but the meadows' own is answered the open-handed way at seven, and
+## notices are read away.
+func _meadows_hour() -> void:
+	sim.step_hour()
+	var hud = main._hud
+	if sim.clock.hour == 7:
+		for r in sim.requests.duplicate():
+			if str(r["status"]) != "pending" or str(r.get("kind", "")) == "meadows_below":
+				continue
+			var ids: Array = (r["options"] as Array).map(func(o): return str(o["id"]))
+			var pick := str(ids[0])
+			# (the hard answers are the unattended games' own: soak.gd, HARD_WAYS)
+			for want in (["hard", "share", "pass", "neighbors", "each", "home", "abel", "dear", "decline", "refuse", "cut_all", "shut"] if _meadows_hard
+					else ["share", "give", "gift", "lend", "trade", "accept", "yes", "up", "shared", "together"]):
+				if ids.has(want):
+					pick = want
+					break
+			hud._answer_request(str(r["id"]), pick)
+	var tries := 0
+	while hud._announce.visible and tries < 12:
+		hud._close_announce()
+		tries += 1
+
+
+func _meadows_to(year: int, month: int, day: int, hour: int) -> void:
+	var guard := 0
+	while not (sim.clock.year == year and sim.clock.month == month and sim.clock.day == day and sim.clock.hour == hour) and guard < 24 * 800:
+		_meadows_hour()
+		guard += 1
+
+
+func _meadows_next_morning(hour: int) -> void:
+	var guard := 0
+	_meadows_hour()
+	while sim.clock.hour != hour and guard < 48:
+		_meadows_hour()
+		guard += 1
+
+
+## Reads notices away until the one wanted is the one showing (or there are none).
+func _meadows_notice(wanted: String) -> void:
+	var hud = main._hud
+	var tries := 0
+	while hud._announce.visible and tries < 20 and not (wanted in str(hud._announce_title.text)):
+		hud._close_announce()
+		tries += 1
+
+
+## Where the people mowing in the meadows are, this hour: the household's own and the families'.
+func _meadows_mowers() -> Array:
+	var out: Array = []
+	for t in sim.tasks:
+		if str(t.get("action", "")) == "make_hay" and (t.get("site", {}) as Dictionary).has("meadows") and str(t.get("person", "")) != "":
+			out.append(Vector3(float(t["site"]["x"]), 0.0, float(t["site"]["z"])))
+	for n in sim.neighbors:
+		for j in n.get("plan", []):
+			if str(j.get("kind", "")) == "hay" and (j.get("site", {}) as Dictionary).has("meadows") and sim.clock.hour >= int(j.get("start", 0)) and sim.clock.hour < int(j.get("start", 0)) + ceili(float(j.get("hours", 0.0))):
+				out.append(Vector3(float(j["site"]["x"]), 0.0, float(j["site"]["z"])))
+	return out
+
+
+## The Land section open on the list of the country, scrolled to the meadows' entry, the valley seen from far back.
+func _meadows_panel(mid: Vector3) -> void:
+	var hud = main._hud
+	_only_section("Land")
+	await _frames(6)
+	hud._fit_pane()
+	hud._refresh()
+	await _frames(4)
+	var scr: ScrollContainer = hud._pane_scroll
+	var target: Control = hud._sites_box
+	for c in hud._sites_box.get_children():
+		if c is Label and ("the meadows below" in (c as Label).text or "The meadows below" in (c as Label).text):
+			target = c
+			break
+	scr.scroll_vertical = maxi(int(target.global_position.y - scr.global_position.y) + scr.scroll_vertical - 8, 0)
+	_look(mid, 950.0, -38.0, 0.0)
+	await _settle()
+	await _frames(6)
+
+
+## The checks of the Land section's part on the meadows below (step 63): the card that asks, the card that says how
+## it was settled, what the list says under each way of holding them, the household's own staking. Ends "0 failed".
+func _check_meadows() -> void:
+	var hud = main._hud
+	var F = sim.Finding
+	var M = sim.Meadows
+	var fails := [0]
+	var ok := func(cond: bool, what: String):
+		print("  ", "ok   " if cond else "FAIL ", what)
+		if not cond:
+			fails[0] += 1
+	var texts := func() -> String:
+		var out: Array = []
+		for c in hud._sites_box.get_children():
+			if c is Label:
+				out.append((c as Label).text)
+		return "\n".join(PackedStringArray(out))
+	var buttons := func() -> Dictionary:
+		var out := {}
+		var stack: Array = hud._sites_box.get_children()
+		while not stack.is_empty():
+			var c = stack.pop_back()
+			if c is Button:
+				out[(c as Button).text] = c
+			stack.append_array(c.get_children())
+		return out
+	var begin := func():
+		sim.new_world("valley_1826")
+		sim.set_speed(0)
+		sim.weather_enabled = false
+		for r in sim.requests:
+			if str(r["status"]) == "pending":
+				r["status"] = "lapsed"
+		hud._request_queue.clear()
+		hud._request.visible = false
+		hud._request_current = ""
+		F.see(sim, "meadows_below", "Abel", "sent to look over the country", {}, true)
+		sim.pasture = {"status": "agreed", "years": [{"year": 1827, "head": 9}], "history": [], "cells": [], "season": {}, "turns": {}}
+		sim.clock.from_dict({"year": 1828, "month": 3, "day": 2, "hour": 6, "total_hours": sim.clock.total_hours})
+		while hud._announce.visible:
+			hud._close_announce()
+	print("the Land section's part on the meadows below")
+	begin.call()
+	await _frames(6)
+	hud.set_panel_collapsed(false, false)
+	_only_section("Land")
+	await _frames(6)
+	hud._refresh()
+	await _frames(3)
+	var t0: String = texts.call()
+	ok.call("Seen · the meadows below" in t0 and not "Held in common" in t0 and not "before the valley" in t0 and not (buttons.call() as Dictionary).has("Stake a piece for the household"),
+		"seen and not yet asked about: the list says what they are, and nothing of whose")
+	M.day_start(sim)
+	await _frames(6)
+	var req := _meadows_card()
+	var opt_buttons: Array = []
+	for c in hud._request_options.get_children():
+		if c is Button:
+			opt_buttons.append((c as Button).text)
+	ok.call(not req.is_empty() and hud._request.visible and "The meadows below: whose are they to be?" in hud._request_title.text
+		and opt_buttons == ["Hold them in common", "Divide them in shares", "Let them be staked", "Keep out of it"] and not "[[" in hud._request_text.text,
+		"the card that asks is up, with the four answers and no unrendered quantity in it")
+	var card: Control = hud._request
+	var win := Vector2i(int(ProjectSettings.get_setting("display/window/size/viewport_width", 1280)), int(ProjectSettings.get_setting("display/window/size/viewport_height", 720)))
+	ok.call(card.size.x <= win.x and card.size.y <= win.y - 40, "the card fits the game's window (%d by %d in %d by %d)" % [int(card.size.x), int(card.size.y), win.x, win.y])
+	hud._refresh()
+	await _frames(3)
+	ok.call("Whose they are to be is before the valley now." in str(texts.call()), "while it waits, the list says it is before the valley")
+	# staked
+	hud._answer_request(str(req["id"]), "stake")
+	await _frames(6)
+	ok.call(hud._announce.visible and "The meadows below" in hud._announce_title.text and "(" in hud._announce_text.text and not "[[" in hud._announce_text.text,
+		"answered, a card says how it was settled and how the households spoke: %s" % hud._announce_title.text)
+	while hud._announce.visible:
+		hud._close_announce()
+	if M.holding(sim) != "stake":
+		# (the families did not carry staking in this valley: set it so, to check the staking list)
+		sim.meadows["holding"] = "stake"
+		sim.meadows["stakes"] = []
+	hud._refresh()
+	await _frames(3)
+	var t1: String = texts.call()
+	var b1: Dictionary = buttons.call()
+	ok.call("For whoever stakes them, since 2 March 1828" in t1 and "Nobody has staked any yet" in t1 and "How the households spoke" in t1 and b1.has("Stake a piece for the household")
+		and not (b1["Stake a piece for the household"] as Button).disabled and not "[[" in t1,
+		"first to stake: the list says so, how the households spoke, that nobody holds any yet, and has a button to stake a piece")
+	ok.call(hud._sites_box.size.x <= hud._pane_scroll.size.x, "it keeps within the panel's width (%d of %d px)" % [int(hud._sites_box.size.x), int(hud._pane_scroll.size.x)])
+	(b1["Stake a piece for the household"] as Button).pressed.emit()
+	await _frames(3)
+	hud._refresh()
+	await _frames(3)
+	var b2: Dictionary = buttons.call()
+	ok.call(not M.stake_task(sim).is_empty() and b2.has("Call off the staking") and not b2.has("Stake a piece for the household") and "to stake a piece" in str(texts.call()),
+		"pressed, the day's marking is on the list and can be called off")
+	(b2["Call off the staking"] as Button).pressed.emit()
+	await _frames(3)
+	hud._refresh()
+	await _frames(3)
+	ok.call(M.stake_task(sim).is_empty() and (buttons.call() as Dictionary).has("Stake a piece for the household"), "called off, the button is back")
+	M.stake(sim, M.us(sim), "Abel", M.spot(sim, sim.hay_home(), M.us(sim)))
+	hud._refresh()
+	await _frames(3)
+	main._sync_site_marks()
+	await _frames(2)
+	var cv = main._country_view
+	ok.call("Staked so far: the Hales" in str(texts.call()) and cv != null and cv._stakes != null and cv._stakes.multimesh.instance_count == 1 and cv._cairns != null and cv._cairns.multimesh.instance_count == 1,
+		"a piece staked is on the list, and a stake stands in the meadows where it was marked (beside the cairn of the one who first saw them)")
+	var guard := 0
+	while M.stake(sim, "household_000003", "Caleb") > 0.0 and guard < 20:
+		guard += 1
+	hud._refresh()
+	await _frames(3)
+	ok.call("None is left unstaked." in str(texts.call()) and not (buttons.call() as Dictionary).has("Stake a piece for the household"), "all staked, there is nothing left to press")
+	# in common, in July
+	begin.call()
+	M.day_start(sim)
+	await _frames(4)
+	hud._answer_request(str(_meadows_card()["id"]), "common")
+	await _frames(4)
+	while hud._announce.visible:
+		hud._close_announce()
+	sim.clock.from_dict({"year": 1828, "month": 7, "day": 12, "hour": 9, "total_hours": sim.clock.total_hours})
+	M.mow(sim, M.us(sim), 150.0)
+	hud._refresh()
+	await _frames(3)
+	var t3: String = texts.call()
+	ok.call("Held in common since 2 March 1828 (settled by the families)" in t3 and "This summer:" in t3 and "Standing for the Hales to mow" in t3 and "of it by the Hales" in t3
+		and not (buttons.call() as Dictionary).has("Stake a piece for the household") and not "[[" in t3,
+		"held in common, in July: the list gives the summer's account (grown, cut, what stands for the household) and no staking")
+	ok.call(hud._sites_box.size.x <= hud._pane_scroll.size.x, "and still keeps within the panel's width (%d of %d px)" % [int(hud._sites_box.size.x), int(hud._pane_scroll.size.x)])
+	sim.tasks.clear()
+	sim._queue("make_hay", true, {"site": M.site_for(sim, M.us(sim), sim.hay_home())})
+	sim._assign_tasks()
+	sim._update_activities()
+	ok.call(sim.household.living().any(func(m): return str(m.get("activity", "")) == "Mowing in the meadows below"), "one of the household sent to mow there is listed as mowing in the meadows below")
+	hud.open_valley()
+	await _frames(10)
+	var page := ""
+	for col in hud._valley_cols:
+		page += (col as RichTextLabel).get_parsed_text() + "\n"
+	hud.open_valley(false)
+	ok.call("The meadows below: the families settled it together" in page and "The meadows below the valley" in page and not "[[" in page,
+		"The valley so far has both lines: how it was settled, and the meadows among what is held in common")
+	print("%d failed" % fails[0])
+	quit(1 if fails[0] > 0 else 0)

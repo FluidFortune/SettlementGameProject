@@ -666,14 +666,14 @@ func hay_ground_left() -> bool:
 		or not Meadows.site_for(self, str(household.id), hay_home()).is_empty()  # (and the meadows below, where the household may mow: step 63)
 
 
-## What a stint of mowing would bring at a spot on the valley's own grass: what stands there over the ground a
-## stint mows, and no more than a stint makes.
-func stint_here(at: Dictionary) -> float:
+## What a stint of mowing would bring a household at a spot on the valley's own grass: what stands on the patch
+## round it that the stint would mow (reckoned as the mowing itself goes, and nothing cut), and no more than a stint
+## makes.
+func stint_here(at: Dictionary, party := "") -> float:
 	var g: Dictionary = animal_rules.get("grass", {})
 	if not at.has("grass"):
 		return float(g.get("stint_kg", 150.0))
-	var cell := float(g.get("cell_m", 8.0))
-	return minf(Grass.standing(self, int(at["grass"])) / (cell * cell) * float(g.get("stint_m2", 600.0)), float(g.get("stint_kg", 150.0)))
+	return Grass.mow(self, party if party != "" else str(household.id), at, float(g.get("stint_kg", 150.0)), true)
 
 
 ## Once a summer: the grass in reach is all cut.
@@ -4323,7 +4323,7 @@ func animal_summary(a: Dictionary) -> String:
 		"cow":
 			var state := "out at pasture" if not is_housed("cow") else ("in the barn" if has_shelter("cow") else "kept by the house")
 			if state == "out at pasture" and Pasture.ours_up(self):
-				state = "up on the summer pasture"  # with the valley's herd (step 53)
+				state = Pasture.where_now(self)  # with the valley's herd (step 53), on the high ground or the aftermath
 			var milk_txt := "dry" if cow_lactation(a) <= 0.0 else "milk %d%%" % roundi(100.0 * float(a.get("milk_factor", 1.0)) * cow_lactation(a))
 			if not a.has("calved") and str(a.get("sex", "female")) == "female":
 				milk_txt = "a heifer: no milk until her first calf"

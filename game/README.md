@@ -365,8 +365,25 @@ privy washes the pit into the creek for a few days.
   (Ira Dunning, from 30 May 1827), a place that has been seen can be measured: a day of his work, and the household
   owes his family eight hours. The list under the map says what is known, by whom and since when, and never how
   much is left to find; the map shows a place seen as a mark, a rumour as a question mark in the square it is
-  said to lie in, and nothing else. In the view a cairn stands where somebody has stood. Nothing can be done with
-  a site yet. (The ditch head is only an idea until the families have talked of a ditch.)
+  said to lie in, and nothing else. In the view a cairn stands where somebody has stood. The meadows below are the
+  first site something is done with (next). (The ditch head is only an idea until the families have talked of a
+  ditch.)
+- **The meadows below** (step 63; `data/rules/town.json`, "meadows"; `scripts/simulation/meadows.gd`). Thirty-four
+  acres of creek flats a mile down the road, a ton of hay to the acre. Once somebody from the valley has **stood
+  in them**, there are at least two other families, and the herd has had a summer on the high ground (or a family
+  has run short of hay), the valley is asked, between 1 March and 15 September: **whose are they to be?** The
+  families settle it, each household one voice, yours among them; a family's voice comes from its cattle, its
+  hands and whether it has run short, and a family with no firm reason that is friendly with you goes with you.
+  If the household has the say (it has refused or set hard terms more often than it has shared or traded fairly:
+  The valley so far, "How it decides"), nobody is called together: your word is how it is, or you put it to them.
+  **In common:** any household mows there once haying opens, and when the hay is off the valley's herd is brought
+  down to what is left. **In shares:** a share to every household, dealt again each June; each mows its own.
+  **First to stake:** a piece is 4 acres and a day's work to mark; **Land → The country**, under the meadows:
+  "Stake a piece for the household". The families begin on the second morning, one a morning. Households go down
+  to mow when a stint there, less the walk, brings more than one by the house; the creek over its banks in hay
+  season lays half of what stands flat. The same entry in the Land section says how they are held, how each
+  household spoke, and the summer's account. While the meadows are only heard of, the families' talk of hay says
+  so in the journal once a year, and nothing is asked.
 - A **dug well** (Build: 400 kg of stone, 50 h) gives clean water by the house and doesn't freeze over, as long as the
   privy and the barn are well away from it; the family uses it when its water is clean. Placing a privy or a well shows
   how much will seep in, or how clean the water would be. Numbers in `data/rules/water.json`.
@@ -579,7 +596,7 @@ All numbers (schedule, consumption, needs and health, labor by age, storage, wor
 The family lives in `data/world/household_000001.json`. Change them and re-run — no code changes needed.
 
 ## Tests
-`godot --headless --path . -s res://tests/run_tests.gd` (1,295 checks, about three minutes: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, the ways to play each played both ways, the valley of 1826 and the hungry winter, the rule for sickness and its switch, save/load).
+`godot --headless --path . -s res://tests/run_tests.gd` (1,351 checks, about three minutes: calendar, household, consumption, work, health and death, old-save upgrade, priorities incl. a full unattended year, construction, garden, frost, spoilage, root cellar, footpaths, weather, rain barrel, units, region and zones, stone, the creek and floods, livestock incl. a full year with the animals, breeding, the moon, the log cabin, land claims, water and waste, the first neighbors, exchange between households, the curing offer and the Pratts' pigs, scraps and compost, the young boars, the Pratts leaving, the creek crossing and the footbridge, visitors and Clark Beddows, sloping sites and stone piers, the project queue, neighbours ready for winter, traffic and the wagon trail, property and leases, hay for the winter, the third family and their cattle, hay dates, hay ricks, the Whitcombs' cattle and hay, the fourth family and the rent, land deals and rights of way, traffic on the trail, saved states, thatched ricks and the hay barrack, families learning, hay for coin, the journal's wording, winter needs first, lending a hand, paths, lanes and trails, hay for 1827, grass that grows back, learning from what they see, carrying on as another family, or as Jonas Reed at his store, the summer pasture, a calf on the way, families reckoning their haying, the ways to play each played both ways, the valley of 1826 and the hungry winter, the rule for sickness and its switch, the country round the valley, the sites and finding them, the meadows below, save/load).
 
 After a change to the land round the valley as it is drawn (`scripts/world/country_view.gd`, the map, the view's
 bounds): `godot --headless --path . -s res://tools/playthrough_shots.gd -- country dry` (17 checks: no gaps in the
@@ -590,6 +607,14 @@ section's list and buttons, the map's marks): `test_finding` in the checks above
 `godot --headless --path . -s res://tools/playthrough_shots.gd -- sites dry` (11 checks) must end "0 failed";
 `-- sites` under xvfb with a screen 1280 by 960 plays the valley of 1826 to June 1827, sends somebody each way and
 has the mill seat measured, for its pictures.
+After a change to the meadows below (`meadows.gd`, `town.json`'s meadows, the Land section's lines under their
+entry): `test_meadows` in the checks above, and
+`godot --headless --path . -s res://tools/playthrough_shots.gd -- meadows dry` (15 checks) must end "0 failed";
+`-- meadows` under xvfb with a screen 1280 by 960 plays the valley of 1826 open-handedly to November 1828, with
+somebody sent down the creek on the first fair morning, for its pictures (`answer=common|shares|stake|out` is the
+household's voice); `-- meadows hard answer=stake stake=2 prefix=meadows_hard` plays a game from March 1824 in
+which the household refuses or sets hard terms whenever it is asked, to show the meadows settled by the household
+alone, and staked.
 After a change to the title screen: `godot --headless --path . -s res://tools/playthrough_shots.gd -- title dry` (39
 checks, about ten seconds: every line of its list pressed, Esc both ways, the camera given back where it was, a new
 game and a saved one, the light behind it by night); it must end "0 failed". It stands over a saved game
@@ -604,7 +629,10 @@ request with a seeded random pick, checks the stores, debts and claims every mid
 days loads a save into a second simulation and plays both for three days. It ends with "no problems" or a list.
 `finding=off` sets the chances of coming on the country's sites and of hearing of them to nothing, and
 `finding=rate:20` multiplies them; `look=up,down,east,west` sends somebody each of those ways for a day, one after
-another, and `measure` asks the surveyor to measure each place seen (step 62). `label=<name>` keeps the parts of the
+another, and `measure` asks the surveyor to measure each place seen (step 62). `meadows=off` keeps the question
+of the meadows below from ever coming up; `meadow=common|shares|stake|out` is the household's voice when it does
+(without it, open-handed ways say common and hard ways say stake), and `stake=3` has the household mark that many
+pieces where they go to whoever stakes them (step 63). `label=<name>` keeps the parts of the
 fingerprint, and `against=<name>` says which parts of this run's end differ from that run's: to show a change leaves
 the valley playing as it did, run the same command at the commit before (a `git worktree`) with `label=`, and at the
 commit after with `against=`.
@@ -640,7 +668,7 @@ Screenshots for the build log come from a real playthrough: `xvfb-run -a -s "-sc
 - `scripts/world/` — world construction (terrain_view.gd, water_view.gd; the land round the valley, country_view.gd), build mode, and how people (person_view.gd), buildings (building_view.gd) footpaths (path_view.gd) and rain and snow (weather_view.gd) appear
 - `scripts/camera/` — camera rig
 - `scripts/persistence/` — loading/saving world records
-- `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load); the ways to play (scenarios.gd); sickness that passes from person to person (sickness.gd); the country round the valley as the region record has it (country.gd), and what the valley knows of its sites (finding.gd)
+- `scripts/simulation/` — clock, household, simulation core (needs, actions, save/load); the ways to play (scenarios.gd); sickness that passes from person to person (sickness.gd); the country round the valley as the region record has it (country.gd), and what the valley knows of its sites (finding.gd); the meadows below, whose they are and the hay from them (meadows.gd)
 - `scripts/ui/` — on-screen panel (hud.gd), the title screen (title_screen.gd: a view only), the map of the country (country_map.gd), and display units (units.gd)
 - `scripts/link/` — the experimental link between the director and a language model (director_link.gd); outside the simulation
 - `data/world/` — world records (JSON): the region, its nine zones and the country beyond them (`region.json`), the homestead and the Hale household

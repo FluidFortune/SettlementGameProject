@@ -42,6 +42,9 @@ const Cattle = preload("res://scripts/simulation/cattle.gd")
 const ANSWERS := ["common", "shares", "stake"]
 const WORD := {"common": "held in common", "shares": "divided in shares", "stake": "for whoever stakes them first"}
 const SHORT := {"common": "in common", "shares": "in shares", "stake": "first to stake"}
+const SPOKE_FOR := {"common": "holding them in common", "shares": "dividing them in shares", "stake": "letting them be staked"}
+const TITLE := {"common": "The meadows below are to be held in common", "shares": "The meadows below are to be divided in shares",
+	"stake": "The meadows below go to whoever stakes them first"}
 
 
 static func R(sim) -> Dictionary:
@@ -271,6 +274,17 @@ static func graze(sim, kg: float) -> float:
 	return got
 
 
+## Hay cut there so far this year, by everybody (kg).
+static func cut_kg(sim) -> float:
+	var y: Dictionary = year(sim)
+	return _sum(y.get("cut", {})) if int(y.get("year", 0)) == int(sim.clock.year) else 0.0
+
+
+## The valley's herd is down there now: brought to the aftermath this fall, and not yet come home.
+static func herd_down(sim) -> bool:
+	return aftermath_open(sim) and bool(year(sim).get("herd_down", false)) and sim.Pasture.up(sim)
+
+
 ## Where the herd grazes down there (for the turn minding it, and the view).
 static func herd_spot(sim) -> Dictionary:
 	var at: Vector2 = sim.Finding.position(sim, site(sim))
@@ -379,7 +393,13 @@ static func _name(sim, party: String) -> String:
 	if party == us(sim):
 		return "the %s" % sim.household.plural()
 	var n: Dictionary = Settlers.find(sim, party)
-	return ("the %s" % Settlers.plural(n)) if not n.is_empty() else "a household since gone"
+	if not n.is_empty():
+		return "the %s" % Settlers.plural(n)
+	# Gone from the valley since: the name it had when the meadows were settled, if it was here then.
+	for e in sim.meadows.get("voices", []):
+		if str(e.get("party", "")) == party:
+			return str(e.get("name", "a household since gone"))
+	return "a household since gone"
 
 
 # --- The question -----------------------------------------------------------------------------------------------
@@ -564,11 +584,15 @@ static func decide(sim, ours: String) -> void:
 	if left_to_them:
 		sim.meadows["by"] = "families"
 		sim.meadows["left_to_families"] = true
+	var us_name: String = sim.household.plural()
 	var vs := voices(sim, ours)
 	var res := carry(sim, vs, ours)
 	var hold := str(res["holding"])
-	var us_name: String = sim.household.plural()
 	if alone and not left_to_them:
+		# Nobody was asked: what is kept is what each family would have said left to itself, and the household's word.
+		vs = voices(sim, "out")
+		res = carry(sim, vs, "out")
+		vs.push_front({"party": us(sim), "name": "the %s" % us_name, "voice": ours, "why": "", "with_us": false})
 		hold = ours
 	sim.meadows["status"] = "held"
 	sim.meadows["holding"] = hold
@@ -580,7 +604,7 @@ static func decide(sim, ours: String) -> void:
 	sim.meadows["year"] = {"year": sim.clock.year, "cut": {}, "early": {}, "lost": {}, "grazed": 0.0}
 	var total: int = vs.size()
 	var for_it := int((res["count"] as Dictionary)[hold])
-	var title := "The meadows below are to be %s" % str(WORD[hold])
+	var title := str(TITLE[hold])
 	var text := ""
 	if alone and not left_to_them:
 		var against: Array = vs.filter(func(e): return str(e["party"]) != us(sim) and str(e["voice"]) != hold)
@@ -588,8 +612,10 @@ static func decide(sim, ours: String) -> void:
 		text = "The %s said how it is to be, and nobody was asked: the meadows below are %s." % [us_name, str(WORD[hold])]
 		if against.is_empty():
 			text += " As it happens, it is what every family would have said."
+		elif against.size() == vs.size() - 1:
+			text += " Left to themselves, every other family would have had it otherwise."
 		else:
-			text += " Left to themselves, %s would have had it otherwise." % _and(against.map(func(e): return str(e["name"])))
+			text += " Left to themselves, %s of the %s other families would have had it otherwise." % [_count_word(against.size(), "", "").strip_edges(), _count_word(vs.size() - 1, "", "").strip_edges()]
 		for n in families(sim):
 			var theirs := ""
 			for e in vs:
@@ -605,7 +631,7 @@ static func decide(sim, ours: String) -> void:
 			"" if ours in ANSWERS else (", the %s keeping out of it" % us_name), str(WORD[hold]), for_it, total,
 			(" (they stood even, and %s)" % ("the %s' voice carried it" % us_name if ours == hold else "it went the way the valley has gone before")) if bool(res["even"]) else ""]
 		if ours in ANSWERS and ours != hold:
-			text += " The %s spoke for having them %s, and were outvoted." % [us_name, str(WORD[ours])]
+			text += " The %s spoke for %s, and were outvoted." % [us_name, str(SPOKE_FOR[ours])]
 		for n in families(sim):
 			for e in vs:
 				if str(e["party"]) == str(n["id"]):
@@ -613,7 +639,7 @@ static func decide(sim, ours: String) -> void:
 						sim.Exchange._regard(sim, n, float(rg.get("left_to_us", 2.0)), sim.our("The Hales left the meadows below to the families to settle"))
 					elif ours in ANSWERS and str(e["voice"]) == ours:
 						sim.Exchange._regard(sim, n, float(rg.get("spoke_with_us", 1.0)), sim.our("The Hales spoke as we did over the meadows below"))
-	text += "\n\n" + said(sim)
+	text += "\n\n" + (("What each would have said:\n" + said(sim, true)) if alone and not left_to_them else said(sim))
 	# The site's own record, and the children who listened.
 	var st: Dictionary = sim.Finding._state(sim, site_id(sim))
 	(st["lines"] as Array).append({"date": sim.clock.date_text(), "text": sim.our("Whose they are was settled %s: %s." % [
@@ -640,10 +666,13 @@ static func _and(names: Array) -> String:
 	return "%s and %s" % [", ".join(PackedStringArray(names.slice(0, names.size() - 1))), str(names[-1])]
 
 
-## How the voices fell, in a few lines: for the card, and the Land section.
-static func said(sim) -> String:
+## How the voices fell, in a few lines: for the card, and the Land section. (families_only: leaving the household's
+## own word out, where it settled the thing alone.)
+static func said(sim, families_only := false) -> String:
 	var lines: Array = []
 	var vs: Array = sim.meadows.get("voices", [])
+	if families_only:
+		vs = vs.filter(func(e): return str(e["party"]) != us(sim))
 	for a in ANSWERS:
 		var who: Array = vs.filter(func(e): return str(e["voice"]) == a).map(func(e): return str(e["name"]))
 		if not who.is_empty():
@@ -753,7 +782,10 @@ static func staking_family(sim) -> Dictionary:
 		return {}
 	var pick: Dictionary = {}
 	var pick_short := 0
+	var passed: Dictionary = sim.meadows.get("passed", {})
 	for n in families(sim):
+		if int(passed.get(str(n["id"]), -9)) == _today(sim) - 1:
+			continue  # it had nobody to send yesterday: another family's morning
 		var short := pieces_wanted(sim, n) - pieces_of(sim, str(n["id"]))
 		if short > pick_short or (short == pick_short and short > 0 and int(n.get("arrived_no", 0)) < int(pick.get("arrived_no", 0))):
 			pick = n
@@ -762,6 +794,19 @@ static func staking_family(sim) -> Dictionary:
 
 
 static func _families_stake(sim) -> void:
+	# A family that has left the valley, or died out, leaves its piece open again.
+	var here := {us(sim): true}
+	for n in families(sim):
+		here[str(n["id"])] = true
+	var kept: Array = []
+	for st in sim.meadows.get("stakes", []):
+		if here.has(str(st["party"])):
+			kept.append(st)
+		else:
+			_note(sim, "%s are gone from the valley: the %s they had staked lies open again" % [_cap(_name(sim, str(st["party"]))), sim.tok("land", float(st["m2"]))])
+	if kept.size() != (sim.meadows.get("stakes", []) as Array).size():
+		sim.meadows["stakes"] = kept
+		sim.world_changed.emit()
 	sim.meadows["staking_today"] = str(staking_family(sim).get("id", ""))
 
 
@@ -771,7 +816,11 @@ static func plan_neighbor(sim, n: Dictionary, add: Callable) -> void:
 		return
 	var d: Dictionary = Settlers.door_of(n)
 	var sp := spot(sim, Vector2(float(d.get("x", 0.0)), float(d.get("z", 0.0))), str(n["id"]))
-	add.call("stake", float((R(sim).get("stake", {}) as Dictionary).get("mark_hours", 8)), 16, {"x": float(sp["x"]), "z": float(sp["z"])}, "Staking a piece of the meadows below")
+	if not add.call("stake", float((R(sim).get("stake", {}) as Dictionary).get("mark_hours", 8)), 16, {"x": float(sp["x"]), "z": float(sp["z"])}, "Staking a piece of the meadows below"):
+		# Nobody grown has the day free: tomorrow is another family's morning.
+		var passed: Dictionary = sim.meadows.get("passed", {})
+		passed[str(n["id"])] = _today(sim)
+		sim.meadows["passed"] = passed
 
 
 ## The day's marking done by a family's hand (Settlers._deliver).
@@ -875,9 +924,10 @@ static func land_lines(sim) -> Array:
 		out.append(line)
 	else:
 		out.append("Nothing stands there until the grass comes in April.")
-	var vs := said(sim)
+	var alone := str(sim.meadows.get("by", "")) == "household"
+	var vs := said(sim, alone)
 	if vs != "":
-		out.append("How the households spoke:\n%s" % vs)
+		out.append("%s:\n%s" % ["What each family would have said" if alone else "How the households spoke", vs])
 	var h: Array = sim.meadows.get("history", [])
 	if not h.is_empty():
 		var last: Array = h.slice(maxi(h.size() - 4, 0))
@@ -907,7 +957,7 @@ static func matter(sim) -> Dictionary:
 			"text": "The meadows below: the families settled it among themselves, the %s keeping out of it. They are %s." % [us_name, hold]}
 	return {"what": "the meadows below", "date": str(sim.meadows.get("decided", "")), "way": "together",
 		"text": "The meadows below: the families settled it together, the %s' voice among them. They are %s, by %d of %d voices%s." % [us_name, hold, int(count.get(holding(sim), 0)), total,
-			"" if voice == holding(sim) else ("; the %s spoke for having them %s" % [us_name, str(WORD[voice])])]}
+			"" if voice == holding(sim) else ("; the %s spoke for %s" % [us_name, str(SPOKE_FOR[voice])])]}
 
 
 ## One line for what the valley holds in common, or {}.
@@ -931,6 +981,9 @@ static func loaded(sim) -> void:
 	for k in ["decided_no", "dealt", "hinted"]:
 		if sim.meadows.has(k):
 			sim.meadows[k] = int(sim.meadows[k])
+	if sim.meadows.has("passed"):
+		for k in sim.meadows["passed"]:
+			sim.meadows["passed"][k] = int(sim.meadows["passed"][k])
 	if sim.meadows.has("year"):
 		var y: Dictionary = sim.meadows["year"]
 		y["year"] = int(y.get("year", 0))

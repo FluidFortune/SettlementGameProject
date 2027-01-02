@@ -526,8 +526,10 @@ static func _lives(sim) -> Array:
 	var made := 0.0
 	for h in households(sim):
 		made += float(sim.Grass.made(sim, str(h["id"])))
-	if made >= 100.0:
-		lines.append(_line(str(sim.clock.year), "Wild hay mown in the valley this year: %s." % sim.tok("kg", snappedf(made, 10.0))))
+	var below: float = sim.Meadows.cut_kg(sim)  # and in the meadows below it (step 63)
+	if made >= 100.0 or below >= 100.0:
+		lines.append(_line(str(sim.clock.year), "Wild hay mown in the valley this year: %s%s." % [sim.tok("kg", snappedf(made, 10.0)),
+			(", and %s in the meadows below" % sim.tok("kg", snappedf(below, 10.0))) if below >= 100.0 else ""]))
 	var trades: Array = []
 	for n in families(sim):
 		var tw := str(n.get("trade", ""))

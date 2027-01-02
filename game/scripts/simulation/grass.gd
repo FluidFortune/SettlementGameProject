@@ -442,11 +442,14 @@ static func in_reach(sim, party: String, home: Vector2) -> Dictionary:
 
 ## A stint of mowing at a site: takes the standing grass from the cells around it, nearest first, up to the
 ## ground a stint mows (stint_m2, scaled like the hay it would bring) and the hay it can make. Returns the kg.
-static func mow(sim, party: String, at: Dictionary, kg_max: float) -> float:
+## With `reckon`, nothing is cut or written: it only says what the stint would bring (step 63: a household weighing
+## the grass by its house against the walk to the meadows below).
+static func mow(sim, party: String, at: Dictionary, kg_max: float, reckon := false) -> float:
 	var start := int(at.get("grass", -1))
 	if start < 0 or kg_max <= 0.0:
 		return 0.0
-	_year_to_write(sim)
+	if not reckon:
+		_year_to_write(sim)
 	var cx := _ctx(sim)
 	var holder: PackedInt32Array = cx["holder"]
 	var mine := (cx["holders"] as Array).find(party)
@@ -456,7 +459,8 @@ static func mow(sim, party: String, at: Dictionary, kg_max: float) -> float:
 	var got := 0.0
 	var cuts: Dictionary = cx["cut"]
 	var today := int(cx["today"])
-	sim.grass_cache["mowed"] = int(sim.grass_cache.get("mowed", 0)) + 1
+	if not reckon:
+		sim.grass_cache["mowed"] = int(sim.grass_cache.get("mowed", 0)) + 1
 	var seen := {start: true}
 	var frontier: Array = [start]
 	var origin := centre(sim, start)
@@ -480,8 +484,9 @@ static func mow(sim, party: String, at: Dictionary, kg_max: float) -> float:
 				break
 			got += take
 			area_left -= c * c * take / s
-			var prev: Array = cuts.get(str(idx), [0, today])
-			cuts[str(idx)] = [int(prev[0]) + roundi(take * 100.0), int(prev[1])]
+			if not reckon:
+				var prev: Array = cuts.get(str(idx), [0, today])
+				cuts[str(idx)] = [int(prev[0]) + roundi(take * 100.0), int(prev[1])]
 		# Spread to the neighbouring cells this party may cut.
 		for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var ix: int = idx % n + dv.x
@@ -498,6 +503,8 @@ static func mow(sim, party: String, at: Dictionary, kg_max: float) -> float:
 			if centre(sim, j).distance_to(origin) > 40.0:
 				continue  # a stint keeps to one patch
 			frontier.append(j)
+	if reckon:
+		return snappedf(got, 0.1)
 	var gr: Dictionary = sim.grass
 	var mk: Dictionary = gr.get("made", {})
 	mk[party] = snappedf(float(mk.get(party, 0.0)) + got, 0.1)

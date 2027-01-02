@@ -7142,6 +7142,18 @@ func test_meadows() -> void:
 	check(M.aftermath_open(sim) and rowen > 0.0 and absf(rowen - 0.3 * M._sum(M.year(sim)["early"])) < 0.01 and eaten == 200.0 and float(M.year(sim)["grazed"]) == 200.0
 		and (sim.meadows["history"] as Array).any(func(h): return "brought down to the aftermath" in str(h["event"])),
 		"haying closed, a common's aftermath is the herd's: what was left standing and the second growth of what was cut before August (%.1f t)" % (rowen / 1000.0))
+	# where the herd is said to be, once it is down (the Animals section, the cows' own lines, the families' cards)
+	sim.pasture["zone"] = sim.active_zone
+	sim.pasture["where"] = "the high ground east of the road"
+	sim.pasture["season"] = {"up": true, "head": 9}
+	sim.pasture["hales"] = "up"
+	check(M.herd_down(sim) and sim.Pasture.where_now(sim) == "down on the aftermath of the meadows below"
+		and (sim.Pasture.animal_lines(sim) as Array).any(func(l): return "down on the aftermath of the meadows below" in str(l) and "Left for it in the meadows" in str(l)),
+		"once the herd is down, the Animals section says it is on the aftermath, and what is left for it there")
+	sim.pasture["season"]["up"] = false
+	check(not M.herd_down(sim) and sim.Pasture.where_now(sim) == "up on the summer pasture", "and once it has come home for the winter, it is not said to be down there")
+	check((sim.Traits.read(sim) as Array).any(func(k): return (k.get("lines", []) as Array).any(func(l): return "Wild hay mown in the valley this year" in str(l.get("text", "")) and "in the meadows below" in str(l.get("text", "")))),
+		"The valley so far counts the hay mown in the meadows with what the valley lives on")
 	sim.queue_free()
 
 	sim = _meadows_valley(1828, 3, 2)
@@ -7250,6 +7262,12 @@ func test_meadows() -> void:
 	check(M.site_for(sim, str(pratts["id"]), sim.hay_home()).is_empty() and M.standing_for(sim, str(pratts["id"])) == 0.0 and not M.site_for(sim, us, sim.hay_home()).is_empty()
 		and absf(M.standing_for(sim, str(whit["id"])) - 16000.0 * 0.25) < 0.01,
 		"in July a household mows what it staked (the Whitcombs' piece: 4 t), and one that staked nothing has nowhere there to mow")
+	# a family that leaves the valley leaves its piece open again, and the record names it
+	sim.neighbors.erase(whit)
+	M.day_start(sim)
+	check(M.staked_m2(sim, str(whit["id"])) == 0.0 and absf(M.unstaked_m2(sim) - 16000.0) < 0.1
+		and (sim.meadows["history"] as Array).any(func(h): return str(h["event"]).begins_with("The Whitcombs are gone from the valley")),
+		"a family gone from the valley leaves its piece open again, and the record says whose it was")
 	sim.queue_free()
 
 	# --- Where the household has the say.

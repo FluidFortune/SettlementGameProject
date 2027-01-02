@@ -29,7 +29,7 @@
   and points every link at the page that now holds its anchor; old addresses are sent on by the map each contents page
   carries (script.js). sitegen/check_site.py fails on any page over nine screens at 600 px. A page of the decision
   tree or of a plan that grows past it is split in its generator (step 62: the sites got a decisions page of their
-  own, and section 5 of the plan for 1828 went to its first page).
+  own, and section 5 of the plan for 1828 went to its first page; step 63: so did the meadows).
 - Design docs (29 Nov): design.html (index of design documents plus the "Where each idea stands" tracker),
   design/handoff.html + design/handoff-1..6.html (the owner and Peter's design handoff, one page per part, each ending
   with "Where the game stands"), design/first-agreement.html (Peter's response to the first agreement), design/early-game.html +
@@ -155,6 +155,21 @@
   left, and the map shows nothing that no one has seen or heard of. A site is true to the ground it sits on (the
   checks hold each to it): change the land's shape and the sites' checks say what moved. The beaver meadow is not
   among the sites (owner, 24 Dec: "Beavers...wait a little longer."): do not add it until he says.
+- The meadows below (owner, 24 Dec: "The meadows below should be a community decision unless the Hales turn out to be
+  authoritarian."; 1 Jan: "yeah add the meadows"): `data/rules/town.json`, `meadows`, read by
+  `scripts/simulation/meadows.gd`; what is settled and each year's account is `sim.meadows` (in the save). The valley
+  is asked only once somebody has stood in them (nothing is found for the player), there are two other families, and
+  it has reason to want hay ground. The families settle it, each household one voice, its reason kept and shown;
+  where `Traits.rule()` says the household has the say, its word is how it is. In common, in shares, or first to
+  stake. **Nothing is worked hour by hour out there**: the meadows keep one account a year. **With `meadows=off` the
+  game must play as it did before there were any**: after a change to it, `test_meadows` must pass,
+  `playthrough_shots.gd -- meadows dry` must end "0 failed", and a run with `meadows=off` must end as the same run
+  did at the commit before (see the soak line above). Its pictures: `-- meadows` (the valley of 1826 played
+  open-handedly; there the families hold them in common whatever the household says) and
+  `-- meadows hard answer=stake stake=2 prefix=meadows_hard` (a game from 1824 played hard, where the household
+  settles it alone). The numbers are mine and the owner's to change, in the rules file: friendly (15) to go with
+  the household, a piece of 4 acres and a day to mark, the families' two days' grace, what it costs in regard.
+  Clark Beddows's offer for the herd is not built: its terms are the owner's.
 - The engine stays Godot for now (owner, 24 Dec: "I think I want to stay in GoDot for now"). Unreal is tried only for
   the look of the Los Angeles scenario, on his MacBook Pro; nothing of Settlement is ported.
 - Never commit save files (`game/saves/*.json`) or the editor cache (`game/.godot/`).
