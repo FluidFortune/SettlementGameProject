@@ -290,9 +290,21 @@ func _run() -> void:
 	if _arg("record", "") != "":
 		# record=<name>: the game as it stands, kept as a valley to start a way to play from (step 59):
 		# data/scenarios/<name>.json. Plain text, with the hour of saving left out so that the same run writes the same file.
-		var d: Dictionary = sim.to_dict()
+		var d: Dictionary = (sim.to_dict() as Dictionary).duplicate(true)
 		d["saved_at"] = ""
 		d["requests"] = (d.get("requests", []) as Array).filter(func(r): return str(r.get("status", "")) != "pending")
+		# The rule for sickness is each game's own (step 60): a way says whether it is on, and who had what before they
+		# came is settled when the way begins. So the record carries none of it, as the first one (step 59, made
+		# before there was a rule) did not. (Step 63: the record made again for what the valley knows of the country
+		# must differ from the old one in that and nothing else.)
+		if not (sim.sickness.get("outbreaks", []) as Array).is_empty():
+			print("NOTE: a sickness went through the valley in this run; the record will carry its dead and not its story")
+		d.erase("sickness")
+		for m in (d.get("household", {}) as Dictionary).get("members", []):
+			(m as Dictionary).erase("had")
+		for n in d.get("neighbors", []):
+			for m in (n as Dictionary).get("members", []):
+				(m as Dictionary).erase("had")
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://data/scenarios"))
 		var rf := FileAccess.open("res://data/scenarios/%s.json" % _arg("record", ""), FileAccess.WRITE)
 		rf.store_string(JSON.stringify(d, " "))

@@ -781,6 +781,54 @@
   "fresh_kg": 76.0352232664881,
   "ready_kg": 118.696601426736
  },
+ "country_known": {
+  "looks": [],
+  "since": "1 March 1824",
+  "sites": {
+   "meadows_below": {
+    "heard": {
+     "by": "Silas Merrow, by the fire",
+     "date": "16 October 1824",
+     "text": "wide meadows down the creek, under water most springs"
+    },
+    "level": "heard",
+    "lines": [
+     {
+      "date": "16 October 1824",
+      "text": "Heard of from Silas Merrow, by the fire: wide meadows down the creek, under water most springs."
+     }
+    ]
+   },
+   "mill_seat": {
+    "heard": {
+     "by": "Amos Whitlock, by the fire",
+     "date": "5 May 1824",
+     "text": "a quick, narrow reach just below the valley, where the creek falls fast between close banks"
+    },
+    "level": "heard",
+    "lines": [
+     {
+      "date": "5 May 1824",
+      "text": "Heard of from Amos Whitlock, by the fire: a quick, narrow reach just below the valley, where the creek falls fast between close banks."
+     }
+    ]
+   },
+   "narrows": {
+    "heard": {
+     "by": "everybody who came up the valley",
+     "date": "1 March 1824",
+     "text": "the narrows, up the creek, where rock closes in on both sides"
+    },
+    "level": "heard",
+    "lines": [
+     {
+      "date": "1 March 1824",
+      "text": "Known of from the first: the narrows, up the creek, where rock closes in on both sides."
+     }
+    ]
+   }
+  }
+ },
  "creek": {
   "cold_days": 0,
   "flooding": false,

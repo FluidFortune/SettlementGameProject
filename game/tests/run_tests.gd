@@ -6885,6 +6885,7 @@ func test_finding() -> void:
 		root.add_child(v)
 		v.set_speed(0)
 		v.new_world("valley_1826")
+		v.Finding.begin(v)  # as a valley that has heard of nothing yet (its record has known two rumours since step 63: see below)
 		v.Finding.R(v)["rate"] = rate
 		for h in 24 * 45:
 			v.step_hour()
@@ -6899,6 +6900,24 @@ func test_finding() -> void:
 			found, "" if diffs.is_empty() else " (differ at: %s)" % ", ".join(PackedStringArray(diffs.slice(0, 5)))])
 	quiet_run.queue_free()
 	busy_run.queue_free()
+
+	# --- The valley of 1826 knows what three years found (owner, 1 Jan: "I think we have to remake").
+	var v26 := Simulation.new()
+	root.add_child(v26)
+	v26.set_speed(0)
+	v26.new_world("valley_1826")
+	var F26 = v26.Finding
+	var heard26: Array = F26.known(v26).filter(func(st): return F26.level(v26, str((st as Dictionary)["id"])) == "heard")
+	check(F26.known(v26).size() == 3 and heard26.size() == 3 and F26.level(v26, "meadows_below") == "heard" and F26.level(v26, "mill_seat") == "heard"
+		and str(v26.country_known.get("since", "")) == "1 March 1824" and str((v26.country_known["sites"]["meadows_below"]["heard"] as Dictionary).get("date", "")).ends_with("1824"),
+		"the valley of 1826 begins knowing what its three years found: the narrows, and word of the mill seat and of the meadows below, both told in 1824; nobody has seen either")
+	var kept26: Dictionary = WorldData.load_json("res://data/scenarios/valley_1826.json")
+	var people26: Array = (kept26["household"]["members"] as Array).duplicate()
+	for n26 in kept26["neighbors"]:
+		people26.append_array(n26["members"])
+	check(not kept26.has("sickness") and not people26.any(func(m): return (m as Dictionary).has("had")) and kept26.has("country_known"),
+		"its record carries what is known of the country and nothing of the rule for sickness, which is each game's own")
+	v26.queue_free()
 
 
 ## A game but for what is known of the country and what is written of it: the journal, the notices, and the lines in

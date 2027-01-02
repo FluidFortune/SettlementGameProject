@@ -109,7 +109,9 @@
   (`soak.gd -- way=<id> [play=...] roundtrip`, "no problems" both times). A way that is no test is not listed.
   A way may start in a valley already lived in (step 59): a record, made by playing the game forward
   (`soak.gd -- years=3 seed=3 play=settle until=1826-10-01 record=valley_1826`) and kept in `game/data/scenarios/`.
-  It is world data made by a command, not a save; make it twice and compare before committing a new one. Among
+  It is world data made by a command, not a save; make it twice and compare before committing a new one. (Made
+  again on 1 Jan, owner: "I think we have to remake": it carries what the valley's three years found of the country,
+  two rumours, and nothing of the rule for sickness, which is each game's own; the writer leaves that out.) Among
   neighbours "the family alone" means nobody answers the door (`ways=none`). The neighbours feed themselves as the
   Hales do, so a goal about them is a test only where the way takes away what every household lives on and leaves
   the player something to give (the hungry winter: the Hales' pigs). `playthrough_shots.gd -- hungry` is its

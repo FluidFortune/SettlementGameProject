@@ -5144,8 +5144,11 @@ func _check_sites() -> void:
 			stack.append_array(c.get_children())
 		return out
 	var t0: String = texts.call()
-	ok.call(hud._sites_box.is_visible_in_tree() and "1 heard of" in t0 and "Heard of · up the creek" in t0 and "The narrows" in t0 and not "mill seat" in t0 and not "spring" in t0,
-		"at first it lists the narrows, by report, and nothing else of the country")
+	# (The valley of 1826 begins with what its three years found, since step 63: the narrows, and two rumours told by the
+	# fire in 1824. A rumour is listed by where it is said to lie, not by a name.)
+	ok.call(hud._sites_box.is_visible_in_tree() and "3 heard of" in t0 and "Heard of · up the creek" in t0 and "The narrows" in t0 and "Heard of · down the creek, just below the valley" in t0 and "Heard of · down the creek, below the quick reach" in t0
+		and not "mill seat" in t0 and not "east hillside" in t0 and not "Seen ·" in t0,
+		"at first it lists what three years in the valley found: the narrows by report and two rumours, each with a direction and no name; nothing seen")
 	var b0: Dictionary = buttons.call()
 	ok.call(b0.has("Up the creek") and b0.has("Down the creek") and b0.has("East hills") and b0.has("West hills") and not (b0["Down the creek"] as Button).disabled and b0.size() == 4,
 		"four ways to send somebody, and no other button")
@@ -5167,7 +5170,7 @@ func _check_sites() -> void:
 	hud._refresh()
 	await _frames(3)
 	var t2: String = texts.call()
-	ok.call("Seen · the mill seat" in t2 and "It could become: a saw and grist mill" in t2 and "Heard of · on the east hillside" in t2 and "1 place seen and 2 heard of" in t2 and not (buttons.call() as Dictionary).keys().any(func(k): return "measure" in str(k)),
+	ok.call("Seen · the mill seat" in t2 and "It could become: a saw and grist mill" in t2 and "Heard of · on the east hillside" in t2 and "1 place seen and 3 heard of" in t2 and not (buttons.call() as Dictionary).keys().any(func(k): return "measure" in str(k)),
 		"a place seen is listed with what it is and could become, one heard of as a rumour; with no surveyor in the valley there is nothing to press")
 	var map = hud._country_map
 	ok.call(map != null and map.is_visible_in_tree() and "has to be found" in hud._country_label.text, "the map's words say the land's contents have to be found")

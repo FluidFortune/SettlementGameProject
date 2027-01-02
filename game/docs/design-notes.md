@@ -2070,6 +2070,33 @@ sites in the land; the three levels of knowing; found by the way, by report and 
   pine stand is the same trees). A report never says who among the families heard it. Only the household can
   send somebody to look, and only the household can ask for measuring.
 
+## The valley of 1826 made again, and the meadows below (1 Jan 2027, step 63)
+
+Owner, 1 Jan, to the two questions left with step 62 and the offer to go on: "yeah add the meadows and I think we
+have to remake." (And of the old road map of Los Angeles he had sent the night before: "the map is from 1931.")
+
+- **The valley of 1826, made again.** Its record was made at step 59, before there were sites, so the two ways that
+  start from it (the peopled valley, the hungry winter) began knowing only the narrows, though the valley had been
+  lived in since 1824. Made again by the same command (`soak.gd -- years=3 seed=3 play=settle until=1826-10-01
+  record=valley_1826`), twice, the two files the same byte for byte. **It differs from the old record in one part,
+  what is known of the country**: the narrows from the first, word of the mill seat (Amos Whitlock, by the fire,
+  5 May 1824) and of the meadows below (Silas Merrow, by the fire, 16 October 1824). Nobody has seen either. That is
+  what three years found: two travellers taken in, and no hunter or mower who came on anything.
+- **The record carries nothing of the rule for sickness.** The first run of the command also wrote the rule's own
+  record and, on every person, what they had had before they came: the rule (step 60) is on in a tool's game. A way
+  says for itself whether the rule is on, and settles who had what when it begins, so the record's writer now leaves
+  both out, as the first record (made before there was a rule) had neither.
+- **The two ways play as they did.** Six unattended runs from the old record and the same six from the new
+  (the valley for fourteen months, the hungry winter with nobody answering the door and with the pigs killed and
+  the door open; each with finding off and on, all with round trips): every one ends "no problems", and each
+  differs from its twin in `country_known` and nothing else. The hungry winter is still a test: not met by the
+  family alone, met by the player who kills the pigs and gives.
+- **Two checks moved with it.** The check that finding changes nothing else (forty-five days played twice) found
+  its two places by report in October 1826; the valley now knows those from the start, so both of its games begin
+  from a valley that has heard of nothing. And the Land section's own check now expects three rumours at first.
+  New: the valley of 1826 begins knowing what its three years found; its record carries that and nothing of the
+  rule for sickness. 1,295 to 1,297.
+
 ## Considering (not built yet — shape later steps around these)
 
 **The long view (owner, 3 Dec).** "At some point the game will begin to detach from a feature family and focus more on
